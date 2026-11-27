@@ -1,57 +1,40 @@
 open Common
 open Domain
-open User
-open Rsvp
-
-type user_list = { n : int; users : user list }
-type rsvp_list = { n : int; rsvps : (user * rsvp) list }
 
 module type UserRepo = sig
   type db
 
-  val insert : db:db -> user -> (unit, string) result Lwt.t
-  val list : db:db -> off:int -> lim:int -> (user list, string) result Lwt.t
-  val get : db:db -> user_id -> (user, string) result Lwt.t
-  val update : db:db -> user -> (unit, string) result Lwt.t
-  val delete : db:db -> user_id -> (unit, string) result Lwt.t
+  val insert : db:db -> User.draft User.user -> User.id io
+  val get : db:db -> User.id -> User.id User.user io
+  val list : db:db -> Listing.args -> User.id User.user Listing.page io
+  val update : db:db -> User.id User.user -> unit io
+  val delete : db:db -> User.id -> unit io
 end
 
-module Users (Context : Context) (UserRepo : UserRepo with type db = Context.db) =
+module Users (Context : Context) (Repo : UserRepo with type db = Context.db) =
 struct
   open Context
 
-  let create ctx user = UserRepo.insert ~db:ctx.db user
+  let create ctx user = Repo.insert ~db:ctx.db user
+  let get ctx id = Repo.get ~db:ctx.db id
+  let list ctx args = Repo.list ~db:ctx.db args
 
-  let list ctx ({ off; lim } : Listing.args) =
-    UserRepo.list ~db:ctx.db ~off ~lim
-    |> Lwt.map @@ Result.map (fun users -> { n = List.length users; users })
+  let update ctx id (user : User.draft User.user) =
+    Repo.update ~db:ctx.db { user with id }
 
-  let get ctx id = UserRepo.get ~db:ctx.db id
-  let update ctx user = UserRepo.update ~db:ctx.db user
-  let delete ctx id = UserRepo.delete ~db:ctx.db id
+  let delete ctx id = Repo.delete ~db:ctx.db id
 end
 
 module type RsvpRepo = sig
   type db
 
-  val get : db:db -> user_id -> (user * rsvp, string) result Lwt.t
-
   val list :
-    db:db -> off:int -> lim:int -> ((user * rsvp) list, string) result Lwt.t
-
-  val update : db:db -> rsvp -> (unit, string) result Lwt.t
-  val delete : db:db -> user_id -> (unit, string) result Lwt.t
+    db:db -> Listing.args -> (string * User.id Rsvp.rsvp) Listing.page io
 end
 
-module Rsvp (Context : Context) (RsvpRepo : RsvpRepo with type db = Context.db) =
+module Rsvps (Context : Context) (Repo : RsvpRepo with type db = Context.db) =
 struct
   open Context
 
-  let list ctx ({ off; lim } : Common.Listing.args) =
-    RsvpRepo.list ~db:ctx.db ~off ~lim
-    |> Lwt.map @@ Result.map (fun rsvps -> { n = List.length rsvps; rsvps })
-
-  let get ctx id = RsvpRepo.get ~db:ctx.db id
-  let update ctx rsvp = RsvpRepo.update ~db:ctx.db rsvp
-  let delete ctx id = RsvpRepo.delete ~db:ctx.db id
+  let list ctx args = Repo.list ~db:ctx.db args
 end

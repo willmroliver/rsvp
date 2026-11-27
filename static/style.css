@@ -197,21 +197,12 @@ nav :is(a, button, [type="submit"]) {
 
 /* ---------- Surfaces ---------- */
 
-:where(article, .card) {
+article {
     padding: var(--p-2xl);
     border: var(--bw) solid var(--border);
     border-radius: var(--r-lg);
     background: color-mix(in oklch, var(--surface) 70%, transparent);
     box-shadow: var(--elevation);
-}
-
-.hover:hover {
-    box-shadow: var(--glow);
-}
-
-.glass {
-    background: color-mix(in oklch, var(--surface) var(--glass-tint, 20%), transparent);
-    backdrop-filter: blur(var(--glass-blur, 8px));
 }
 
 /* ---------- Disclosure (FAQs) ---------- */

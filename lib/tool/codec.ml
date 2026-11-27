@@ -26,20 +26,20 @@ let product t u =
     decode = (fun (v, w) -> u.decode w |> Result.product @@ t.decode v);
   }
 
-let list ?(empty = Ok []) t =
+let list t =
+  let open Proof.Lists in
   {
-    encode = (fun l -> List.map t.encode l);
+    encode = List.map t.encode;
     decode =
       (fun l ->
-        List.map t.decode l
-        |> List.fold_left
-             (fun acc r ->
-               match (acc, r) with
-               | Ok l, Ok r -> Ok (r :: l)
-               | Error l, Error e -> Error (e :: l)
-               | (Error _ as l), _ -> l
-               | _, Error e -> Error [ e ])
-             (Ok []));
+        List.fold_right
+          (fun v acc ->
+            match (t.decode v, acc) with
+            | Ok x, Ok xs -> Ok (x :: xs)
+            | Ok _, (Error _ as e) -> e
+            | Error e, Ok _ -> Error (singleton e)
+            | Error e, Error es -> Error (make e (to_list es)))
+          l (Ok []));
   }
 
 let const t c err =
@@ -49,3 +49,12 @@ let const t c err =
   }
 
 let identity = { encode = (fun v -> v); decode = (fun v -> Ok v) }
+
+let enum ~all encode =
+  {
+    encode;
+    decode =
+      (fun s ->
+        List.find_opt (fun v -> encode v = s) all
+        |> Option.to_result ~none:("unrecognised: " ^ s));
+  }

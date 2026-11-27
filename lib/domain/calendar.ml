@@ -1,70 +1,90 @@
-type day = Day of int
+module Year =
+  Proof.Ints.Bounded
+    (struct
+      let min = 1
+      let max = 9999
+    end)
+    ()
 
-let day_to_int = function Day v -> v
-let day_of_int v = Day (((((v - 1) mod 31) + 31) mod 31) + 1)
+module Month =
+  Proof.Ints.Bounded
+    (struct
+      let min = 1
+      let max = 12
+    end)
+    ()
 
-type month = Month of int
+module Hour =
+  Proof.Ints.Bounded
+    (struct
+      let min = 0
+      let max = 23
+    end)
+    ()
 
-let month_to_int = function Month v -> v
-let month_of_int v = Month (((((v - 1) mod 12) + 12) mod 12) + 1)
+module Minute =
+  Proof.Ints.Bounded
+    (struct
+      let min = 0
+      let max = 59
+    end)
+    ()
 
-type year = Year of int
-
-let year_to_int = function Year v -> v
-let year_of_int v = Year v
-
-type date_ints = { day : int; month : int; year : int }
-type date = { day : day; month : month; year : year }
-
-let date_to_ints ({ day; month; year } : date) =
-  ({ day = day_to_int day; month = month_to_int month; year = year_to_int year }
-    : date_ints)
-
-let make_date ~year ~month ~day =
-  { day = day_of_int day; month = month_of_int month; year = year_of_int year }
-
-type hour = Hour of int
-
-let hour_to_int = function Hour v -> v
-let hour_of_int v = Hour (((v mod 24) + 24) mod 24)
-
-type minute = Minute of int
-
-let minute_to_int = function Minute v -> v
-let minute_of_int v = Minute (((v mod 60) + 60) mod 60)
-
-type time_ints = { hour : int; minute : int }
-type time = { hour : hour; minute : minute }
-
-let time_to_ints ({ hour; minute } : time) =
-  ({ hour = hour_to_int hour; minute = minute_to_int minute } : time_ints)
-
-let make_time ~hour ~minute =
-  { hour = hour_of_int hour; minute = minute_of_int minute }
-
+type day = int
+type date = { year : Year.t; month : Month.t; day : day }
+type time = { hour : Hour.t; minute : Minute.t }
 type datetime = { date : date; time : time }
 
-let make_datetime ~year ~month ~day ~hour ~minute =
-  { date = make_date ~year ~month ~day; time = make_time ~hour ~minute }
+type error =
+  | BadYear of int
+  | BadMonth of int
+  | BadDay of int
+  | BadHour of int
+  | BadMinute of int
 
-let datetime_of_date ?(hour = 0) ?(minute = 0) date =
-  { date; time = make_time ~hour ~minute }
+let ( let* ) = Result.bind
+let parse of_int err v = Option.to_result ~none:(err v) (of_int v)
+
+let days_in_month year month =
+  let y = Year.to_int year in
+  match Month.to_int month with
+  | 2 -> if (y mod 4 = 0 && y mod 100 <> 0) || y mod 400 = 0 then 29 else 28
+  | 4 | 6 | 9 | 11 -> 30
+  | _ -> 31
+
+let make_date ~year ~month ~day =
+  let* year = parse Year.of_int (fun v -> BadYear v) year in
+  let* month = parse Month.of_int (fun v -> BadMonth v) month in
+  if 1 <= day && day <= days_in_month year month then Ok { year; month; day }
+  else Error (BadDay day)
+
+let make_time ~hour ~minute =
+  let* hour = parse Hour.of_int (fun v -> BadHour v) hour in
+  let* minute = parse Minute.of_int (fun v -> BadMinute v) minute in
+  Ok { hour; minute }
+
+let at date time = { date; time }
+
+let make_datetime ~year ~month ~day ~hour ~minute =
+  let* date = make_date ~year ~month ~day in
+  let* time = make_time ~hour ~minute in
+  Ok (at date time)
 
 type compare_result = LT | Eq | GT
 
 let compare_result_of_int v = if v < 0 then LT else if v > 0 then GT else Eq
 
 let compare (a : datetime) (b : datetime) =
-  List.find_opt
-    (fun v -> v <> 0)
+  let ints { date; time } =
     [
-      compare a.date.year b.date.year;
-      compare a.date.month b.date.month;
-      compare a.date.day b.date.day;
-      compare a.time.hour b.time.hour;
-      compare a.time.minute b.time.minute;
+      Year.to_int date.year;
+      Month.to_int date.month;
+      date.day;
+      Hour.to_int time.hour;
+      Minute.to_int time.minute;
     ]
-  |> Option.value ~default:0 |> compare_result_of_int
+  in
+  compare_result_of_int @@ List.compare Int.compare (ints a) (ints b)
 
 type span = { from : datetime; until : datetime }
 

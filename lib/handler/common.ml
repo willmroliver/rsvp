@@ -1,20 +1,12 @@
-open Core.Common
-open Wire.Strings.Common
+module Wire_error = Wire.Strings.Common.Error
+module Core_error = Core.Common.Error
+module Record = Page.Common.Record
+module Theme = Page.Common.Theme
 
-type error = Wire of Error.t | Core of string | Handler of string
-
-let map_core_error res =
-  res
-  |> Lwt.map
-     @@ Result.map_error (fun e ->
-         Dream.log "CORE ERROR - %s" e;
-         Core e)
-
-let map_wire_error e =
-  e
-  |> Result.map_error (fun e ->
-      Dream.log "WIRE ERROR - %s" @@ Error.to_string e;
-      Wire e)
+type error =
+  | Invalid of Wire_error.errors
+  | Failed of Core_error.t
+  | Rejected of string
 
 module Context = struct
   type db = Caqti_lwt.connection
@@ -27,61 +19,95 @@ module Context = struct
   let make db = { db; log = Dream.log }
 end
 
+let theme req =
+  Option.fold ~none:Theme.Default ~some:Theme.of_string
+    (Dream.session_field req "theme")
+
+let context req : Page.Common.Context.t =
+  {
+    csrf = Dream.csrf_token req;
+    path = Path.of_target (Dream.target req);
+    theme = theme req;
+    stylesheet = Path.link Path.stylesheet Page.Stylesheet.file;
+  }
+
+let render ?status req page =
+  Dream.html ?status
+    (Format.asprintf "%a" (Tyxml.Html.pp ()) (page (context req)))
+
+let respond req = function
+  | Invalid es ->
+      Dream.log "invalid request: %s" (Wire_error.errors_to_string es);
+      render ~status:`Bad_Request req (Page.Error.view Bad_request)
+  | Rejected reason ->
+      Dream.log "rejected request: %s" reason;
+      render ~status:`Bad_Request req (Page.Error.view Bad_request)
+  | Failed Not_found ->
+      render ~status:`Not_Found req (Page.Error.view Not_found)
+  | Failed (Conflict reason) ->
+      Dream.log "conflict: %s" reason;
+      render ~status:`Conflict req (Page.Error.view Conflict)
+  | Failed (Backend reason) ->
+      Dream.error (fun log -> log ~request:req "backend: %s" reason);
+      render ~status:`Internal_Server_Error req (Page.Error.view Server_error)
+
+let not_found req = respond req (Failed Not_found)
+
+type 'i pipeline = 'i -> Dream.handler
+
 module In = struct
-  type fields = (string * string) list
-  type pipeline = fields -> Dream.handler
+  let source get (pipeline : _ pipeline) req =
+    match%lwt get req with Ok i -> pipeline i req | Error e -> respond req e
 
-  let _err request onerr =
-   fun status e ->
-    match onerr with Some next -> next request e | None -> Dream.empty status
+  let unit pipeline = pipeline ()
 
-  let pipe ?onerr reader core writer =
-   fun fields req ->
-    match reader fields with
-    | Ok data -> (
-        match%lwt Dream.sql req (fun db -> core (Context.make db) data) with
-        | Ok res -> writer req res
-        | Error e -> _err req onerr `Internal_Server_Error @@ Some e)
-    | Error e -> _err req onerr `Internal_Server_Error @@ Some e
+  let query pipeline =
+    source (fun req -> Lwt.return_ok (Dream.all_queries req)) pipeline
 
-  let query ?(params = []) (pipeline : pipeline) =
-   fun req -> req |> pipeline @@ Dream.all_queries req @ params
+  let form pipeline =
+    source
+      (fun req ->
+        match%lwt Dream.form req with
+        | `Ok fields -> Lwt.return_ok fields
+        | _ -> Lwt.return_error (Rejected "missing or stale csrf token"))
+      pipeline
 
-  let form ?(params = []) (pipeline : pipeline) =
-   fun req ->
-    match%lwt Dream.form req with
-    | `Ok fields -> req |> pipeline @@ fields @ params
-    | _ ->
-        Dream.log "WIRE ERROR - Failed to parse form";
-        _err req None `Bad_Request None
+  let param route pipeline =
+    source
+      (fun req ->
+        Path.parse route (Dream.param req)
+        |> Option.to_result ~none:(Failed Not_found)
+        |> Lwt.return)
+      pipeline
+end
 
-  let action (map : Action.kind -> pipeline option) =
-   fun fields req ->
-    let kind, fields = Wire.Strings.Action.partition fields in
-    match kind with
-    | Ok kind -> (
-        match map kind with
-        | Some pipeline -> pipeline fields req
-        | None -> _err req None `Bad_Request None)
-    | Error _ ->
-        Dream.log "WIRE ERROR - Unrecognised action kind";
-        _err req None `Bad_Request None
+module Invalid = struct
+  let page page fields errors _ =
+    Lwt.return_ok (page (Record.invalid fields errors))
+
+  let load load page fields errors ctx =
+    load ctx |> Lwt_result.map (fun v -> page v (Record.invalid fields errors))
 end
 
 module Out = struct
-  let context (request : Dream.request) =
-    ({
-       csrf = Dream.csrf_token request;
-       target = Dream.target request;
-       theme = Ctrl.Theme.from_session request;
-       log = Dream.log;
-     }
-      : Page.Common.Context.t)
+  let html page r req = render req (page r)
+  let static page req = render req page
 
-  let html page (request : Dream.request) response =
-    Dream.html @@ page (context request) response
+  let redirect route k req =
+    Dream.redirect req (Path.to_string (Path.link route k))
 
-  let redirect ?target page (request : Dream.request) response =
-    Dream.redirect request
-    @@ Option.value ~default:(Dream.target request) target
+  let redirect_to path _ req = Dream.redirect req (Path.to_string path)
 end
+
+let pipe ?invalid decode core out : _ pipeline =
+ fun input req ->
+  let step f ok =
+    match%lwt Dream.sql req (fun db -> f (Context.make db)) with
+    | Ok v -> ok v
+    | Error e -> respond req (Failed e)
+  in
+  match (decode input, invalid) with
+  | Ok v, _ -> step (fun ctx -> core ctx v) (fun r -> out r req)
+  | Error errors, Some page ->
+      step (page input errors) (render ~status:`Bad_Request req)
+  | Error errors, None -> respond req (Invalid errors)

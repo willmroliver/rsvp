@@ -1,4 +1,0 @@
-.toggle:not(:has(.toggle.ctrl:checked)) .toggle.on,
-.toggle:has(.toggle.ctrl:checked) .toggle.off {
-    display: none !important;
-}

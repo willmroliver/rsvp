@@ -1,8 +1,7 @@
-open Domain
-open Location
+open Domain.Location
 open Petrol
 open Petrol.Sqlite3
-open Lwt.Syntax
+open Common
 
 let table, Expr.[ id; line_1; line_2; city; country; post_code ] =
   VersionedSchema.declare_table Version.schema ~name:"address"
@@ -18,65 +17,44 @@ let table, Expr.[ id; line_1; line_2; city; country; post_code ] =
         field "post_code" ~constraints:[ not_null () ] ~ty:Type.text;
       ]
 
-let address_decode (id, (line_1, (line_2, (city, (country, (post_code, ()))))))
-    =
-  let open Proof.Strings in
-  let to_opt s = non_empty @@ of_string s in
-  Option.product
-    (non_empty @@ of_string line_1)
-    (non_empty @@ of_string post_code)
-  |> Option.map (fun (line_1, post_code) ->
-      {
-        id = AddressID id;
-        line_1 = AddressLine line_1;
-        line_2 =
-          Option.bind line_2 to_opt |> Option.map (fun v -> AddressLine v);
-        city = Option.bind city to_opt |> Option.map (fun v -> City v);
-        country = Option.bind country to_opt |> Option.map (fun v -> Country v);
-        post_code = PostCode post_code;
-      })
-  |> Result.ok
+let columns =
+  [
+    ("line_1", Text line_1);
+    ("line_2", Text line_2);
+    ("city", Text city);
+    ("country", Text country);
+    ("post_code", Text post_code);
+  ]
 
-module Repo = struct
-  open Expr
-
-  type db = Caqti_lwt.connection
-
-  let insert ~(db : db) address =
-    let vs = Location.to_strings address in
-    Query.insert ~table
-      ~values:
-        [
-          line_1 := s vs.line_1;
-          (match vs.line_2 with "" -> unset line_2 | v -> line_2 := s v);
-          (match vs.city with "" -> unset city | v -> city := s v);
-          (match vs.country with "" -> unset country | v -> country := s v);
-          post_code := s vs.post_code;
-        ]
-    |> Request.make_zero |> exec db
-    |> Lwt.map @@ Result.map_error Caqti_error.show
-
-  let get ~(db : db) address_id =
-    Query.select
+let select () =
+  Query.select
+    Expr.
       [
         id; line_1; nullable line_2; nullable city; nullable country; post_code;
       ]
-      ~from:table
-    |> Query.where (id = i address_id)
-    |> Common.make_one db address_decode
+    ~from:table
 
-  let list ~(db : db) ~off ~lim =
-    Query.select
-      [
-        id; line_1; nullable line_2; nullable city; nullable country; post_code;
-      ]
-      ~from:table
-    |> Query.offset @@ i off
-    |> Query.limit @@ i lim
-    |> Common.make_many db address_decode
+let decode (key, (line_1, (line_2, (city, (country, (post_code, ())))))) =
+  Wire.Strings.Location.decode
+    [
+      ("line_1", line_1);
+      ("line_2", opt line_2);
+      ("city", opt city);
+      ("country", opt country);
+      ("post_code", post_code);
+    ]
+  |> Result.map (fun a -> { a with id = Id key })
 
-  let delete ~(db : db) address_id =
-    Query.delete ~from:table
-    |> Query.where (id = i @@ Location.id_to_int address_id)
-    |> Common.make_zero db
-end
+module Repo = Crud (struct
+  type key = id
+  type 'k t = 'k address
+
+  let table = table
+  let id = id
+  let columns = columns
+  let reader = Reader (select, decode)
+  let encode = Wire.Strings.Location.Model.encode
+  let key i = Id i
+  let key_to_int = id_to_int
+  let key_of r = r.id
+end)

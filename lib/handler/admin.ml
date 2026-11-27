@@ -1,85 +1,45 @@
 open Persistence.Sqlite3
-open Wire.Strings.Common
 open Common
-open Context
+
+let listing = Wire.Strings.Common.Listing.decode
 
 module Users = struct
   module Service = Core.Admin.Users (Context) (Db.User.Repo)
+  module Model = Page.Model.User
+  module Page = Page.Admin.Users
 
-  module Get = struct
-    let list_request fields =
-      Listing.args_decode { off = 0; lim = 25 } fields
-      |> Result.map_error (fun e -> Wire e)
+  let list = In.query @@ pipe listing Service.list @@ Out.html Page.list
+  let new_ = Out.static (Page.create Record.blank)
 
-    let list_handler ctx data = Service.list ctx data |> map_core_error
+  let create =
+    In.form
+    @@ pipe ~invalid:(Invalid.page Page.create) Wire.Strings.User.decode
+         Service.create
+    @@ Out.redirect Path.admin_user
 
-    let list =
-      In.query
-      @@ In.pipe list_request list_handler
-      @@ Out.html Page.Admin.Users.list
+  let show =
+    In.param Path.admin_user @@ pipe Result.ok Service.get
+    @@ Out.html (fun user -> Page.edit user (Model.filled user))
 
-    let get_request params =
-      Wire.Strings.Admin.Users.get_codec.decode params |> map_wire_error
+  let update =
+    In.param Path.admin_user @@ fun id ->
+    In.form
+    @@ pipe
+         ~invalid:(Invalid.load (fun ctx -> Service.get ctx id) Page.edit)
+         Wire.Strings.User.decode
+         (fun ctx user -> Service.update ctx id user)
+    @@ Out.redirect_to (Path.link Path.admin_user id)
 
-    let get_handler ctx data = Service.get ctx data |> map_core_error
-
-    let get params =
-      In.query ~params
-      @@ In.pipe get_request get_handler
-      @@ Out.html Page.Admin.Users.edit
-
-    let create req = Out.html Page.Admin.Users.create req ()
-  end
-
-  module Post = struct
-    let post_request decoder fields = decoder fields |> map_wire_error
-    let post_handler svc ctx data = svc ctx data |> map_core_error
-
-    (* create *)
-    let create =
-      In.form @@ In.action
-      @@ function
-      | Create ->
-          Option.some
-          @@ In.pipe
-               (post_request Wire.Strings.User.codec.decode)
-               (post_handler Service.create)
-          @@ Out.redirect ~target:"/admin/users" Page.Admin.Users.list
-      | _ -> None
-
-    (* update/delete *)
-    let post params =
-      In.form ~params @@ In.action
-      @@ function
-      | Update ->
-          Option.some
-          @@ In.pipe
-               (post_request Wire.Strings.User.codec.decode)
-               (post_handler Service.update)
-          @@ Out.redirect Page.Admin.Users.edit
-      | Delete ->
-          Option.some
-          @@ In.pipe
-               (post_request Wire.Strings.Admin.Users.delete_codec.decode)
-               (post_handler Service.delete)
-          @@ Out.redirect ~target:"/admin/users" Page.Admin.Users.list
-      | _ -> None
-  end
+  let delete =
+    In.param Path.admin_user_delete @@ fun id ->
+    In.form
+    @@ pipe (fun _ -> Ok id) Service.delete
+    @@ Out.redirect_to (Path.link Path.admin_users ())
 end
 
-module Rsvp = struct
-  module Service = Core.Admin.Rsvp (Context) (Db.Rsvp.Repo)
+module Rsvps = struct
+  module Service = Core.Admin.Rsvps (Context) (Db.Rsvp.Repo)
 
-  module Get = struct
-    let list_request fields =
-      Listing.args_decode { off = 0; lim = 25 } fields
-      |> Result.map_error (fun e -> Wire e)
-
-    let list_handler ctx data = Service.list ctx data |> map_core_error
-
-    let list =
-      In.query
-      @@ In.pipe list_request list_handler
-      @@ Out.html Page.Admin.Rsvp.list
-  end
+  let list =
+    In.query @@ pipe listing Service.list @@ Out.html Page.Admin.Rsvps.list
 end

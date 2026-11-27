@@ -29,13 +29,13 @@
         animation-delay: var(--rise-delay);
     }
 
-    body > * > :has(.glass, [style*="backdrop-filter"]) {
+    body > * > :has([data-glass]) {
         animation-name: settle;
     }
 
-    :where(body > * > :has(.glass, [style*="backdrop-filter"]),
-        body > * > :has(.glass, [style*="backdrop-filter"]) :has(.glass, [style*="backdrop-filter"]))
-        > :where(:not(:has(.glass, [style*="backdrop-filter"]))) {
+    :where(body > * > :has([data-glass]),
+        body > * > :has([data-glass]) :has([data-glass]))
+        > :where(:not(:has([data-glass]))) {
         animation: rise var(--dur-slow) var(--ease-out) backwards;
         animation-delay: var(--rise-delay);
     }
@@ -70,7 +70,7 @@
         animation: pop var(--dur-med) var(--ease-spring);
     }
 
-    :is(button, [type="submit"], [type="button"], .button, .hover, nav a) {
+    :is(button, [type="submit"], [type="button"], .button, nav a) {
         transition:
             translate var(--dur-slow) var(--ease-spring),
             scale var(--dur-fast) var(--ease-out),

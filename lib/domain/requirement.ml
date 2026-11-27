@@ -1,18 +1,45 @@
-open Proof.Strings
-
 type transport = NoTransport | Arriving | Leaving | BothWays
 
-let fold_transport f acc =
-  List.fold_right f [ NoTransport; Arriving; Leaving; BothWays ] acc
+let transports = [ NoTransport; Arriving; Leaving; BothWays ]
 
-type dietary =
-  | NoDietary
-  | Vegetarian
-  | Vegan
-  | Pescatarian
-  | Allergies of string_proof alpha t list
+type diet = Omnivore | Pescatarian | Vegetarian | Vegan
 
-let fold_dietary f acc =
-  List.fold_right f
-    [ NoDietary; Vegetarian; Vegan; Pescatarian; Allergies [] ]
-    acc
+let diets = [ Omnivore; Pescatarian; Vegetarian; Vegan ]
+
+type allergen =
+  | Celery
+  | Gluten
+  | Crustaceans
+  | Eggs
+  | Fish
+  | Lupin
+  | Milk
+  | Molluscs
+  | Mustard
+  | TreeNuts
+  | Peanuts
+  | Sesame
+  | Soya
+  | Sulphites
+
+let all_allergens =
+  [
+    Celery;
+    Gluten;
+    Crustaceans;
+    Eggs;
+    Fish;
+    Lupin;
+    Milk;
+    Molluscs;
+    Mustard;
+    TreeNuts;
+    Peanuts;
+    Sesame;
+    Soya;
+    Sulphites;
+  ]
+
+type allergens = allergen list
+
+let allergens = List.sort_uniq Stdlib.compare

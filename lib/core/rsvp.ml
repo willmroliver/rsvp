@@ -1,26 +1,24 @@
 open Common
 open Domain
-open Rsvp
 
 module type RsvpRepo = sig
   type db
 
-  val insert : db:db -> rsvp -> (unit, string) result Lwt.t
-  val get : db:db -> User.user_id -> (User.user * rsvp, string) result Lwt.t
+  val upsert : db:db -> User.id Rsvp.rsvp -> unit io
+  val get : db:db -> User.id -> User.id Rsvp.rsvp io
 end
 
-module Make (Context : Context) (RsvpRepo : RsvpRepo with type db = Context.db) =
+module Make (Context : Context) (Repo : RsvpRepo with type db = Context.db) =
 struct
   open Context
 
-  let create ctx rsvp = RsvpRepo.insert ~db:ctx.db rsvp
-  let get ctx id = RsvpRepo.get ~db:ctx.db id
+  let submit ctx user (rsvp : unit Rsvp.rsvp) =
+    Repo.upsert ~db:ctx.db { rsvp with user_id = user }
 
-  let get_opt ctx id =
-    get ctx id
-    |> Lwt.map
-       @@ Result.fold
-          (* @TODO - model db failures properly, such that core can identify a missing record versus a real error *)
-            ~error:(fun _ -> Result.ok None)
-            ~ok:(fun (user, rsvp) -> Result.ok @@ Option.some rsvp)
+  let find ctx user =
+    Repo.get ~db:ctx.db user
+    |> Lwt.map (function
+      | Ok rsvp -> Ok (Some rsvp)
+      | Error Error.Not_found -> Ok None
+      | Error e -> Error e)
 end

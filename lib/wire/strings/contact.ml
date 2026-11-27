@@ -1,7 +1,7 @@
 open Domain.Contact
-open Common
-open Error
 open Tool.Codec
+
+let bad_symbol c i = Printf.sprintf "unexpected '%c' at position %d" c (i + 1)
 
 let email_codec =
   {
@@ -9,13 +9,11 @@ let email_codec =
     decode =
       (fun v ->
         parse_email v
-        |> Result.map_error (fun e ->
-            match e with
-            | EmailBadSymbol (c, i) ->
-                BadValue
-                  (v ^ ": bad symbol " ^ String.of_char c ^ " at "
-                 ^ string_of_int i)
-            | EmailEmpty -> BadValue v));
+        |> Result.map_error (function
+          | EmailEmpty -> "empty"
+          | EmailMissingAt -> "missing @"
+          | EmailBadSymbol (c, i) -> bad_symbol c i
+          | EmailBadDomain -> "invalid domain"));
   }
 
 let mobile_codec =
@@ -24,11 +22,8 @@ let mobile_codec =
     decode =
       (fun v ->
         parse_mobile v
-        |> Result.map_error (fun e ->
-            match e with
-            | MobileBadSymbol (c, i) ->
-                BadValue
-                  (v ^ ": bad symbol " ^ String.of_char c ^ " at "
-                 ^ string_of_int i)
-            | MobileEmpty -> BadValue v));
+        |> Result.map_error (function
+          | MobileEmpty -> "empty"
+          | MobileBadSymbol (c, i) -> bad_symbol c i
+          | MobileLength n -> Printf.sprintf "%d digits; expected 7 to 15" n));
   }

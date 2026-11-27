@@ -5,22 +5,23 @@
 (generate_opam_files true)
 
 (source
- (github username/reponame))
+ (github willmroliver/rsvp))
 
-(authors "Author Name <author@example.com>")
+(authors "Will Oliver")
 
-(maintainers "Maintainer Name <maintainer@example.com>")
-
-(license LICENSE)
-
-(documentation https://url/to/documentation)
+(maintainers "Will Oliver")
 
 (package
  (name rsvp)
- (synopsis "A short synopsis")
- (description "A longer description")
- (depends ocaml)
- (tags
-  ("add topics" "to describe" your project)))
-
-; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html
+ (synopsis "Wedding RSVP site")
+ (description "Server-rendered wedding RSVP site built on Dream, Tyxml and Petrol")
+ (depends
+  (ocaml (>= 5.5))
+  dune
+  (dream (= 1.0.0~alpha8))
+  (tyxml (>= 5.0))
+  (petrol (>= 1.2))
+  (caqti-lwt (>= 2.3))
+  (caqti-driver-sqlite3 (>= 2.3))
+  lwt_ppx
+  (qcheck-core (and :with-test (>= 0.91)))))

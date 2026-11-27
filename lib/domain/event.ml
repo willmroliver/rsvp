@@ -1,28 +1,29 @@
-type event_id = EventID of int
+type id = Id of int
+type draft = unit
 
-type event = {
-  id : event_id;
-  address_id : Location.address_id;
+let id_to_int (Id id) = id
+
+type 'id event = {
+  id : 'id;
+  venue_id : Location.id;
   times : Calendar.span;
-  title : string;
+  title : Text.t;
   body : string;
 }
 
 type _ field =
-  | ID : event_id field
-  | AddressID : Location.address_id field
+  | VenueID : Location.id field
   | Times : Calendar.span field
-  | Title : string field
+  | Title : Text.t field
   | Body : string field
 
 type any = Any : _ field -> any
 
-let get : type a. event -> a field -> a =
+let all = [ Any Title; Any Times; Any VenueID; Any Body ]
+
+let get : type a. _ event -> a field -> a =
  fun e -> function
-  | ID -> e.id
-  | AddressID -> e.address_id
+  | VenueID -> e.venue_id
   | Times -> e.times
   | Title -> e.title
   | Body -> e.body
-
-let id_to_int = function EventID id -> id

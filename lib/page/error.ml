@@ -1,0 +1,34 @@
+open Tyxml.Html
+open Html
+open Html.Component
+
+type kind = Bad_request | Forbidden | Not_found | Conflict | Server_error
+
+let title = function
+  | Bad_request -> "That didn't look right"
+  | Forbidden -> "Not allowed"
+  | Not_found -> "Nothing here"
+  | Conflict -> "That clashes with something"
+  | Server_error -> "Something went wrong"
+
+let explanation = function
+  | Bad_request ->
+      "The request couldn't be understood. Please go back and try again."
+  | Forbidden -> "You don't have access to this page."
+  | Not_found -> "The page you're looking for doesn't exist."
+  | Conflict -> "This change conflicts with existing data."
+  | Server_error -> "Please try again in a moment."
+
+let view kind ctx =
+  Layout.page ~title:(title kind) ctx
+    [
+      Card.view
+        [
+          Stack.view
+            [
+              p [ txt (explanation kind) ];
+              Forms.link (Path.link Path.home ())
+                [ Icon.(view HomeOutline); txt "Home" ];
+            ];
+        ];
+    ]
