@@ -11,6 +11,8 @@ let router =
        post Path.theme Handler.Site.theme;
        get Path.rsvp Handler.Rsvp.get;
        post Path.rsvp Handler.Rsvp.post;
+       get Path.welcome Handler.Welcome.get;
+       post Path.welcome Handler.Welcome.post;
        get Path.profile Handler.Profile.show;
        post Path.profile_address Handler.Profile.readdress;
        post Path.profile_user Handler.Profile.update;

@@ -4,7 +4,10 @@ let home =
   In.link @@ fun link ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> Rsvp.load link ctx)
-  @@ Out.html Page.Home.view
+  @@ fun v ->
+  if Domain.Welcome.due v.household v.responses then
+    Out.to_route Path.welcome ()
+  else Out.html Page.Home.view v
 
 let theme =
   In.form @@ fun fields req ->

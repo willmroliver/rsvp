@@ -17,7 +17,8 @@ let view ~label ~file text =
               [
                 a_href ("data:image/svg+xml;charset=utf-8," ^ Uri.pct_encode svg);
                 a_download (Some file);
+                a_class [ "button"; "quiet" ];
               ]
-            [ txt "Download QR code" ];
+            [ Icon.view Download; txt "Download" ];
         ])
     (Qrc.encode text)

@@ -1,0 +1,14 @@
+.copy {
+  display: flex;
+  gap: var(--gap-sm);
+  align-items: center;
+
+  & input {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  & button {
+    flex: none;
+  }
+}

@@ -13,4 +13,5 @@ let () =
       Persistence_test.suite;
       Auth_test.suite;
       Attendance_test.suite;
+      Welcome_test.suite;
     ]

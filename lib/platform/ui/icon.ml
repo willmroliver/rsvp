@@ -26,6 +26,8 @@ type t =
   | ClockOutline
   | Heart
   | ArrowRight
+  | ContentCopy
+  | Download
   | AlertCircleOutline
   | Bus
   | HomeOutline
@@ -138,6 +140,10 @@ let path = function
       "M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 \
        7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 \
        22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z"
+  | ContentCopy ->
+      "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 \
+       21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"
+  | Download -> "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"
   | ArrowRight ->
       "M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z"
   | AlertCircleOutline ->

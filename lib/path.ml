@@ -22,6 +22,7 @@ let auth_link =
 
 let home = Static []
 let rsvp = Static [ "rsvp" ]
+let welcome = Static [ "welcome" ]
 let profile = Static [ "details" ]
 let profile_address = Static [ "details"; "address" ]
 let profile_user = user [ "details"; "users" ] []

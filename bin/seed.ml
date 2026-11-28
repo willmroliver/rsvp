@@ -124,7 +124,9 @@ let plans =
       [ user "Margaret Hamilton" ~diet:"Vegetarian" ]
       ~evening_only:true;
     household "" [ user "Tony Hoare" ];
-    household "The Perlmans" [ user "Radia Perlman"; user "Sam Perlman" ];
+    household "The Perlmans"
+      [ user "Radia Perlman"; user "Sam Perlman" ]
+      ~replies:false;
     household "" [ user "Philip Wadler" ~allergies:[ "Sesame" ] ] ~replies:false;
     household "" [ user "Xavier Leroy" ~diet:"Pescatarian" ];
   ]
@@ -286,7 +288,8 @@ let () =
             (Path.link Path.auth (Handler.Common.token (D.Auth.Id n)))
       in
       print_endline ("sign in as an admin: " ^ sign_in 1);
-      print_endline ("sign in as a guest:  " ^ sign_in 2)
+      print_endline ("sign in as a guest:  " ^ sign_in 2);
+      print_endline ("sign in as a guest who hasn't replied: " ^ sign_in 10)
   | Error e ->
       prerr_endline (Error.to_string e);
       exit 1

@@ -7,18 +7,23 @@ module Error = Platform.Encoding.Error
 
 let style = Css.rsvp
 
+let replies =
+  [ (D.Rsvp.Coming, "Joyfully accepts"); (NotComing, "Regretfully declines") ]
+
+let reply ~label state user (e : _ D.Event.event) =
+  Platform.Ui.Widget.render ~name:(W.status_name user e.id) ~label
+    ~encode:(fun s -> [ W.status_codec.encode s ])
+    (Choice replies) state
+
 let user (v : Core.Rsvp.view) state (e : _ D.Event.event) (g : _ D.User.user) =
   div
     ~a:[ a_user_data "user" "" ]
     [
-      Platform.Ui.Widget.render ~name:(W.status_name g.id e.id)
+      reply
         ~label:
           (if D.Household.solo v.household then "Will you be joining us?"
            else D.User.full_name g)
-        ~encode:(fun s -> [ W.status_codec.encode s ])
-        (Choice
-           [ (Coming, "Joyfully accepts"); (NotComing, "Regretfully declines") ])
-        state;
+        state g.id e;
       div
         ~a:[ a_user_data "questions" "" ]
         (Part.Question.inputs state g.id (D.Form.owned (Event e.id) v.forms));

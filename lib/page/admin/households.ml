@@ -113,29 +113,6 @@ let names (h : D.Household.t) users =
     users
   |> String.concat ", "
 
-let copy id url =
-  Stack.view ~dir:Row ~gap:Small
-    [
-      input
-        ~a:
-          [
-            a_input_type `Text;
-            a_readonly ();
-            a_value url;
-            a_id id;
-            a_aria "label" [ "Sign-in link" ];
-          ]
-        ();
-      button
-        ~a:
-          [
-            a_button_type `Button;
-            a_class [ "quiet" ];
-            a_user_data "copy-from" id;
-          ]
-        [ txt "Copy" ];
-    ]
-
 let link focus (ctx : Common.Context.t) h links (l : D.Auth.id D.Auth.link) =
   let id = "link-" ^ Wire.Auth.id_codec.encode l.id in
   let section : D.Auth.id D.Auth.link Platform.Ui.Section.t =
@@ -149,7 +126,10 @@ let link focus (ctx : Common.Context.t) h links (l : D.Auth.id D.Auth.link) =
     ~shown:
       (let url = ctx.sign_in l.id in
        div
-         ([ Details.view (section.display l); copy (id ^ "-url") url ]
+         ([
+            Details.view (section.display l);
+            Copy.view ~id:(id ^ "-url") ~label:"Sign-in link" url;
+          ]
          @ Option.to_list
              (Qr.view ~label:"QR code for this sign-in link" ~file:(id ^ ".svg")
                 url)))

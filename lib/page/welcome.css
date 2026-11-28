@@ -1,0 +1,24 @@
+.welcome {
+  display: grid;
+  gap: var(--gap-lg);
+
+  & form { display: grid; gap: var(--gap-xl); }
+  & section { display: grid; gap: var(--gap-md); }
+  & h2 { text-align: center; }
+
+  & [data-progress] {
+    margin: 0;
+    text-align: center;
+    font-size: var(--fs-xs);
+    letter-spacing: var(--tracking);
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  & [data-actions] {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    gap: var(--gap-sm);
+  }
+}

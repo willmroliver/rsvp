@@ -5,14 +5,13 @@
 
   & [role="img"] {
     inline-size: 8rem;
-    padding: var(--p-sm);
     border-radius: var(--r-sm);
     background: white;
-  }
 
-  & svg {
-    display: block;
-    inline-size: 100%;
-    block-size: auto;
+    & svg {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+    }
   }
 }
