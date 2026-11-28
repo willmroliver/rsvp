@@ -16,8 +16,7 @@ let of_caqti e =
 let corrupt r =
   Result.map_error
     (fun es ->
-      Error.Backend
-        ("corrupt row: " ^ Wire.Strings.Common.Error.errors_to_string es))
+      Error.Backend ("corrupt row: " ^ Wire.Common.Error.errors_to_string es))
     r
 
 let exec db query =
@@ -68,33 +67,53 @@ let page db table select decode (args : Core.Common.Listing.args) =
   in
   Lwt_result.return { args; total; items }
 
-type column = Text of string Expr.t | Int of int Expr.t
+type column =
+  | Text of string Expr.t
+  | Int of int Expr.t
+  | Nth of int * string Expr.t
 
 let assignments columns fields =
   List.map
     (fun (name, column) ->
       let open Expr in
-      match
-        ( column,
-          String.concat "," @@ Wire.Strings.Common.Decode.values fields name )
-      with
+      let values = Wire.Common.Decode.values fields name in
+      match (column, String.concat "," values) with
+      | Nth (n, c), _ -> (
+          match List.nth_opt values n with
+          | Some v -> c := s v
+          | None -> unset c)
       | Text c, "" -> unset c
       | Text c, v -> c := s v
       | Int c, "" -> unset c
       | Int c, v -> c := i (int_of_string v))
     columns
 
-let opt = Option.value ~default:""
-let opt_int v = opt @@ Option.map string_of_int v
+let transaction (db : Caqti_lwt.connection) f =
+  let module C = (val db) in
+  C.with_transaction (fun () -> f () |> Lwt_result.map_error (fun e -> `Core e))
+  |> Lwt_result.map_error (function
+    | `Core e -> e
+    | #Caqti_error.transact as e -> of_caqti e)
 
-let expand name = function
-  | None | Some "" -> []
-  | Some csv -> List.map (fun v -> (name, v)) (String.split_on_char ',' csv)
+let rec map f = function
+  | [] -> Lwt_result.return []
+  | x :: xs ->
+      let* y = f x in
+      let* ys = map f xs in
+      Lwt_result.return (y :: ys)
+
+let rec each f = function
+  | [] -> Lwt_result.return ()
+  | x :: xs ->
+      let* () = f x in
+      each f xs
+
+let opt = Option.value ~default:""
 
 type 'r reader =
   | Reader :
       (unit -> ('row, [ `SELECT_CORE ]) Query.t)
-      * ('row -> ('r, Wire.Strings.Common.Error.errors) result)
+      * ('row -> ('r, Wire.Common.Error.errors) result)
       -> 'r reader
 
 module type Table = sig
@@ -129,6 +148,10 @@ module Crud (T : Table) = struct
   let list ~db args =
     match T.reader with
     | Reader (select, decode) -> page db T.table (select ()) decode args
+
+  let all ~db =
+    match T.reader with
+    | Reader (select, decode) -> select () |> collect db decode
 
   let update ~db r =
     Query.update ~table:T.table ~set:(values r)

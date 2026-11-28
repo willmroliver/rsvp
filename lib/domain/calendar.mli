@@ -37,3 +37,14 @@ val compare : datetime -> datetime -> compare_result
 type span = private { from : datetime; until : datetime }
 
 val make_span : datetime -> datetime -> span
+
+type weekday =
+  | Monday
+  | Tuesday
+  | Wednesday
+  | Thursday
+  | Friday
+  | Saturday
+  | Sunday
+
+val weekday : date -> weekday

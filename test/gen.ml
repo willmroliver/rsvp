@@ -1,4 +1,5 @@
 module S = Rsvp.Proof.Strings
+module Lists = Rsvp.Proof.Lists
 open QCheck2.Gen
 open Rsvp.Domain
 
@@ -57,58 +58,75 @@ let mobile =
 
 let id = int_range 1 1_000_000
 
-let user =
+let guest =
   let+ first_name = text
   and+ last_name = text
   and+ email = option email
-  and+ mobile = option mobile
-  and+ address_id = option (map (fun i -> Location.Id i) id) in
-  ({ id = (); first_name; last_name; email; mobile; address_id }
-    : User.draft User.user)
+  and+ mobile = option mobile in
+  ({ id = (); first_name; last_name; email; mobile } : Guest.draft Guest.guest)
 
-let status = oneof_list Rsvp.statuses
-let transport = oneof_list Requirement.transports
-let diet = oneof_list Requirement.diets
+let partial =
+  let+ line_1 = option text
+  and+ line_2 = option text
+  and+ city = option text
+  and+ country = option text
+  and+ post_code = option text in
+  Address.partial ~line_1 ~line_2 ~city ~country ~post_code
 
-let allergens =
-  map Requirement.allergens
-    (list_size (int_range 0 5) (oneof_list Requirement.all_allergens))
-
-let rsvp =
-  let+ status = status
-  and+ arriving_from = option text
-  and+ returning_to = option text
-  and+ transport = transport
-  and+ diet = diet
-  and+ allergens = allergens
-  and+ notes = option text
-  and+ plus_one = option text in
-  ({
-     user_id = ();
-     status;
-     arriving_from;
-     returning_to;
-     transport;
-     diet;
-     allergens;
-     notes;
-     plus_one;
-   }
-    : unit Rsvp.rsvp)
-
-let address =
+let complete =
   let+ line_1 = text
   and+ line_2 = option text
   and+ city = option text
   and+ country = option text
   and+ post_code = text in
-  ({ id = (); line_1; line_2; city; country; post_code }
-    : Location.draft Location.address)
+  Result.get_ok
+  @@ Address.complete
+       (Address.partial ~line_1:(Some line_1) ~line_2 ~city ~country
+          ~post_code:(Some post_code))
+
+let seats n = Option.get (Household.Seats.of_int n)
+
+let settings =
+  let+ name = option text
+  and+ n = int_range 1 12
+  and+ address = option complete in
+  ({ name; seats = seats n; address } : Household.settings)
 
 let event =
-  let+ venue_id = id
-  and+ times = span
-  and+ title = text
-  and+ body = string_printable in
-  ({ id = (); venue_id = Location.Id venue_id; times; title; body }
+  let+ title = text
+  and+ schedule = span
+  and+ venue = text
+  and+ address = complete
+  and+ description = string_printable in
+  ({ id = (); title; schedule; venue; address; description }
     : Event.draft Event.event)
+
+let question id =
+  let pack kind prompt = Question.with_id id (Question.make prompt kind) in
+  let* prompt = text in
+  let options =
+    map
+      (fun os -> Option.get (Lists.of_list os))
+      (list_size (int_range 1 4) text)
+  in
+  oneof
+    [
+      pure (pack Free prompt);
+      map (fun os -> pack (One os) prompt) options;
+      map (fun os -> pack (Many os) prompt) options;
+    ]
+
+let draft_question = question ()
+let with_id i (g : _ Guest.guest) = { g with id = Guest.Id i }
+
+let invited events =
+  let* size = int_range 1 4 in
+  let* spare = int_range 0 2 in
+  let+ s = settings and+ guests = list_size (pure size) guest in
+  Option.get
+    (Household.make (Household.Id 1)
+       { s with seats = seats (size + spare) }
+       (List.mapi (fun i g -> with_id (i + 1) g) guests)
+       events)
+
+let household = invited []

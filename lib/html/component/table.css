@@ -1,0 +1,65 @@
+.table {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  contain: inline-size;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+
+  & table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  & :is(th, td) {
+    padding: var(--p-sm) var(--p-md);
+    text-align: start;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  & th {
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-strong);
+    letter-spacing: var(--eyebrow);
+    text-transform: uppercase;
+  }
+
+  & tr:not(:last-child) > td,
+  & thead th {
+    border-block-end: var(--bw) solid var(--border);
+  }
+
+  & tbody tr:hover {
+    --row-tint: color-mix(in oklch, var(--accent) 5%, var(--surface));
+    background: var(--row-tint);
+  }
+
+
+  & :is(button, .button) {
+    min-block-size: 2rem;
+    padding: var(--p-xs) var(--p-sm);
+    gap: var(--gap-xs);
+  }
+
+  & :is(button, .button):not(.accent, .success, .danger, .info, .quiet) {
+    border-color: var(--field-border);
+    background: transparent;
+    color: var(--text-muted);
+
+    &:hover {
+      border-color: var(--field-border-hover);
+      background: transparent;
+      color: var(--text);
+    }
+  }
+
+  & form {
+    display: inline-flex;
+    gap: var(--gap-xs);
+  }
+}

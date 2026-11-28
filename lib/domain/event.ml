@@ -5,25 +5,26 @@ let id_to_int (Id id) = id
 
 type 'id event = {
   id : 'id;
-  venue_id : Location.id;
-  times : Calendar.span;
   title : Text.t;
-  body : string;
+  schedule : Calendar.span;
+  venue : Text.t;
+  address : Address.complete Address.t;
+  description : string;
 }
 
 type _ field =
-  | VenueID : Location.id field
-  | Times : Calendar.span field
   | Title : Text.t field
-  | Body : string field
+  | Schedule : Calendar.span field
+  | Venue : Text.t field
+  | Description : string field
 
 type any = Any : _ field -> any
 
-let all = [ Any Title; Any Times; Any VenueID; Any Body ]
+let all = [ Any Title; Any Schedule; Any Venue; Any Description ]
 
 let get : type a. _ event -> a field -> a =
  fun e -> function
-  | VenueID -> e.venue_id
-  | Times -> e.times
   | Title -> e.title
-  | Body -> e.body
+  | Schedule -> e.schedule
+  | Venue -> e.venue
+  | Description -> e.description

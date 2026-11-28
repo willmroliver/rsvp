@@ -5,3 +5,12 @@
   (pps lwt_ppx)))
 
 (include_subdirs qualified)
+
+(rule
+ (target css.ml)
+ (deps
+  (glob_files_rec *.css))
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{exe:../tools/embed/embed.exe} Style %{deps}))))

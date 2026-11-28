@@ -1,0 +1,14 @@
+.field {
+  display: grid;
+  gap: var(--gap-xs);
+  align-content: start;
+
+  & [data-error] {
+    color: var(--danger);
+    font-size: var(--fs-sm);
+  }
+
+  &:has([data-error]) :is(input, select, textarea, label:has(> input)) {
+    border-color: var(--danger);
+  }
+}

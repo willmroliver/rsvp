@@ -1,30 +1,25 @@
 /* ---------- Reset ---------- */
 
-/* 1. Use a more-intuitive box-sizing model */
 *,
 *::before,
 *::after {
     box-sizing: border-box;
 }
 
-/* 2. Remove default margin (zero specificity, so any later rule wins) */
 *:where(:not(dialog)) {
     margin: 0;
 }
 
-/* 3. Enable keyword animations */
 @media (prefers-reduced-motion: no-preference) {
     html {
         interpolate-size: allow-keywords;
     }
 }
 
-/* 4. Make `hidden` beat any display rule below */
 [hidden]:not([hidden="until-found"]) {
     display: none !important;
 }
 
-/* 5. Improve media defaults */
 img,
 picture,
 video,
@@ -34,7 +29,6 @@ svg {
     max-width: 100%;
 }
 
-/* 6. Inherit fonts for form controls */
 input,
 button,
 textarea,
@@ -43,7 +37,6 @@ select {
     letter-spacing: var(--tracking);
 }
 
-/* 7. Avoid text overflows */
 p,
 h1,
 h2,
@@ -54,7 +47,6 @@ h6 {
     overflow-wrap: break-word;
 }
 
-/* 8. Improve line wrapping */
 p {
     text-wrap: pretty;
 }
@@ -68,7 +60,6 @@ h6 {
     text-wrap: balance;
 }
 
-/* 9. Strip list and link defaults */
 ul {
     padding: 0;
     list-style: none;
@@ -91,22 +82,12 @@ body {
     line-height: var(--lh);
     letter-spacing: var(--tracking);
     -webkit-font-smoothing: antialiased;
+    font-variant-numeric: lining-nums;
     isolation: isolate;
     min-height: 100vh;
 }
 
-/* Soft pastel light behind everything */
-body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background: var(--aurora);
-    pointer-events: none;
-}
-
-/* Anything following something gets breathing room */
-:where(main, section, article, .flow)>*+* {
+:where(section, article, .flow)>*+* {
     margin-block-start: var(--flow, var(--m-lg));
 }
 
@@ -121,25 +102,17 @@ h1,
 h2,
 h3 {
     font-family: var(--font-display);
-    font-weight: var(--fw-strong);
+    font-weight: var(--fw-display);
     line-height: var(--lh-tight);
+    letter-spacing: 0;
 }
 
 h1 {
-    inline-size: fit-content;
-    /* room for script swashes, which background-clip would otherwise cut */
-    padding-block: 0.1em;
-    padding-inline-end: 0.15em;
-    margin-block-end: var(--m-lg);
     font-size: var(--fs-2xl);
-    background: var(--gradient) 0 0 / 200% 100%;
-    background-clip: text;
-    color: transparent;
 }
 
 h2 {
     font-size: var(--fs-xl);
-    color: var(--accent-2);
 }
 
 h3 {
@@ -160,8 +133,19 @@ figcaption {
 hr {
     border: 0;
     block-size: var(--bw);
-    background: linear-gradient(90deg, transparent, var(--accent-2), transparent);
-    opacity: 0.4;
+    background: var(--rule);
+}
+
+main a:not(.button) {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-decoration-thickness: var(--bw);
+    text-underline-offset: 0.2em;
+
+    &:hover {
+        text-decoration-color: currentColor;
+    }
 }
 
 /* ---------- Nav ---------- */
@@ -169,29 +153,25 @@ hr {
 nav ul {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--gap-xs);
+    gap: var(--gap-lg);
 }
 
-/* Links and the theme toggle share one quiet pill style */
-nav :is(a, button, [type="submit"]) {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--control-h);
-    padding: var(--p-sm) var(--p-lg);
-    border-radius: var(--r-pill);
-    background: transparent;
+nav a:not([data-brand]) {
+    padding-block: var(--p-xs);
+    border-block-end: var(--bw) solid transparent;
     color: var(--text-muted);
-    font-weight: inherit;
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-strong);
+    letter-spacing: var(--eyebrow);
+    text-transform: uppercase;
 
     &:hover {
-        background: var(--surface-2);
         color: var(--text);
-        box-shadow: none;
     }
 
     &[aria-current="page"] {
-        background: color-mix(in oklch, var(--accent) 14%, transparent);
-        color: var(--accent);
+        border-color: var(--ornament);
+        color: var(--text);
     }
 }
 
@@ -200,12 +180,11 @@ nav :is(a, button, [type="submit"]) {
 article {
     padding: var(--p-2xl);
     border: var(--bw) solid var(--border);
-    border-radius: var(--r-lg);
-    background: color-mix(in oklch, var(--surface) 70%, transparent);
-    box-shadow: var(--elevation);
+    border-radius: var(--r-md);
+    background: var(--surface);
 }
 
-/* ---------- Disclosure (FAQs) ---------- */
+/* ---------- Disclosure ---------- */
 
 details {
     border-block-end: var(--bw) solid var(--border);
@@ -233,10 +212,14 @@ summary {
         content: "+";
         font-size: var(--fs-lg);
         line-height: 1;
-        color: var(--accent);
+        color: var(--ornament);
     }
 
     [open]>&::after {
         rotate: 45deg;
     }
+}
+
+::selection {
+    background: color-mix(in oklch, var(--accent) 25%, transparent);
 }

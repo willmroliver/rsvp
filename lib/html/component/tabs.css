@@ -1,0 +1,24 @@
+.tabs {
+  display: flex;
+  gap: var(--gap-xl);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  border-block-end: var(--bw) solid var(--border);
+
+  & a:not(.button) {
+    flex: none;
+    scroll-snap-align: start;
+    padding-block: var(--p-sm);
+    border-block-end: 2px solid transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-strong);
+    letter-spacing: var(--eyebrow);
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover { color: var(--text); }
+    &[aria-current] { border-color: var(--ornament); color: var(--text); }
+  }
+}

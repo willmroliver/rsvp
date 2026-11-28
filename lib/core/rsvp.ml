@@ -1,24 +1,57 @@
 open Common
 open Domain
 
-module type RsvpRepo = sig
+module type Repo = sig
   type db
 
-  val upsert : db:db -> User.id Rsvp.rsvp -> unit io
-  val get : db:db -> User.id -> User.id Rsvp.rsvp io
+  val household : db:db -> Household.id -> Household.t io
+  val events : db:db -> Event.id Event.event list io
+  val forms : db:db -> Household.id -> Form.id Form.form list io
+
+  val responses :
+    db:db ->
+    Question.id Question.question list ->
+    Household.id ->
+    (Rsvp.response list * Answer.t list) io
+
+  val submit : db:db -> Rsvp.submission -> unit io
 end
 
-module Make (Context : Context) (Repo : RsvpRepo with type db = Context.db) =
-struct
+type outcome = Sent | Outdated
+
+type view = {
+  household : Household.t;
+  events : Event.id Event.event list;
+  forms : Form.id Form.form list;
+  responses : Rsvp.response list;
+  answers : Answer.t list;
+}
+
+let ( let* ) = Lwt_result.bind
+
+module Make (Context : Context) (Repo : Repo with type db = Context.db) = struct
   open Context
 
-  let submit ctx user (rsvp : unit Rsvp.rsvp) =
-    Repo.upsert ~db:ctx.db { rsvp with user_id = user }
+  let load ctx id =
+    let db = ctx.db in
+    let* household = Repo.household ~db id in
+    let* all = Repo.events ~db in
+    let* forms = Repo.forms ~db id in
+    let* responses, answers = Repo.responses ~db (Form.questions forms) id in
+    Lwt_result.return
+      {
+        household;
+        events =
+          List.filter
+            (fun (e : _ Event.event) -> List.mem e.id household.invited)
+            all;
+        forms;
+        responses;
+        answers;
+      }
 
-  let find ctx user =
-    Repo.get ~db:ctx.db user
-    |> Lwt.map (function
-      | Ok rsvp -> Ok (Some rsvp)
-      | Error Error.Not_found -> Ok None
-      | Error e -> Error e)
+  let submit ctx (v : view) = function
+    | Some submission ->
+        Repo.submit ~db:ctx.db submission |> Lwt_result.map (fun () -> Sent)
+    | None -> Lwt_result.return Outdated
 end

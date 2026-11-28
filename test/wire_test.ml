@@ -1,6 +1,6 @@
 open Harness
 open Rsvp
-open Wire.Strings
+open Wire
 module G = QCheck2.Gen
 module E = Common.Error
 
@@ -24,51 +24,61 @@ let errors_for fields decode =
   | Error es -> List.map (fun (e : E.t) -> e.field) (Proof.Lists.to_list es)
 
 let listing = Common.Listing.decode
-let user_fields = User.Model.encode (QCheck2.Gen.generate1 Gen.user)
+let line_1 = Address.Model.name Line1
+let post_code = Address.Model.name PostCode
+let email = Guest.Model.name Email
+let first_name = Guest.Model.name FirstName
+let guest_fields = Guest.encode (QCheck2.Gen.generate1 Gen.guest)
 
 let suite =
-  suite "Wire.Strings"
+  suite "Wire"
     [
       property "int round-trips" G.int (round_trips Basic.int_codec);
       property "int rejects non-numerals" ~print:Show.string
         (Gen.between 1 8 Gen.lower) (fun s ->
           Result.is_error (Basic.int_codec.decode s));
       injective "status" Rsvp.status_codec Domain.Rsvp.statuses;
-      injective "transport" Requirement.transport_codec
-        Domain.Requirement.transports;
-      injective "diet" Requirement.diet_codec Domain.Requirement.diets;
-      injective "allergen" Requirement.allergen_codec
-        Domain.Requirement.all_allergens;
-      property "allergen sets round-trip as canonical lists" Gen.allergens
-        (round_trips Requirement.allergens_codec);
+      injective "question kind" Question.Kind.codec Question.Kind.all;
       property "optional text treats blank as absent" ~print:Show.string
         G.(map (fun n -> String.make n ' ') (int_range 0 5))
         (fun s -> (Basic.optional Basic.text_codec).decode s = Ok None);
-      property "user round-trips" ~print:Show.user Gen.user
-        (decodes User.decode User.Model.encode);
-      property "rsvp round-trips" ~print:Show.rsvp Gen.rsvp
-        (decodes Rsvp.decode Rsvp.Model.encode);
-      property "address round-trips" ~print:Show.address Gen.address
-        (decodes Location.decode Location.Model.encode);
-      property "event round-trips" ~print:Show.event Gen.event
-        (decodes Event.decode Event.Model.encode);
+      property "guest round-trips" ~print:Show.guest Gen.guest
+        (decodes Guest.decode Guest.encode);
+      property "household settings round-trip with their address"
+        ~print:Show.settings Gen.settings
+        (decodes Household.decode Household.encode);
+      property "event round-trips with its venue" ~print:Show.event Gen.event
+        (decodes Event.decode Event.encode);
+      property "question round-trips, whatever its kind" ~print:Show.question
+        Gen.draft_question
+        (decodes Question.decode Question.encode);
+      case "an event needs a complete address" (fun () ->
+          let fields =
+            Event.encode (QCheck2.Gen.generate1 Gen.event)
+            |> List.map (fun (k, v) ->
+                if k = line_1 || k = post_code then (k, "") else (k, v))
+          in
+          Check.equal ~pp:(Show.list Fun.id) ~expected:[ line_1; post_code ]
+            (errors_for fields Event.decode));
+      case "a choice question needs options" (fun () ->
+          Check.equal ~pp:(Show.list Fun.id) ~expected:[ Question.Name.options ]
+            (errors_for
+               [
+                 (Question.Name.prompt, "Main?");
+                 (Question.Name.kind, Question.Kind.codec.encode One);
+                 (Question.Name.options, " \n ");
+               ]
+               Question.decode));
       case "decode errors name only the offending fields" (fun () ->
-          let replace k v = (k, v) :: List.remove_assoc k user_fields in
+          let replace k v = (k, v) :: List.remove_assoc k guest_fields in
           Check.all
             [
-              Check.equal ~pp:(Show.list Fun.id) ~expected:[ "email" ]
-                (errors_for (replace "email" "not-an-email") User.decode);
-              Check.equal ~pp:(Show.list Fun.id) ~expected:[ "first_name" ]
-                (errors_for (replace "first_name" "   ") User.decode);
+              Check.equal ~pp:(Show.list Fun.id) ~expected:[ email ]
+                (errors_for (replace email "not-an-email") Guest.decode);
+              Check.equal ~pp:(Show.list Fun.id) ~expected:[ first_name ]
+                (errors_for (replace first_name "   ") Guest.decode);
               Check.equal ~pp:(Show.list Fun.id) ~expected:[ "surprise" ]
-                (errors_for (("surprise", "!") :: user_fields) User.decode);
-              Check.equal ~pp:(Show.list Fun.id)
-                ~expected:[ "first_name"; "last_name" ]
-                (errors_for
-                   (List.filter
-                      (fun (k, _) -> k <> "first_name" && k <> "last_name")
-                      user_fields)
-                   User.decode);
+                (errors_for (("surprise", "!") :: guest_fields) Guest.decode);
             ]);
       property "listing decodes bounded offset and limit"
         G.(pair (int_range 0 10_000) (int_range 1 100))

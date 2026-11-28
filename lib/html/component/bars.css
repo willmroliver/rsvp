@@ -1,0 +1,37 @@
+.bars {
+  display: grid;
+  gap: var(--gap-xs);
+
+  & a:not(.button) {
+    display: grid;
+    grid-template-columns: minmax(6rem, 14rem) 1fr 3ch;
+    align-items: center;
+    gap: var(--gap-md);
+    padding: var(--p-sm);
+    border-radius: var(--r-sm);
+    color: var(--text);
+    text-decoration: none;
+
+    &:hover { background: var(--surface-2); }
+    &[aria-current] { background: color-mix(in oklch, var(--accent) 8%, var(--surface)); }
+
+    @media (width < 40rem) {
+      grid-template-columns: 1fr auto;
+      & meter { grid-column: 1 / -1; }
+    }
+  }
+
+  & meter {
+    inline-size: 100%;
+    block-size: 0.75rem;
+    appearance: none;
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+
+  & meter::-webkit-meter-bar { border: 0; border-radius: var(--r-sm); background: var(--surface-2); }
+  & meter::-webkit-meter-optimum-value { border-radius: var(--r-sm); background: var(--accent); }
+  & meter::-moz-meter-bar { border-radius: var(--r-sm); background: var(--accent); }
+
+  & [data-count] { text-align: end; font-variant-numeric: tabular-nums; }
+}

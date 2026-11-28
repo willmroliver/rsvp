@@ -1,4 +1,10 @@
 (executable
  (public_name rsvp)
  (name main)
+ (modules main)
  (libraries rsvp))
+
+(executable
+ (name seed)
+ (modules seed)
+ (libraries rsvp caqti-lwt.unix petrol uri))

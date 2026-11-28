@@ -1,0 +1,7 @@
+.icon {
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  flex: none;
+  fill: currentColor;
+  &[data-size="lg"] { inline-size: 1.75em; block-size: 1.75em; }
+}

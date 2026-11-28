@@ -2,49 +2,25 @@ type status = Coming | NotComing
 
 let statuses = [ Coming; NotComing ]
 
-type 'user rsvp = {
-  user_id : 'user;
-  status : status;
-  arriving_from : Text.t option;
-  returning_to : Text.t option;
-  transport : Requirement.transport;
-  diet : Requirement.diet;
-  allergens : Requirement.allergens;
-  notes : Text.t option;
-  plus_one : Text.t option;
+type response = { guest : Guest.id; event : Event.id; status : status }
+
+type submission = {
+  household : Household.id;
+  responses : response list;
+  answers : Answer.t list;
 }
 
-type _ field =
-  | Status : status field
-  | ArrivingFrom : Text.t option field
-  | ReturningTo : Text.t option field
-  | Transport : Requirement.transport field
-  | Diet : Requirement.diet field
-  | Allergens : Requirement.allergens field
-  | Notes : Text.t option field
-  | PlusOne : Text.t option field
-
-type any = Any : _ field -> any
-
-let all =
-  [
-    Any Status;
-    Any ArrivingFrom;
-    Any ReturningTo;
-    Any Transport;
-    Any Diet;
-    Any Allergens;
-    Any Notes;
-    Any PlusOne;
-  ]
-
-let get : type a. _ rsvp -> a field -> a =
- fun rsvp -> function
-  | Status -> rsvp.status
-  | ArrivingFrom -> rsvp.arriving_from
-  | ReturningTo -> rsvp.returning_to
-  | Transport -> rsvp.transport
-  | Diet -> rsvp.diet
-  | Allergens -> rsvp.allergens
-  | Notes -> rsvp.notes
-  | PlusOne -> rsvp.plus_one
+let submit (h : Household.t) responses answers =
+  let guests =
+    List.map (fun (g : _ Guest.guest) -> g.id) (Proof.Lists.to_list h.guests)
+  in
+  let expected =
+    List.concat_map (fun g -> List.map (fun e -> (g, e)) h.invited) guests
+  in
+  let given = List.map (fun r -> (r.guest, r.event)) responses in
+  if
+    h.invited <> []
+    && List.sort compare given = List.sort compare expected
+    && List.for_all (fun a -> List.mem (Answer.guest a) guests) answers
+  then Some { household = h.id; responses; answers }
+  else None

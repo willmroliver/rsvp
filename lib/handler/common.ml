@@ -1,12 +1,13 @@
-module Wire_error = Wire.Strings.Common.Error
+module Wire_error = Wire.Common.Error
 module Core_error = Core.Common.Error
-module Record = Page.Common.Record
+module Entry = Page.Common.Entry
 module Theme = Page.Common.Theme
 
 type error =
   | Invalid of Wire_error.errors
   | Failed of Core_error.t
   | Rejected of string
+  | Stale
 
 module Context = struct
   type db = Caqti_lwt.connection
@@ -29,6 +30,7 @@ let context req : Page.Common.Context.t =
     path = Path.of_target (Dream.target req);
     theme = theme req;
     stylesheet = Path.link Path.stylesheet Page.Stylesheet.file;
+    notices = List.map snd (Dream.flash_messages req);
   }
 
 let render ?status req page =
@@ -42,6 +44,16 @@ let respond req = function
   | Rejected reason ->
       Dream.log "rejected request: %s" reason;
       render ~status:`Bad_Request req (Page.Error.view Bad_request)
+  | Stale ->
+      let back =
+        Dream.header req "Referer"
+        |> Option.map (fun r -> Uri.path (Uri.of_string r))
+        |> Fun.flip Option.bind Path.local
+        |> Option.value ~default:(Path.link Path.home ())
+      in
+      Dream.add_flash_message req "notice"
+        "That page had expired, so nothing was saved. Please try again.";
+      Dream.redirect req (Path.to_string back)
   | Failed Not_found ->
       render ~status:`Not_Found req (Page.Error.view Not_found)
   | Failed (Conflict reason) ->
@@ -52,8 +64,11 @@ let respond req = function
       render ~status:`Internal_Server_Error req (Page.Error.view Server_error)
 
 let not_found req = respond req (Failed Not_found)
+let placeholder_household = Domain.Household.Id 1
 
 type 'i pipeline = 'i -> Dream.handler
+
+let sql req f = Dream.sql req (fun db -> f (Context.make db))
 
 module In = struct
   let source get (pipeline : _ pipeline) req =
@@ -69,7 +84,11 @@ module In = struct
       (fun req ->
         match%lwt Dream.form req with
         | `Ok fields -> Lwt.return_ok fields
-        | _ -> Lwt.return_error (Rejected "missing or stale csrf token"))
+        | `Expired _ | `Wrong_session _ | `Invalid_token _ ->
+            Lwt.return_error Stale
+        | `Missing_token _ -> Lwt.return_error (Rejected "csrf token missing")
+        | `Many_tokens _ -> Lwt.return_error (Rejected "several csrf tokens")
+        | `Wrong_content_type -> Lwt.return_error (Rejected "not a form"))
       pipeline
 
   let param route pipeline =
@@ -79,32 +98,38 @@ module In = struct
         |> Option.to_result ~none:(Failed Not_found)
         |> Lwt.return)
       pipeline
+
+  let load f continue input req =
+    match%lwt sql req f with
+    | Ok v -> continue v input req
+    | Error e -> respond req (Failed e)
 end
 
 module Invalid = struct
   let page page fields errors _ =
-    Lwt.return_ok (page (Record.invalid fields errors))
+    Lwt.return_ok (page (Entry.invalid fields errors))
 
   let load load page fields errors ctx =
-    load ctx |> Lwt_result.map (fun v -> page v (Record.invalid fields errors))
+    load ctx |> Lwt_result.map (fun v -> page v (Entry.invalid fields errors))
 end
 
 module Out = struct
   let html page r req = render req (page r)
   let static page req = render req page
+  let notice req = Option.iter (Dream.add_flash_message req "notice")
 
-  let redirect route k req =
-    Dream.redirect req (Path.to_string (Path.link route k))
+  let redirect ?notice:n to_path r req =
+    notice req n;
+    Dream.redirect req (Path.to_string (to_path r))
 
-  let redirect_to path _ req = Dream.redirect req (Path.to_string path)
+  let to_route ?notice route = redirect ?notice (Path.link route)
+  let to_path ?notice path = redirect ?notice (Fun.const path)
 end
 
 let pipe ?invalid decode core out : _ pipeline =
  fun input req ->
   let step f ok =
-    match%lwt Dream.sql req (fun db -> f (Context.make db)) with
-    | Ok v -> ok v
-    | Error e -> respond req (Failed e)
+    match%lwt sql req f with Ok v -> ok v | Error e -> respond req (Failed e)
   in
   match (decode input, invalid) with
   | Ok v, _ -> step (fun ctx -> core ctx v) (fun r -> out r req)

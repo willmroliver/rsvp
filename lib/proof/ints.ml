@@ -28,3 +28,11 @@ module Natural =
       let max = max_int
     end)
     ()
+
+module Positive =
+  Bounded
+    (struct
+      let min = 1
+      let max = max_int
+    end)
+    ()

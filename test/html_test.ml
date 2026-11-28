@@ -3,7 +3,7 @@ open Rsvp
 module G = QCheck2.Gen
 
 let render el = Format.asprintf "%a" (Tyxml.Html.pp_elt ()) el
-let user_id = G.map (fun i -> Domain.User.Id i) Gen.id
+let household_id = G.map (fun i -> Domain.Household.Id i) Gen.id
 
 let suite =
   suite "Html and Path"
@@ -11,27 +11,48 @@ let suite =
       case "rendering is deterministic" (fun () ->
           let form () =
             String.concat ""
-            @@ List.map render (Page.Model.Rsvp.form Page.Common.Record.blank)
+            @@ List.map render
+                 (Page.Record.Guest.inputs Page.Common.Entry.blank)
           in
           Check.equal ~pp:Show.string ~expected:(form ()) (form ()));
       case "stylesheet class names are unique" (fun () ->
-          let names = List.map Html.Style.name Page.Stylesheet.styles in
+          let names = List.map Style.name Page.Stylesheet.styles in
           Check.equal ~pp:string_of_int ~expected:(List.length names)
             (List.length @@ List.sort_uniq String.compare names));
+      case "the question form's styles name what the form renders" (fun () ->
+          let module Q = Wire.Question in
+          let css = Style.sheet [ Css.forms_question ] in
+          let contains part =
+            let n = String.length part in
+            let rec at i =
+              i + n <= String.length css
+              && (String.sub css i n = part || at (i + 1))
+            in
+            Check.holds part (at 0)
+          in
+          Check.all
+            (List.map contains
+               [
+                 Printf.sprintf "[name=%S]" Q.Name.kind;
+                 Printf.sprintf "[value=%S]" (Q.Kind.codec.encode One);
+                 Printf.sprintf "[value=%S]" (Q.Kind.codec.encode Many);
+                 "." ^ Style.name Html.Component.Field.style;
+                 Printf.sprintf "[name=%S]" Q.Name.options;
+               ]));
       case "query parameters are joined with & and encoded" (fun () ->
           Check.equal ~pp:Show.string
-            ~expected:"/admin/users?from=25&q=a%20b%26c"
+            ~expected:"/admin/households?from=25&q=a%20b%26c"
             (Path.to_string
             @@ Path.with_query
                  [ ("from", "25"); ("q", "a b&c") ]
-                 (Path.link Path.admin_users ())));
-      property "id routes parse what they link" user_id (fun id ->
-          let path = Path.to_string (Path.link Path.admin_user id) in
+                 (Path.link Path.admin_households ())));
+      property "id routes parse what they link" household_id (fun id ->
+          let path = Path.to_string (Path.link Path.admin_household id) in
           let param = List.nth (String.split_on_char '/' path) 3 in
-          Path.parse Path.admin_user (fun _ -> param) = Some id);
+          Path.parse Path.admin_household (fun _ -> param) = Some id);
       case "of_target drops the query string" (fun () ->
-          Check.equal ~pp:Show.string ~expected:"/admin/users"
-            (Path.to_string (Path.of_target "/admin/users?from=25")));
+          Check.equal ~pp:Show.string ~expected:"/admin/households"
+            (Path.to_string (Path.of_target "/admin/households?from=25")));
       case "local accepts only same-site paths" (fun () ->
           let local s = Option.map Path.to_string (Path.local s) in
           Check.all

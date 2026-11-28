@@ -14,3 +14,4 @@ end
 
 module Bounded (_ : Bounds) () : S
 module Natural : S
+module Positive : S

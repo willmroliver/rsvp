@@ -8,8 +8,8 @@ let shift (args : args) by =
     (Offset.of_int (Offset.to_int args.off + (by * Limit.to_int args.lim)))
 
 let link path (args : args) text =
-  Forms.link
-    (Path.with_query (Wire.Strings.Common.Listing.encode args) path)
+  Forms.button_link
+    (Path.with_query (Wire.Common.Listing.encode args) path)
     [ txt text ]
 
 let view path (page : _ page) =

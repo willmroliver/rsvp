@@ -1,0 +1,27 @@
+.forms-question {
+  &:not(:has([name="kind"]:is([value="one"], [value="many"]):checked))
+    .field:has([name="options"]) {
+    display: none;
+  }
+}
+
+.forms-description {
+  display: flex;
+  gap: 0.5ch;
+
+  & > :first-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  & > :last-child {
+    flex: none;
+  }
+}
+
+.forms-movers {
+  display: flex;
+  gap: var(--gap-sm);
+  & [disabled] { visibility: hidden; }
+}

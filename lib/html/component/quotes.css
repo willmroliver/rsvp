@@ -1,0 +1,18 @@
+.quotes {
+  display: grid;
+  gap: var(--gap-lg);
+
+  & li {
+    display: grid;
+    gap: var(--gap-xs);
+    padding-inline-start: var(--p-lg);
+    border-inline-start: 2px solid var(--rule);
+  }
+
+  & blockquote {
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-style: italic;
+    line-height: var(--lh-tight);
+  }
+}

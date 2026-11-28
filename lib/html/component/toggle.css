@@ -1,0 +1,8 @@
+.toggle {
+  &:checked ~ [data-toggle="off"],
+  &:not(:checked) ~ [data-toggle="on"],
+  &:checked + label > [data-toggle="off"],
+  &:not(:checked) + label > [data-toggle="on"] {
+    display: none !important;
+  }
+}

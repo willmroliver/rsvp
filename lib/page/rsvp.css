@@ -1,0 +1,22 @@
+.rsvp {
+  display: grid;
+  gap: var(--gap-2xl);
+
+  & section { display: grid; gap: var(--gap-lg); }
+  & section > header { display: grid; gap: var(--gap-xs); text-align: center; }
+
+  & [data-guest] { display: grid; gap: var(--gap-lg); }
+
+  & [data-questions] {
+    display: grid;
+    gap: var(--gap-lg);
+    padding-inline-start: var(--p-lg);
+    border-inline-start: var(--bw) solid var(--rule);
+
+    &:empty { display: none; }
+  }
+
+  & [data-guest]:not(:has([value="coming"]:checked)) [data-questions] {
+    display: none;
+  }
+}

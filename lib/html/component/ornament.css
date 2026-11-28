@@ -1,0 +1,19 @@
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+  inline-size: min(100%, 18rem);
+  margin-inline: auto;
+  color: var(--ornament);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  line-height: 1;
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    block-size: var(--bw);
+    background: var(--rule);
+  }
+}

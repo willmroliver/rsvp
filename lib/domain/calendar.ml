@@ -92,3 +92,20 @@ let make_span dt0 dt1 =
   match compare dt0 dt1 with
   | LT | Eq -> { from = dt0; until = dt1 }
   | GT -> { from = dt1; until = dt0 }
+
+type weekday =
+  | Monday
+  | Tuesday
+  | Wednesday
+  | Thursday
+  | Friday
+  | Saturday
+  | Sunday
+
+let weekday { year; month; day } =
+  let m = Month.to_int month in
+  let y = Year.to_int year - if m < 3 then 1 else 0 in
+  let offset = List.nth [ 0; 3; 2; 5; 0; 3; 5; 1; 4; 6; 2; 4 ] (m - 1) in
+  List.nth
+    [ Sunday; Monday; Tuesday; Wednesday; Thursday; Friday; Saturday ]
+    ((y + (y / 4) - (y / 100) + (y / 400) + offset + day) mod 7)

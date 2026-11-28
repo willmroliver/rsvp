@@ -89,29 +89,30 @@
     --on-accent: oklch(15% 0.025 340);
 }
 
-/* Roles: style.css reads these, not the palette */
+/* Roles: everything else reads these, not the palette */
 :root {
     --accent: var(--blue);
-    --accent-2: var(--gold);
+    --accent-strong: color-mix(in oklch, var(--blue) 82%, var(--text));
+    --ornament: var(--gold);
+    --rule: color-mix(in oklch, var(--gold) 55%, transparent);
     --focus: var(--violet);
     --danger: var(--red);
     --success: var(--green);
     --info: var(--violet);
 
-    --gradient: linear-gradient(100deg, var(--violet), var(--blue), var(--lilac));
-    --glow: 0 0.75rem 2rem -1rem color-mix(in oklch, var(--accent) 70%, transparent);
-    --elevation: 0 1.5rem 3rem -1.5rem var(--shadow);
-    --sheen: linear-gradient(oklch(100% 0 0 / 0.22), transparent 55%);
+    --elevation: 0 1px 2px var(--shadow);
+    --ring: 0 0 0 3px color-mix(in oklch, var(--accent) 22%, transparent);
+    --petal: linear-gradient(100deg, var(--violet), var(--blue), var(--lilac));
+    --glow: 0 0.5rem 1.5rem -0.75rem color-mix(in oklch, var(--accent) 55%, transparent);
+    --wash:
+        radial-gradient(45% 55% at 10% 5%, color-mix(in oklch, var(--blue) 9%, transparent), transparent),
+        radial-gradient(40% 50% at 90% 15%, color-mix(in oklch, var(--violet) 7%, transparent), transparent),
+        radial-gradient(50% 45% at 65% 100%, color-mix(in oklch, var(--gold) 6%, transparent), transparent);
 
-    --field-bg: color-mix(in oklch, var(--surface-2) 55%, var(--surface));
-    --field-rim: linear-gradient(color-mix(in oklch, var(--text) 7%, var(--field-bg)) 0 0);
-    --field-rim-hover: linear-gradient(color-mix(in oklch, var(--text) 18%, var(--field-bg)) 0 0);
-    --aurora:
-        radial-gradient(45% 55% at 10% 5%, color-mix(in oklch, var(--blue) 20%, transparent), transparent),
-        radial-gradient(40% 50% at 90% 15%, color-mix(in oklch, var(--violet) 16%, transparent), transparent),
-        radial-gradient(50% 45% at 65% 100%, color-mix(in oklch, var(--gold) 13%, transparent), transparent);
+    --field-bg: var(--surface);
+    --field-border: color-mix(in oklch, var(--text) 18%, var(--surface));
+    --field-border-hover: color-mix(in oklch, var(--text) 35%, var(--surface));
 
-    /* Native UI (scrollbars, date pickers, checkboxes, caret) follows suit */
     accent-color: var(--accent);
     caret-color: var(--accent);
     scrollbar-color: var(--surface-2) var(--bg);

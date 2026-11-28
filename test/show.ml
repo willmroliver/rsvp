@@ -1,5 +1,5 @@
 open Rsvp
-module W = Wire.Strings
+module W = Wire
 
 let fields kvs =
   "{ " ^ String.concat "; " (List.map (fun (k, v) -> k ^ "=" ^ v) kvs) ^ " }"
@@ -7,10 +7,10 @@ let fields kvs =
 let string = Printf.sprintf "%S"
 let datetime = W.Calendar.codec.encode
 let span s = String.concat " to " (W.Calendar.span_codec.encode s)
-let user u = fields @@ W.User.Model.encode u
-let rsvp r = fields @@ W.Rsvp.Model.encode r
-let address a = fields @@ W.Location.Model.encode a
-let event e = fields @@ W.Event.Model.encode e
+let guest g = fields @@ W.Guest.encode g
+let settings s = fields @@ W.Household.encode s
+let event e = fields @@ W.Event.encode e
+let question q = fields @@ W.Question.encode q
 let errors = W.Common.Error.errors_to_string
 
 let result ok err = function

@@ -2,38 +2,9 @@ open Tyxml.Html
 open Html
 open Common
 
-let style =
-  Style.make "layout"
-    {css|
-      & > header {
-        position: sticky;
-        inset-block-start: 0;
-        z-index: 100;
-        padding: var(--p-md) var(--p-lg);
-        border-block-end: var(--bw) solid var(--border);
-        background: color-mix(in oklch, var(--surface) 20%, transparent);
-        backdrop-filter: blur(8px);
-      }
+type area = Guest | Admin
 
-      & > header nav {
-        display: flex;
-        align-items: center;
-        gap: var(--gap-lg);
-      }
-
-      & > header nav > form { margin-inline-start: auto; }
-
-      & > main {
-        display: flex;
-        flex-direction: column;
-        gap: var(--gap-xl);
-        inline-size: min(100%, var(--content-w));
-        margin-inline: auto;
-        padding: var(--p-2xl) var(--p-lg);
-      }
-
-      &[data-wide] > main { inline-size: 100%; }
-    |css}
+let style = Css.layout
 
 let stylesheets =
   [
@@ -45,12 +16,19 @@ let stylesheets =
     "/static/animation.css";
   ]
 
-let links =
+let guest_links =
   [
     ("Home", Path.link Path.home ());
     ("RSVP", Path.link Path.rsvp ());
-    ("Guests", Path.link Path.admin_users ());
-    ("Responses", Path.link Path.admin_rsvps ());
+    ("Your details", Path.link Path.profile ());
+  ]
+
+let admin_links =
+  [
+    ("Guests", Path.link Path.admin_households ());
+    ("Events", Path.link Path.admin_events ());
+    ("Forms", Path.link Path.admin_forms ());
+    ("Responses", Path.link Path.admin_responses ());
   ]
 
 let theme_switch (ctx : Context.t) =
@@ -80,31 +58,46 @@ let theme_marker = function
           ();
       ]
 
-let nav (ctx : Context.t) =
+let links ?(a = []) (ctx : Context.t) items =
+  ul ~a
+    (List.map
+       (fun (text, path) ->
+         li
+           [
+             Tyxml.Html.a
+               ~a:
+                 (a_href (Path.to_string path)
+                 ::
+                 (if Path.within path ctx.path then
+                    [ a_aria "current" [ "page" ] ]
+                  else []))
+               [ txt text ];
+           ])
+       items)
+
+let nav ctx =
   Tyxml.Html.nav
     [
-      ul
-        (List.map
-           (fun (text, path) ->
-             li
-               [
-                 a
-                   ~a:
-                     (a_href (Path.to_string path)
-                     ::
-                     (if path = ctx.path then [ a_aria "current" [ "page" ] ]
-                      else []))
-                   [ txt text ];
-               ])
-           links);
+      a
+        ~a:
+          [
+            a_href (Path.to_string (Path.link Path.home ()));
+            a_user_data "brand" "";
+          ]
+        [ txt Site.title ];
+      links ctx guest_links;
+      links
+        ~a:[ a_user_data "admin" ""; a_aria "label" [ "Admin" ] ]
+        ctx admin_links;
       theme_switch ctx;
     ]
 
-let page ?(wide = false) ~title:heading (ctx : Context.t) content =
+let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
+    (ctx : Context.t) content =
   html
     ~a:[ a_lang "en-GB" ]
     (head
-       (title (txt (heading ^ " · RSVP")))
+       (title (txt (heading ^ " · " ^ Site.title)))
        (meta ~a:[ a_charset "utf-8" ] ()
        :: meta
             ~a:
@@ -118,6 +111,22 @@ let page ?(wide = false) ~title:heading (ctx : Context.t) content =
             (fun href -> link ~rel:[ `Stylesheet ] ~href ())
             (stylesheets @ [ Path.to_string ctx.stylesheet ])))
     (body
-       ~a:(Style.cls style :: (if wide then [ a_user_data "wide" "" ] else []))
+       ~a:
+         (Style.cls style
+         :: a_user_data "area"
+              (match area with Guest -> "guest" | Admin -> "admin")
+         :: (if wide then [ a_user_data "wide" "" ] else []))
        (theme_marker ctx.theme
-       @ [ header [ nav ctx ]; main (h1 [ txt heading ] :: content) ]))
+       @ [
+           header [ nav ctx ];
+           main
+             (div ~a:[ a_user_data "title" "" ] (h1 [ txt heading ] :: actions)
+              ::
+              (match area with
+              | Guest -> [ Component.Ornament.view () ]
+              | Admin -> [])
+             @ List.map (Component.Notice.view Success) ctx.notices
+             @ content);
+         ]))
+
+let admin ?wide ?actions = page ?wide ?actions ~area:Admin

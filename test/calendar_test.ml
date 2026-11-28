@@ -1,7 +1,7 @@
 open Harness
 open Rsvp.Domain.Calendar
 module G = QCheck2.Gen
-module W = Rsvp.Wire.Strings.Calendar
+module W = Rsvp.Wire.Calendar
 
 let ints { date; time } =
   ( Year.to_int date.year,

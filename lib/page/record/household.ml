@@ -1,0 +1,45 @@
+open Common
+module H = Domain.Household
+open H
+
+let label : type a. a field -> string = function
+  | Name -> "Household name"
+  | Seats -> "Seats"
+
+let widget : type a. a field -> a Widget.t = function
+  | Name -> Input { kind = Text; placeholder = "e.g. The Lovelaces" }
+  | Seats -> Input { kind = Number; placeholder = "" }
+
+let show : type a. a field -> a -> string = function
+  | Name -> Spec.optional Domain.Text.to_string
+  | Seats -> fun s -> string_of_int (Seats.to_int s)
+
+include Spec.Make (struct
+  type 'k t = settings
+  type 'a field = 'a H.field
+  type any = H.any = Any : _ field -> any
+
+  let all = all
+  let get = get
+
+  include Wire.Household.Model
+
+  let label = label
+  let widget = widget
+  let show = show
+end)
+
+let rec join = function
+  | [] -> ""
+  | [ a ] -> a
+  | [ a; b ] -> a ^ " & " ^ b
+  | a :: rest -> a ^ ", " ^ join rest
+
+let names (h : t) =
+  join (List.map Domain.Guest.full_name (Proof.Lists.to_list h.guests))
+
+let title (h : t) =
+  Option.fold ~none:(names h) ~some:Domain.Text.to_string h.settings.name
+
+let seats (h : t) =
+  Printf.sprintf "%d of %d" (size h) (Seats.to_int h.settings.seats)

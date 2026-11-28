@@ -1,6 +1,9 @@
 open Common
 
-let home = Out.static Page.Home.view
+let home =
+  In.unit
+  @@ pipe Result.ok (fun ctx () -> Rsvp.load ctx)
+  @@ Out.html Page.Home.view
 
 let theme =
   In.form @@ fun fields req ->
@@ -9,7 +12,7 @@ let theme =
     Dream.set_session_field req "theme"
       (Theme.to_string @@ Theme.of_string @@ value "theme")
   in
-  Out.redirect_to
+  Out.to_path
     (Option.value ~default:(Path.link Path.home ()) (Path.local (value "back")))
     () req
 

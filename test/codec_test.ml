@@ -4,7 +4,7 @@ module Codec = Tool.Codec
 module G = QCheck2.Gen
 
 let round_trips (c : (_, _, _) Codec.t) v = c.decode (c.encode v) = Ok v
-let int_codec = Wire.Strings.Basic.int_codec
+let int_codec = Wire.Basic.int_codec
 
 let non_empty_codec : (_, string, string) Codec.t =
   {
@@ -20,10 +20,10 @@ let suite =
       property "identity round-trips" G.string_printable
         (round_trips Codec.identity);
       property "map round-trips through an isomorphism"
-        (G.map (fun i -> Domain.User.Id i) G.int)
+        (G.map (fun i -> Domain.Guest.Id i) G.int)
         (round_trips
-           (Codec.map Domain.User.id_to_int
-              (fun i -> Domain.User.Id i)
+           (Codec.map Domain.Guest.id_to_int
+              (fun i -> Domain.Guest.Id i)
               int_codec));
       property "product round-trips componentwise"
         G.(pair int string_printable)

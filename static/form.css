@@ -12,8 +12,7 @@ fieldset {
     border: 0;
 }
 
-/* Radio groups (attending / not attending) sit side by side when they fit */
-fieldset:has([type="radio"]) {
+fieldset:has([type="radio"], [type="checkbox"]) {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--tile-min)), 1fr));
     gap: var(--gap-sm);
 }
@@ -37,18 +36,13 @@ label > :is(input, select, textarea) {
     margin-block-start: var(--m-sm);
 }
 
-:where(input:not([type="radio"], [type="checkbox"], [type="submit"], [type="button"]), select, textarea) {
-    --fill: var(--field-bg);
-    --rim: var(--field-rim);
-
+:where(input:not([type="radio"], [type="checkbox"], [type="submit"], [type="button"], [type="hidden"]), select, textarea) {
     inline-size: 100%;
     min-block-size: var(--field-h);
-    padding: var(--p-sm) var(--p-lg);
-    border: var(--bw) solid transparent;
+    padding: var(--p-sm) var(--p-md);
+    border: var(--bw) solid var(--field-border);
     border-radius: var(--field-r);
-    background:
-        linear-gradient(var(--fill) 0 0) padding-box,
-        var(--rim) border-box;
+    background: var(--field-bg);
     color: var(--text);
     font-size: var(--fs-md);
     letter-spacing: var(--tracking);
@@ -56,22 +50,21 @@ label > :is(input, select, textarea) {
 
     &::placeholder {
         color: var(--text-muted);
-        opacity: 0.45;
+        opacity: 0.5;
     }
 
     &:hover {
-        --rim: var(--field-rim-hover);
+        border-color: var(--field-border-hover);
     }
 
     &:focus {
-        --fill: var(--surface);
-        --rim: var(--gradient);
+        border-color: var(--accent);
         outline: none;
-        box-shadow: var(--glow);
+        box-shadow: var(--ring);
     }
 
     &:user-invalid {
-        --rim: linear-gradient(var(--danger) 0 0);
+        border-color: var(--danger);
     }
 }
 
@@ -81,32 +74,24 @@ textarea {
     field-sizing: content;
 }
 
-/* Native select arrows ignore the theme; draw a chevron instead */
 select {
     appearance: none;
     padding-inline-end: 2.75em;
     background:
         linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.5em center / 0.3em 0.3em no-repeat,
         linear-gradient(135deg, currentColor 50%, transparent 50%) right 1.2em center / 0.3em 0.3em no-repeat,
-        linear-gradient(var(--fill) 0 0) padding-box,
-        var(--rim) border-box;
+        var(--field-bg);
 }
 
-/* <label><input type=radio> Joyfully accepts</label> becomes a selectable tile */
 label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
-    --fill: var(--field-bg);
-    --rim: var(--field-rim);
-
     display: flex;
     align-items: center;
     gap: var(--gap-md);
     min-block-size: var(--field-h);
-    padding: var(--p-sm) var(--p-lg);
-    border: var(--bw) solid transparent;
+    padding: var(--p-sm) var(--p-md);
+    border: var(--bw) solid var(--field-border);
     border-radius: var(--field-r);
-    background:
-        linear-gradient(var(--fill) 0 0) padding-box,
-        var(--rim) border-box;
+    background: var(--field-bg);
     color: var(--text);
     font-size: var(--fs-md);
     font-weight: 400;
@@ -115,13 +100,19 @@ label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
     cursor: pointer;
 
     &:hover {
-        --rim: var(--field-rim-hover);
+        border-color: var(--field-border-hover);
     }
 
     &:has(:checked) {
-        --fill: color-mix(in oklch, var(--accent) 8%, var(--surface));
-        --rim: var(--gradient);
+        border-color: transparent;
+        background:
+            linear-gradient(color-mix(in oklch, var(--accent) 6%, var(--surface)) 0 0) padding-box,
+            var(--petal) border-box;
         box-shadow: var(--glow);
+    }
+
+    &:has(:focus-visible) {
+        box-shadow: var(--ring);
     }
 }
 
@@ -133,16 +124,18 @@ label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
 }
 
 :is(button, [type="submit"], [type="button"], .button) {
+    --tone: var(--accent);
+
     display: inline-flex;
     align-items: center;
     justify-content: center;
     justify-self: start;
     gap: var(--gap-sm);
-    min-block-size: var(--field-h);
-    padding: var(--p-sm) var(--p-xl);
-    border: 0;
-    border-radius: var(--r-pill);
-    background: var(--sheen), var(--gradient) 0 0 / 200% 100%;
+    min-block-size: var(--control-h);
+    padding: var(--p-sm) var(--p-lg);
+    border: var(--bw) solid var(--tone);
+    border-radius: var(--r-sm);
+    background: var(--tone);
     color: var(--on-accent);
     font-size: var(--fs-xs);
     font-weight: var(--fw-strong);
@@ -151,8 +144,7 @@ label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
     cursor: pointer;
 
     &:hover {
-        background-position: 100% 0;
-        box-shadow: var(--glow);
+        background: color-mix(in oklch, var(--tone) 85%, var(--text));
     }
 
     &:disabled {
@@ -161,16 +153,20 @@ label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
     }
 }
 
-form:not(nav form, td form) > [type="submit"]:last-child {
-    &::after {
-        content: "→";
-        font-size: 1.3em;
-        letter-spacing: 0;
-        line-height: 1;
-    }
+[data-primary]::after {
+    content: "→";
+    font-size: 1.3em;
+    letter-spacing: 0;
+    line-height: 1;
+}
 
-    &:hover::after {
-        translate: 0.2em 0;
+.quiet {
+    border-color: color-mix(in oklch, var(--tone) 40%, transparent);
+    background: transparent;
+    color: var(--tone);
+
+    &:hover {
+        background: color-mix(in oklch, var(--tone) 10%, transparent);
     }
 }
 
@@ -188,17 +184,4 @@ form:not(nav form, td form) > [type="submit"]:last-child {
 
 .info {
     --tone: var(--info);
-}
-
-:is(.accent, .success, .danger, .info) {
-    background: var(--tone);
-    color: var(--on-accent);
-
-    &:is(button, [type="submit"], [type="button"], .button) {
-        background: var(--sheen), var(--tone);
-
-        &:hover {
-            box-shadow: 0 0.75rem 2rem -1rem color-mix(in oklch, var(--tone) 70%, transparent);
-        }
-    }
 }

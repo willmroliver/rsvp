@@ -1,43 +1,76 @@
 open Tyxml.Html
 open Html
 open Component
-module Model = Model.Rsvp
+module D = Domain
+module Entry = Common.Entry
+module W = Wire.Rsvp
+module Error = Wire.Common.Error
 
-let style =
-  Style.make "rsvp-form"
-    {css|
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: var(--gap-xl);
+let style = Css.rsvp
 
-      & > * { grid-column: 1 / -1; }
-      & > :has([name="arriving_from"]),
-      & > :has([name="returning_to"]) { grid-column: auto; }
+let guest (v : Core.Rsvp.view) state (e : _ D.Event.event) (g : _ D.Guest.guest)
+    =
+  div
+    ~a:[ a_user_data "guest" "" ]
+    [
+      Common.Widget.render ~name:(W.status_name g.id e.id)
+        ~label:
+          (if D.Household.solo v.household then "Will you be joining us?"
+           else D.Guest.full_name g)
+        ~encode:(fun s -> [ W.status_codec.encode s ])
+        (Choice
+           [ (Coming, "Joyfully accepts"); (NotComing, "Regretfully declines") ])
+        state;
+      div
+        ~a:[ a_user_data "questions" "" ]
+        (Part.Question.inputs state g.id (D.Form.owned (Event e.id) v.forms));
+    ]
 
-      @media (width < 40rem) {
-        grid-template-columns: 1fr;
-        & > * { grid-column: 1 / -1 !important; }
-      }
-    |css}
+let event v state (e : D.Event.id D.Event.event) =
+  section
+    ([ header (Part.Event.view e) ]
+    @ List.map (guest v state e) (Proof.Lists.to_list v.household.guests))
 
-let form (ctx : Common.Context.t) state =
-  Forms.form ~csrf:ctx.csrf ~action:(Path.link Path.rsvp ())
-    ~submit:[ txt "Send" ]
-    [ div ~a:[ Style.cls style ] (Model.form state) ]
-
-let view ?existing state ctx =
+let view (v : Core.Rsvp.view) state (ctx : Common.Context.t) =
   Layout.page ~title:"RSVP" ctx
     [
-      Card.view ~glass:true
-        [
-          (match existing with
-          | Some rsvp ->
-              Editable.view
-                ~buttons:
-                  ( [ Icon.(view Pencil); txt "Change" ],
-                    [ Icon.(view Close); txt "Cancel" ] )
-                ~editing:(Common.Record.has_errors state)
-                (Model.details rsvp) (form ctx state)
-          | None -> form ctx state);
-        ];
+      Card.view
+        (match v.household.invited with
+        | [] ->
+            [
+              p
+                [
+                  txt
+                    "We're still putting the finishing touches to the \
+                     invitations. Please check back soon.";
+                ];
+            ]
+        | _ ->
+            (if v.responses = [] then []
+             else
+               [
+                 p
+                   [
+                     small
+                       [
+                         txt
+                           "You've already replied. Change anything below and \
+                            send it again.";
+                       ];
+                   ];
+               ])
+            @ [
+                Forms.form ~csrf:ctx.csrf ~action:(Path.link Path.rsvp ())
+                  ~submit:[ txt "Send" ]
+                  (Entry.problems state
+                  @ [
+                      Forms.hidden
+                        (W.version_name, Entry.value state W.version_name);
+                      div
+                        ~a:[ Style.cls style ]
+                        (List.concat_map
+                           (fun e -> [ event v state e; Ornament.view () ])
+                           v.events);
+                    ]);
+              ]);
     ]

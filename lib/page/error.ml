@@ -27,7 +27,7 @@ let view kind ctx =
           Stack.view
             [
               p [ txt (explanation kind) ];
-              Forms.link (Path.link Path.home ())
+              Forms.button_link (Path.link Path.home ())
                 [ Icon.(view HomeOutline); txt "Home" ];
             ];
         ];

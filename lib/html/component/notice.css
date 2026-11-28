@@ -1,0 +1,13 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  padding: var(--p-md) var(--p-lg);
+  border-inline-start: 0.25rem solid var(--tone);
+  border-radius: var(--r-md);
+  background: color-mix(in oklch, var(--tone) 12%, var(--surface));
+
+  &[data-tone="success"] { --tone: var(--success); }
+  &[data-tone="warning"] { --tone: var(--danger); }
+  & > .icon { color: var(--tone); }
+}
