@@ -1,5 +1,5 @@
 open Harness
-module Lists = Rsvp.Proof.Lists
+module Lists = Rsvp.Platform.Proof.Lists
 open Rsvp.Domain
 module G = QCheck2.Gen
 
@@ -29,7 +29,7 @@ let answered =
       ( question,
         Answer.Answer
           {
-            guest = Guest.Id 1;
+            user = User.Id 1;
             question = Question.id question;
             kind = q.kind;
             value;
@@ -113,4 +113,19 @@ let suite =
           let first = List.hd (ids f) and last = List.hd (List.rev (ids f)) in
           ids (Form.move first Up f) = ids f
           && ids (Form.move last Down f) = ids f);
+      property "a lossy edit is refused unless confirmed, and saves otherwise"
+        answered (fun (question, answer) ->
+          match without_first question with
+          | None -> true
+          | Some (_, revised) -> (
+              let lost =
+                match Answer.migrate [ answer ] revised with _, l -> l
+              in
+              match
+                ( Answer.revise [ answer ] revised ~confirmed:false,
+                  Answer.revise [ answer ] revised ~confirmed:true )
+              with
+              | Lossy l, Save d -> lost <> [] && l = lost && d = lost
+              | Save [], Save [] -> lost = []
+              | _ -> false));
     ]

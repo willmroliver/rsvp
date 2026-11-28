@@ -1,4 +1,4 @@
-open Common
+open Platform.Ui
 open Domain.Address
 
 let label : type a. a field -> string = function
@@ -9,7 +9,7 @@ let label : type a. a field -> string = function
   | PostCode -> "Post code"
 
 let text = Widget.Input { kind = Text; placeholder = "" }
-let line = Spec.optional Domain.Text.to_string
+let line = Platform.Ui.Spec.optional Domain.Text.to_string
 
 let widget : type a. a field -> a Widget.t = function
   | Line1 -> text
@@ -27,7 +27,7 @@ let show : type a. a field -> a -> string = function
 
 let lines a = String.concat ", " (List.map Domain.Text.to_string (lines a))
 
-include Spec.Make (struct
+include Platform.Ui.Spec.Make (struct
   include Domain.Address
   include Wire.Address.Model
 

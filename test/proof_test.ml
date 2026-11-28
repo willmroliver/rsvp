@@ -1,5 +1,5 @@
 open Harness
-open Rsvp.Proof.Strings
+open Rsvp.Platform.Proof.Strings
 module G = QCheck2.Gen
 
 let print = Show.string
@@ -17,7 +17,7 @@ let chars =
     string_size ~gen:(oneof [ Gen.alpha; Gen.digit; printable ]) (int_range 0 8))
 
 let suite =
-  suite "Proof.Strings"
+  suite "Platform.Proof.Strings"
     [
       property "to_string inverts of_string" ~print G.string_printable (fun s ->
           to_string (of_string s) = s);

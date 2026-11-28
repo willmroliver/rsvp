@@ -11,4 +11,6 @@ let () =
       Question_test.suite;
       Html_test.suite;
       Persistence_test.suite;
+      Auth_test.suite;
+      Attendance_test.suite;
     ]

@@ -1,6 +1,5 @@
 open Tyxml.Html
-open Html
-open Component
+open Platform.Ui
 module D = Domain
 module A = Core.Admin
 module Selection = Wire.Answers
@@ -34,19 +33,14 @@ let title (x : A.answers) =
   | None, None -> ""
 
 let view (x : A.answers) (selection : Selection.t) ctx =
-  let audience = List.map (fun (a : A.attendee) -> a.guest.id) x.audience in
-  let answers =
-    List.filter
-      (fun (D.Answer.Answer a) -> List.mem a.guest audience)
-      x.overview.answers
-  in
+  let answers = D.Attendance.answers x.audience x.overview.answers in
   let at ?option q =
     link { selection with question = Some (D.Question.id q); option }
   in
   let name id =
     List.find_map
-      (fun (a : A.attendee) ->
-        if a.guest.id = id then Some (D.Guest.full_name a.guest) else None)
+      (fun (a : D.Attendance.attendee) ->
+        if a.user.id = id then Some (D.User.full_name a.user) else None)
       x.audience
     |> Option.value ~default:""
   in
@@ -60,20 +54,20 @@ let view (x : A.answers) (selection : Selection.t) ctx =
     | One _ | Many _ ->
         Bars.view ~out_of:(List.length x.audience)
           (List.mapi
-             (fun n (o, guests) ->
+             (fun n (o, users) ->
                let nth = Ordinal.of_int (n + 1) in
                ( D.Text.to_string o,
-                 List.length guests,
+                 List.length users,
                  at ?option:nth question,
                  chosen = nth ))
              (D.Answer.by_option question answers))
   in
-  let roster question guests =
+  let roster question attendees =
     Table.view ~empty:"Nobody yet"
       ~headers:[ "Guest"; "Household"; "Answer" ]
-      ~row:(fun (a : A.attendee) ->
+      ~row:(fun (a : D.Attendance.attendee) ->
         [
-          [ txt (D.Guest.full_name a.guest) ];
+          [ txt (D.User.full_name a.user) ];
           [
             Forms.link
               (Path.link Path.admin_household a.household.id)
@@ -81,12 +75,10 @@ let view (x : A.answers) (selection : Selection.t) ctx =
           ];
           [
             txt
-              (Part.Question.answer answers a.guest.id (D.Question.id question));
+              (Part.Question.answer answers a.user.id (D.Question.id question));
           ];
         ])
-      (List.filter
-         (fun (a : A.attendee) -> List.mem a.guest.id guests)
-         x.audience)
+      attendees
   in
   let detail (D.Question.Question q as question) =
     let groups = D.Answer.by_option question answers in
@@ -99,16 +91,19 @@ let view (x : A.answers) (selection : Selection.t) ctx =
       ::
       (match (q.kind, chosen) with
       | Free, _ -> []
-      | _, Some (o, guests) ->
+      | _, Some (o, users) ->
           [
             Stack.view ~dir:Row ~spread:true
               [
                 h3 [ txt (D.Text.to_string o) ];
                 Forms.link (at question) [ txt "Show everyone" ];
               ];
-            roster question guests;
+            roster question
+              (List.filter
+                 (fun (a : D.Attendance.attendee) -> List.mem a.user.id users)
+                 x.audience);
           ]
-      | _, None -> [ roster question audience ]))
+      | _, None -> [ roster question x.audience ]))
   in
   let asked = D.Form.questions x.forms in
   let current =

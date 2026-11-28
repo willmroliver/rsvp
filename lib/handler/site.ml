@@ -1,8 +1,9 @@
 open Common
 
 let home =
+  In.link @@ fun link ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Rsvp.load ctx)
+  @@ pipe Result.ok (fun ctx () -> Rsvp.load link ctx)
   @@ Out.html Page.Home.view
 
 let theme =

@@ -1,4 +1,4 @@
-open Common
+open Platform.Ui
 module H = Domain.Household
 open H
 
@@ -11,10 +11,10 @@ let widget : type a. a field -> a Widget.t = function
   | Seats -> Input { kind = Number; placeholder = "" }
 
 let show : type a. a field -> a -> string = function
-  | Name -> Spec.optional Domain.Text.to_string
+  | Name -> Platform.Ui.Spec.optional Domain.Text.to_string
   | Seats -> fun s -> string_of_int (Seats.to_int s)
 
-include Spec.Make (struct
+include Platform.Ui.Spec.Make (struct
   type 'k t = settings
   type 'a field = 'a H.field
   type any = H.any = Any : _ field -> any
@@ -36,7 +36,7 @@ let rec join = function
   | a :: rest -> a ^ ", " ^ join rest
 
 let names (h : t) =
-  join (List.map Domain.Guest.full_name (Proof.Lists.to_list h.guests))
+  join (List.map Domain.User.full_name (Platform.Proof.Lists.to_list h.users))
 
 let title (h : t) =
   Option.fold ~none:(names h) ~some:Domain.Text.to_string h.settings.name

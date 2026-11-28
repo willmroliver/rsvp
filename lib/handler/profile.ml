@@ -1,37 +1,39 @@
 open Persistence.Sqlite3
 open Common
 module W = Wire
-
-module Service =
-  Core.Profile.Make (Context) (Db.Household.Repo) (Db.Guest.Repo) (Db.Profile)
-
+module Service = Core.Profile.Make (Context) (Stores)
 module Page = Page.Profile
 
-let load ctx = Service.load ctx placeholder_household
+let load link ctx = Service.load ctx link
 let page = Path.link Path.profile ()
 
 let show =
+  In.link @@ fun link ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> load ctx)
+  @@ pipe Result.ok (fun ctx () -> load link ctx)
   @@ Out.html (Page.view Viewing)
 
 let update =
-  In.param Path.profile_guest @@ fun id ->
+  In.link @@ fun link ->
+  In.param Path.profile_user @@ fun id ->
   In.form @@ In.load Service.questions
   @@ fun questions ->
   pipe
-    ~invalid:(Invalid.load load (fun h s -> Page.view (Open (Guest id, s)) h))
+    ~invalid:
+      (Invalid.load (load link) (fun h s -> Page.view (Open (User id, s)) h))
     (W.Rsvp.profile id questions)
-    (fun ctx guest -> Service.update ctx placeholder_household id guest)
+    (fun ctx user -> Service.update ctx link id user)
   @@ Out.to_path ~notice:"Saved"
        (Path.with_fragment
-          ("guest-" ^ string_of_int (Domain.Guest.id_to_int id))
+          ("user-" ^ string_of_int (Domain.User.id_to_int id))
           page)
 
 let readdress =
+  In.link @@ fun link ->
   In.form
   @@ pipe
-       ~invalid:(Invalid.load load (fun h s -> Page.view (Open (Address, s)) h))
+       ~invalid:
+         (Invalid.load (load link) (fun h s -> Page.view (Open (Address, s)) h))
        W.Address.decode
-       (fun ctx address -> Service.readdress ctx placeholder_household address)
+       (fun ctx address -> Service.readdress ctx link address)
   @@ Out.to_path ~notice:"Saved" page

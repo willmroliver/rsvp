@@ -1,0 +1,128 @@
+open Harness
+open Rsvp
+open Persistence.Sqlite3
+module G = QCheck2.Gen
+module D = Domain
+module Lists = Platform.Proof.Lists
+module Error = Platform.Service.Error
+
+let ( let* ) = Lwt_result.bind
+
+let ids (h : D.Household.t) =
+  List.map (fun (u : _ D.User.user) -> u.id) (Lists.to_list h.users)
+
+let with_db f =
+  Lwt_main.run
+  @@
+  let* db =
+    Migrate.connect "sqlite3::memory:"
+    |> Lwt_result.map_error (fun e -> Error.Backend e)
+  in
+  f db
+
+let outcome = function Ok o -> o | Error e -> Fail (Error.to_string e)
+
+let household db n =
+  let* id = Repo.Households.create ~db (G.generate1 Gen.user) in
+  let* h = Repo.Households.get ~db id in
+  let* h =
+    Lwt.return
+      (Option.to_result ~none:(Error.Conflict "seats")
+         (D.Household.update h { h.settings with seats = Gen.seats n }))
+  in
+  let* () = Repo.Households.update ~db h in
+  let* () =
+    Persistence.Sqlite3.Sql.each
+      (fun _ ->
+        let* h = Repo.Households.get ~db id in
+        match D.Household.join h (G.generate1 Gen.user) with
+        | Some j -> Lwt_result.map ignore (Repo.Households.join ~db j)
+        | None -> Lwt_result.fail (Error.Conflict "full"))
+      (List.init (n - 1) Fun.id)
+  in
+  Repo.Households.get ~db id
+
+let suite =
+  suite "Auth"
+    [
+      property "a link covers only users of its own household" Gen.household
+        (fun h ->
+          Option.is_some (D.Auth.make h ~links:[] (ids h))
+          && Option.is_none (D.Auth.make h ~links:[] (D.User.Id 999 :: ids h))
+          && Option.is_none (D.Auth.make h ~links:[] []));
+      property "a household narrowed to some users holds exactly them"
+        Gen.household (fun h ->
+          let some = [ List.hd (ids h) ] in
+          match D.Household.only h some with
+          | Some only -> ids only = some && only.id = h.id
+          | None -> false);
+      property "a token signs in as its link and nothing else"
+        G.(int_range 1 100_000)
+        (fun n ->
+          let id = D.Auth.Id n in
+          let token = Handler.Common.token id in
+          let other = Handler.Common.token (D.Auth.Id (n + 1)) in
+          let forged =
+            Wire.Auth.id_codec.encode id
+            ^ "-"
+            ^ List.nth (String.split_on_char '-' other) 1
+          in
+          Handler.Common.link_of token = Some id
+          && Handler.Common.link_of forged = None
+          && Handler.Common.link_of (token ^ "0") = None);
+      case "a user can be on only one link" (fun () ->
+          with_db (fun db ->
+              let* h = household db 2 in
+              let link users = Option.get (D.Auth.make h ~links:[] users) in
+              let* _ = Repo.Links.insert ~db (link (ids h)) in
+              Repo.Links.insert ~db (link [ List.hd (ids h) ]))
+          |> function
+          | Ok _ -> Fail "the second link was accepted"
+          | Error _ -> Pass);
+      case "removing a user takes them off their link" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* h = household db 2 in
+              let* id =
+                Repo.Links.insert ~db
+                  (Option.get (D.Auth.make h ~links:[] (ids h)))
+              in
+              let* () = Repo.Users.delete ~db (List.hd (ids h)) in
+              let* l = Repo.Links.get ~db id in
+              Lwt_result.return
+                (Check.equal ~expected:(List.tl (ids h)) l.users)));
+      case "an rsvp through one link leaves the other link's replies alone"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* e = Repo.Events.insert ~db (G.generate1 Gen.event) in
+              let* h = household db 2 in
+              let* () = Repo.Invitations.set ~db h.id [ e ] in
+              let* h = Repo.Households.get ~db h.id in
+              let a, b = (List.hd (ids h), List.nth (ids h) 1) in
+              let reply user status =
+                let only = Option.get (D.Household.only h [ user ]) in
+                let sub =
+                  Wire.Rsvp.decode only []
+                    [ (Wire.Rsvp.status_name user e, status) ]
+                  |> Result.get_ok
+                in
+                Repo.Responses.submit ~db sub
+              in
+              let* () = reply a "coming" in
+              let* () = reply b "not_coming" in
+              let* rs, _ = Repo.Responses.of_household ~db [] h.id in
+              Lwt_result.return
+                (Check.equal ~pp:string_of_int ~expected:2 (List.length rs))));
+      property "a user already on one link cannot join another" Gen.household
+        (fun h ->
+          let first = List.hd (ids h) in
+          let taken = Option.get (D.Auth.make h ~links:[] [ first ]) in
+          let saved = D.Auth.with_id (D.Auth.Id 1) taken in
+          Option.is_none (D.Auth.make h ~links:[ saved ] [ first ])
+          && (not
+                (List.exists
+                   (fun (u : _ D.User.user) -> u.id = first)
+                   (D.Auth.unlinked h [ saved ])))
+          && Option.is_some (D.Auth.rescope h ~links:[ saved ] saved [ first ]));
+    ]

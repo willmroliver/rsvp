@@ -3,12 +3,13 @@ type draft = unit
 
 let id_to_int (Id id) = id
 
-type 'id guest = {
+type 'id user = {
   id : 'id;
   first_name : Text.t;
   last_name : Text.t;
   email : Contact.email option;
   mobile : Contact.mobile option;
+  admin : bool;
 }
 
 type _ field =
@@ -21,11 +22,11 @@ type any = Any : _ field -> any
 
 let all = [ Any FirstName; Any LastName; Any Email; Any Mobile ]
 
-let get : type a. _ guest -> a field -> a =
- fun guest -> function
-  | FirstName -> guest.first_name
-  | LastName -> guest.last_name
-  | Email -> guest.email
-  | Mobile -> guest.mobile
+let get : type a. _ user -> a field -> a =
+ fun user -> function
+  | FirstName -> user.first_name
+  | LastName -> user.last_name
+  | Email -> user.email
+  | Mobile -> user.mobile
 
 let full_name g = Text.to_string g.first_name ^ " " ^ Text.to_string g.last_name

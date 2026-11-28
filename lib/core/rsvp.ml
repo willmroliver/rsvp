@@ -1,21 +1,6 @@
-open Common
+open Platform.Service
+open Port
 open Domain
-
-module type Repo = sig
-  type db
-
-  val household : db:db -> Household.id -> Household.t io
-  val events : db:db -> Event.id Event.event list io
-  val forms : db:db -> Household.id -> Form.id Form.form list io
-
-  val responses :
-    db:db ->
-    Question.id Question.question list ->
-    Household.id ->
-    (Rsvp.response list * Answer.t list) io
-
-  val submit : db:db -> Rsvp.submission -> unit io
-end
 
 type outcome = Sent | Outdated
 
@@ -29,29 +14,44 @@ type view = {
 
 let ( let* ) = Lwt_result.bind
 
-module Make (Context : Context) (Repo : Repo with type db = Context.db) = struct
+module Make
+    (Context : Context)
+    (S : sig
+      module Households : Stores.Households with type db = Context.db
+      module Events : Stores.Events with type db = Context.db
+      module Forms : Stores.Forms with type db = Context.db
+      module Responses : Stores.Responses with type db = Context.db
+    end) =
+struct
+  module H = S.Households
+  module E = S.Events
+  module F = S.Forms
+  module R = S.Responses
   open Context
 
-  let load ctx id =
+  let load ctx (link : _ Auth.link) =
     let db = ctx.db in
-    let* household = Repo.household ~db id in
-    let* all = Repo.events ~db in
-    let* forms = Repo.forms ~db id in
-    let* responses, answers = Repo.responses ~db (Form.questions forms) id in
+    let* full = H.get ~db link.household in
+    let* household =
+      Lwt.return
+        (Auth.household full link |> Option.to_result ~none:Error.Not_found)
+    in
+    let* all = E.all ~db in
+    let* forms = F.of_household ~db link.household in
+    let* responses, answers =
+      R.of_household ~db (Form.questions forms) link.household
+    in
     Lwt_result.return
       {
         household;
-        events =
-          List.filter
-            (fun (e : _ Event.event) -> List.mem e.id household.invited)
-            all;
+        events = Household.invited_events household all;
         forms;
-        responses;
-        answers;
+        responses = Rsvp.of_users link.users responses;
+        answers = Answer.of_users link.users answers;
       }
 
   let submit ctx (v : view) = function
     | Some submission ->
-        Repo.submit ~db:ctx.db submission |> Lwt_result.map (fun () -> Sent)
+        R.submit ~db:ctx.db submission |> Lwt_result.map (fun () -> Sent)
     | None -> Lwt_result.return Outdated
 end

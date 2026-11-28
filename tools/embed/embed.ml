@@ -66,14 +66,19 @@ let rec unique = function
 
 let () =
   match Array.to_list Sys.argv with
-  | _ :: style :: files ->
+  | _ :: files ->
       let all = List.concat_map classes files in
       unique all;
+      print_string
+        "type t = { name : string; css : string }\n\
+         let name t = t.name\n\
+         let cls t = Tyxml.Html.a_class [ t.name ]\n\
+         let sheet ts = String.concat \"\\n\" (List.map (fun t -> t.css) ts)\n";
       List.iter
         (fun (name, css) ->
-          Printf.printf "let %s = %s.make %S {css|%s|css}\n" (ident name) style
-            name css)
+          Printf.printf "let %s = { name = %S; css = {css|%s|css} }\n"
+            (ident name) name css)
         all;
       Printf.printf "let all = [ %s ]\n"
         (String.concat "; " (List.map (fun (name, _) -> ident name) all))
-  | _ -> fail "usage: embed STYLE FILE.css..."
+  | _ -> fail "usage: embed FILE.css..."

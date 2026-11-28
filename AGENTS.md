@@ -8,7 +8,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 2. **No mutation.** No `ref`, mutable fields, arrays or `Hashtbl`. State lives in the database or the request.
 3. **Type-driven.** Design the types first and let them carry the invariants: phantom types, `private` and abstract types behind `.mli`, GADTs. An invariant spanning several values is guarded by a proof type that only its owner can produce.
 4. **Domain-driven.** `lib/domain` models the business-logic in its own terms; every other layer adapts to it.
-5. **Parse, don't validate.** Raw input becomes a domain type exactly once, at the boundary (`Wire`, `Proof`). Past that point, nothing re-checks.
+5. **Parse, don't validate.** Raw input becomes a domain type exactly once, at the boundary (`Wire`, `Platform.Proof`). Past that point, nothing re-checks.
 6. **Composition.** Small lawful pieces combined: codec combinators, applicative `let+`/`and+`, functors over ports, `Lists.non_empty`.
 
 ## Style
@@ -23,15 +23,20 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 
 ## Layers
 
-- `proof/`: refinements: `Strings` (phantom tags), `Ints.Bounded` (generative functor), `Lists.non_empty`.
-- `domain/`: records parameterised by identity, `'id guest`, where `draft = unit` means unsaved. Each record has a GADT of its data fields (`_ field`, `Any`, `all`, `get`); identity is not a field. An aggregate is one record holding its parts (a household's guests, a form's questions); the GADT covers only what is edited directly.
-- `wire/`: codecs between domain and strings, used by both forms and the database. `Basic.GADT.Make` derives encoders and field decoders; each record's `decode` stays an explicit `let+ … and+ …` chain.
-- `core/`: services as functors over a `Context` and a repository signature. `Core.Common.Error` is the error type below the wire.
-- `persistence/sqlite3/`: Petrol tables; rows decode through the wire decoders. An aggregate's tables and its repository share one module. Generic CRUD comes from `Db.Common.Crud`.
+- `platform/`: framework we built for ourselves, with no knowledge of the app; anything that would work unchanged in another app belongs here.
+  - `proof/`: refinements: `Strings` (phantom tags), `Ints.Bounded` (generative functor), `Lists.non_empty`.
+  - `encoding/`: `Codec` pairs, `Decode` (applicative `let+`/`and+`), `Error`, and `Field` combinators with `Field.GADT.Make`, which derives encoders and field decoders from a record's field GADT.
+  - `service/`: `Error`, `Port` (`io`, `Context`), `Listing` (paging and its codec).
+  - `auth/`: `Secret` and `Signed` (an id signed under a purpose).
+  - `http/`: `Route`, typed routes and their links.
+  - `ui/`: components, with variants via `data-` attributes; `Icon.t`; `Forms`; and the form framework: `Entry` (a form's values and errors), `Widget`, `Section`, `Spec.Make` (derives `inputs`, `display`, `details`, `prefill` and table cells from a record's labels and widgets), `Panel`, `Editor`, `Delete`, `Pager`.
+- `domain/`: the business, plus the primitives it is written in (`Text`, `Contact`, `Calendar`). Records are parameterised by identity, `'id user`, where `draft = unit` means unsaved. Each record has a GADT of its data fields (`_ field`, `Any`, `all`, `get`); identity is not a field. An aggregate is one record holding its parts (a household's users, a form's questions); the GADT covers only what is edited directly.
+- `wire/`: codecs between domain records and strings, used by both forms and the database; each record's `decode` stays an explicit `let+ … and+ …` chain.
+- `core/`: services as functors over a `Context` and the store signatures in `Core.Stores` (one per aggregate). Services depend only on those signatures.
+- `persistence/sqlite3/`: `Sql` holds the Petrol/Caqti helpers and `Crud`. `table/` has one module per table: its declaration, row codec and actions on that table alone; a table mentions another only for a foreign key or to accept its subquery. `repo/` has one module per store signature: it assembles aggregates from tables and runs multi-table transactions. Rows decode through the wire decoders.
 - `handler/`: `In` sources, `pipe ?invalid decode core out`, `Out` sinks. Errors become responses in one place, `respond`.
-- `page/`: pure functions `… -> Context.t -> Tyxml.Html.doc`. Labels, widgets and display text are page concerns, one module per record in `page/record`; `Spec.Make` derives `inputs`, `display`, `details`, `prefill` and table cells from them. `Common.Entry` is what a form holds: its values and any errors.
-- `html/`: components; variants via `data-` attributes; `Icon.t`; `Forms`.
-- Styles: a styled module has one `name.css` beside it. Each top-level rule is a single class, `.name` or `.name-part`, with everything else nested inside it. `tools/embed` compiles every `.css` under `lib/` into the generated `Css` module (`Css.name`, `Css.name_part`), failing the build on any other top-level selector or a duplicate class; `Css.all` is the stylesheet.
+- `page/`: pure functions `… -> Context.t -> Tyxml.Html.doc`; labels, widgets and display text, one module per record in `page/record`.
+- Styles: a styled module has one `name.css` beside it. Each top-level rule is a single class, `.name` or `.name-part`, with everything else nested inside it. `tools/embed` compiles every `.css` under `lib/` into the generated `Css` module (`Css.name`, `Css.name_part`, `Css.cls`), failing the build on any other top-level selector or a duplicate class; `Css.all` is the stylesheet.
 - `path.ml`: every route, defined once as a typed `route`; pages link only through `Path.link`.
 - `static/`: tokens, reset and element defaults only. Component CSS belongs with its component.
 

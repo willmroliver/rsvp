@@ -1,0 +1,14 @@
+open Domain.Auth
+open Platform.Encoding
+open Field
+
+let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let users = "users"
+
+let encode (l : _ link) =
+  List.map (fun u -> (users, User.id_codec.encode u)) l.users
+
+let decode =
+  strict [ users ] (fun fields ->
+      (many User.id_codec).decode (Decode.values fields users)
+      |> Result.map_error (fun m -> Error.one users (Invalid m)))

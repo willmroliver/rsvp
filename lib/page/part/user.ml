@@ -1,21 +1,19 @@
 open Tyxml.Html
-open Html
-open Component
+open Platform.Ui
 module D = Domain
 
-let anchor (g : _ D.Guest.guest) =
-  "guest-" ^ string_of_int (D.Guest.id_to_int g.id)
+let anchor (g : _ D.User.user) = "user-" ^ string_of_int (D.User.id_to_int g.id)
 
-let card ?delete ~key ~focus ~action ctx (p : Core.Admin.profile)
-    (g : _ D.Guest.guest) =
+let card ?delete ~key ~focus ~action (ctx : Common.Context.t)
+    (p : Core.Admin.profile) (g : _ D.User.user) =
   let id = anchor g in
   Card.view
     ~a:[ a_id id ]
     [
       Panel.view ~id
-        ~title:(h3 [ txt (D.Guest.full_name g) ])
+        ~title:(h3 [ txt (D.User.full_name g) ])
         ?delete ~key ~focus ~action
-        Common.Section.(
-          Record.Guest.section ++ Question.section p.questions p.answers)
-        g ctx;
+        Platform.Ui.Section.(
+          Record.User.section ++ Question.section p.questions p.answers)
+        g ~csrf:ctx.csrf;
     ]

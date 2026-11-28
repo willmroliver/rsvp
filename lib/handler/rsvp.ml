@@ -1,8 +1,9 @@
 open Common
-module Service = Core.Rsvp.Make (Context) (Persistence.Sqlite3.Db.Rsvp)
+module Stores = Persistence.Sqlite3.Stores
+module Service = Core.Rsvp.Make (Context) (Stores)
 module W = Wire
 
-let load ctx = Service.load ctx placeholder_household
+let load link ctx = Service.load ctx link
 let version (v : Core.Rsvp.view) = W.Rsvp.version v.responses v.answers
 
 let prefill (v : Core.Rsvp.view) =
@@ -13,12 +14,15 @@ let decode (v : Core.Rsvp.view) =
   W.Rsvp.posted v.household v.forms ~current:(version v)
 
 let get =
+  In.link @@ fun link ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> load ctx)
+  @@ pipe Result.ok (fun ctx () -> load link ctx)
   @@ Out.html (fun v -> Page.Rsvp.view v (prefill v))
 
 let post =
-  In.form @@ In.load load
+  In.link @@ fun link ->
+  In.form
+  @@ In.load (load link)
   @@ fun v ->
   pipe
     ~invalid:(Invalid.page (Page.Rsvp.view v))

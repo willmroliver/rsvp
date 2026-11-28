@@ -1,9 +1,9 @@
 open Domain.Household
-open Common
-open Basic
-open Basic.GADT
+open Platform.Encoding
+open Field
+open Field.GADT
 
-let id_codec = Tool.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
@@ -21,7 +21,7 @@ module Model =
         | Seats -> "seats"
 
       let wire : type a. a field -> a wire = function
-        | Name -> One (optional text_codec)
+        | Name -> One (optional Domain.Text.codec)
         | Seats -> One (bounded Seats.of_int Seats.to_int)
     end)
 

@@ -1,6 +1,6 @@
 (library
  (name rsvp)
- (libraries dream tyxml petrol caqti-lwt.unix caqti-driver-sqlite3)
+ (libraries dream tyxml petrol caqti-lwt.unix caqti-driver-sqlite3 qrc)
  (preprocess
   (pps lwt_ppx)))
 
@@ -13,4 +13,4 @@
  (action
   (with-stdout-to
    %{target}
-   (run %{exe:../tools/embed/embed.exe} Style %{deps}))))
+   (run %{exe:../tools/embed/embed.exe} %{deps}))))

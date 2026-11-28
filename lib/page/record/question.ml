@@ -1,4 +1,4 @@
-open Common
+open Platform.Ui
 open Wire.Question.Draft
 module Kind = Wire.Question.Kind
 
@@ -27,7 +27,7 @@ let show : type a. a field -> a -> string = function
   | Kind -> kind
   | Options -> Fun.id
 
-include Spec.Make (struct
+include Platform.Ui.Spec.Make (struct
   include Wire.Question.Draft
   include Wire.Question.Model
 
@@ -36,4 +36,4 @@ include Spec.Make (struct
   let show = show
 end)
 
-let answers n = Spec.plural n "answer" "answers"
+let answers n = Platform.Ui.Spec.plural n "answer" "answers"

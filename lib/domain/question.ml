@@ -4,12 +4,12 @@ type draft = unit
 let id_to_int (Id id) = id
 
 type _ kind =
-  | One : Text.t Proof.Lists.non_empty -> Text.t kind
-  | Many : Text.t Proof.Lists.non_empty -> Text.t list kind
+  | One : Text.t Platform.Proof.Lists.non_empty -> Text.t kind
+  | Many : Text.t Platform.Proof.Lists.non_empty -> Text.t list kind
   | Free : Text.t option kind
 
 let options : type a. a kind -> Text.t list = function
-  | One os | Many os -> Proof.Lists.to_list os
+  | One os | Many os -> Platform.Proof.Lists.to_list os
   | Free -> []
 
 type refusal = Missing | Too_many | Unknown of Text.t
@@ -50,3 +50,15 @@ let with_id id (Question q) = Question { q with id }
 let id (Question q) = q.id
 let builtin (Question q) = q.builtin
 let prompt (Question q) = q.prompt
+
+let shape : type a. a kind -> [ `One | `Many | `Free ] = function
+  | One _ -> `One
+  | Many _ -> `Many
+  | Free -> `Free
+
+let same (Question a) (Question b) =
+  a.prompt = b.prompt
+  && shape a.kind = shape b.kind
+  && options a.kind = options b.kind
+
+let custom q = Option.is_none (builtin q)

@@ -1,15 +1,14 @@
 open Tyxml.Html
-open Html
-open Component
+open Platform.Ui
 module D = Domain
-module Entry = Common.Entry
+module Entry = Platform.Ui.Entry
 
-type key = Address | Guest of D.Guest.id
-type focus = key Part.Panel.focus
+type key = Address | User of D.User.id
+type focus = key Platform.Ui.Panel.focus
 
-let guest focus ctx profile (g : D.Guest.id D.Guest.guest) =
-  Part.Guest.card ctx profile g ~key:(Guest g.id) ~focus
-    ~action:(Path.link Path.profile_guest g.id)
+let user focus ctx profile (g : D.User.id D.User.user) =
+  Part.User.card ctx profile g ~key:(User g.id) ~focus
+    ~action:(Path.link Path.profile_user g.id)
 
 let address focus (h : D.Household.t) (ctx : Common.Context.t) =
   let shown =
@@ -28,11 +27,12 @@ let address focus (h : D.Household.t) (ctx : Common.Context.t) =
   in
   Card.view
     [
-      Part.Panel.view ~id:"address"
+      Platform.Ui.Panel.view ~id:"address"
         ~title:(h3 [ txt "Postal address" ])
         ~shown
         ~action:(Path.link Path.profile_address ())
-        ~key:Address ~focus Record.Address.optional h.settings.address ctx;
+        ~key:Address ~focus Record.Address.optional h.settings.address
+        ~csrf:ctx.csrf;
     ]
 
 let view focus (profile : Core.Admin.profile) ctx =
@@ -46,5 +46,5 @@ let view focus (profile : Core.Admin.profile) ctx =
               else you need.";
          ];
      ]
-    @ List.map (guest focus ctx profile) (Proof.Lists.to_list h.guests)
+    @ List.map (user focus ctx profile) (Platform.Proof.Lists.to_list h.users)
     @ [ address focus h ctx ])

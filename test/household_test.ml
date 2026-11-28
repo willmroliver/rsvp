@@ -1,17 +1,12 @@
 open Harness
-module Lists = Rsvp.Proof.Lists
+module Lists = Rsvp.Platform.Proof.Lists
 module Address_wire = Rsvp.Wire.Address
 open Rsvp.Domain
 module G = QCheck2.Gen
 
-let guests n =
-  List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.guest))
-
+let users n = List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))
 let settings seats = { (G.generate1 Gen.settings) with seats = Gen.seats seats }
-
-let make seats n =
-  Household.make (Household.Id 1) (settings seats) (guests n) []
-
+let make seats n = Household.make (Household.Id 1) (settings seats) (users n) []
 let sizes = G.(pair (int_range 1 12) (int_range 0 14))
 
 let suite =
@@ -28,7 +23,7 @@ let suite =
         (fun (seats, n) ->
           match make seats n with
           | Some h ->
-              Option.is_some (Household.join h (G.generate1 Gen.guest))
+              Option.is_some (Household.join h (G.generate1 Gen.user))
               = (n < seats)
           | None -> true);
       property "shrinking below the guests is refused"
@@ -43,9 +38,9 @@ let suite =
       property "its guests are recognised, others are not" Gen.household
         (fun h ->
           List.for_all
-            (fun (g : _ Guest.guest) -> Option.is_some (Household.guest h g.id))
-            (Lists.to_list h.guests)
-          && Option.is_none (Household.guest h (Guest.Id 999)));
+            (fun (g : _ User.user) -> Option.is_some (Household.user h g.id))
+            (Lists.to_list h.users)
+          && Option.is_none (Household.user h (User.Id 999)));
       property "completeness names exactly the missing required lines"
         Gen.partial (fun a ->
           let missing =
@@ -74,4 +69,20 @@ let suite =
           | Error _ ->
               (not blank)
               && (Option.is_none a.line_1 || Option.is_none a.post_code));
+      property
+        "removing the last user empties the household; otherwise one fewer \
+         remains"
+        G.(int_range 1 6)
+        (fun n ->
+          let h = Option.get (make 12 n) in
+          let first = (List.hd (Lists.to_list h.users) : _ User.user).id in
+          match Household.remove h first with
+          | Some Emptied -> n = 1
+          | Some (Remains rest) ->
+              n > 1
+              && Household.size rest = n - 1
+              && Option.is_none (Household.user rest first)
+          | None -> false);
+      property "removing someone outside the household is refused" Gen.household
+        (fun h -> Option.is_none (Household.remove h (User.Id 999)));
     ]

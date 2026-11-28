@@ -4,7 +4,7 @@ module D = Domain
 let view (e : _ D.Event.event) =
   [
     h2 [ txt (D.Text.to_string e.title) ];
-    Html.Component.Stack.view ~gap:Small
+    Platform.Ui.Stack.view ~gap:Small
       [
         p [ txt (Record.Event.schedule e.schedule) ];
         p [ txt (D.Text.to_string e.venue) ];

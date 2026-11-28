@@ -1,16 +1,32 @@
 open Petrol
 
+module Context = struct
+  type db = Caqti_lwt.connection
+
+  type t = {
+    db : db;
+    log : 'a. ('a, Format.formatter, unit, unit) format4 -> 'a;
+  }
+end
+
+module Builtin = Core.Builtin.Make (Context) (Stores)
+
+let context db : Context.t =
+  { db; log = (fun fmt -> Format.ifprintf Format.std_formatter fmt) }
+
 let tables =
-  Db.
+  Table.
     [
       Household.table;
-      Household.guests;
-      Household.invitations;
+      User.table;
+      Invitation.table;
       Event.table;
       Form.table;
-      Form.questions;
-      Response.responses;
-      Response.answers_table;
+      Question.table;
+      Response.table;
+      Answer.table;
+      Link.table;
+      Link_user.table;
       Session.table;
     ]
 
@@ -30,7 +46,7 @@ let connect uri =
       | #Caqti_error.t as e -> Caqti_error.show e)
   in
   let+ () =
-    Db.Builtin.ensure ~db:conn
-    |> Lwt_result.map_error Core.Common.Error.to_string
+    Builtin.ensure (context conn)
+    |> Lwt_result.map_error Platform.Service.Error.to_string
   in
   conn

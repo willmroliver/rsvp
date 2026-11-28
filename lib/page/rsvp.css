@@ -5,7 +5,7 @@
   & section { display: grid; gap: var(--gap-lg); }
   & section > header { display: grid; gap: var(--gap-xs); text-align: center; }
 
-  & [data-guest] { display: grid; gap: var(--gap-lg); }
+  & [data-user] { display: grid; gap: var(--gap-lg); }
 
   & [data-questions] {
     display: grid;
@@ -16,7 +16,7 @@
     &:empty { display: none; }
   }
 
-  & [data-guest]:not(:has([value="coming"]:checked)) [data-questions] {
+  & [data-user]:not(:has([value="coming"]:checked)) [data-questions] {
     display: none;
   }
 }

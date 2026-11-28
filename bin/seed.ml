@@ -1,15 +1,18 @@
 open Rsvp
 open Persistence.Sqlite3
-module Error = Core.Common.Error
+module Error = Platform.Service.Error
 module W = Wire
 module D = Domain
 module E = W.Event.Model
 module L = W.Address.Model
-module G = W.Guest.Model
+module G = W.User.Model
 module H = W.Household.Model
 module N = W.Question.Name
 
 let ( let* ) = Lwt_result.bind
+
+module Profile_questions =
+  Core.Stores.Profile_questions (Repo.Forms) (Repo.Responses)
 
 let rec each f = function
   | [] -> Lwt_result.return ()
@@ -21,7 +24,7 @@ let parse decode fields =
   Lwt.return
     (decode fields
     |> Result.map_error (fun es ->
-        Error.Backend (W.Common.Error.errors_to_string es)))
+        Error.Backend (Platform.Encoding.Error.errors_to_string es)))
 
 let lift = function
   | Some v -> Lwt_result.return v
@@ -54,7 +57,7 @@ type person = {
   allergies : string list;
 }
 
-let guest ?(diet = "No restrictions") ?(allergies = []) name =
+let user ?(diet = "No restrictions") ?(allergies = []) name =
   let first, last = Scanf.sscanf name "%s %[^\n]" (fun f l -> (f, l)) in
   {
     fields =
@@ -68,7 +71,7 @@ let guest ?(diet = "No restrictions") ?(allergies = []) name =
     allergies;
   }
 
-let preferences questions (g : _ D.Guest.guest) m =
+let preferences questions (g : _ D.User.user) m =
   let fields =
     List.concat_map
       (fun (D.Question.Question q) ->
@@ -80,7 +83,7 @@ let preferences questions (g : _ D.Guest.guest) m =
           | Free -> []))
       questions
   in
-  W.Common.Decode.all (List.map (W.Rsvp.answer fields g.id) questions)
+  Platform.Encoding.Decode.all (List.map (W.Rsvp.answer fields g.id) questions)
 
 type plan = {
   name : string;
@@ -102,30 +105,28 @@ let household ?(evening_only = false) ?(replies = true) ?seats name people =
 let plans =
   [
     household "The Lovelaces"
-      [ guest "Ada Lovelace" ~allergies:[ "Peanuts" ]; guest "William King" ]
+      [ user "Ada Lovelace" ~allergies:[ "Peanuts" ]; user "William King" ]
       ~replies:false;
-    household "" [ guest "Grace Hopper" ~diet:"Vegetarian" ];
+    household "" [ user "Grace Hopper" ~diet:"Vegetarian" ];
     household "The Turings" ~seats:3
-      [ guest "Alan Turing"; guest "Joan Clarke" ~diet:"Pescatarian" ];
-    household "" [ guest "Barbara Liskov" ~allergies:[ "Milk"; "Eggs" ] ];
+      [ user "Alan Turing"; user "Joan Clarke" ~diet:"Pescatarian" ];
+    household "" [ user "Barbara Liskov" ~allergies:[ "Milk"; "Eggs" ] ];
     household "The Dijkstras"
-      [ guest "Edsger Dijkstra"; guest "Ria Debets" ~diet:"Vegan" ];
-    household "" [ guest "Frances Allen" ];
+      [ user "Edsger Dijkstra"; user "Ria Debets" ~diet:"Vegan" ];
+    household "" [ user "Frances Allen" ];
     household "The Milners" ~seats:4
       [
-        guest "Robin Milner";
-        guest "Lucy Milner";
-        guest "Barnaby Milner" ~allergies:[ "Gluten" ];
+        user "Robin Milner";
+        user "Lucy Milner";
+        user "Barnaby Milner" ~allergies:[ "Gluten" ];
       ];
     household ""
-      [ guest "Margaret Hamilton" ~diet:"Vegetarian" ]
+      [ user "Margaret Hamilton" ~diet:"Vegetarian" ]
       ~evening_only:true;
-    household "" [ guest "Tony Hoare" ];
-    household "The Perlmans" [ guest "Radia Perlman"; guest "Sam Perlman" ];
-    household ""
-      [ guest "Philip Wadler" ~allergies:[ "Sesame" ] ]
-      ~replies:false;
-    household "" [ guest "Xavier Leroy" ~diet:"Pescatarian" ];
+    household "" [ user "Tony Hoare" ];
+    household "The Perlmans" [ user "Radia Perlman"; user "Sam Perlman" ];
+    household "" [ user "Philip Wadler" ~allergies:[ "Sesame" ] ] ~replies:false;
+    household "" [ user "Xavier Leroy" ~diet:"Pescatarian" ];
   ]
 
 let pick i l = List.nth l (i mod List.length l)
@@ -138,9 +139,9 @@ let answer i (D.Question.Question q) =
   | Free -> pick i [ [ "September by Earth, Wind & Fire" ]; []; [] ]
 
 let reply i (h : D.Household.t) forms =
-  Proof.Lists.to_list h.guests
-  |> List.concat_map (fun (g : _ D.Guest.guest) ->
-      let n = D.Guest.id_to_int g.id + i in
+  Platform.Proof.Lists.to_list h.users
+  |> List.concat_map (fun (g : _ D.User.user) ->
+      let n = D.User.id_to_int g.id + i in
       h.invited
       |> List.concat_map (fun e ->
           let coming = n mod 5 <> 3 in
@@ -155,13 +156,13 @@ let reply i (h : D.Household.t) forms =
            else [])))
 
 let seed db =
-  let* page = Db.Household.Repo.page ~db Core.Common.Listing.default in
+  let* page = Repo.Households.page ~db Platform.Service.Listing.default in
   if page.total > 0 then
     Lwt_result.fail
       (Error.Conflict "database already has guests; delete it to reseed")
   else
     let add fields =
-      Lwt_result.bind (parse W.Event.decode fields) (Db.Event.Repo.insert ~db)
+      Lwt_result.bind (parse W.Event.decode fields) (Repo.Events.insert ~db)
     in
     let* ceremony =
       add
@@ -180,14 +181,14 @@ let seed db =
         (parse
            (W.Form.decode ~owner:(Event reception))
            [ (W.Form.Model.name Title, title) ])
-        (Db.Form.Repo.insert ~db)
+        (Repo.Forms.insert ~db)
     in
     let* travel = form "Travel" in
     let* dinner = form "Dinner" in
     let ask form fields =
       Lwt_result.bind
         (parse W.Question.decode fields)
-        (Db.Question.Repo.insert ~db form)
+        (Repo.Questions.insert ~db form)
     in
     let* _ =
       ask travel
@@ -205,49 +206,68 @@ let seed db =
            [ "Wine"; "Beer"; "Cocktails"; "Soft drinks" ])
     in
     let* _ = ask dinner (question "Any song requests?" Free []) in
-    let* forms = Db.Form.Repo.all ~db in
-    plans
-    |> List.mapi (fun i p -> (i, p))
-    |> each (fun (i, p) ->
-        let* founder = parse W.Guest.decode (List.hd p.people).fields in
-        let* id = Db.Household.Repo.create ~db founder in
-        let* h = Db.Household.Repo.get ~db id in
-        let* settings =
-          parse W.Household.decode
-            ([ (H.name Name, p.name); (H.name Seats, string_of_int p.seats) ]
-            @ List.map (fun k -> (k, "")) W.Address.Model.names)
+    let* forms = Repo.Forms.all ~db in
+    let* () =
+      plans
+      |> List.mapi (fun i p -> (i, p))
+      |> each (fun (i, p) ->
+          let* founder = parse W.User.decode (List.hd p.people).fields in
+          let* id = Repo.Households.create ~db founder in
+          let* h = Repo.Households.get ~db id in
+          let* settings =
+            parse W.Household.decode
+              ([ (H.name Name, p.name); (H.name Seats, string_of_int p.seats) ]
+              @ List.map (fun k -> (k, "")) W.Address.Model.names)
+          in
+          let* h = lift (D.Household.update h settings) in
+          let* () = Repo.Households.update ~db h in
+          let* () =
+            each
+              (fun m ->
+                let* g = parse W.User.decode m.fields in
+                let* h = Repo.Households.get ~db id in
+                let* j = lift (D.Household.join h g) in
+                let* _ = Repo.Households.join ~db j in
+                Lwt_result.return ())
+              (List.tl p.people)
+          in
+          let* profile = Profile_questions.questions ~db in
+          let* h = Repo.Households.get ~db id in
+          let* () =
+            each
+              (fun ((g : _ D.User.user), m) ->
+                let* answers = parse (preferences profile g) m in
+                Repo.Responses.save_profile ~db g.id answers)
+              (List.combine (Platform.Proof.Lists.to_list h.users) p.people)
+          in
+          let* () =
+            Repo.Invitations.set ~db id
+              (if p.evening_only then [ reception ] else [ ceremony; reception ])
+          in
+          if not p.replies then Lwt_result.return ()
+          else
+            let* h = Repo.Households.get ~db id in
+            let* asked = Repo.Forms.of_household ~db id in
+            let* sub = parse (W.Rsvp.decode h asked) (reply i h forms) in
+            Repo.Responses.submit ~db sub)
+    in
+    let* couple = Repo.Households.get ~db (D.Household.Id 1) in
+    let* () =
+      each
+        (fun (u : _ D.User.user) -> Repo.Users.promote ~db u.id)
+        (Platform.Proof.Lists.to_list couple.users)
+    in
+    let* households = Repo.Households.all ~db in
+    each
+      (fun (h : D.Household.t) ->
+        let users =
+          List.map
+            (fun (u : _ D.User.user) -> u.id)
+            (Platform.Proof.Lists.to_list h.users)
         in
-        let* h = lift (D.Household.update h settings) in
-        let* () = Db.Household.Repo.update ~db h in
-        let* () =
-          each
-            (fun m ->
-              let* g = parse W.Guest.decode m.fields in
-              let* h = Db.Household.Repo.get ~db id in
-              let* j = lift (D.Household.join h g) in
-              let* _ = Db.Household.Repo.join ~db j in
-              Lwt_result.return ())
-            (List.tl p.people)
-        in
-        let* profile = Db.Profile.questions ~db in
-        let* h = Db.Household.Repo.get ~db id in
-        let* () =
-          each
-            (fun ((g : _ D.Guest.guest), m) ->
-              let* answers = parse (preferences profile g) m in
-              Db.Profile.save ~db g.id answers)
-            (List.combine (Proof.Lists.to_list h.guests) p.people)
-        in
-        let* () =
-          Db.Invitation.Repo.set ~db id
-            (if p.evening_only then [ reception ] else [ ceremony; reception ])
-        in
-        if not p.replies then Lwt_result.return ()
-        else
-          let* h = Db.Household.Repo.get ~db id in
-          let* asked = Db.Form.Repo.of_household ~db id in
-          let* sub = parse (W.Rsvp.decode h asked) (reply i h forms) in
-          Db.Response.Repo.submit ~db sub)
+        let* link = lift (D.Auth.make h ~links:[] users) in
+        Lwt_result.map ignore (Repo.Links.insert ~db link))
+      households
 
 let () =
   let uri = Migrate.uri () in
@@ -258,7 +278,15 @@ let () =
        in
        seed db)
   with
-  | Ok () -> print_endline ("seeded " ^ uri)
+  | Ok () ->
+      print_endline ("seeded " ^ uri);
+      let sign_in n =
+        "http://localhost:8080"
+        ^ Path.to_string
+            (Path.link Path.auth (Handler.Common.token (D.Auth.Id n)))
+      in
+      print_endline ("sign in as an admin: " ^ sign_in 1);
+      print_endline ("sign in as a guest:  " ^ sign_in 2)
   | Error e ->
       prerr_endline (Error.to_string e);
       exit 1

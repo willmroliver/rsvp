@@ -1,6 +1,6 @@
-module Wire_error = Wire.Common.Error
-module Core_error = Core.Common.Error
-module Entry = Page.Common.Entry
+module Wire_error = Platform.Encoding.Error
+module Core_error = Platform.Service.Error
+module Entry = Platform.Ui.Entry
 module Theme = Page.Common.Theme
 
 type error =
@@ -8,6 +8,8 @@ type error =
   | Failed of Core_error.t
   | Rejected of string
   | Stale
+  | Signed_out
+  | Forbidden
 
 module Context = struct
   type db = Caqti_lwt.connection
@@ -24,6 +26,29 @@ let theme req =
   Option.fold ~none:Theme.Default ~some:Theme.of_string
     (Dream.session_field req "theme")
 
+type visitor = { link : Domain.Auth.id Domain.Auth.link; admin : bool }
+
+let visitor : visitor Dream.field = Dream.new_field ~name:"visitor" ()
+let cookie = "auth"
+let purpose = "auth-link"
+
+let secret =
+  lazy (Platform.Auth.Secret.load (Persistence.Sqlite3.Migrate.uri ()))
+
+let token id =
+  Platform.Auth.Signed.encode ~secret:(Lazy.force secret) ~purpose
+    (Domain.Auth.id_to_int id)
+
+let link_of token =
+  Platform.Auth.Signed.decode ~secret:(Lazy.force secret) ~purpose token
+  |> Option.map (fun n -> Domain.Auth.Id n)
+
+let origin req =
+  match Sys.getenv_opt "ORIGIN" with
+  | Some origin -> origin
+  | None ->
+      "http://" ^ Option.value ~default:"localhost" (Dream.header req "Host")
+
 let context req : Page.Common.Context.t =
   {
     csrf = Dream.csrf_token req;
@@ -31,6 +56,10 @@ let context req : Page.Common.Context.t =
     theme = theme req;
     stylesheet = Path.link Path.stylesheet Page.Stylesheet.file;
     notices = List.map snd (Dream.flash_messages req);
+    admin =
+      Option.fold ~none:false ~some:(fun v -> v.admin) (Dream.field req visitor);
+    sign_in =
+      (fun id -> origin req ^ Path.to_string (Path.link Path.auth (token id)));
   }
 
 let render ?status req page =
@@ -54,6 +83,8 @@ let respond req = function
       Dream.add_flash_message req "notice"
         "That page had expired, so nothing was saved. Please try again.";
       Dream.redirect req (Path.to_string back)
+  | Signed_out -> render ~status:`Forbidden req (Page.Error.view Signed_out)
+  | Forbidden -> render ~status:`Forbidden req (Page.Error.view Forbidden)
   | Failed Not_found ->
       render ~status:`Not_Found req (Page.Error.view Not_found)
   | Failed (Conflict reason) ->
@@ -64,11 +95,37 @@ let respond req = function
       render ~status:`Internal_Server_Error req (Page.Error.view Server_error)
 
 let not_found req = respond req (Failed Not_found)
-let placeholder_household = Domain.Household.Id 1
 
 type 'i pipeline = 'i -> Dream.handler
 
 let sql req f = Dream.sql req (fun db -> f (Context.make db))
+
+let identify inner req =
+  match
+    Option.bind (Dream.cookie req cookie) (fun v ->
+        Result.to_option (Wire.Auth.id_codec.decode v))
+  with
+  | None -> inner req
+  | Some id ->
+      let%lwt found =
+        sql req (fun ctx ->
+            let open Lwt_result.Syntax in
+            let* link = Persistence.Sqlite3.Repo.Links.get ~db:ctx.db id in
+            let+ h =
+              Persistence.Sqlite3.Repo.Households.get ~db:ctx.db link.household
+            in
+            { link; admin = Domain.Auth.admin h link })
+      in
+      Result.iter
+        (fun v -> if v.link.users <> [] then Dream.set_field req visitor v)
+        found;
+      inner req
+
+let admin inner req =
+  match Dream.field req visitor with
+  | Some { admin = true; _ } -> inner req
+  | Some _ -> respond req Forbidden
+  | None -> respond req Signed_out
 
 module In = struct
   let source get (pipeline : _ pipeline) req =
@@ -97,6 +154,15 @@ module In = struct
         Path.parse route (Dream.param req)
         |> Option.to_result ~none:(Failed Not_found)
         |> Lwt.return)
+      pipeline
+
+  let link pipeline =
+    source
+      (fun req ->
+        Lwt.return
+          (match Dream.field req visitor with
+          | Some v -> Ok v.link
+          | None -> Error Signed_out))
       pipeline
 
   let load f continue input req =

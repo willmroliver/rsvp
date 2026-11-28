@@ -1,10 +1,10 @@
 open Domain
 open Domain.Question
-open Common
-open Basic
-module Lists = Proof.Lists
+open Platform.Encoding
+open Field
+module Lists = Platform.Proof.Lists
 
-let id_codec = Tool.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Kind = struct
   type t = One | Many | Free
@@ -12,7 +12,7 @@ module Kind = struct
   let all = [ One; Many; Free ]
 
   let codec =
-    Tool.Codec.enum ~all (function
+    Platform.Encoding.Codec.enum ~all (function
       | One -> "one"
       | Many -> "many"
       | Free -> "free")
@@ -52,9 +52,9 @@ module Model =
         | Options -> "options"
 
       let wire : type a. a Draft.field -> a GADT.wire = function
-        | Prompt -> One text_codec
+        | Prompt -> One Domain.Text.codec
         | Kind -> One Kind.codec
-        | Options -> One Tool.Codec.identity
+        | Options -> One Platform.Encoding.Codec.identity
     end)
 
 module Name = struct
@@ -108,7 +108,7 @@ let refusal = function
   | Unknown v -> "not an option: " ^ Text.to_string v
 
 let answer_codec kind =
-  Tool.Codec.
+  Platform.Encoding.Codec.
     {
       encode = (fun v -> List.map Text.to_string (values kind v));
       decode =
@@ -119,7 +119,7 @@ let answer_codec kind =
 
 let stored kind =
   let c = answer_codec kind in
-  Tool.Codec.
+  Platform.Encoding.Codec.
     {
       encode = (fun v -> String.concat "\n" (c.encode v));
       decode =

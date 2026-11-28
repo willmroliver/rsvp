@@ -1,7 +1,7 @@
-module Year : Proof.Ints.S
-module Month : Proof.Ints.S
-module Hour : Proof.Ints.S
-module Minute : Proof.Ints.S
+module Year : Platform.Proof.Ints.S
+module Month : Platform.Proof.Ints.S
+module Hour : Platform.Proof.Ints.S
+module Minute : Platform.Proof.Ints.S
 
 type day = private int
 type date = private { year : Year.t; month : Month.t; day : day }

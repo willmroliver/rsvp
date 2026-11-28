@@ -1,5 +1,5 @@
 open Tyxml.Html
-open Html
+open Platform.Ui
 open Common
 
 type area = Guest | Admin
@@ -75,22 +75,26 @@ let links ?(a = []) (ctx : Context.t) items =
            ])
        items)
 
-let nav ctx =
+let nav (ctx : Context.t) =
   Tyxml.Html.nav
-    [
-      a
-        ~a:
-          [
-            a_href (Path.to_string (Path.link Path.home ()));
-            a_user_data "brand" "";
-          ]
-        [ txt Site.title ];
-      links ctx guest_links;
-      links
-        ~a:[ a_user_data "admin" ""; a_aria "label" [ "Admin" ] ]
-        ctx admin_links;
-      theme_switch ctx;
-    ]
+    ([
+       a
+         ~a:
+           [
+             a_href (Path.to_string (Path.link Path.home ()));
+             a_user_data "brand" "";
+           ]
+         [ txt Site.title ];
+       links ctx guest_links;
+     ]
+    @ (if ctx.admin then
+         [
+           links
+             ~a:[ a_user_data "admin" ""; a_aria "label" [ "Admin" ] ]
+             ctx admin_links;
+         ]
+       else [])
+    @ [ theme_switch ctx ])
 
 let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
     (ctx : Context.t) content =
@@ -99,20 +103,21 @@ let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
     (head
        (title (txt (heading ^ " · " ^ Site.title)))
        (meta ~a:[ a_charset "utf-8" ] ()
-       :: meta
-            ~a:
-              [
-                a_name "viewport";
-                a_content "width=device-width, initial-scale=1";
-              ]
-            ()
-       :: meta ~a:[ a_name "color-scheme"; a_content "light dark" ] ()
-       :: List.map
-            (fun href -> link ~rel:[ `Stylesheet ] ~href ())
-            (stylesheets @ [ Path.to_string ctx.stylesheet ])))
+        :: meta
+             ~a:
+               [
+                 a_name "viewport";
+                 a_content "width=device-width, initial-scale=1";
+               ]
+             ()
+        :: meta ~a:[ a_name "color-scheme"; a_content "light dark" ] ()
+        :: List.map
+             (fun href -> link ~rel:[ `Stylesheet ] ~href ())
+             (stylesheets @ [ Path.to_string ctx.stylesheet ])
+       @ [ script ~a:[ a_src "/static/copy.js"; a_defer () ] (txt "") ]))
     (body
        ~a:
-         (Style.cls style
+         (Css.cls style
          :: a_user_data "area"
               (match area with Guest -> "guest" | Admin -> "admin")
          :: (if wide then [ a_user_data "wide" "" ] else []))
@@ -121,11 +126,8 @@ let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
            header [ nav ctx ];
            main
              (div ~a:[ a_user_data "title" "" ] (h1 [ txt heading ] :: actions)
-              ::
-              (match area with
-              | Guest -> [ Component.Ornament.view () ]
-              | Admin -> [])
-             @ List.map (Component.Notice.view Success) ctx.notices
+              :: (match area with Guest -> [ Ornament.view () ] | Admin -> [])
+             @ List.map (Notice.view Success) ctx.notices
              @ content);
          ]))
 

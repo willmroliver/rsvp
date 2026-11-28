@@ -4,8 +4,8 @@ type draft = unit
 val id_to_int : id -> int
 
 type _ kind =
-  | One : Text.t Proof.Lists.non_empty -> Text.t kind
-  | Many : Text.t Proof.Lists.non_empty -> Text.t list kind
+  | One : Text.t Platform.Proof.Lists.non_empty -> Text.t kind
+  | Many : Text.t Platform.Proof.Lists.non_empty -> Text.t list kind
   | Free : Text.t option kind
 
 val options : 'a kind -> Text.t list
@@ -30,3 +30,5 @@ val with_id : 'id -> _ question -> 'id question
 val id : 'id question -> 'id
 val builtin : _ question -> string option
 val prompt : _ question -> Text.t
+val same : _ question -> _ question -> bool
+val custom : _ question -> bool

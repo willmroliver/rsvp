@@ -1,16 +1,16 @@
-open Domain.Guest
-open Common
-open Basic
-open Basic.GADT
+open Domain.User
+open Platform.Encoding
+open Field
+open Field.GADT
 
-let id_codec = Tool.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
     (struct
-      include Domain.Guest
+      include Domain.User
 
-      type 'k t = 'k guest
+      type 'k t = 'k user
     end)
     (struct
       let name : type a. a field -> string = function
@@ -20,8 +20,8 @@ module Model =
         | Mobile -> "mobile"
 
       let wire : type a. a field -> a wire = function
-        | FirstName -> One text_codec
-        | LastName -> One text_codec
+        | FirstName -> One Domain.Text.codec
+        | LastName -> One Domain.Text.codec
         | Email -> One (optional Contact.email_codec)
         | Mobile -> One (optional Contact.mobile_codec)
     end)
@@ -34,6 +34,7 @@ let parse fields =
   and+ last_name = Model.field fields LastName
   and+ email = Model.field fields Email
   and+ mobile = Model.field fields Mobile in
-  ({ id = (); first_name; last_name; email; mobile } : draft guest)
+  ({ id = (); first_name; last_name; email; mobile; admin = false }
+    : draft user)
 
 let decode = strict Model.names parse

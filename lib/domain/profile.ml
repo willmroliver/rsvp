@@ -3,7 +3,7 @@ let text s = Option.to_result ~none:("not text: " ^ s) (Text.parse s)
 
 let options l =
   Option.to_result ~none:"no options"
-    (Proof.Lists.of_list (List.filter_map Text.parse l))
+    (Platform.Proof.Lists.of_list (List.filter_map Text.parse l))
 
 let form = "profile"
 let title = text "About you"

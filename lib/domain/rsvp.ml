@@ -2,25 +2,41 @@ type status = Coming | NotComing
 
 let statuses = [ Coming; NotComing ]
 
-type response = { guest : Guest.id; event : Event.id; status : status }
+type response = { user : User.id; event : Event.id; status : status }
 
 type submission = {
-  household : Household.id;
+  users : User.id list;
   responses : response list;
   answers : Answer.t list;
 }
 
-let submit (h : Household.t) responses answers =
-  let guests =
-    List.map (fun (g : _ Guest.guest) -> g.id) (Proof.Lists.to_list h.guests)
+let of_users users responses =
+  List.filter (fun r -> List.mem r.user users) responses
+
+let asked forms responses user =
+  List.concat_map
+    (fun r ->
+      if r.user = user && r.status = Coming then Form.asked_at r.event forms
+      else [])
+    responses
+  |> List.map Question.id
+
+let submit (h : Household.t) forms responses answers =
+  let users =
+    List.map
+      (fun (u : _ User.user) -> u.id)
+      (Platform.Proof.Lists.to_list h.users)
   in
   let expected =
-    List.concat_map (fun g -> List.map (fun e -> (g, e)) h.invited) guests
+    List.concat_map (fun u -> List.map (fun e -> (u, e)) h.invited) users
   in
-  let given = List.map (fun r -> (r.guest, r.event)) responses in
+  let given = List.map (fun r -> (r.user, r.event)) responses in
   if
     h.invited <> []
     && List.sort compare given = List.sort compare expected
-    && List.for_all (fun a -> List.mem (Answer.guest a) guests) answers
-  then Some { household = h.id; responses; answers }
+    && List.for_all
+         (fun a ->
+           List.mem (Answer.question a) (asked forms responses (Answer.user a)))
+         answers
+  then Some { users; responses; answers }
   else None

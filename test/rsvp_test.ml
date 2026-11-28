@@ -3,7 +3,7 @@ open Rsvp
 open Domain
 module G = QCheck2.Gen
 module W = Wire.Rsvp
-module Lists = Proof.Lists
+module Lists = Platform.Proof.Lists
 
 let asked forms e = Form.asked_at e forms
 
@@ -50,7 +50,7 @@ let scenario =
   let+ entries =
     flatten_list
       (List.concat_map
-         (fun (g : _ Guest.guest) ->
+         (fun (g : _ User.user) ->
            List.map
              (fun e ->
                let* coming = bool in
@@ -68,7 +68,7 @@ let scenario =
                (W.status_name g.id e, if coming then "coming" else "not_coming")
                :: (if coming then answers else []))
              events)
-         (Lists.to_list h.guests))
+         (Lists.to_list h.users))
   in
   (h, forms, List.concat entries)
 
@@ -88,13 +88,13 @@ let grouping =
       (List.init 5 (fun i ->
            map
              (List.map (fun v ->
-                  (W.answer_name (Guest.Id (i + 1)) (Question.Id 1), v)))
+                  (W.answer_name (User.Id (i + 1)) (Question.Id 1), v)))
              (answer q)))
   in
   (q, List.concat fields)
 
 let decoded q fields =
-  List.init 5 (fun i -> W.answer fields (Guest.Id (i + 1)) q)
+  List.init 5 (fun i -> W.answer fields (User.Id (i + 1)) q)
   |> List.filter_map Result.to_option
 
 let suite =
@@ -164,10 +164,10 @@ let suite =
         scenario (fun (h, q, fields) ->
           Result.is_error
             (W.decode h q
-               ((W.status_name (Guest.Id 999) (List.hd h.invited), "coming")
+               ((W.status_name (User.Id 999) (List.hd h.invited), "coming")
                :: fields)));
       property "a submission must cover exactly the invited events" ~print
-        scenario (fun ((h, _, _) as s) ->
+        scenario (fun ((h, forms, _) as s) ->
           match decode s with
           | Error _ -> false
           | Ok sub ->
@@ -175,13 +175,27 @@ let suite =
                 { (List.hd sub.responses) with event = Event.Id 99 }
               in
               Option.is_none
-                (Rsvp.submit h (stray :: sub.responses) sub.answers)
+                (Rsvp.submit h forms (stray :: sub.responses) sub.answers)
               && Option.is_none
-                   (Rsvp.submit h (List.tl sub.responses) sub.answers));
+                   (Rsvp.submit h forms (List.tl sub.responses) sub.answers));
+      property "only people coming to an event may answer its questions" ~print
+        scenario (fun ((h, forms, _) as s) ->
+          match decode s with
+          | Error _ -> false
+          | Ok sub -> (
+              let declined =
+                List.map
+                  (fun (r : Rsvp.response) -> { r with status = NotComing })
+                  sub.responses
+              in
+              match sub.answers with
+              | [] -> true
+              | answers -> Option.is_none (Rsvp.submit h forms declined answers)
+              ));
       case "a choice must be one of its options" (fun () ->
           let e = Event.Id 1 in
           let h = G.generate1 (Gen.invited [ e ]) in
-          let g = (List.hd (Lists.to_list h.guests) : _ Guest.guest) in
+          let g = (List.hd (Lists.to_list h.users) : _ User.user) in
           let os =
             Option.get (Lists.of_list [ Option.get (Text.parse "Fish") ])
           in
@@ -191,14 +205,14 @@ let suite =
           in
           let fields answer =
             List.concat_map
-              (fun (m : _ Guest.guest) ->
+              (fun (m : _ User.user) ->
                 ( W.status_name m.id e,
                   if m.id = g.id then "coming" else "not_coming" )
                 ::
                 (if m.id = g.id then
                    [ (W.answer_name m.id (Question.Id 1), answer) ]
                  else []))
-              (Lists.to_list h.guests)
+              (Lists.to_list h.users)
           in
           Check.all
             [
@@ -212,10 +226,10 @@ let suite =
           let answers = decoded q fields in
           let groups = Answer.by_option q answers in
           List.for_all
-            (fun (o, guests) ->
+            (fun (o, users) ->
               List.for_all
                 (fun (Answer.Answer a as answer) ->
-                  List.mem a.guest guests = List.mem o (Answer.chosen answer))
+                  List.mem a.user users = List.mem o (Answer.chosen answer))
                 answers)
             groups
           && List.length (List.concat_map snd groups)
@@ -228,8 +242,8 @@ let suite =
           in
           let noise =
             W.answer
-              [ (W.answer_name (Guest.Id 1) (Question.Id 2), "hello") ]
-              (Guest.Id 1) other
+              [ (W.answer_name (User.Id 1) (Question.Id 2), "hello") ]
+              (User.Id 1) other
             |> Result.to_list
           in
           let own = decoded q fields in
@@ -246,7 +260,7 @@ let suite =
             (option (map (fun i -> Question.Id i) Gen.id))
             (option
                (map
-                  (fun n -> Option.get (Proof.Ints.Positive.of_int n))
+                  (fun n -> Option.get (Platform.Proof.Ints.Positive.of_int n))
                   (int_range 1 20))))
         (fun (scope, question, option) ->
           let t : Wire.Answers.t = { scope; question; option } in

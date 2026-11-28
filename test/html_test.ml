@@ -11,17 +11,16 @@ let suite =
       case "rendering is deterministic" (fun () ->
           let form () =
             String.concat ""
-            @@ List.map render
-                 (Page.Record.Guest.inputs Page.Common.Entry.blank)
+            @@ List.map render (Page.Record.User.inputs Platform.Ui.Entry.blank)
           in
           Check.equal ~pp:Show.string ~expected:(form ()) (form ()));
       case "stylesheet class names are unique" (fun () ->
-          let names = List.map Style.name Page.Stylesheet.styles in
+          let names = List.map Css.name Page.Stylesheet.styles in
           Check.equal ~pp:string_of_int ~expected:(List.length names)
             (List.length @@ List.sort_uniq String.compare names));
       case "the question form's styles name what the form renders" (fun () ->
           let module Q = Wire.Question in
-          let css = Style.sheet [ Css.forms_question ] in
+          let css = Css.sheet [ Css.forms_question ] in
           let contains part =
             let n = String.length part in
             let rec at i =
@@ -36,9 +35,31 @@ let suite =
                  Printf.sprintf "[name=%S]" Q.Name.kind;
                  Printf.sprintf "[value=%S]" (Q.Kind.codec.encode One);
                  Printf.sprintf "[value=%S]" (Q.Kind.codec.encode Many);
-                 "." ^ Style.name Html.Component.Field.style;
+                 "." ^ Css.name Platform.Ui.Field.style;
                  Printf.sprintf "[name=%S]" Q.Name.options;
                ]));
+      case "a sign-in link encodes to a QR code with a download" (fun () ->
+          match
+            Platform.Ui.Qr.view ~label:"QR" ~file:"link.svg"
+              "https://example.com/auth/12-0123456789abcdef0123456789abcdef"
+          with
+          | None -> Fail "not encoded"
+          | Some qr ->
+              let html = render qr in
+              let has part =
+                let n = String.length part in
+                let rec at i =
+                  i + n <= String.length html
+                  && (String.sub html i n = part || at (i + 1))
+                in
+                Check.holds part (at 0)
+              in
+              Check.all
+                [
+                  has "<svg";
+                  has "download=\"link.svg\"";
+                  has "data:image/svg+xml";
+                ]);
       case "query parameters are joined with & and encoded" (fun () ->
           Check.equal ~pp:Show.string
             ~expected:"/admin/households?from=25&q=a%20b%26c"

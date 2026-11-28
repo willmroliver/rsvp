@@ -1,6 +1,5 @@
 open Tyxml.Html
-open Html
-open Component
+open Platform.Ui
 module D = Domain
 module Selection = Wire.Answers
 
@@ -11,10 +10,8 @@ let status = function
   | Some NotComing -> "Declined"
   | None -> "Awaiting"
 
-let statuses = [ Some D.Rsvp.Coming; Some NotComing; None ]
-
 let event (s : Core.Admin.overview) (e : D.Event.id D.Event.event) =
-  let attendees = Core.Admin.attendees s e.id in
+  let attendees = D.Attendance.invited s.households s.responses e.id in
   Card.view
     [
       Stack.view ~dir:Row ~spread:true
@@ -35,21 +32,15 @@ let event (s : Core.Admin.overview) (e : D.Event.id D.Event.event) =
       p [ small [ txt (Record.Event.schedule e.schedule) ] ];
       Details.view
         (List.map
-           (fun st ->
-             ( status st,
-               string_of_int
-                 (List.length
-                    (List.filter
-                       (fun (a : Core.Admin.attendee) -> a.status = st)
-                       attendees)) ))
-           statuses);
+           (fun (st, n) -> (status st, string_of_int n))
+           (D.Attendance.tally attendees));
       Table.view ~empty:"Nobody invited yet" ~headers:[ "Guest"; "Status" ]
-        ~row:(fun (a : Core.Admin.attendee) ->
+        ~row:(fun (a : D.Attendance.attendee) ->
           [
             [
               Forms.link
                 (Path.link Path.admin_household a.household.id)
-                [ txt (D.Guest.full_name a.guest) ];
+                [ txt (D.User.full_name a.user) ];
             ];
             [ txt (status a.status) ];
           ])

@@ -1,5 +1,5 @@
-module S = Rsvp.Proof.Strings
-module Lists = Rsvp.Proof.Lists
+module S = Rsvp.Platform.Proof.Strings
+module Lists = Rsvp.Platform.Proof.Lists
 open QCheck2.Gen
 open Rsvp.Domain
 
@@ -58,12 +58,13 @@ let mobile =
 
 let id = int_range 1 1_000_000
 
-let guest =
+let user =
   let+ first_name = text
   and+ last_name = text
   and+ email = option email
   and+ mobile = option mobile in
-  ({ id = (); first_name; last_name; email; mobile } : Guest.draft Guest.guest)
+  ({ id = (); first_name; last_name; email; mobile; admin = false }
+    : User.draft User.user)
 
 let partial =
   let+ line_1 = option text
@@ -117,16 +118,16 @@ let question id =
     ]
 
 let draft_question = question ()
-let with_id i (g : _ Guest.guest) = { g with id = Guest.Id i }
+let with_id i (g : _ User.user) = { g with id = User.Id i }
 
 let invited events =
   let* size = int_range 1 4 in
   let* spare = int_range 0 2 in
-  let+ s = settings and+ guests = list_size (pure size) guest in
+  let+ s = settings and+ users = list_size (pure size) user in
   Option.get
     (Household.make (Household.Id 1)
        { s with seats = seats (size + spare) }
-       (List.mapi (fun i g -> with_id (i + 1) g) guests)
+       (List.mapi (fun i g -> with_id (i + 1) g) users)
        events)
 
 let household = invited []

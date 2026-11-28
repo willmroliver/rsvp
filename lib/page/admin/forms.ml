@@ -1,13 +1,12 @@
 open Tyxml.Html
-open Html
-open Component
+open Platform.Ui
 module D = Domain
-module Entry = Common.Entry
+module Entry = Platform.Ui.Entry
 module Name = Wire.Question.Name
 module Kind = Wire.Question.Kind
 
 type key = Renaming | Asking | Revising of D.Question.id
-type focus = key Part.Panel.focus
+type focus = key Platform.Ui.Panel.focus
 
 let event_of (events : D.Event.id D.Event.event list) (f : _ D.Form.form) =
   match f.owner with
@@ -44,6 +43,8 @@ let describe (D.Question.Question q) =
   Record.Question.kind (Kind.tag q.kind)
   ^ match options with [] -> "" | os -> ": " ^ String.concat " · " os
 
+let drops n = if n = 0 then None else Some ("Drops " ^ Record.Question.answers n)
+
 let answered answers q =
   List.length
     (List.filter
@@ -70,7 +71,7 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
         strong [ txt (D.Text.to_string q.prompt) ];
         br ();
         small
-          ~a:[ Style.cls Css.forms_description ]
+          ~a:[ Css.cls Css.forms_description ]
           [
             span [ txt (describe question) ];
             span [ txt ("— " ^ Record.Question.answers n) ];
@@ -84,17 +85,17 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
         (Down, Icon.ChevronDown, "Move down", not last);
       ]
   in
-  Part.Panel.view ~id:("question-" ^ id) ~shown
+  Platform.Ui.Panel.view ~id:("question-" ^ id) ~shown
     ~locked:(Option.is_some q.builtin)
-    ~controls:[ div ~a:[ Style.cls Css.forms_movers ] arrows ]
+    ~controls:[ div ~a:[ Css.cls Css.forms_movers ] arrows ]
     ~delete:
-      (Part.Delete.make ~drops:n ~id:("question-" ^ id)
+      (Platform.Ui.Delete.make ?impact:(drops n) ~id:("question-" ^ id)
          (Path.link Path.admin_question_delete q.id))
-    ~a:[ Style.cls Css.forms_question ]
+    ~a:[ Css.cls Css.forms_question ]
     ~action:(Path.link Path.admin_question q.id)
     ~key:(Revising q.id) ~focus
-    (Common.Section.map Wire.Question.draft Record.Question.section)
-    question ctx
+    (Platform.Ui.Section.map Wire.Question.draft Record.Question.section)
+    question ~csrf:ctx.csrf
 
 let view focus ({ form = f; event; answers } : Core.Admin.form)
     (ctx : Common.Context.t) =
@@ -111,17 +112,17 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
       ::
       (if editable then
          [
-           Part.Delete.standalone ~label:"Delete form"
-             (Part.Delete.make ~drops:total ~id:"form"
+           Platform.Ui.Delete.standalone ~label:"Delete form"
+             (Platform.Ui.Delete.make ?impact:(drops total) ~id:"form"
                 (Path.link Path.admin_form_delete f.id))
-             ctx;
+             ~csrf:ctx.csrf;
          ]
        else []))
     ctx
     [
       Card.view
         [
-          Part.Panel.view ~id:"form" ~locked:(not editable)
+          Platform.Ui.Panel.view ~id:"form" ~locked:(not editable)
             ~shown:
               (Details.rich
                  [
@@ -129,7 +130,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
                    ("Shown on", [ Record.Form.shown_on event ]);
                  ])
             ~action:(Path.link Path.admin_form f.id)
-            ~key:Renaming ~focus Record.Form.section f ctx;
+            ~key:Renaming ~focus Record.Form.section f ~csrf:ctx.csrf;
         ];
       Card.view
         ([ h2 [ txt "Questions" ] ]
@@ -144,17 +145,17 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
         @ [
             hr ();
             h3 [ txt "Ask a question" ];
-            (let entry = Part.Panel.entry Asking focus in
-             Part.Editor.view ~submit:"Add question"
-               ~a:[ Style.cls Css.forms_question ]
+            (let entry = Platform.Ui.Panel.entry Asking focus in
+             Platform.Ui.Editor.view ~submit:"Add question"
+               ~a:[ Css.cls Css.forms_question ]
                ~action:(Path.link Path.admin_form_questions f.id)
                entry
                (Record.Question.inputs ~scope:"ask" entry)
-               ctx);
+               ~csrf:ctx.csrf);
           ]);
     ]
 
-let lossy form (lost : (D.Guest.id D.Guest.guest * D.Text.t list) list)
+let lossy form (lost : (D.User.id D.User.user * D.Text.t list) list)
     (D.Question.Question q as question) (ctx : Common.Context.t) =
   Layout.admin ~title:"Confirm change" ctx
     [
@@ -167,9 +168,9 @@ let lossy form (lost : (D.Guest.id D.Guest.guest * D.Text.t list) list)
                (Record.Question.answers (List.length lost)));
           Table.view ~empty:""
             ~headers:[ "Guest"; "Answer being dropped" ]
-            ~row:(fun ((g : _ D.Guest.guest), values) ->
+            ~row:(fun ((g : _ D.User.user), values) ->
               [
-                [ txt (D.Guest.full_name g) ];
+                [ txt (D.User.full_name g) ];
                 [ txt (String.concat ", " (List.map D.Text.to_string values)) ];
               ])
             lost;

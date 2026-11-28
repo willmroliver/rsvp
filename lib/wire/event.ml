@@ -1,9 +1,9 @@
 open Domain.Event
-open Common
-open Basic
-open Basic.GADT
+open Platform.Encoding
+open Field
+open Field.GADT
 
-let id_codec = Tool.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
@@ -20,10 +20,10 @@ module Model =
         | Description -> "description"
 
       let wire : type a. a field -> a wire = function
-        | Title -> One text_codec
+        | Title -> One Domain.Text.codec
         | Schedule -> Many Calendar.span_codec
-        | Venue -> One text_codec
-        | Description -> One Tool.Codec.identity
+        | Venue -> One Domain.Text.codec
+        | Description -> One Platform.Encoding.Codec.identity
     end)
 
 let encode e = Model.encode e @ Address.Model.encode e.address

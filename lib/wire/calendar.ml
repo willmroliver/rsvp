@@ -1,5 +1,5 @@
 open Domain.Calendar
-open Tool.Codec
+open Platform.Encoding.Codec
 
 let error_to_string = function
   | BadYear v -> Printf.sprintf "year %d out of range" v

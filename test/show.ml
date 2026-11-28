@@ -7,11 +7,11 @@ let fields kvs =
 let string = Printf.sprintf "%S"
 let datetime = W.Calendar.codec.encode
 let span s = String.concat " to " (W.Calendar.span_codec.encode s)
-let guest g = fields @@ W.Guest.encode g
+let user g = fields @@ W.User.encode g
 let settings s = fields @@ W.Household.encode s
 let event e = fields @@ W.Event.encode e
 let question q = fields @@ W.Question.encode q
-let errors = W.Common.Error.errors_to_string
+let errors = Platform.Encoding.Error.errors_to_string
 
 let result ok err = function
   | Ok v -> "Ok " ^ ok v

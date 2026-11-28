@@ -2,12 +2,19 @@ type status = Coming | NotComing
 
 val statuses : status list
 
-type response = { guest : Guest.id; event : Event.id; status : status }
+type response = { user : User.id; event : Event.id; status : status }
 
 type submission = private {
-  household : Household.id;
+  users : User.id list;
   responses : response list;
   answers : Answer.t list;
 }
 
-val submit : Household.t -> response list -> Answer.t list -> submission option
+val of_users : User.id list -> response list -> response list
+
+val submit :
+  Household.t ->
+  Form.id Form.form list ->
+  response list ->
+  Answer.t list ->
+  submission option

@@ -27,6 +27,7 @@ let rec shift id direction = function
   | q :: rest -> q :: shift id direction rest
   | [] -> []
 
+let custom f = Option.is_none f.builtin
 let move id direction f = { f with questions = shift id direction f.questions }
 let owned owner forms = List.filter (fun f -> f.owner = owner) forms
 let questions forms = List.concat_map (fun f -> f.questions) forms

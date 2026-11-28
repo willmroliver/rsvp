@@ -1,5 +1,5 @@
 open Domain.Contact
-open Tool.Codec
+open Platform.Encoding.Codec
 
 let bad_symbol c i = Printf.sprintf "unexpected '%c' at position %d" c (i + 1)
 

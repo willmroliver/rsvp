@@ -24,4 +24,5 @@
   (caqti-lwt (>= 2.3))
   (caqti-driver-sqlite3 (>= 2.3))
   lwt_ppx
+  (qrc (>= 0.2))
   (qcheck-core (and :with-test (>= 0.91)))))

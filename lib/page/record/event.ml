@@ -1,4 +1,4 @@
-open Common
+open Platform.Ui
 open Domain.Event
 module Calendar = Domain.Calendar
 
@@ -53,7 +53,7 @@ let show : type a. a field -> a -> string = function
   | Venue -> Domain.Text.to_string
   | Description -> Fun.id
 
-include Spec.Make (struct
+include Platform.Ui.Spec.Make (struct
   include Domain.Event
   include Wire.Event.Model
 

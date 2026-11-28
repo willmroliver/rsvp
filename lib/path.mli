@@ -1,36 +1,31 @@
-type t = private string
+include module type of struct
+  include Platform.Http.Route
+end
 
-val to_string : t -> string
-val with_query : (string * string) list -> t -> t
-
-type 'a route
-
-val pattern : _ route -> string
-val sub : 'a route -> string -> 'a route
-val link : 'a route -> 'a -> t
-val parse : 'a route -> (string -> string) -> 'a option
-val of_target : string -> t
-val local : string -> t option
-val within : t -> t -> bool
-val with_fragment : string -> t -> t
 val home : unit route
 val rsvp : unit route
 val profile : unit route
 val profile_address : unit route
-val profile_guest : Domain.Guest.id route
+val profile_user : Domain.User.id route
 val theme : unit route
+val auth : string route
 val stylesheet : string route
 val admin_households : unit route
 val admin_household_new : unit route
 val admin_household : Domain.Household.id route
 val admin_household_delete : Domain.Household.id route
-val admin_household_guests : Domain.Household.id route
+val admin_household_users : Domain.Household.id route
 val admin_household_invitations : Domain.Household.id route
-val admin_guest : Domain.Guest.id route
-val admin_guest_delete : Domain.Guest.id route
+val admin_household_links : Domain.Household.id route
+val admin_link : Domain.Auth.id route
+val admin_link_delete : Domain.Auth.id route
+val admin_user : Domain.User.id route
+val admin_user_delete : Domain.User.id route
 val admin_events : unit route
 val admin_event_new : unit route
 val admin_event : Domain.Event.id route
+val admin_event_delete : Domain.Event.id route
+val admin_event_forms : Domain.Event.id route
 val admin_forms : unit route
 val admin_form : Domain.Form.id route
 val admin_form_delete : Domain.Form.id route

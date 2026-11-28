@@ -1,4 +1,4 @@
-open Common
+open Platform.Ui
 open Domain.Form
 
 let label : type a. a field -> string = function Title -> "Title"
@@ -9,7 +9,7 @@ let widget : type a. a field -> a Widget.t = function
 let show : type a. a field -> a -> string = function
   | Title -> Domain.Text.to_string
 
-include Spec.Make (struct
+include Platform.Ui.Spec.Make (struct
   include Domain.Form
   include Wire.Form.Model
 
@@ -20,7 +20,8 @@ include Spec.Make (struct
   let show = show
 end)
 
-let questions qs = Spec.plural (List.length qs) "question" "questions"
+let questions qs =
+  Platform.Ui.Spec.plural (List.length qs) "question" "questions"
 
 let owner (event : _ Domain.Event.event option) =
   match event with
@@ -33,4 +34,4 @@ let home (event : _ Domain.Event.event option) =
   | None -> Path.link Path.profile ()
 
 let shown_on event =
-  Html.Forms.link (home event) [ Tyxml.Html.txt (owner event) ]
+  Platform.Ui.Forms.link (home event) [ Tyxml.Html.txt (owner event) ]

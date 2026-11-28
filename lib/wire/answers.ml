@@ -1,5 +1,5 @@
-open Common
-open Basic
+open Platform.Encoding
+open Field
 module Scope = Domain.Form.Scope
 
 module Name = struct
@@ -9,7 +9,7 @@ module Name = struct
   let option = "option"
 end
 
-module Ordinal = Proof.Ints.Positive
+module Ordinal = Platform.Proof.Ints.Positive
 
 type t = {
   scope : Scope.t;

@@ -1,6 +1,5 @@
 open Tyxml.Html
-open Html
-open Component
+open Platform.Ui
 
 let reply (v : Core.Rsvp.view) =
   let prompt, action =

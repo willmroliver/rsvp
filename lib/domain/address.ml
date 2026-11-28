@@ -39,7 +39,7 @@ let complete a =
     List.filter_map
       (fun (f, v) -> Option.fold ~none:(Some f) ~some:(Fun.const None) v)
       [ (Any Line1, a.line_1); (Any PostCode, a.post_code) ]
-    |> Proof.Lists.of_list
+    |> Platform.Proof.Lists.of_list
   with
   | None -> Ok (retag a)
   | Some missing -> Error missing

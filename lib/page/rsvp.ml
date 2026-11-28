@@ -1,22 +1,20 @@
 open Tyxml.Html
-open Html
-open Component
+open Platform.Ui
 module D = Domain
-module Entry = Common.Entry
+module Entry = Platform.Ui.Entry
 module W = Wire.Rsvp
-module Error = Wire.Common.Error
+module Error = Platform.Encoding.Error
 
 let style = Css.rsvp
 
-let guest (v : Core.Rsvp.view) state (e : _ D.Event.event) (g : _ D.Guest.guest)
-    =
+let user (v : Core.Rsvp.view) state (e : _ D.Event.event) (g : _ D.User.user) =
   div
-    ~a:[ a_user_data "guest" "" ]
+    ~a:[ a_user_data "user" "" ]
     [
-      Common.Widget.render ~name:(W.status_name g.id e.id)
+      Platform.Ui.Widget.render ~name:(W.status_name g.id e.id)
         ~label:
           (if D.Household.solo v.household then "Will you be joining us?"
-           else D.Guest.full_name g)
+           else D.User.full_name g)
         ~encode:(fun s -> [ W.status_codec.encode s ])
         (Choice
            [ (Coming, "Joyfully accepts"); (NotComing, "Regretfully declines") ])
@@ -29,7 +27,8 @@ let guest (v : Core.Rsvp.view) state (e : _ D.Event.event) (g : _ D.Guest.guest)
 let event v state (e : D.Event.id D.Event.event) =
   section
     ([ header (Part.Event.view e) ]
-    @ List.map (guest v state e) (Proof.Lists.to_list v.household.guests))
+    @ List.map (user v state e) (Platform.Proof.Lists.to_list v.household.users)
+    )
 
 let view (v : Core.Rsvp.view) state (ctx : Common.Context.t) =
   Layout.page ~title:"RSVP" ctx
@@ -67,7 +66,7 @@ let view (v : Core.Rsvp.view) state (ctx : Common.Context.t) =
                       Forms.hidden
                         (W.version_name, Entry.value state W.version_name);
                       div
-                        ~a:[ Style.cls style ]
+                        ~a:[ Css.cls style ]
                         (List.concat_map
                            (fun e -> [ event v state e; Ornament.view () ])
                            v.events);

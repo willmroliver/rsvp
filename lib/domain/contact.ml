@@ -1,4 +1,4 @@
-open Proof.Strings
+open Platform.Proof.Strings
 
 type email = Email of string_proof trimmed non_empty lowercase t
 

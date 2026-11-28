@@ -1,5 +1,5 @@
-open Common
-open Domain.Guest
+open Platform.Ui
+open Domain.User
 
 let label : type a. a field -> string = function
   | FirstName -> "First name"
@@ -16,14 +16,14 @@ let widget : type a. a field -> a Widget.t = function
 let show : type a. a field -> a -> string = function
   | FirstName -> Domain.Text.to_string
   | LastName -> Domain.Text.to_string
-  | Email -> Spec.optional Domain.Contact.email_to_string
-  | Mobile -> Spec.optional Domain.Contact.mobile_to_string
+  | Email -> Platform.Ui.Spec.optional Domain.Contact.email_to_string
+  | Mobile -> Platform.Ui.Spec.optional Domain.Contact.mobile_to_string
 
-include Spec.Make (struct
-  include Domain.Guest
-  include Wire.Guest.Model
+include Platform.Ui.Spec.Make (struct
+  include Domain.User
+  include Wire.User.Model
 
-  type 'k t = 'k guest
+  type 'k t = 'k user
 
   let label = label
   let widget = widget
