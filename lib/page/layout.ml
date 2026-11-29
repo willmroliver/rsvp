@@ -7,14 +7,25 @@ type area = Guest | Admin
 let style = Css.layout
 
 let stylesheets =
-  [
-    "/static/fonts.css";
-    "/static/vars.css";
-    "/static/colour.css";
-    "/static/style.css";
-    "/static/form.css";
-    "/static/animation.css";
-  ]
+  List.map (Path.link Path.static)
+    [
+      "fonts.css";
+      "vars.css";
+      "colour.css";
+      "style.css";
+      "form.css";
+      "animation.css";
+    ]
+
+let fonts =
+  List.map (Path.link Path.static)
+    [
+      "lora-normal-latin.woff2";
+      "cormorant-garamond-normal-latin.woff2";
+      "cormorant-garamond-italic-latin.woff2";
+    ]
+
+let scripts = List.map (Path.link Path.static) [ "copy.js" ]
 
 let guest_links =
   [
@@ -122,9 +133,12 @@ let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
              ()
         :: meta ~a:[ a_name "color-scheme"; a_content "light dark" ] ()
         :: List.map
-             (fun href -> link ~rel:[ `Stylesheet ] ~href ())
-             (stylesheets @ [ Path.to_string ctx.stylesheet ])
-       @ [ script ~a:[ a_src "/static/copy.js"; a_defer () ] (txt "") ]))
+             (fun p -> link ~rel:[ `Stylesheet ] ~href:(Path.to_string p) ())
+             (stylesheets @ [ ctx.stylesheet ])
+       @ List.map
+           (fun p ->
+             script ~a:[ a_src (Path.to_string p); a_defer () ] (txt ""))
+           scripts))
     (body
        ~a:
          (Css.cls style

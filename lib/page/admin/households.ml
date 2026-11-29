@@ -107,7 +107,8 @@ let scope_inputs h ?except links ~scope entry =
       entry;
   ]
 
-let link focus (ctx : Common.Context.t) h links (l : D.Auth.id D.Auth.link) =
+let link sign_in focus (ctx : Common.Context.t) h links
+    (l : D.Auth.id D.Auth.link) =
   let id = "link-" ^ Wire.Auth.id_codec.encode l.id in
   let section : D.Auth.id D.Auth.link Platform.Ui.Section.t =
     {
@@ -118,7 +119,7 @@ let link focus (ctx : Common.Context.t) h links (l : D.Auth.id D.Auth.link) =
   in
   Platform.Ui.Panel.view ~id ~key:(Link l.id) ~focus
     ~shown:
-      (let url = ctx.sign_in l.id in
+      (let url = sign_in l.id in
        div
          ([
             Details.view (section.display l);
@@ -132,7 +133,7 @@ let link focus (ctx : Common.Context.t) h links (l : D.Auth.id D.Auth.link) =
     ~action:(Path.link Path.admin_link l.id)
     section l ~csrf:ctx.csrf
 
-let links focus (v : Core.Admin.household) ctx =
+let links sign_in focus (v : Core.Admin.household) ctx =
   let h = v.profile.household in
   let free = D.Auth.unlinked h v.links in
   let entry =
@@ -147,7 +148,7 @@ let links focus (v : Core.Admin.household) ctx =
   in
   Card.view
     ([ h2 [ txt "Sign-in links" ] ]
-    @ List.map (link focus ctx h v.links) v.links
+    @ List.map (link sign_in focus ctx h v.links) v.links
     @ [
         hr ();
         h3 [ txt "New link" ];
@@ -185,13 +186,13 @@ let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
            ~csrf:ctx.csrf);
     ]
 
-let view focus (v : Core.Admin.household) ctx =
+let view sign_in focus (v : Core.Admin.household) ctx =
   let h = v.profile.household in
   Layout.admin ~title:(Record.Household.title h) ctx
     ([
        household focus h ctx;
        invitations v ctx;
-       links focus v ctx;
+       links sign_in focus v ctx;
        h2 [ txt ("Guests, " ^ Record.Household.seats h) ];
      ]
     @ List.map (user focus ctx v.profile.questions) v.profile.users

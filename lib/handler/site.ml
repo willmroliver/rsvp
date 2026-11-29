@@ -21,13 +21,23 @@ let theme =
     () req
 
 let stylesheet =
-  In.param Path.stylesheet @@ fun file req ->
+  In.param Path.stylesheet @@ fun file _ ->
   if file = Page.Stylesheet.file then
     Dream.respond
-      ~headers:
-        [
-          ("Content-Type", "text/css; charset=utf-8");
-          ("Cache-Control", "public, max-age=31536000, immutable");
-        ]
+      ~headers:[ ("Content-Type", "text/css; charset=utf-8"); immutable ]
       Page.Stylesheet.css
-  else not_found req
+  else Dream.empty `Not_Found
+
+let static =
+  In.param Path.static @@ fun file _ ->
+  Option.fold ~none:(Dream.empty `Not_Found)
+    ~some:(Dream.respond ~headers:(immutable :: Dream.mime_lookup file))
+    (List.assoc_opt file Static.files)
+
+let health req =
+  match%lwt sql req (fun ctx -> Persistence.Sqlite3.Sql.ping ctx.db) with
+  | Ok () -> Dream.respond "ok"
+  | Error e ->
+      Dream.error (fun log ->
+          log ~request:req "health: %s" (Core_error.to_string e));
+      Dream.empty `Service_Unavailable

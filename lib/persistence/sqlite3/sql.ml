@@ -28,6 +28,13 @@ let under key rows = List.map snd (List.filter (fun (k, _) -> k = key) rows)
 let exec db query =
   query |> Request.make_zero |> exec db |> Lwt_result.map_error of_caqti
 
+let value (db : Caqti_lwt.connection) row statement =
+  let module C = (val db) in
+  C.find Caqti_request.Infix.((Caqti_type.unit ->! row) statement) ()
+  |> Lwt_result.map_error of_caqti
+
+let ping db = value db Caqti_type.int "SELECT 1" |> Lwt_result.map ignore
+
 let find db decode query =
   query |> Request.make_zero_or_one |> find_opt db
   |> Lwt_result.map_error of_caqti

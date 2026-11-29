@@ -36,6 +36,16 @@ let stylesheet =
   Param
     { before = [ "assets" ]; after = []; print = Fun.id; read = Option.some }
 
+let static =
+  Param
+    {
+      before = [ "static"; Static.digest ];
+      after = [];
+      print = Fun.id;
+      read = Option.some;
+    }
+
+let health = Static [ "health" ]
 let households = [ "admin"; "households" ]
 let events = [ "admin"; "events" ]
 let admin_households = Static households

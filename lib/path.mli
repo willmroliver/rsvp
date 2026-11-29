@@ -12,6 +12,8 @@ val profile_user : Domain.User.id route
 val theme : unit route
 val auth : string route
 val stylesheet : string route
+val static : string route
+val health : unit route
 val admin_households : unit route
 val admin_household_new : unit route
 val admin_household : Domain.Household.id route

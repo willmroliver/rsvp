@@ -15,7 +15,7 @@ let with_db f =
   Lwt_main.run
   @@
   let* db =
-    Migrate.connect "sqlite3::memory:"
+    Migrate.connect (Uri.of_string "sqlite3::memory:")
     |> Lwt_result.map_error (fun e -> Error.Backend e)
   in
   f db
@@ -60,16 +60,18 @@ let suite =
         G.(int_range 1 100_000)
         (fun n ->
           let id = D.Auth.Id n in
-          let token = Handler.Common.token id in
-          let other = Handler.Common.token (D.Auth.Id (n + 1)) in
+          let token = Handler.Common.token Config_test.config id in
+          let other =
+            Handler.Common.token Config_test.config (D.Auth.Id (n + 1))
+          in
           let forged =
             Wire.Auth.id_codec.encode id
             ^ "-"
             ^ List.nth (String.split_on_char '-' other) 1
           in
-          Handler.Common.link_of token = Some id
-          && Handler.Common.link_of forged = None
-          && Handler.Common.link_of (token ^ "0") = None);
+          Handler.Common.link_of Config_test.config token = Some id
+          && Handler.Common.link_of Config_test.config forged = None
+          && Handler.Common.link_of Config_test.config (token ^ "0") = None);
       case "a user can be on only one link" (fun () ->
           with_db (fun db ->
               let* h = household db 2 in

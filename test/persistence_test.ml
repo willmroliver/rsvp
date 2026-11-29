@@ -14,7 +14,7 @@ let with_db f =
   Lwt_main.run
   @@
   let* db =
-    Migrate.connect "sqlite3::memory:"
+    Migrate.connect (Uri.of_string "sqlite3::memory:")
     |> Lwt_result.map_error (fun e -> Error.Backend e)
   in
   let module C = (val db : Caqti_lwt.CONNECTION) in

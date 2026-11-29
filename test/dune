@@ -1,8 +1,15 @@
 (test
  (name main)
- (libraries rsvp qcheck-core lwt lwt.unix caqti caqti-lwt caqti-lwt.unix petrol uri tyxml)
+ (libraries
+  rsvp
+  qcheck-core
+  lwt
+  lwt.unix
+  caqti
+  caqti-lwt
+  caqti-lwt.unix
+  petrol
+  uri
+  tyxml)
  (action
-  (setenv
-   SECRET
-   test-secret
-   (run %{test}))))
+  (run %{test})))

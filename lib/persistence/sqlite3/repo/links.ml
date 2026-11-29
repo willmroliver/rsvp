@@ -16,6 +16,8 @@ let get ~db l =
   let* links = assemble ~db [ row ] in
   Lwt.return (Option.to_result ~none:Error.Not_found (List.nth_opt links 0))
 
+let list ~db = Lwt_result.bind (Link.list ~db) (assemble ~db)
+
 let of_household ~db h =
   Lwt_result.bind (Link.of_household ~db h) (assemble ~db)
 

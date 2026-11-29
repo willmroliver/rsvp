@@ -19,6 +19,7 @@ module type Links = sig
   type db
 
   val get : db:db -> Auth.id -> Auth.id Auth.link io
+  val list : db:db -> Auth.id Auth.link list io
   val of_household : db:db -> Household.id -> Auth.id Auth.link list io
   val insert : db:db -> Auth.draft Auth.link -> Auth.id io
   val update : db:db -> Auth.id Auth.link -> unit io
@@ -29,6 +30,7 @@ module type Users = sig
   type db
 
   val update : db:db -> User.id User.t -> unit io
+  val promote : db:db -> User.id -> unit io
   val delete : db:db -> User.id -> unit io
 end
 

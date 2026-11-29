@@ -9,6 +9,7 @@ module Households = struct
   module Page = Page.Admin.Households
 
   let household id = Path.link Path.admin_household id
+  let view config = Page.view (sign_in config)
   let list = In.query @@ pipe listing Service.list @@ Out.html Page.list
   let new_ = Out.static (Page.create Entry.blank)
 
@@ -17,31 +18,31 @@ module Households = struct
     @@ pipe ~invalid:(Invalid.page Page.create) W.User.decode Service.create
     @@ Out.to_route ~notice:"Guest added" Path.admin_household
 
-  let show =
+  let show config =
     In.param Path.admin_household
     @@ pipe Result.ok Service.get
-    @@ Out.html (Page.view Viewing)
+    @@ Out.html (view config Viewing)
 
-  let update =
+  let update config =
     In.param Path.admin_household @@ fun id ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
               (fun ctx -> Service.get ctx id)
-              (fun v s -> Page.view (Open (Settings, s)) v))
+              (fun v s -> view config (Open (Settings, s)) v))
          W.Household.decode
          (fun ctx settings -> Service.update ctx id settings)
     @@ Out.to_path ~notice:"Saved" (household id)
 
-  let join =
+  let join config =
     In.param Path.admin_household_users @@ fun id ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
               (fun ctx -> Service.get ctx id)
-              (fun v s -> Page.view (Open (Joining, s)) v))
+              (fun v s -> view config (Open (Joining, s)) v))
          W.User.decode
          (fun ctx user -> Service.join ctx id user)
     @@ Out.to_path ~notice:"Added to household" (household id)
@@ -60,19 +61,19 @@ module Households = struct
     @@ Out.to_path ~notice:"Household deleted"
          (Path.link Path.admin_households ())
 
-  let link =
+  let link config =
     In.param Path.admin_household_links @@ fun id ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
               (fun ctx -> Service.get ctx id)
-              (fun v s -> Page.view (Open (New_link, s)) v))
+              (fun v s -> view config (Open (New_link, s)) v))
          W.Auth.decode
          (fun ctx users -> Service.link ctx id users)
     @@ Out.to_path ~notice:"Link created" (household id)
 
-  let relink =
+  let relink config =
     In.param Path.admin_link @@ fun id ->
     In.form
     @@ In.load (fun ctx -> Service.household_of_link ctx id)
@@ -81,7 +82,7 @@ module Households = struct
       ~invalid:
         (Invalid.load
            (fun ctx -> Service.get ctx owner)
-           (fun v s -> Page.view (Open (Link id, s)) v))
+           (fun v s -> view config (Open (Link id, s)) v))
       W.Auth.decode
       (fun ctx users -> Service.relink ctx id users)
     @@ Out.redirect ~notice:"Saved" household
@@ -97,19 +98,19 @@ module Users = struct
   module Households = Households.Service
   module Service = Core.Admin.Users (Context) (Stores)
 
-  let view id state ctx =
+  let view config id state ctx =
     let open Lwt_result.Syntax in
     let* party = Households.of_user ctx id in
     let+ v = Households.get ctx party in
-    Page.Admin.Households.view (Open (User id, state)) v
+    Page.Admin.Households.view (sign_in config) (Open (User id, state)) v
 
-  let update =
+  let update config =
     In.param Path.admin_user @@ fun id ->
     In.form @@ In.load Service.questions
     @@ fun questions ->
     pipe
       ~invalid:(fun fields errors ctx ->
-        view id (Entry.invalid fields errors) ctx)
+        view config id (Entry.invalid fields errors) ctx)
       (W.Form.Answer.profile id questions)
       (fun ctx user -> Service.update ctx id user)
     @@ Out.to_route ~notice:"Saved" Path.admin_household

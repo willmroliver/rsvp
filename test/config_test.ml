@@ -1,0 +1,77 @@
+open Harness
+open Rsvp
+module G = QCheck2.Gen
+module D = Domain
+module Error = Platform.Encoding.Error
+
+let env =
+  [
+    ("PORT", "8080");
+    ("DB", "sqlite3:/data/db.sqlite3?busy_timeout=5000");
+    ("SECRET", String.make 32 's');
+    ("ORIGIN", "https://wedding.example");
+  ]
+
+let config = Result.get_ok (Config.decode env)
+
+let missing es =
+  List.filter_map
+    (fun (e : Error.t) -> if e.reason = Missing then Some e.field else None)
+    (Platform.Proof.Lists.to_list es)
+
+let absent =
+  G.map
+    (List.concat_map (fun ((k, _), gone) -> if gone then [ k ] else []))
+    (G.map (List.combine env) (G.list_size (G.return (List.length env)) G.bool))
+
+let suite =
+  suite "Config"
+    [
+      case "a complete environment decodes" (fun () ->
+          Check.ok (Config.decode env));
+      property "every missing name is reported at once"
+        ~print:(String.concat ", ") absent (fun names ->
+          match
+            Config.decode
+              (List.filter (fun (k, _) -> not (List.mem k names)) env)
+          with
+          | Ok _ -> names = []
+          | Error es -> List.sort compare (missing es) = List.sort compare names);
+      case "an origin is http or https with a host and no path" (fun () ->
+          Check.all
+            (List.map
+               (fun (v, expected) ->
+                 Check.equal ~pp:string_of_bool ~expected
+                   (Result.is_ok (Config.origin.decode v)))
+               [
+                 ("https://wedding.example", true);
+                 ("http://localhost:8080", true);
+                 ("wedding.example", false);
+                 ("https://wedding.example/rsvp", false);
+                 ("ftp://wedding.example", false);
+               ]));
+      case "a database is a sqlite3 URI" (fun () ->
+          Check.error (Config.database.decode "postgresql://localhost/rsvp"));
+      case "a secret shorter than 32 characters is rejected" (fun () ->
+          Check.error (Config.secret.decode (String.make 31 's')));
+      case "cookies are secure exactly when the origin is https" (fun () ->
+          Check.all
+            [
+              Check.equal ~pp:string_of_bool ~expected:true
+                (Config.secure config);
+              Check.equal ~pp:string_of_bool ~expected:false
+                (Config.secure
+                   {
+                     config with
+                     origin = Uri.of_string "http://localhost:8080";
+                   });
+            ]);
+      property "a sign-in URL is the origin followed by the token's path"
+        G.(int_range 1 100_000)
+        (fun n ->
+          let id = D.Auth.Id n in
+          Handler.Common.sign_in config id
+          = Uri.to_string config.origin
+            ^ Path.to_string
+                (Path.link Path.auth (Handler.Common.token config id)));
+    ]

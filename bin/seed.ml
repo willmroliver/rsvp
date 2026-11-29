@@ -275,21 +275,18 @@ let seed db =
       households
 
 let () =
-  let uri = Migrate.uri () in
+  let config = Config.local () in
   match
     Lwt_main.run
       (let* db =
-         Migrate.connect uri |> Lwt_result.map_error (fun e -> Error.Backend e)
+         Migrate.connect config.db
+         |> Lwt_result.map_error (fun e -> Error.Backend e)
        in
        seed db)
   with
   | Ok () ->
-      print_endline ("seeded " ^ uri);
-      let sign_in n =
-        "http://localhost:8080"
-        ^ Path.to_string
-            (Path.link Path.auth (Handler.Common.token (D.Auth.Id n)))
-      in
+      print_endline ("seeded " ^ Uri.to_string config.db);
+      let sign_in n = Handler.Common.sign_in config (D.Auth.Id n) in
       print_endline ("sign in as an admin: " ^ sign_in 1);
       print_endline ("sign in as a guest:  " ^ sign_in 2);
       print_endline ("sign in as a guest who hasn't replied: " ^ sign_in 10)

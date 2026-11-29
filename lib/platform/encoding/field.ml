@@ -39,6 +39,11 @@ let bounded of_int to_int =
           |> Option.to_result ~none:("out of range: " ^ v));
     }
 
+let pair s =
+  match String.index_opt s '=' with
+  | Some i -> (String.sub s 0 i, String.sub s (i + 1) (String.length s - i - 1))
+  | None -> (s, "")
+
 let one ?missing (c : (_, string, string) Codec.t) fields name =
   match (Decode.values fields name, missing) with
   | [ v ], _ | [], Some v ->

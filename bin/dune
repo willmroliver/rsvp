@@ -5,6 +5,17 @@
  (libraries rsvp))
 
 (executable
+ (name dev)
+ (modules dev)
+ (libraries rsvp))
+
+(executable
+ (public_name rsvp-admin)
+ (name admin)
+ (modules admin)
+ (libraries rsvp))
+
+(executable
  (name seed)
  (modules seed)
  (libraries rsvp caqti-lwt.unix petrol uri))

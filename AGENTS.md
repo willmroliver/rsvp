@@ -6,9 +6,9 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 
 1. **Declarative.** Say what, not how. Handlers are pipelines (`In.form @@ pipe decode core @@ Out.redirect route`); routes, forms and tables are derived from types, not hand-assembled.
 2. **No mutation.** No `ref`, mutable fields, arrays or `Hashtbl`. State lives in the database or the request.
-3. **Type-driven.** Types should carry as much of the programme's meaning as possible, in as few types as possible. Meaning left out of the types is invisible to the compiler; but every type is a concept to keep aligned with the others, and types that depend on one another create new ways for the programme to be wrong. So design the types first, and before adding one, look for an existing type that can carry the meaning: a field, a constructor, a type parameter. Add a type only for meaning or an invariant nothing else carries, and reach for the stronger tools (phantom types, `private` and abstract types behind `.mli`, GADTs) only where they rule out a real mistake. An invariant spanning several values is guarded by a proof type that only its owner can produce.
-4. **Domain-driven.** `lib/domain` models the business-logic in its own terms; every other layer adapts to it.
-5. **Parse, don't validate.** Raw input becomes a domain type exactly once, at the boundary (`Wire`, `Platform.Proof`). Past that point, nothing re-checks.
+3. **Type-driven.** Types should carry as much of the programme's meaning as possible, in as few types as possible, with as few ways as possible to build an invalid value. Meaning left out of the types is invisible to the compiler; but every type is a concept to keep aligned with the others, and types that depend on one another create new ways for the programme to be wrong. So design the types first, and before adding one, look for an existing type that can carry the meaning: a field, a constructor, a type parameter. Add a type only for meaning or an invariant nothing else carries, and reach for the stronger tools (phantom types, `private` and abstract types behind `.mli`, GADTs) only where they rule out a real mistake. An invariant spanning several values is guarded by a proof type that only its owner can produce.
+4. **Domain-driven.** `lib/domain` models the business-logic in its own terms; every other layer adapts to it. Dependencies run one way, from boundary concerns to the pure concepts they adapt, and the import graph follows the meaning: a module imports another only when its concepts are defined in terms of the other's.
+5. **Parse, don't validate.** Raw input becomes a domain type exactly once, at the boundary (`Wire`, `Platform.Proof`). Past that point, nothing re-checks. A check returns what it learned as a type: a refinement (`'a -> 'b option`), never a predicate (`'a -> bool`), whose answer the compiler cannot see and every caller must take on trust. Likewise, a step that changes what a value means changes its type: a `t -> t` gives the compiler no way to tell whether it ran, ran twice or was skipped. Split a collection into refined halves (`List.partition_map`) rather than `filter` it: a filter drops the rejected half silently and leaves the kept half's type as it was.
 6. **Composition.** Small lawful pieces combined: codec combinators, applicative `let+`/`and+`, functors over ports, `Lists.non_empty`.
 
 ## Style
@@ -19,7 +19,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 - `ocamlformat` default profile.
 - Match the surrounding code: `open` at the top, `|>` and `@@` pipelines, `Option.fold ~none ~some`, explicit `type a.` for GADT functions.
 - Partial functions (`Option.get`, `Result.get_ok`) only in tests and generators.
-- Define every name once (fields, columns, routes, classes) and reference it everywhere else; never repeat a string literal. The exception is a selector in a `.css` file that needs a name defined in OCaml; a test pins each such name to its definition.
+- Define every name once (fields, columns, routes, classes) and reference it everywhere else; never repeat a string literal. The exceptions are a selector in a `.css` file that needs a name defined in OCaml, and a file in `static/` named from OCaml; a test pins each such name to its definition.
 
 ## Layers
 
@@ -34,11 +34,12 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 - `wire/`: codecs between domain records and strings, used by both forms and the database; each record's `decode` stays an explicit `let+ … and+ …` chain.
 - `core/`: services as functors over a `Context` and the store signatures in `Core.Stores` (one per aggregate). Services depend only on those signatures.
 - `persistence/sqlite3/`: `Sql` runs Petrol queries (`exec`, `find`, `collect`, `transaction`, `one_of`, `maybe`). `table/` holds one schema per table and nothing else. `repo/` has one module per table (singular: its `select`, `decode`, `values` shared by `insert` and `update`, and plainly named queries written out in Petrol) and one per store signature that needs more than one table (plural: aggregates and multi-table transactions). Load by relation, never one query per parent: an aggregate's parts come in one query per table for all loaded parents and are grouped by key; a link table joins to its far entity (alias the joined columns with `Expr.as_`); a reference to another aggregate is matched against that aggregate, loaded once. Column names come from the wire model when it names the field, and are written inline otherwise.
-- `handler/`: `In` sources, `pipe ?invalid decode core out`, `Out` sinks. Errors become responses in one place, `respond`.
+- `handler/`: `In` sources, `pipe ?invalid decode core out`, `Out` sinks. Errors become responses in one place, `respond`. A handler that needs the configuration takes it as an argument.
 - `page/`: pure functions `… -> Context.t -> Tyxml.Html.doc`; labels, widgets and display text, one module per record in `page/record`.
 - Styles: a styled module has one `name.css` beside it. Each top-level rule is a single class, `.name` or `.name-part`, with everything else nested inside it. `tools/embed` compiles every `.css` under `lib/` into the generated `Css` module (`Css.name`, `Css.name_part`, `Css.cls`), failing the build on any other top-level selector or a duplicate class; `Css.all` is the stylesheet.
 - `path.ml`: every route, defined once as a typed `route`; pages link only through `Path.link`.
-- `static/`: tokens, reset and element defaults only. Component CSS belongs with its component.
+- `config.ml`: the environment, parsed once at startup into `Config.t`. `bin/main` requires every value; `bin/dev` supplies local ones. `routes.ml` builds the router from it.
+- `static/`: tokens, reset and element defaults only. Component CSS belongs with its component. `tools/assets` embeds every file here into the generated `Static` module; `Path.static` serves it under the content digest, cached as immutable, and links name a file through `Path.link Path.static`.
 
 ## Constraints
 

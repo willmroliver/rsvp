@@ -10,6 +10,7 @@ let select () = Query.select Expr.[ id; household_id ] ~from:table
 let decode (l, (h, ())) = Ok (D.Auth.Id l, D.Household.Id h)
 let by_id l = Expr.(id = i (D.Auth.id_to_int l))
 let get ~db l = select () |> Query.where (by_id l) |> find db decode
+let list ~db = select () |> collect db decode
 
 let of_household ~db h =
   select ()

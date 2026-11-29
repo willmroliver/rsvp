@@ -375,3 +375,43 @@ struct
     in
     Lwt_result.return { households; answers; event; form; forms; audience }
 end
+
+module Admins
+    (Context : Context)
+    (S : sig
+      module Households : Stores.Households with type db = Context.db
+      module Users : Stores.Users with type db = Context.db
+      module Links : Stores.Links with type db = Context.db
+    end) =
+struct
+  module H = S.Households
+  module L = S.Links
+  open Context
+
+  let users (h : Household.t) = Platform.Proof.Lists.to_list h.users
+
+  let links ctx =
+    let* links = L.list ~db:ctx.db in
+    Lwt_result.return
+      (List.concat_map
+         (fun (l : Auth.id Auth.link) ->
+           List.filter_map
+             (fun (u : _ User.t) -> if u.admin then Some (u, l) else None)
+             (Platform.Proof.Lists.to_list l.users))
+         links)
+
+  let admit ctx user =
+    let* households = H.list ~db:ctx.db in
+    if
+      List.exists
+        (fun h -> List.exists (fun (u : _ User.t) -> u.admin) (users h))
+        households
+    then conflict "an admin already exists"
+    else
+      let* id = H.create ~db:ctx.db user in
+      let* h = H.get ~db:ctx.db id in
+      let* () = S.Users.promote ~db:ctx.db h.users.head.id in
+      match Auth.make h ~links:[] [ h.users.head.id ] with
+      | Some l -> L.insert ~db:ctx.db l
+      | None -> conflict "the new admin could not be given a link"
+end

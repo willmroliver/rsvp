@@ -36,40 +36,46 @@ type session = (link, Domain.User.id Domain.User.t) Platform.Auth.Session.t
 let session : session Dream.field = Dream.new_field ~name:"session" ()
 let purpose = "auth-link"
 
-let secret =
-  lazy (Platform.Auth.Secret.load (Persistence.Sqlite3.Migrate.uri ()))
-
-let token id =
-  Platform.Auth.Signed.encode ~secret:(Lazy.force secret) ~purpose
+let token (config : Config.t) id =
+  Platform.Auth.Signed.encode ~secret:config.secret ~purpose
     (Domain.Auth.id_to_int id)
 
-let link_of token =
-  Platform.Auth.Signed.decode ~secret:(Lazy.force secret) ~purpose token
+let link_of (config : Config.t) token =
+  Platform.Auth.Signed.decode ~secret:config.secret ~purpose token
   |> Option.map (fun n -> Domain.Auth.Id n)
 
-let origin req =
-  match Sys.getenv_opt "ORIGIN" with
-  | Some origin -> origin
-  | None ->
-      "http://" ^ Option.value ~default:"localhost" (Dream.header req "Host")
+let sign_in (config : Config.t) id =
+  Uri.to_string
+    (Uri.with_path config.origin
+       (Path.to_string (Path.link Path.auth (token config id))))
+
+let immutable = ("Cache-Control", "public, max-age=31536000, immutable")
+let stylesheet = Path.link Path.stylesheet Page.Stylesheet.file
+
+let preload =
+  let link rel p = "<" ^ Path.to_string p ^ ">; rel=preload; " ^ rel in
+  ( "Link",
+    String.concat ", "
+      (List.map (link "as=style") (Page.Layout.stylesheets @ [ stylesheet ])
+      @ List.map
+          (link "as=font; type=\"font/woff2\"; crossorigin")
+          Page.Layout.fonts) )
 
 let context req : Page.Common.Context.t =
   {
     csrf = Dream.csrf_token req;
     path = Path.of_target (Dream.target req);
     theme = theme req;
-    stylesheet = Path.link Path.stylesheet Page.Stylesheet.file;
+    stylesheet;
     notices = List.map snd (Dream.flash_messages req);
     user =
       Option.map
         (fun (s : _ Platform.Auth.Session.t) -> s.user)
         (Dream.field req session);
-    sign_in =
-      (fun id -> origin req ^ Path.to_string (Path.link Path.auth (token id)));
   }
 
 let render ?status req page =
-  Dream.html ?status
+  Dream.html ?status ~headers:[ preload ]
     (Format.asprintf "%a" (Tyxml.Html.pp ()) (page (context req)))
 
 let respond req = function
@@ -108,8 +114,8 @@ type 'i pipeline = 'i -> Dream.handler
 
 let sql req f = Dream.sql req (fun db -> f (Context.make db))
 
-let identify inner req =
-  match Platform.Auth.Session.read req with
+let identify config inner req =
+  match Platform.Auth.Session.read ~secure:(Config.secure config) req with
   | None -> inner req
   | Some (id, user) ->
       let%lwt found =
