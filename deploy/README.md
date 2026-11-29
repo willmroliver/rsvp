@@ -1,6 +1,6 @@
 # deploy
 
-How the rsvp site runs in production at `https://wedding.willoliver.io`: a Pulumi program in TypeScript for DigitalOcean and Cloudflare, the production image, and the GitHub Actions pipeline that ships it. Workflows live in `.github/workflows`, where GitHub requires them. Conventions are in `AGENTS.md`.
+How the rsvp site runs in production at `https://wedding.willoliver.io`, with a copy for trying changes at `https://wedding-dev.willoliver.io`: a Pulumi program in TypeScript for DigitalOcean and Cloudflare, the production image, and the GitHub Actions pipeline that ships it. Workflows live in `.github/workflows`, where GitHub requires them. Conventions are in `AGENTS.md`.
 
 Status: the image and the local target run; nothing is provisioned yet.
 
@@ -37,7 +37,7 @@ deploy/
   Dockerfile         deps, build (with format check and tests) and runtime stages; context is the repo root
   node               runs node or npm in a container: deploy/node npm run check
   infra/
-    site.ts          the site in its own terms: Target and files; no Pulumi imports
+    site.ts          the site in its own terms: stacks, Target and files; no Pulumi imports
     digitalocean.ts  droplet, volume, firewall, SSH keys, bucket, project
     cloudflare.ts    zone settings, certificates, tiered cache, tunnel, DNS
     index.ts         cloud composition root: exports url, ssh and the host's files
@@ -45,7 +45,7 @@ deploy/
   local/             generated and ignored: the local target's files, data and backups
 .github/workflows/
   ci.yml             every push and pull request
-  deploy.yml         after ci passes on main, one run at a time
+  deploy.yml         after ci passes on main or dev, one run at a time per branch
 ```
 
 The host's files (`compose.json`, `app.env`, `tunnel.env`, `litestream.yml`) come from one pure function, `files`, so ports, paths and service names are defined once.
@@ -68,7 +68,7 @@ To rehearse disaster recovery, stop it, delete `deploy/local/data` and start it 
 ## Pipeline
 
 - **ci**: build the image (its build stage runs `dune build`, the format check and `dune test`), with layers cached in GitHub Actions; run the local target and request `/health`. Infra gets `npm run check` (types, lint, format). Pull requests from this repository also get `pulumi preview` with read-only tokens.
-- **deploy**: after ci passes on `main`: `pulumi up`; build the image tagged with the commit; wait for cloud-init; `docker save | ssh docker load`, so no registry is needed; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte.
+- **deploy**: after ci passes on `main` (stack `prod`, environment `production`) or `dev` (stack `dev`, environment `development`): `pulumi up`; build the image tagged with the commit; wait for cloud-init; `docker save | ssh docker load`, so no registry is needed; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte.
 
 To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run `docker compose -f compose.json up --detach`, or re-run that commit's deploy.
 
@@ -133,12 +133,64 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
    `rsvp-admin` takes the fields of the new-household form (every field must be present; leave optional ones empty) and prints your sign-in link. It refuses once an admin exists; run it with no arguments at any time to print the admins' links. Add the rest of your household from the admin pages.
 
+## Dev environment
+
+Stack `dev` serves `https://wedding-dev.willoliver.io` from the `dev` branch, on its own droplet, volume, bucket and tunnel, with the same image and the same strict configuration but its own `SECRET`. It starts empty, like production. The hostname is a single label under the zone because Universal SSL covers only one level of subdomain. Zone-wide settings (TLS, HTTP/3, tiered cache) are managed by `prod` alone and apply to dev too.
+
+1. **Stack.**
+
+   ```sh
+   cd deploy/infra
+   pulumi stack init dev
+   pulumi config set --secret secret "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
+   pulumi config get secret
+   ```
+
+   Save the printed secret in your password manager, then commit `Pulumi.dev.yaml`.
+
+2. **GitHub environment.** `development` takes write tokens like `production`'s (the same ones will do). It is restricted to `main`, not `dev`: deploy runs on `workflow_run`, whose ref is always the default branch, so a policy naming `dev` would refuse every run. The branch that ci ran on chooses the environment.
+
+   ```sh
+   gh api -X PUT repos/willmroliver/rsvp/environments/development \
+     -F 'deployment_branch_policy[protected_branches]=false' \
+     -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X POST repos/willmroliver/rsvp/environments/development/deployment-branch-policies -f name=main
+   for name in PULUMI_ACCESS_TOKEN DIGITALOCEAN_TOKEN CLOUDFLARE_API_TOKEN; do
+     gh secret set "$name" --env development
+   done
+   ```
+
+3. **Deploy.** Create and push the branch; each push to it deploys once ci passes:
+
+   ```sh
+   git switch -c dev
+   git push -u origin dev
+   ```
+
+4. **First admin.** Open the Droplet Console of the droplet in project `rsvp-dev`, log in as `deploy`, and run:
+
+   ```sh
+   cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
+   ```
+
+To stop paying while it is idle, destroy it. The volume and bucket are protected, and Spaces deletes a bucket only when it is empty, so first empty the bucket in the control panel (Spaces Object Storage, the bucket in project `rsvp-dev`), then:
+
+```sh
+cd deploy/infra
+pulumi state unprotect --all -s dev
+pulumi destroy -s dev
+```
+
+The stack and its secret remain, so the next push to `dev` rebuilds it with an empty database; bootstrap its admin again.
+
 ## Cost (USD per month, approximate)
 
-| Item                                         | Cost |
-| -------------------------------------------- | ---: |
-| Droplet `s-1vcpu-1gb` (includes 1 TB egress) |    6 |
-| Volume, 1 GiB                                | 0.10 |
-| Spaces (250 GiB, 1 TB egress)                |    5 |
-| Cloudflare, Pulumi Cloud, GitHub Actions     |    0 |
-| **Total**                                    |  ~11 |
+| Item                                                  | Cost |
+| ----------------------------------------------------- | ---: |
+| Droplet `s-1vcpu-1gb` (includes 1 TB egress)          |    6 |
+| Volume, 1 GiB                                         | 0.10 |
+| Spaces (250 GiB, 1 TB egress, shared by every bucket) |    5 |
+| Cloudflare, Pulumi Cloud, GitHub Actions              |    0 |
+| **Total**                                             |  ~11 |
+| Dev while it exists: its droplet and volume           | 6.10 |
+| **Total with dev**                                    |  ~17 |

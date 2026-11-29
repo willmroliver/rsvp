@@ -6,9 +6,9 @@ Infrastructure and delivery for rsvp, in TypeScript: a Pulumi program for Digita
 
 Dependencies run from the boundaries to the site, never back.
 
-- `infra/site.ts`: the site in its own terms: its hostname, port, paths and services, the `Target` it runs on, and `files`, the pure function from a target to the files its host runs. It imports no package, so the local target needs no Pulumi, tokens or network.
+- `infra/site.ts`: the site in its own terms: its stacks and their hostnames, its port, paths and services, the `Target` it runs on, and `files`, the pure function from a target to the files its host runs. It imports no package, so the local target needs no Pulumi, tokens or network.
 - `infra/digitalocean.ts`, `infra/cloudflare.ts`: one module per provider, and the only module that imports it. Each exports functions that declare resources and return a readonly record of what the composition needs. Providers never import each other.
-- `infra/index.ts`: the composition root for the cloud: reads config, calls each provider, joins their outputs into `files`, and exports what CI needs (`url`, `ssh`, `files`).
+- `infra/index.ts`: the composition root for the cloud: parses the stack, reads config, calls each provider, joins their outputs into `files`, and exports what CI needs (`url`, `ssh`, `files`).
 - `infra/local.ts`: the composition root for the local target: writes `files` for a local target to `local/`.
 - `infra/platform/`: helpers with no knowledge of the site, if any are needed.
 

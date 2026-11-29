@@ -1,7 +1,7 @@
 import * as digitalocean from "@pulumi/digitalocean";
 import * as pulumi from "@pulumi/pulumi";
 import * as tls from "@pulumi/tls";
-import { admins, uid, volume, type Target } from "./site.ts";
+import { admins, uid, volume, type Stack, type Target } from "./site.ts";
 
 type Bucket = Extract<Target, { kind: "cloud" }>["bucket"];
 
@@ -144,9 +144,12 @@ export const store = () => {
   return { bucket: contents, urn: bucket.bucketUrn };
 };
 
-export const project = (resources: readonly pulumi.Input<string>[]) =>
+export const project = (
+  stack: Stack,
+  resources: readonly pulumi.Input<string>[],
+) =>
   new digitalocean.Project("rsvp", {
-    name: "rsvp",
+    name: `rsvp-${stack}`,
     purpose: "Web Application",
     environment: "Production",
     resources: [...resources],

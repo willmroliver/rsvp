@@ -3,12 +3,20 @@ import { edge } from "./cloudflare.ts";
 import { host, project, store } from "./digitalocean.ts";
 import * as site from "./site.ts";
 
+const isStack = (name: string): name is site.Stack =>
+  Object.hasOwn(site.hostnames, name);
+
+const stack = pulumi.getStack();
+if (!isStack(stack)) {
+  throw new Error(`stack ${stack} has no hostname in site.ts`);
+}
+const hostname = site.hostnames[stack];
 const secret = new pulumi.Config().requireSecret("secret");
 const server = host();
 const backup = store();
-project([...server.urns, backup.urn]);
+project(stack, [...server.urns, backup.urn]);
 
-export const url = `https://${site.hostname}`;
+export const url = `https://${hostname}`;
 
 export const ssh = {
   host: server.ip,
@@ -19,5 +27,10 @@ export const ssh = {
 };
 
 export const files = pulumi
-  .output({ secret, tunnel: edge(), bucket: backup.bucket })
+  .output({
+    hostname,
+    secret,
+    tunnel: edge(stack, hostname),
+    bucket: backup.bucket,
+  })
   .apply((values) => site.files({ kind: "cloud", ...values }));

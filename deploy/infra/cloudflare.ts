@@ -1,6 +1,6 @@
 import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
-import { hostname, upstream, zone } from "./site.ts";
+import { upstream, zone, type Stack } from "./site.ts";
 
 const settings = {
   http3: "on",
@@ -22,12 +22,12 @@ const settings = {
   },
 };
 
-export const edge = (): pulumi.Output<string> => {
+export const edge = (stack: Stack, hostname: string): pulumi.Output<string> => {
   const site = cloudflare.getZoneOutput({ filter: { name: zone } });
   const accountId = site.account.id;
   const tunnel = new cloudflare.ZeroTrustTunnelCloudflared("rsvp", {
     accountId,
-    name: "rsvp",
+    name: `rsvp-${stack}`,
     configSrc: "cloudflare",
   });
   new cloudflare.ZeroTrustTunnelCloudflaredConfig("rsvp", {
@@ -48,14 +48,16 @@ export const edge = (): pulumi.Output<string> => {
     proxied: true,
     ttl: 1,
   });
-  Object.entries(settings).forEach(([id, value]) => {
-    new cloudflare.ZoneSetting(id, { zoneId: site.id, settingId: id, value });
-  });
-  new cloudflare.UniversalSslSetting("rsvp", {
-    zoneId: site.id,
-    enabled: true,
-  });
-  new cloudflare.TieredCache("rsvp", { zoneId: site.id, value: "on" });
+  if (stack === "prod") {
+    Object.entries(settings).forEach(([id, value]) => {
+      new cloudflare.ZoneSetting(id, { zoneId: site.id, settingId: id, value });
+    });
+    new cloudflare.UniversalSslSetting("rsvp", {
+      zoneId: site.id,
+      enabled: true,
+    });
+    new cloudflare.TieredCache("rsvp", { zoneId: site.id, value: "on" });
+  }
   return pulumi.secret(
     cloudflare.getZeroTrustTunnelCloudflaredTokenOutput({
       accountId,

@@ -1,15 +1,21 @@
 export const zone = "willoliver.io";
-export const hostname = `wedding.${zone}`;
+export const hostnames = {
+  prod: `wedding.${zone}`,
+  dev: `wedding-dev.${zone}`,
+};
 export const port = 8080;
 export const uid = 10001;
 export const volume = "/mnt/data";
 export const admins: readonly string[] = [];
 export const local = { data: "data", backup: "backup" };
 
+export type Stack = keyof typeof hostnames;
+
 export type Target =
   | { readonly kind: "local" }
   | {
       readonly kind: "cloud";
+      readonly hostname: string;
       readonly secret: string;
       readonly tunnel: string;
       readonly bucket: {
@@ -69,7 +75,7 @@ const vars = (target: Target): Readonly<Record<string, string>> => ({
         SECRET: "local secret, not for production",
       }
     : {
-        ORIGIN: `https://${hostname}`,
+        ORIGIN: `https://${target.hostname}`,
         SECRET: target.secret,
         LITESTREAM_ACCESS_KEY_ID: target.bucket.id,
         LITESTREAM_SECRET_ACCESS_KEY: target.bucket.key,
