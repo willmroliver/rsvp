@@ -10,28 +10,23 @@ Install OCaml 5.5 with opam, then the dependencies:
 opam install . --deps-only --with-test
 ```
 
-Run the site against `data/db.sqlite3`, with a secret kept in `data/secret`:
+The `Makefile` holds the commands worth remembering:
 
-```sh
-dune exec bin/seed.exe
-dune exec -w bin/dev.exe
-```
+| Command | What it does |
+|---|---|
+| `make reseed` | Deletes `data/db.sqlite3` (with its `-wal` and `-shm` files) and fills a fresh one with sample guests and events, printing sign-in links for an admin and two guests. Stop `make dev` first. |
+| `make dev` | Runs the site at `http://localhost:8080` against `data/db.sqlite3`, with a secret kept in `data/secret`, rebuilding and restarting on every save. |
+| `make check` | Everything CI checks: formatting, the tests and the infra's typecheck, lint and format. It builds in `_build_check`, so it runs alongside `make dev`. |
+| `make local` | Runs the production image locally (below). |
+| `make local-admin ARGS="…"` | Runs `rsvp-admin` in that local stack. |
 
-`seed` fills an empty database with sample guests and events and prints sign-in links for an admin and two guests. The site answers at `http://localhost:8080`.
-
-```sh
-dune test
-dune fmt
-```
-
-`dune test` runs the property tests; `SEED=n` reproduces a run. When `dune exec -w` is running, build elsewhere with `DUNE_BUILD_DIR=<dir> dune test`.
+`dune test` and `dune fmt` work as usual; `SEED=n dune test` reproduces a test run.
 
 ## Run the production image
 
 ```sh
-deploy/node node local.ts
-docker compose -f deploy/local/compose.json up --build
-docker compose -f deploy/local/compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
+make local
+make local-admin ARGS="first_name=Will last_name=Oliver email= mobile="
 ```
 
 This builds the image that is deployed and runs it as it runs in production: strict configuration, Litestream backing up to `deploy/local/backup`, and a fresh database in `deploy/local/data`. `rsvp-admin` creates the first admin and prints a sign-in link. `deploy/node` runs node in a container; Docker is the only requirement.

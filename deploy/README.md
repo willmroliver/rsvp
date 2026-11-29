@@ -57,13 +57,11 @@ The local target runs the production image with the same `files`, except that th
 Node and npm only ever run in a container: `deploy/node <command>` runs the command in `node:24-slim` with the repo mounted and `node_modules` kept in a Docker volume, so no package touches your machine. From the repo root:
 
 ```sh
-deploy/node npm ci
-deploy/node node local.ts
-docker compose -f deploy/local/compose.json up --build
-docker compose -f deploy/local/compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
+make local
+make local-admin ARGS="first_name=Will last_name=Oliver email= mobile="
 ```
 
-`local.ts` writes `deploy/local/`; compose builds the production image and starts it. The site answers at `http://localhost:8080`, and `rsvp-admin` prints a local sign-in link. `/health` reports whether the database answers. `deploy/node npm run check` runs the infra's typecheck, lint and format check.
+`make local` runs `local.ts`, which writes `deploy/local/`, then compose builds the production image and starts it. The site answers at `http://localhost:8080`, and `rsvp-admin` prints a local sign-in link. `/health` reports whether the database answers. `make check` includes the infra's typecheck, lint and format check.
 
 To rehearse disaster recovery, stop it, delete `deploy/local/data` and start it again: Litestream restores the database from `local/backup` before the app starts. CI runs this same target as a smoke test on every push.
 
