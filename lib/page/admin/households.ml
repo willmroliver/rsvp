@@ -12,18 +12,23 @@ type key =
 
 type focus = key Platform.Ui.Panel.focus
 
-let list page ctx =
-  Layout.admin ~title:"Guests"
+let list page (ctx : Common.Context.t) =
+  Layout.admin ~title:ctx.lang.nav.guests
     ~actions:
       [
         Forms.button_link
           (Path.link Path.admin_household_new ())
-          [ Icon.(view Plus); txt "Add guest" ];
+          [ Icon.(view Plus); txt ctx.lang.households.add ];
       ]
     ctx
     [
-      Table.view ~empty:"No guests yet"
-        ~headers:[ "Household"; "Guests"; "Seats" ]
+      Table.view ~empty:ctx.lang.households.empty
+        ~headers:
+          [
+            ctx.lang.households.household;
+            ctx.lang.nav.guests;
+            ctx.lang.household.seats;
+          ]
         ~row:(fun (h : D.Household.t) ->
           [
             [
@@ -32,72 +37,84 @@ let list page ctx =
                 [ txt (Record.Household.title h) ];
             ];
             [ txt (Record.Household.names h.users) ];
-            [ txt (Record.Household.seats h) ];
+            [ txt (Record.Household.seats ctx.lang h) ];
           ])
         page.Platform.Service.Listing.items;
-      Platform.Ui.Pager.view (Path.link Path.admin_households ()) page;
+      Platform.Ui.Pager.view ~words:ctx.lang.words
+        (Path.link Path.admin_households ())
+        page;
     ]
 
-let create state ctx =
-  Layout.admin ~title:"Add guest" ctx
+let create state (ctx : Common.Context.t) =
+  Layout.admin ~title:ctx.lang.households.add ctx
     [
       Card.view
         [
-          Platform.Ui.Editor.view
+          Platform.Ui.Editor.view ~words:ctx.lang.words
             ~action:(Path.link Path.admin_households ())
-            state (Record.User.inputs state) ~csrf:ctx.csrf;
+            state
+            (Record.User.inputs ctx.lang state)
+            ~csrf:ctx.csrf;
         ];
     ]
 
-let settings =
+let settings l =
   Platform.Ui.Section.(
-    Record.Household.section
-    ++ map (fun (s : D.Household.settings) -> s.address) Record.Address.optional)
+    Record.Household.section l
+    ++ map
+         (fun (s : D.Household.settings) -> s.address)
+         (Record.Address.optional l))
 
 let household focus (h : D.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
-      Platform.Ui.Panel.view ~id:"household" ~key:Settings ~focus
-        ~title:(h2 [ txt "Household" ])
+      Platform.Ui.Panel.view ~words:ctx.lang.words ~id:"household" ~key:Settings
+        ~focus
+        ~title:(h2 [ txt ctx.lang.households.household ])
         ~delete:
           (Platform.Ui.Delete.make ~id:"household"
              (Path.link Path.admin_household_delete h.id))
         ~action:(Path.link Path.admin_household h.id)
-        settings h.settings ~csrf:ctx.csrf;
+        (settings ctx.lang) h.settings ~csrf:ctx.csrf;
     ]
 
 let invitations (v : Core.Admin.household) (ctx : Common.Context.t) =
   Card.view
     [
-      h2 [ txt "Invitations" ];
+      h2 [ txt ctx.lang.households.invitations ];
       (match v.events with
       | [] ->
           p
             [
-              txt "No events yet. Add them under ";
-              Forms.link (Path.link Path.admin_events ()) [ txt "Events" ];
+              txt (ctx.lang.households.no_events ^ " ");
+              Forms.link
+                (Path.link Path.admin_events ())
+                [ txt ctx.lang.nav.events ];
               txt ".";
             ]
       | events ->
           Forms.form ~csrf:ctx.csrf
             ~action:
               (Path.link Path.admin_household_invitations v.profile.household.id)
-            ~submit:[ txt "Save invitations" ]
+            ~submit:[ txt ctx.lang.households.save_invitations ]
             [
               (let value = Wire.Event.id_codec.encode in
                Choices.view ~kind:`Checkbox ~name:Wire.Household.invited
-                 ~id:"invitations" ~legend:"Invited to"
+                 ~id:"invitations" ~legend:ctx.lang.households.invited_to
                  ~chosen:(List.map value v.invited)
                  (List.map
                     (fun (e : _ D.Event.t) ->
-                      (value e.id, D.Text.to_string e.title))
+                      ( value e.id,
+                        D.Text.to_string
+                          (D.Localised.get ctx.lang.language e.title) ))
                     events));
             ]);
     ]
 
-let scope_inputs h ?except links ~scope entry =
+let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
   [
-    Platform.Ui.Widget.render ~scope ~name:Wire.Auth.users ~label:"For"
+    Platform.Ui.Widget.render ~words:lang.words ~scope ~name:Wire.Auth.users
+      ~label:lang.households.users
       ~encode:(List.map Wire.User.id_codec.encode)
       (Checks
          ( List.map
@@ -112,28 +129,31 @@ let link sign_in focus (ctx : Common.Context.t) h links
   let id = "link-" ^ Wire.Auth.id_codec.encode l.id in
   let section : D.Auth.id D.Auth.link Platform.Ui.Section.t =
     {
-      display = (fun l -> [ ("For", Record.Household.names l.users) ]);
+      display =
+        (fun l ->
+          [ (ctx.lang.households.users, Record.Household.names l.users) ]);
       prefill = Wire.Auth.encode;
-      inputs = (fun _ -> scope_inputs h ~except:l links);
+      inputs = (fun _ -> scope_inputs ctx.lang h ~except:l links);
     }
   in
-  Platform.Ui.Panel.view ~id ~key:(Link l.id) ~focus
+  Platform.Ui.Panel.view ~words:ctx.lang.words ~id ~key:(Link l.id) ~focus
     ~shown:
       (let url = sign_in l.id in
        div
          ([
             Details.view (section.display l);
-            Copy.view ~id:(id ^ "-url") ~label:"Sign-in link" url;
+            Copy.view ~words:ctx.lang.words ~id:(id ^ "-url")
+              ~label:ctx.lang.households.sign_in_link url;
           ]
          @ Option.to_list
-             (Qr.view ~label:"QR code for this sign-in link" ~file:(id ^ ".svg")
-                url)))
+             (Qr.view ~words:ctx.lang.words ~label:ctx.lang.households.qr
+                ~file:(id ^ ".svg") url)))
     ~delete:
       (Platform.Ui.Delete.make ~id (Path.link Path.admin_link_delete l.id))
     ~action:(Path.link Path.admin_link l.id)
     section l ~csrf:ctx.csrf
 
-let links sign_in focus (v : Core.Admin.household) ctx =
+let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
   let h = v.profile.household in
   let free = D.Auth.unlinked h v.links in
   let entry =
@@ -147,17 +167,18 @@ let links sign_in focus (v : Core.Admin.household) ctx =
               free))
   in
   Card.view
-    ([ h2 [ txt "Sign-in links" ] ]
+    ([ h2 [ txt ctx.lang.households.links ] ]
     @ List.map (link sign_in focus ctx h v.links) v.links
     @ [
         hr ();
-        h3 [ txt "New link" ];
-        (if free = [] then p [ txt "Everyone here already has a link." ]
+        h3 [ txt ctx.lang.households.new_link ];
+        (if free = [] then p [ txt ctx.lang.households.all_linked ]
          else
-           Platform.Ui.Editor.view ~submit:"Create link"
+           Platform.Ui.Editor.view ~words:ctx.lang.words
+             ~submit:ctx.lang.households.create_link
              ~action:(Path.link Path.admin_household_links h.id)
              entry
-             (scope_inputs h v.links ~scope:"new-link" entry)
+             (scope_inputs ctx.lang h v.links ~scope:"new-link" entry)
              ~csrf:ctx.csrf);
       ])
 
@@ -171,29 +192,30 @@ let user focus ctx questions (((g : D.User.id D.User.t), _) as person) =
 let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
-      h3 [ txt "Add to household" ];
-      (if D.Household.full h then
-         p
-           [
-             txt "Every seat is taken. Add a seat above to invite someone else.";
-           ]
+      h3 [ txt ctx.lang.households.join ];
+      (if D.Household.full h then p [ txt ctx.lang.households.full ]
        else
          let entry = Platform.Ui.Panel.entry Joining focus in
-         Platform.Ui.Editor.view
+         Platform.Ui.Editor.view ~words:ctx.lang.words
            ~action:(Path.link Path.admin_household_users h.id)
            entry
-           (Record.User.inputs ~scope:"joining" entry)
+           (Record.User.inputs ctx.lang ~scope:"joining" entry)
            ~csrf:ctx.csrf);
     ]
 
-let view sign_in focus (v : Core.Admin.household) ctx =
+let view sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
   let h = v.profile.household in
   Layout.admin ~title:(Record.Household.title h) ctx
     ([
        household focus h ctx;
        invitations v ctx;
        links sign_in focus v ctx;
-       h2 [ txt ("Guests, " ^ Record.Household.seats h) ];
+       h2
+         [
+           txt
+             (ctx.lang.households.guests
+                ~seats:(Record.Household.seats ctx.lang h));
+         ];
      ]
     @ List.map (user focus ctx v.profile.questions) v.profile.users
     @ [ joining focus h ctx ])

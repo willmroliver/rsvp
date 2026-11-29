@@ -23,3 +23,21 @@
   (with-stdout-to
    %{target}
    (run %{exe:../tools/assets/assets.exe} %{deps}))))
+
+(rule
+ (targets language.ml lang.ml)
+ (deps
+  (glob_files ../lang/*.json))
+ (action
+  (run
+   %{exe:../tools/lang/lang.exe}
+   generate
+   words=Platform.Ui.Words.t
+   %{deps})))
+
+(rule
+ (alias runtest)
+ (deps
+  (glob_files_rec *.ml))
+ (action
+  (run %{exe:../tools/lang/lang.exe} check %{dep:../lang/en-GB.json} %{deps})))

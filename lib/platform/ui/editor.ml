@@ -1,6 +1,7 @@
 open Tyxml.Html
 
-let view ?a ?(actions = []) ?(submit = "Save") ~csrf ~action entry inputs =
+let view ~(words : Words.t) ?a ?(actions = []) ?(submit = words.save) ~csrf
+    ~action entry inputs =
   Forms.form ~csrf ?a ~action ~actions
     ~submit:[ txt submit ]
-    (Entry.problems entry @ [ Stack.view inputs ])
+    (Entry.problems words entry @ [ Stack.view inputs ])

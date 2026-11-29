@@ -23,10 +23,10 @@ let encode answers =
         ((Questions.answer_codec a.kind).encode a.value))
     answers
 
-let read questions user question value =
+let read questions user question values =
   match List.find_opt (fun q -> Question.id q = question) questions with
   | Some (Question.Question q) ->
-      (Questions.stored q.kind).decode value
+      (Questions.answer_codec q.kind).decode values
       |> Result.map (fun value ->
           Answer.Answer { user; question; kind = q.kind; value })
   | None -> Error "unknown question"

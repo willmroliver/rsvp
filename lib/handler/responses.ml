@@ -15,7 +15,8 @@ let prefill (v : Core.Responses.view) =
     ((W.Event.version_name, version v)
     :: W.Event.encode_responses (rows v) v.answers)
 
-let decode (v : Core.Responses.view) = W.Event.posted (rows v) ~current:(version v)
+let decode (v : Core.Responses.view) =
+  W.Event.posted (rows v) ~current:(version v)
 
 let get =
   In.session @@ fun { link; _ } ->
@@ -31,11 +32,9 @@ let post =
   pipe ~invalid:(Invalid.page (Page.Responses.view v)) (decode v) Service.update
   @@ fun outcome ->
   Out.to_path
-    ~notice:
-      (match outcome with
-      | Sent -> "Thank you, your RSVP is in"
-      | Outdated ->
-          "Someone in your household updated your RSVP while you were \
-           replying, so nothing was saved. Here's the latest; please check it \
-           and send again.")
-    (Path.link Path.responses ()) ()
+    ~notice:(fun l ->
+      match outcome with
+      | Sent -> l.notice.rsvp_sent
+      | Outdated -> l.notice.rsvp_outdated)
+    (Path.link Path.responses ())
+    ()

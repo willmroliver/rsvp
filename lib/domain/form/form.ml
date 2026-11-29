@@ -1,5 +1,6 @@
 module Question = Question
 module Answer = Answer
+module Choice = Choice
 
 type id = Id of int
 type draft = unit
@@ -9,15 +10,17 @@ let id_to_int (Id id) = id
 type 'id t = {
   id : 'id;
   builtin : string option;
-  title : Text.t;
-  questions : Question.id Question.t list;
+  title : Text.t Localised.t;
+  questions : (Question.id, Choice.id) Question.t list;
 }
 
 type _ field = Title : Text.t field
 type any = Any : _ field -> any
 
 let all = [ Any Title ]
-let get : type a. _ t -> a field -> a = fun f -> function Title -> f.title
+
+let get : type a. Language.t * _ t -> a field -> a =
+ fun (language, f) -> function Title -> Localised.get language f.title
 
 type direction = Up | Down
 

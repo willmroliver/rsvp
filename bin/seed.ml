@@ -54,7 +54,7 @@ type person = {
   allergies : string list;
 }
 
-let user ?(diet = "No restrictions") ?(allergies = []) name =
+let user ?(diet = "none") ?(allergies = []) name =
   let first, last = Scanf.sscanf name "%s %[^\n]" (fun f l -> (f, l)) in
   {
     fields =
@@ -68,6 +68,14 @@ let user ?(diet = "No restrictions") ?(allergies = []) name =
     allergies;
   }
 
+let keyed kind keys =
+  List.filter_map
+    (fun (c : _ D.Form.Choice.t) ->
+      Option.map
+        (fun _ -> W.Form.Question.choice_codec.encode c.id)
+        (List.find_opt (fun k -> c.key = Some k) keys))
+    (D.Form.Question.choices kind)
+
 let preferences questions (g : _ D.User.t) m =
   let fields =
     List.concat_map
@@ -75,8 +83,8 @@ let preferences questions (g : _ D.User.t) m =
         List.map
           (fun v -> (W.Form.Answer.name g.id q.id, v))
           (match q.kind with
-          | One _ -> [ m.diet ]
-          | Many _ -> m.allergies
+          | One _ -> keyed q.kind [ m.diet ]
+          | Many _ -> keyed q.kind m.allergies
           | Free -> []))
       questions
   in
@@ -103,36 +111,50 @@ let household ?(evening_only = false) ?(replies = true) ?seats name people =
 let plans =
   [
     household "The Lovelaces"
-      [ user "Ada Lovelace" ~allergies:[ "Peanuts" ]; user "William King" ]
+      [ user "Ada Lovelace" ~allergies:[ "peanuts" ]; user "William King" ]
       ~replies:false;
-    household "" [ user "Grace Hopper" ~diet:"Vegetarian" ];
+    household "" [ user "Grace Hopper" ~diet:"vegetarian" ];
     household "The Turings" ~seats:3
-      [ user "Alan Turing"; user "Joan Clarke" ~diet:"Pescatarian" ];
-    household "" [ user "Barbara Liskov" ~allergies:[ "Milk"; "Eggs" ] ];
+      [ user "Alan Turing"; user "Joan Clarke" ~diet:"pescatarian" ];
+    household "" [ user "Barbara Liskov" ~allergies:[ "milk"; "eggs" ] ];
     household "The Dijkstras"
-      [ user "Edsger Dijkstra"; user "Ria Debets" ~diet:"Vegan" ];
+      [ user "Edsger Dijkstra"; user "Ria Debets" ~diet:"vegan" ];
     household "" [ user "Frances Allen" ];
     household "The Milners" ~seats:4
       [
         user "Robin Milner";
         user "Lucy Milner";
-        user "Barnaby Milner" ~allergies:[ "Gluten" ];
+        user "Barnaby Milner" ~allergies:[ "gluten" ];
       ];
     household ""
-      [ user "Margaret Hamilton" ~diet:"Vegetarian" ]
+      [ user "Margaret Hamilton" ~diet:"vegetarian" ]
       ~evening_only:true;
     household "" [ user "Tony Hoare" ];
     household "The Perlmans"
       [ user "Radia Perlman"; user "Sam Perlman" ]
       ~replies:false;
-    household "" [ user "Philip Wadler" ~allergies:[ "Sesame" ] ] ~replies:false;
-    household "" [ user "Xavier Leroy" ~diet:"Pescatarian" ];
+    household "" [ user "Philip Wadler" ~allergies:[ "sesame" ] ] ~replies:false;
+    household "" [ user "Xavier Leroy" ~diet:"pescatarian" ];
+  ]
+
+let italian =
+  [
+    ("Ceremony", "Cerimonia");
+    ("Please arrive by 12:45.", "Vi preghiamo di arrivare entro le 12:45.");
+    ( "Would you like a seat on the coach from the church?",
+      "Vuoi un posto sul pullman dalla chiesa?" );
+    ("Yes", "Sì");
+    ("No", "No");
   ]
 
 let pick i l = List.nth l (i mod List.length l)
 
 let answer i (D.Form.Question.Question q) =
-  let os = List.map D.Text.to_string (D.Form.Question.options q.kind) in
+  let os =
+    List.map
+      (fun (c : _ D.Form.Choice.t) -> W.Form.Question.choice_codec.encode c.id)
+      (D.Form.Question.choices q.kind)
+  in
   match q.kind with
   | One _ -> [ pick i os ]
   | Many _ -> List.filteri (fun j _ -> (i + j) mod 3 <> 0) os
@@ -160,7 +182,9 @@ let seed db =
       (Error.Conflict "database already has guests; delete it to reseed")
   else
     let add fields =
-      Lwt_result.bind (parse W.Event.decode fields) (Repo.Events.insert ~db)
+      Lwt_result.bind
+        (parse (W.Event.decode Language.En_gb) fields)
+        (Repo.Events.insert ~db)
     in
     let* ceremony =
       add
@@ -176,15 +200,17 @@ let seed db =
     in
     let form title =
       Lwt_result.bind
-        (parse W.Form.decode [ (W.Form.Model.name Title, title) ])
+        (parse
+           (W.Form.decode Language.En_gb)
+           [ (W.Form.Model.name Title, title) ])
         (Repo.Forms.insert ~db (Some reception))
     in
     let* travel = form "Travel" in
     let* dinner = form "Dinner" in
     let ask form fields =
       Lwt_result.bind
-        (parse W.Form.Question.decode fields)
-        (Repo.Question.insert ~db form)
+        (parse (W.Form.Question.decode Language.En_gb) fields)
+        (Repo.Questions.insert ~db form)
     in
     let* _ =
       ask travel
@@ -202,6 +228,17 @@ let seed db =
            [ "Wine"; "Beer"; "Cocktails"; "Soft drinks" ])
     in
     let* _ = ask dinner (question "Any song requests?" Free []) in
+    let* texts = Repo.Texts.list ~db in
+    let* () =
+      each
+        (fun (id, (t : _ D.Localised.t)) ->
+          Option.fold ~none:(Lwt_result.return ())
+            ~some:(fun it ->
+              let* it = lift (D.Text.parse it) in
+              Repo.Texts.update ~db id (D.Localised.translate Language.It it t))
+            (List.assoc_opt (D.Text.to_string (snd t.source)) italian))
+        texts
+    in
     let* forms = Repo.Forms.list ~db in
     let* () =
       plans

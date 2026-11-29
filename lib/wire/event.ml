@@ -7,7 +7,11 @@ let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
-    (Domain.Event)
+    (struct
+      include Domain.Event
+
+      type 'id t = Language.t * 'id Domain.Event.t
+    end)
     (struct
       let name : type a. a field -> string = function
         | Title -> "title"
@@ -22,19 +26,29 @@ module Model =
         | Description -> One (optional Domain.Text.codec)
     end)
 
-let encode e = Model.encode e @ Address.Model.encode e.address
+let encode language e =
+  Model.encode (language, e) @ Address.Model.encode e.address
 
-let parse fields =
+let parse language fields =
   let open Decode in
   let+ title = Model.field fields Title
   and+ schedule = Model.field fields Schedule
   and+ venue = Model.field fields Venue
   and+ description = Model.field fields Description
   and+ address = Address.parse_complete fields in
-  ({ id = (); title; schedule; venue; address; description; forms = [] }
+  ({
+     id = ();
+     title = Domain.Localised.make language title;
+     schedule;
+     venue;
+     address;
+     description = Option.map (Domain.Localised.make language) description;
+     forms = [];
+   }
     : draft t)
 
-let decode = strict (Model.names @ Address.Model.names) parse
+let decode language =
+  strict (Model.names @ Address.Model.names) (parse language)
 
 let response_codec =
   Codec.enum ~all:responses (function

@@ -19,6 +19,18 @@ let text_string =
   String.concat " " words
 
 let text = map (fun s -> Option.get @@ Text.parse s) text_string
+let language = oneof_list Rsvp.Language.all
+let english = Localised.make Rsvp.Language.En_gb
+
+let localised =
+  let* source = language and* first = text in
+  let+ edits = list_size (int_range 0 4) (triple bool language text) in
+  List.fold_left
+    (fun t (edit, l, x) ->
+      if edit then Localised.update l x t else Localised.translate l x t)
+    (Localised.make source first)
+    edits
+
 let is_leap y = (y mod 4 = 0 && y mod 100 <> 0) || y mod 400 = 0
 
 let days_in_month y = function
@@ -99,27 +111,40 @@ let event =
   and+ venue = text
   and+ address = complete
   and+ description = option text in
-  ({ id = (); title; schedule; venue; address; description; forms = [] }
+  ({
+     id = ();
+     title = english title;
+     schedule;
+     venue;
+     address;
+     description = Option.map english description;
+     forms = [];
+   }
     : Event.draft Event.t)
 
-let question id =
+let choices id labels =
+  Option.get
+    (Lists.of_list
+       (List.mapi
+          (fun n label ->
+            ({ id = id n; key = None; label = english label } : _ Form.Choice.t))
+          (List.sort_uniq compare labels)))
+
+let questions id choice =
   let pack kind prompt =
-    Form.Question.with_id id (Form.Question.make prompt kind)
+    Form.Question.with_id id (Form.Question.make (english prompt) kind)
   in
   let* prompt = text in
-  let options =
-    map
-      (fun os -> Option.get (Lists.of_list os))
-      (list_size (int_range 1 4) text)
-  in
+  let options = map (choices choice) (list_size (int_range 1 4) text) in
   oneof
     [
       pure (pack Free prompt);
-      map (fun os -> pack (One os) prompt) options;
-      map (fun os -> pack (Many os) prompt) options;
+      map (fun cs -> pack (One cs) prompt) options;
+      map (fun cs -> pack (Many cs) prompt) options;
     ]
 
-let draft_question = question ()
+let question id = questions id (fun n -> Form.Choice.Id (n + 1))
+let draft_question = questions () (fun _ -> ())
 let with_id i (g : _ User.t) = { g with id = User.Id i }
 
 let household =

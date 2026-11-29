@@ -8,7 +8,7 @@ let form questions : Form.id Form.t =
   {
     id = Form.Id 1;
     builtin = None;
-    title = Option.get (Text.parse "Dinner");
+    title = Gen.english (Option.get (Text.parse "Dinner"));
     questions;
   }
 
@@ -30,8 +30,8 @@ let person =
   (user, [ ({ user; event; response = None } : Event.user) ], response)
 
 let blank user (Form.Question.Question q) =
-  let value : type a. a Form.Question.kind -> a = function
-    | One os -> os.head
+  let value : type a. (Form.Choice.id, a) Form.Question.kind -> a = function
+    | One cs -> cs.head.id
     | Many _ -> []
     | Free -> None
   in

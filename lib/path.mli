@@ -10,6 +10,7 @@ val profile : unit route
 val profile_address : unit route
 val profile_user : Domain.User.id route
 val theme : unit route
+val language : unit route
 val auth : string route
 val stylesheet : string route
 val static : string route
@@ -39,3 +40,5 @@ val admin_question_delete : Domain.Form.Question.id route
 val admin_question_move : Domain.Form.Question.id route
 val admin_responses : unit route
 val admin_answers : unit route
+val admin_translations : unit route
+val admin_translation : Domain.Localised.id route

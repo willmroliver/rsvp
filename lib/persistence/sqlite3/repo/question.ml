@@ -3,41 +3,34 @@ open Petrol.Sqlite3
 open Sql
 open Table.Question
 module D = Domain
-module N = Wire.Form.Question.Name
+module Errors = Platform.Encoding.Error
 
 type db = Caqti_lwt.connection
 
 let select () =
   Query.order_by_ Expr.[ position; id ]
-  @@ Query.select
-       Expr.[ id; nullable named; prompt; kind; nullable options ]
-       ~from:table
+  @@ Query.select Expr.[ form_id; prompt; id; nullable named; kind ] ~from:table
 
-let decode (key, (builtin, (asked, (shape, (choices, ()))))) =
-  Wire.Form.Question.decode ?builtin
-    [ (N.prompt, asked); (N.kind, shape); (N.options, opt choices) ]
-  |> Result.map (D.Form.Question.with_id (D.Form.Question.Id key))
-
-let values q =
-  let draft = Wire.Form.Question.draft q in
-  [
-    Expr.(prompt := s (D.Text.to_string draft.prompt));
-    Expr.(kind := s (Wire.Form.Question.Kind.codec.encode draft.kind));
-    Expr.(options := s draft.options);
-  ]
+let decode texts choices (f, (asked, (key, (builtin, (shape, ()))))) =
+  let open Platform.Encoding.Decode in
+  Result.join
+    (let+ prompt = Texts.find texts asked
+     and+ kind =
+       Wire.Form.Question.Kind.codec.decode shape
+       |> Result.map_error (fun m -> Errors.one "kind" (Invalid m))
+     and+ choices = all (List.map (Choice.decode texts) (under key choices)) in
+     Wire.Form.Question.make ?builtin prompt kind choices
+     |> Result.map (fun q ->
+         (D.Form.Id f, D.Form.Question.with_id (D.Form.Question.Id key) q)))
 
 let by_id q = Expr.(id = i (D.Form.Question.id_to_int q))
-let get ~db q = select () |> Query.where (by_id q) |> find db decode
-let list ~db = select () |> collect db decode
+let get ~db q = select () |> Query.where (by_id q) |> find db Result.ok
+let list ~db = select () |> collect db Result.ok
 
 let of_forms ~db forms =
-  Query.order_by_ Expr.[ position; id ]
-  @@ Query.select
-       Expr.[ form_id; id; nullable named; prompt; kind; nullable options ]
-       ~from:table
+  select ()
   |> Query.where (one_of form_id (List.map D.Form.id_to_int forms))
-  |> collect db (fun (f, row) ->
-      Result.map (fun q -> (D.Form.Id f, q)) (decode row))
+  |> collect db Result.ok
 
 let ids_of_forms forms =
   Query.select Expr.[ id ] ~from:table |> Query.where Expr.(in_ form_id forms)
@@ -50,23 +43,26 @@ let form ~db q =
 let builtin ~db form name =
   select ()
   |> Query.where Expr.(form_id = i (D.Form.id_to_int form) && named = s name)
-  |> collect db decode
-  |> Lwt_result.map (fun questions -> List.nth_opt questions 0)
+  |> collect db Result.ok
 
-let insert ~db form q =
-  transaction db (fun () ->
-      let* siblings = of_forms ~db [ form ] in
-      Query.insert ~table
-        ~values:
-          (Expr.(form_id := i (D.Form.id_to_int form))
-          :: Expr.(position := i (List.length siblings))
-          :: maybe named (D.Form.Question.builtin q)
-          :: values q)
-      |> Sql.insert db
-      |> Lwt_result.map (fun i -> D.Form.Question.Id i))
+let values (Domain.Form.Question.Question q) asked =
+  [
+    Expr.(prompt := i (D.Localised.id_to_int asked));
+    Expr.(kind := s Wire.Form.Question.Kind.(codec.encode (tag q.kind)));
+  ]
 
-let update ~db q =
-  Query.update ~table ~set:(values q)
+let insert ~db form q asked position_ =
+  Query.insert ~table
+    ~values:
+      (Expr.(form_id := i (D.Form.id_to_int form))
+      :: Expr.(position := i position_)
+      :: maybe named (D.Form.Question.builtin q)
+      :: values q asked)
+  |> Sql.insert db
+  |> Lwt_result.map (fun i -> D.Form.Question.Id i)
+
+let update ~db q asked =
+  Query.update ~table ~set:(values q asked)
   |> Query.where (by_id (D.Form.Question.id q))
   |> exec db
 

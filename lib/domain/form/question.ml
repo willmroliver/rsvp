@@ -1,62 +1,113 @@
+module Lists = Platform.Proof.Lists
+
 type id = Id of int
 type draft = unit
 
 let id_to_int (Id id) = id
 
-type _ kind =
-  | One : Text.t Platform.Proof.Lists.non_empty -> Text.t kind
-  | Many : Text.t Platform.Proof.Lists.non_empty -> Text.t list kind
-  | Free : Text.t option kind
+type ('c, _) kind =
+  | One : 'c Choice.t Lists.non_empty -> ('c, Choice.id) kind
+  | Many : 'c Choice.t Lists.non_empty -> ('c, Choice.id list) kind
+  | Free : ('c, Text.t option) kind
 
-let options : type a. a kind -> Text.t list = function
-  | One os | Many os -> Platform.Proof.Lists.to_list os
+let choices : type c a. (c, a) kind -> c Choice.t list = function
+  | One cs | Many cs -> Lists.to_list cs
   | Free -> []
 
-type refusal = Missing | Too_many | Unknown of Text.t
+let map : type c d a. (c Choice.t -> d Choice.t) -> (c, a) kind -> (d, a) kind =
+ fun f -> function
+  | One cs -> One (Lists.map f cs)
+  | Many cs -> Many (Lists.map f cs)
+  | Free -> Free
 
-let accept : type a. a kind -> Text.t list -> (a, refusal) result =
- fun kind values ->
-  let unknown =
-    List.find_opt (fun v -> not (List.mem v (options kind))) values
+let kept : type a. (Choice.id option, a) kind -> (Choice.id, a) kind option =
+ fun kind ->
+  let saved cs =
+    Lists.of_list
+      (List.filter_map
+         (fun (c : _ Choice.t) -> Option.map (fun id -> { c with id }) c.id)
+         (Lists.to_list cs))
   in
-  match (kind, values, unknown) with
-  | (One _ | Many _), _, Some v -> Error (Unknown v)
-  | One _, [ v ], None -> Ok v
+  match kind with
+  | One cs -> Option.map (fun cs -> One cs) (saved cs)
+  | Many cs -> Option.map (fun cs -> Many cs) (saved cs)
+  | Free -> Some Free
+
+type refusal = Missing | Too_many | Unknown of Choice.id
+
+let accept : type a.
+    (Choice.id, a) kind -> Choice.id list -> (a, refusal) result =
+ fun kind ids ->
+  let unknown =
+    List.find_opt
+      (fun id ->
+        not (List.exists (fun (c : _ Choice.t) -> c.id = id) (choices kind)))
+      ids
+  in
+  match (kind, ids, unknown) with
+  | _, _, Some id -> Error (Unknown id)
+  | One _, [ id ], None -> Ok id
   | One _, [], None -> Error Missing
-  | Many _, vs, None -> Ok vs
-  | Free, [], _ -> Ok None
-  | Free, [ v ], _ -> Ok (Some v)
-  | (One _ | Free), _, _ -> Error Too_many
+  | Many _, ids, None -> Ok ids
+  | Free, [], None -> Ok None
+  | (One _ | Free), _, None -> Error Too_many
 
-let values : type a. a kind -> a -> Text.t list =
- fun kind v ->
-  match kind with One _ -> [ v ] | Many _ -> v | Free -> Option.to_list v
+let chosen : type c a. (c, a) kind -> a -> Choice.id list =
+ fun kind v -> match kind with One _ -> [ v ] | Many _ -> v | Free -> []
 
-type 'id t =
+type ('id, 'c) t =
   | Question : {
       id : 'id;
       builtin : string option;
-      prompt : Text.t;
-      kind : 'a kind;
+      prompt : Text.t Localised.t;
+      kind : ('c, 'a) kind;
     }
-      -> 'id t
+      -> ('id, 'c) t
 
 let make ?builtin prompt kind = Question { id = (); builtin; prompt; kind }
 
-let revise (Question q) prompt kind =
-  Question { id = q.id; builtin = q.builtin; prompt; kind }
+let revise (Question old) (Question q) =
+  let same (c : _ Choice.t) =
+    Option.bind c.key (fun key ->
+        List.find_opt
+          (fun (o : _ Choice.t) -> o.key = Some key)
+          (choices old.kind))
+  in
+  Question
+    {
+      id = old.id;
+      builtin = old.builtin;
+      prompt = q.prompt;
+      kind =
+        map
+          (fun c ->
+            { c with id = Option.map (fun (o : _ Choice.t) -> o.id) (same c) })
+          q.kind;
+    }
+
+let update language (Question old) (Question q) =
+  let same (c : _ Choice.t) =
+    List.find_opt
+      (fun (o : _ Choice.t) ->
+        Localised.get language o.label = Localised.get language c.label)
+      (choices old.kind)
+  in
+  Question
+    {
+      id = old.id;
+      builtin = old.builtin;
+      prompt =
+        Localised.update language (Localised.get language q.prompt) old.prompt;
+      kind =
+        map
+          (fun c ->
+            Option.fold ~none:{ c with id = None }
+              ~some:(fun (o : _ Choice.t) -> { o with id = Some o.id })
+              (same c))
+          q.kind;
+    }
 
 let with_id id (Question q) = Question { q with id }
 let id (Question q) = q.id
 let builtin (Question q) = q.builtin
 let prompt (Question q) = q.prompt
-
-let shape : type a. a kind -> [ `One | `Many | `Free ] = function
-  | One _ -> `One
-  | Many _ -> `Many
-  | Free -> `Free
-
-let same (Question a) (Question b) =
-  a.prompt = b.prompt
-  && shape a.kind = shape b.kind
-  && options a.kind = options b.kind

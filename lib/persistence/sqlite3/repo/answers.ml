@@ -14,7 +14,7 @@ let revise ~db q ~dropping =
           (fun (D.Form.Answer.Answer a) -> Answer.delete ~db a.user q)
           dropping
       in
-      Question.update ~db q)
+      Questions.update ~db q)
 
 let save_profile ~db u answers =
   transaction db (fun () ->

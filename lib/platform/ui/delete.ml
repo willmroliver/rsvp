@@ -28,8 +28,8 @@ let standalone ~label ~csrf t =
        ~a:[ a_class [ "danger" ] ]
        [ txt label ])
 
-let detached ~csrf t =
+let detached ~(words : Words.t) ~csrf t =
   let target = "remove-" ^ t.id in
   ( confirm t
-      (Forms.submit_for target ~a:[ a_class [ "danger" ] ] [ txt "Delete" ]),
+      (Forms.submit_for target ~a:[ a_class [ "danger" ] ] [ txt words.delete ]),
     Forms.post ~a:[ a_id target ] ~csrf ~action:t.action [] )

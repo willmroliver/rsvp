@@ -9,16 +9,21 @@ let home =
   | Some _ -> Out.to_route Path.welcome ()
   | None -> Out.html Page.Home.view rows
 
-let theme =
+let switch field parse =
   In.form @@ fun fields req ->
   let value name = Option.value ~default:"" (List.assoc_opt name fields) in
-  let%lwt () =
-    Dream.set_session_field req "theme"
-      (Theme.to_string @@ Theme.of_string @@ value "theme")
-  in
+  let%lwt () = Dream.set_session_field req field (parse (value field)) in
   Out.to_path
-    (Option.value ~default:(Path.link Path.home ()) (Path.local (value "back")))
+    (Option.value ~default:(Path.link Path.home ())
+       (Path.local (value Page.Layout.back)))
     () req
+
+let theme =
+  switch Page.Layout.theme (fun v -> Theme.to_string (Theme.of_string v))
+
+let language =
+  switch Page.Layout.language (fun v ->
+      Language.tag (Option.value ~default:Language.En_gb (Language.of_tag v)))
 
 let stylesheet =
   In.param Path.stylesheet @@ fun file _ ->

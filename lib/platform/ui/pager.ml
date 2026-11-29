@@ -9,7 +9,7 @@ let shift (args : args) by =
 let link path (args : args) text =
   Forms.button_link (Http.Route.with_query (encode args) path) [ txt text ]
 
-let view path (page : _ page) =
+let view ~(words : Words.t) path (page : _ page) =
   let prev = shift page.args (-1) in
   let next =
     Option.bind (shift page.args 1) (fun a ->
@@ -18,15 +18,15 @@ let view path (page : _ page) =
   Stack.view ~dir:Row ~end_:true
     (List.filter_map Fun.id
        [
-         Option.map (fun a -> link path a "Previous") prev;
+         Option.map (fun a -> link path a words.previous) prev;
          Some
            (span
               [
                 txt
-                  (Printf.sprintf "%d–%d of %d"
-                     (min page.total (Offset.to_int page.args.off + 1))
-                     (Offset.to_int page.args.off + List.length page.items)
-                     page.total);
+                  (words.range
+                     ~first:(min page.total (Offset.to_int page.args.off + 1))
+                     ~last:(Offset.to_int page.args.off + List.length page.items)
+                     ~total:page.total);
               ]);
-         Option.map (fun a -> link path a "Next") next;
+         Option.map (fun a -> link path a words.next) next;
        ])

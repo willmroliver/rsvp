@@ -62,7 +62,7 @@ module type Forms = sig
   val profile : db:db -> Form.id Form.t list io
   val builtin : db:db -> string -> Form.id Form.t option io
   val insert : db:db -> Event.id option -> Form.draft Form.t -> Form.id io
-  val rename : db:db -> Form.id -> Text.t -> unit io
+  val rename : db:db -> Form.id -> Text.t Localised.t -> unit io
   val delete : db:db -> Form.id -> unit io
 end
 
@@ -72,16 +72,25 @@ module type Questions = sig
   val insert :
     db:db ->
     Form.id ->
-    Form.Question.draft Form.Question.t ->
+    (Form.Question.draft, Form.Choice.draft) Form.Question.t ->
     Form.Question.id io
 
-  val get : db:db -> Form.Question.id -> Form.Question.id Form.Question.t io
+  val get :
+    db:db ->
+    Form.Question.id ->
+    (Form.Question.id, Form.Choice.id) Form.Question.t io
+
   val form : db:db -> Form.Question.id -> Form.id io
 
   val builtin :
-    db:db -> Form.id -> string -> Form.Question.id Form.Question.t option io
+    db:db ->
+    Form.id ->
+    string ->
+    (Form.Question.id, Form.Choice.id) Form.Question.t option io
 
-  val reorder : db:db -> Form.Question.id Form.Question.t list -> unit io
+  val reorder :
+    db:db -> (Form.Question.id, Form.Choice.id) Form.Question.t list -> unit io
+
   val delete : db:db -> Form.Question.id -> unit io
 end
 
@@ -89,22 +98,34 @@ module type Answers = sig
   type db
 
   val list :
-    db:db -> Form.Question.id Form.Question.t list -> Form.Answer.t list io
+    db:db ->
+    (Form.Question.id, Form.Choice.id) Form.Question.t list ->
+    Form.Answer.t list io
 
   val of_users :
     db:db ->
-    Form.Question.id Form.Question.t list ->
+    (Form.Question.id, Form.Choice.id) Form.Question.t list ->
     User.id list ->
     Form.Answer.t list io
 
   val of_question :
-    db:db -> Form.Question.id Form.Question.t -> Form.Answer.t list io
+    db:db ->
+    (Form.Question.id, Form.Choice.id) Form.Question.t ->
+    Form.Answer.t list io
 
   val revise :
     db:db ->
-    Form.Question.id Form.Question.t ->
+    (Form.Question.id, Form.Choice.id option) Form.Question.t ->
     dropping:Form.Answer.t list ->
     unit io
 
   val save_profile : db:db -> User.id -> Form.Answer.t list -> unit io
+end
+
+module type Texts = sig
+  type db
+
+  val list : db:db -> (Localised.id * Text.t Localised.t) list io
+  val get : db:db -> Localised.id -> Text.t Localised.t io
+  val update : db:db -> Localised.id -> Text.t Localised.t -> unit io
 end

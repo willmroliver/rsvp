@@ -54,18 +54,20 @@ let suite =
         ~print:Show.settings Gen.settings
         (decodes Household.decode Household.encode);
       property "event round-trips with its venue" ~print:Show.event Gen.event
-        (decodes Event.decode Event.encode);
+        (decodes (Event.decode Language.En_gb) (Event.encode Language.En_gb));
       property "question round-trips, whatever its kind" ~print:Show.question
         Gen.draft_question
-        (decodes Form.Question.decode Form.Question.encode);
+        (decodes
+           (Form.Question.decode Language.En_gb)
+           (Form.Question.encode Language.En_gb));
       case "an event needs a complete address" (fun () ->
           let fields =
-            Event.encode (QCheck2.Gen.generate1 Gen.event)
+            Event.encode Language.En_gb (QCheck2.Gen.generate1 Gen.event)
             |> List.map (fun (k, v) ->
                 if k = line_1 || k = post_code then (k, "") else (k, v))
           in
           Check.equal ~pp:(Show.list Fun.id) ~expected:[ line_1; post_code ]
-            (errors_for fields Event.decode));
+            (errors_for fields (Event.decode Language.En_gb)));
       case "a choice question needs options" (fun () ->
           Check.equal ~pp:(Show.list Fun.id)
             ~expected:[ Form.Question.Name.options ]
@@ -75,7 +77,7 @@ let suite =
                  (Form.Question.Name.kind, Form.Question.Kind.codec.encode One);
                  (Form.Question.Name.options, " \n ");
                ]
-               Form.Question.decode));
+               (Form.Question.decode Language.En_gb)));
       case "decode errors name only the offending fields" (fun () ->
           let replace k v = (k, v) :: List.remove_assoc k user_fields in
           Check.all

@@ -12,7 +12,5 @@ let value entry name = match values entry name with v :: _ -> v | [] -> ""
 let reason entry name =
   Option.bind entry.errors (fun es -> Error.for_field es name)
 
-let problems entry =
-  if has_errors entry then
-    [ Notice.view Warning "Please check the highlighted answers below." ]
-  else []
+let problems (words : Words.t) entry =
+  if has_errors entry then [ Notice.view Warning words.problems ] else []

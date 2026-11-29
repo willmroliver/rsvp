@@ -5,11 +5,11 @@ let id_to_int (Id id) = id
 
 type 'id t = {
   id : 'id;
-  title : Text.t;
+  title : Text.t Localised.t;
   schedule : Calendar.span;
   venue : Text.t;
   address : Address.complete Address.t;
-  description : Text.t option;
+  description : Text.t Localised.t option;
   forms : Form.id Form.t list;
 }
 
@@ -23,12 +23,25 @@ type any = Any : _ field -> any
 
 let all = [ Any Title; Any Schedule; Any Venue; Any Description ]
 
-let get : type a. _ t -> a field -> a =
- fun e -> function
-  | Title -> e.title
+let get : type a. Language.t * _ t -> a field -> a =
+ fun (language, e) -> function
+  | Title -> Localised.get language e.title
   | Schedule -> e.schedule
   | Venue -> e.venue
-  | Description -> e.description
+  | Description -> Option.map (Localised.get language) e.description
+
+let update language old (e : draft t) =
+  let edit text = Localised.update language (Localised.get language text) in
+  {
+    e with
+    id = old.id;
+    forms = old.forms;
+    title = edit e.title old.title;
+    description =
+      Option.map
+        (fun d -> Option.fold ~none:d ~some:(edit d) old.description)
+        e.description;
+  }
 
 type response = Accepted | Declined
 type user = { user : User.id User.t; event : id t; response : response option }

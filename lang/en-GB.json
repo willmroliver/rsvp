@@ -1,0 +1,295 @@
+{
+  "this_language": "English",
+  "words": {
+    "save": "Save",
+    "delete": "Delete",
+    "copy": "Copy",
+    "copied": "Copied",
+    "download": "Download",
+    "previous": "Previous",
+    "next": "Next",
+    "range": "{first, number}–{last, number} of {total, number}",
+    "problems": "Please check the highlighted answers below.",
+    "choose": "Please choose an option",
+    "email": "Please enter a valid email address",
+    "phone": "Please enter a valid phone number, e.g. +44 7700 900000",
+    "number": "Please enter a number in range",
+    "span": "Please give a valid start and end",
+    "duplicate": "Please give only one answer",
+    "unexpected": "Unexpected answer",
+    "missing": "Please fill this in"
+  },
+  "nav": {
+    "home": "Home",
+    "rsvp": "RSVP",
+    "details": "Your details",
+    "guests": "Guests",
+    "events": "Events",
+    "forms": "Forms",
+    "responses": "Responses",
+    "translations": "Translations",
+    "admin": "Admin",
+    "person": "Not you? Switch person",
+    "theme": "Switch theme"
+  },
+  "site": {
+    "invitation": "We're getting married! And we want you to be there <3",
+    "welcome": "We're so happy you're here. This will only take a few minutes: we'll ask whether you can come, a little about you, and where to send things.",
+    "thanks": "Thank you! We can't wait to celebrate with you."
+  },
+  "notice": {
+    "guest_added": "Guest added",
+    "saved": "Saved",
+    "household_joined": "Added to household",
+    "invitations_saved": "Invitations saved",
+    "household_deleted": "Household deleted",
+    "link_created": "Link created",
+    "link_deleted": "Link deleted",
+    "guest_removed": "Guest removed",
+    "event_added": "Event added",
+    "event_deleted": "Event deleted",
+    "form_added": "Form added",
+    "form_deleted": "Form deleted",
+    "question_added": "Question added",
+    "question_moved": "Question moved",
+    "question_removed": "Question removed",
+    "rsvp_sent": "Thank you, your RSVP is in",
+    "rsvp_outdated": "Someone in your household updated your RSVP while you were replying, so nothing was saved. Here's the latest; please check it and send again.",
+    "thanks_others": "Thank you! We can't wait to celebrate with you. If someone else on your invitation hasn't replied yet, you can reply for them too.",
+    "welcome_outdated": "Someone replied for you while you were going through this, so nothing was saved. Here's what they sent; change anything you need to.",
+    "expired": "That page had expired, so nothing was saved. Please try again."
+  },
+  "home": {
+    "prompt": "Please let us know if you can make it.",
+    "rsvp": "RSVP",
+    "replied": "Thank you for replying. You can change your answers at any time.",
+    "change": "Change your RSVP",
+    "pending": "Your invitation details will appear here soon."
+  },
+  "choose": {
+    "title": "Who are you?",
+    "prompt": "This invitation is for a few of you. Which one are you?"
+  },
+  "reply": {
+    "waiting": "Not replied yet",
+    "given": "Replied",
+    "accepted": "Joyfully accepts",
+    "declined": "Regretfully declines"
+  },
+  "welcome": {
+    "next": "Next",
+    "back": "Back",
+    "send": "Send RSVP",
+    "change": "Change",
+    "replies": "Your replies",
+    "answers": "Your answers",
+    "about": "About you",
+    "hello": "Hello {name}",
+    "join": "Will you join us?",
+    "questions": "A few questions",
+    "about_prompt": "Anything we should know so we can look after you on the day?",
+    "address": "Your address",
+    "address_prompt": "Optional, and shared with everyone on your invitation. It helps if we want to post you anything; leave it blank to skip.",
+    "confirm": "All looking good?",
+    "step": "Step {step, number} of {steps, number}"
+  },
+  "address": {
+    "postal": "Postal address",
+    "line1": "Address",
+    "line2": "Address line 2",
+    "city": "Town or city",
+    "country": "Country",
+    "post_code": "Post code",
+    "none": "Not given"
+  },
+  "rsvp": {
+    "join": "Will you be joining us?",
+    "pending": "We're still putting the finishing touches to the invitations. Please check back soon.",
+    "replied": "You've already replied. Change anything below and send it again.",
+    "send": "Send"
+  },
+  "profile": {
+    "address_none": "Not given. It's optional, but helps if we post anything to you.",
+    "prompt": "Keep these up to date so we can plan food, seating and anything else you need.",
+    "title": "About you",
+    "diet": "Diet",
+    "allergies": "Allergies",
+    "notes": "Anything else we should know?"
+  },
+  "diet": {
+    "none": "No restrictions",
+    "pescatarian": "Pescatarian",
+    "vegetarian": "Vegetarian",
+    "vegan": "Vegan"
+  },
+  "allergen": {
+    "celery": "Celery",
+    "gluten": "Gluten",
+    "crustaceans": "Crustaceans",
+    "eggs": "Eggs",
+    "fish": "Fish",
+    "lupin": "Lupin",
+    "milk": "Milk",
+    "molluscs": "Molluscs",
+    "mustard": "Mustard",
+    "tree_nuts": "Tree nuts",
+    "peanuts": "Peanuts",
+    "sesame": "Sesame",
+    "soya": "Soya",
+    "sulphites": "Sulphites"
+  },
+  "error": {
+    "bad_request": "That didn't look right",
+    "bad_request_detail": "The request couldn't be understood. Please go back and try again.",
+    "signed_out": "Please use your invitation link",
+    "signed_out_detail": "Open the link from your invitation to see your RSVP and details.",
+    "forbidden": "Not allowed",
+    "forbidden_detail": "You don't have access to this page.",
+    "not_found": "Nothing here",
+    "not_found_detail": "The page you're looking for doesn't exist.",
+    "conflict": "That clashes with something",
+    "conflict_detail": "This change conflicts with existing data.",
+    "server": "Something went wrong",
+    "server_detail": "Please try again in a moment."
+  },
+  "user": {
+    "first_name": "First name",
+    "last_name": "Last name",
+    "email": "Email",
+    "mobile": "Mobile",
+    "email_example": "name@example.com",
+    "mobile_example": "+44 7700 900000"
+  },
+  "day": {
+    "monday": "Monday",
+    "tuesday": "Tuesday",
+    "wednesday": "Wednesday",
+    "thursday": "Thursday",
+    "friday": "Friday",
+    "saturday": "Saturday",
+    "sunday": "Sunday"
+  },
+  "month": {
+    "january": "January",
+    "february": "February",
+    "march": "March",
+    "april": "April",
+    "may": "May",
+    "june": "June",
+    "july": "July",
+    "august": "August",
+    "september": "September",
+    "october": "October",
+    "november": "November",
+    "december": "December"
+  },
+  "date": "{weekday} {day, number} {month} {year, number}",
+  "schedule": {
+    "day": "{date}, {from} – {until}",
+    "days": "{from_date}, {from} – {until_date}, {until}"
+  },
+  "event": {
+    "title": "Title",
+    "schedule": "When",
+    "venue": "Venue",
+    "description": "Details",
+    "title_example": "e.g. Ceremony",
+    "starts": "Starts",
+    "ends": "Ends",
+    "venue_example": "e.g. St Mary's Church",
+    "description_example": "Anything guests should know"
+  },
+  "household": {
+    "name": "Household name",
+    "seats": "Seats",
+    "name_example": "e.g. The Lovelaces",
+    "seats_taken": "{taken, number} of {seats, number}"
+  },
+  "form": {
+    "title": "Title",
+    "title_example": "e.g. Dinner",
+    "questions": "{count, plural, one {# question} other {# questions}}"
+  },
+  "question": {
+    "one": "One of several options",
+    "many": "Any of several options",
+    "free": "Their own words",
+    "prompt": "Question",
+    "kind": "Answer",
+    "options": "Options, one per line",
+    "prompt_example": "e.g. Would you like a seat on the coach?",
+    "answers": "{count, plural, one {# answer} other {# answers}}"
+  },
+  "forms": {
+    "intro": "Forms hold the questions guests answer. Add a form from an event’s page; the questions in “{title}” appear on every guest’s details.",
+    "empty": "No forms yet",
+    "form": "Form",
+    "shown_on": "Shown on",
+    "questions": "Questions",
+    "drops": "Drops {answers}",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "answers": "Answers",
+    "delete": "Delete form",
+    "no_questions": "No questions yet.",
+    "ask": "Ask a question",
+    "add_question": "Add question",
+    "confirm": "Confirm change",
+    "lossy": "This change to “{prompt}” drops {answers} that no longer fit the question.",
+    "dropped": "Answer being dropped",
+    "cancel": "Cancel",
+    "save_dropping": "Save and drop answers"
+  },
+  "table": {
+    "guest": "Guest"
+  },
+  "households": {
+    "add": "Add guest",
+    "empty": "No guests yet",
+    "household": "Household",
+    "invitations": "Invitations",
+    "no_events": "No events yet. Add them under",
+    "save_invitations": "Save invitations",
+    "invited_to": "Invited to",
+    "users": "For",
+    "sign_in_link": "Sign-in link",
+    "qr": "QR code for this sign-in link",
+    "links": "Sign-in links",
+    "new_link": "New link",
+    "all_linked": "Everyone here already has a link.",
+    "create_link": "Create link",
+    "join": "Add to household",
+    "full": "Every seat is taken. Add a seat above to invite someone else.",
+    "guests": "Guests, {seats}"
+  },
+  "events": {
+    "add": "Add event",
+    "empty": "No events yet",
+    "event": "Event",
+    "add_form": "Add form",
+    "delete": "Delete event",
+    "no_forms": "No forms yet. Add one to ask guests questions."
+  },
+  "answers": {
+    "edit_form": "Edit form",
+    "edit_event": "Edit event",
+    "none_written": "Nobody has written anything yet.",
+    "nobody": "Nobody yet",
+    "answer": "Answer",
+    "everyone": "Show everyone",
+    "no_questions": "No questions here yet."
+  },
+  "responses": {
+    "waiting": "Awaiting",
+    "coming": "Coming",
+    "declined": "Declined",
+    "empty": "Nobody invited yet",
+    "status": "Status",
+    "all": "Show all events"
+  },
+  "translations": {
+    "intro": "Guests read each text in their own language. These are missing a translation, or have changed since they were translated.",
+    "empty": "Every text is translated.",
+    "stale": "{language}, out of date"
+  }
+}

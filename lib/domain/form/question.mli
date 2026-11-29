@@ -3,31 +3,43 @@ type draft = unit
 
 val id_to_int : id -> int
 
-type _ kind =
-  | One : Text.t Platform.Proof.Lists.non_empty -> Text.t kind
-  | Many : Text.t Platform.Proof.Lists.non_empty -> Text.t list kind
-  | Free : Text.t option kind
+type ('c, _) kind =
+  | One : 'c Choice.t Platform.Proof.Lists.non_empty -> ('c, Choice.id) kind
+  | Many :
+      'c Choice.t Platform.Proof.Lists.non_empty
+      -> ('c, Choice.id list) kind
+  | Free : ('c, Text.t option) kind
 
-val options : 'a kind -> Text.t list
+val choices : ('c, _) kind -> 'c Choice.t list
+val kept : (Choice.id option, 'a) kind -> (Choice.id, 'a) kind option
 
-type refusal = Missing | Too_many | Unknown of Text.t
+type refusal = Missing | Too_many | Unknown of Choice.id
 
-val accept : 'a kind -> Text.t list -> ('a, refusal) result
-val values : 'a kind -> 'a -> Text.t list
+val accept : (Choice.id, 'a) kind -> Choice.id list -> ('a, refusal) result
+val chosen : (_, 'a) kind -> 'a -> Choice.id list
 
-type 'id t = private
+type ('id, 'c) t = private
   | Question : {
       id : 'id;
       builtin : string option;
-      prompt : Text.t;
-      kind : 'a kind;
+      prompt : Text.t Localised.t;
+      kind : ('c, 'a) kind;
     }
-      -> 'id t
+      -> ('id, 'c) t
 
-val make : ?builtin:string -> Text.t -> 'a kind -> draft t
-val revise : 'id t -> Text.t -> 'a kind -> 'id t
-val with_id : 'id -> _ t -> 'id t
-val id : 'id t -> 'id
+val make :
+  ?builtin:string -> Text.t Localised.t -> ('c, _) kind -> (draft, 'c) t
+
+val revise :
+  ('id, Choice.id) t -> (_, Choice.draft) t -> ('id, Choice.id option) t
+
+val update :
+  Language.t ->
+  ('id, Choice.id) t ->
+  (_, Choice.draft) t ->
+  ('id, Choice.id option) t
+
+val with_id : 'id -> (_, 'c) t -> ('id, 'c) t
+val id : ('id, _) t -> 'id
 val builtin : _ t -> string option
-val prompt : _ t -> Text.t
-val same : _ t -> _ t -> bool
+val prompt : _ t -> Text.t Localised.t

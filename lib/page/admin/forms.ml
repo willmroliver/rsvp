@@ -8,39 +8,49 @@ module Kind = Wire.Form.Question.Kind
 type key = Renaming | Asking | Revising of D.Form.Question.id
 type focus = key Platform.Ui.Panel.focus
 
-let list (forms : Core.Admin.forms) ctx =
-  Layout.admin ~title:"Forms" ctx
+let list (forms : Core.Admin.forms) (ctx : Common.Context.t) =
+  Layout.admin ~title:ctx.lang.nav.forms ctx
     [
-      p
-        [
-          txt
-            "Forms hold the questions guests answer. Add a form from an \
-             event's page; the questions in “About you” appear on every \
-             guest's details.";
-        ];
-      Table.view ~empty:"No forms yet"
-        ~headers:[ "Form"; "Shown on"; "Questions" ]
+      p [ txt (ctx.lang.forms.intro ~title:ctx.lang.profile.title) ];
+      Table.view ~empty:ctx.lang.forms.empty
+        ~headers:
+          [
+            ctx.lang.forms.form;
+            ctx.lang.forms.shown_on;
+            ctx.lang.forms.questions;
+          ]
         ~row:(fun (event, (f : _ D.Form.t)) ->
           [
             [
               Forms.link
                 (Path.link Path.admin_form f.id)
-                [ txt (D.Text.to_string f.title) ];
+                [
+                  txt
+                    (D.Text.to_string
+                       (D.Localised.get ctx.lang.language f.title));
+                ];
             ];
-            [ Record.Form.shown_on event ];
+            [ Record.Form.shown_on ctx.lang event ];
             [ txt (string_of_int (List.length f.questions)) ];
           ])
         forms;
     ]
 
-let describe (D.Form.Question.Question q) =
-  let options = List.map D.Text.to_string (D.Form.Question.options q.kind) in
-  Record.Question.kind (Kind.tag q.kind)
-  ^ match options with [] -> "" | os -> ": " ^ String.concat " · " os
+let describe (l : Lang.t) (D.Form.Question.Question q) =
+  let labels =
+    List.map
+      (fun (c : _ D.Form.Choice.t) ->
+        D.Text.to_string (D.Localised.get l.language c.label))
+      (D.Form.Question.choices q.kind)
+  in
+  Record.Question.kind l (Kind.tag q.kind)
+  ^ match labels with [] -> "" | ls -> ": " ^ String.concat " · " ls
 
-let drops = function
+let drops (l : Lang.t) = function
   | [] -> None
-  | lost -> Some ("Drops " ^ Record.Question.answers (List.length lost))
+  | lost ->
+      Some
+        (l.forms.drops ~answers:(Record.Question.answers l (List.length lost)))
 
 let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
   Forms.button_form ~csrf:ctx.csrf
@@ -59,52 +69,63 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
   let shown =
     div
       [
-        strong [ txt (D.Text.to_string q.prompt) ];
+        strong
+          [
+            txt (D.Text.to_string (D.Localised.get ctx.lang.language q.prompt));
+          ];
         br ();
         small
           ~a:[ Css.cls Css.forms_description ]
           [
-            span [ txt (describe question) ];
-            span [ txt ("— " ^ Record.Question.answers (List.length given)) ];
+            span [ txt (describe ctx.lang question) ];
+            span
+              [
+                txt ("— " ^ Record.Question.answers ctx.lang (List.length given));
+              ];
           ];
       ]
   in
   let arrows =
     List.map (mover ctx q.id)
       [
-        (D.Form.Up, Icon.ChevronUp, "Move up", not first);
-        (Down, Icon.ChevronDown, "Move down", not last);
+        (D.Form.Up, Icon.ChevronUp, ctx.lang.forms.move_up, not first);
+        (Down, Icon.ChevronDown, ctx.lang.forms.move_down, not last);
       ]
   in
-  Platform.Ui.Panel.view ~id:("question-" ^ id) ~shown
+  Platform.Ui.Panel.view ~words:ctx.lang.words ~id:("question-" ^ id) ~shown
     ~locked:(Option.is_some q.builtin)
     ~controls:[ div ~a:[ Css.cls Css.forms_movers ] arrows ]
     ~delete:
-      (Platform.Ui.Delete.make ?impact:(drops given) ~id:("question-" ^ id)
+      (Platform.Ui.Delete.make ?impact:(drops ctx.lang given)
+         ~id:("question-" ^ id)
          (Path.link Path.admin_question_delete q.id))
     ~a:[ Css.cls Css.forms_question ]
     ~action:(Path.link Path.admin_question q.id)
     ~key:(Revising q.id) ~focus
-    (Platform.Ui.Section.map Wire.Form.Question.draft Record.Question.section)
+    (Platform.Ui.Section.map
+       (Wire.Form.Question.draft ctx.lang.language)
+       (Record.Question.section ctx.lang))
     question ~csrf:ctx.csrf
 
 let view focus ({ form = f; event; answers } : Core.Admin.form)
     (ctx : Common.Context.t) =
   let locked = Option.is_some f.builtin in
-  Layout.admin ~title:(D.Text.to_string f.title)
+  let title = D.Text.to_string (D.Localised.get ctx.lang.language f.title) in
+  Layout.admin ~title
     ~actions:
       (Forms.button_link
          (Path.with_query
             (Wire.Selection.encode
                { scope = Form f.id; question = None; option = None })
             (Path.link Path.admin_answers ()))
-         [ txt "Answers" ]
+         [ txt ctx.lang.forms.answers ]
       ::
       (match f.builtin with
       | None ->
           [
-            Platform.Ui.Delete.standalone ~label:"Delete form"
-              (Platform.Ui.Delete.make ?impact:(drops answers) ~id:"form"
+            Platform.Ui.Delete.standalone ~label:ctx.lang.forms.delete
+              (Platform.Ui.Delete.make ?impact:(drops ctx.lang answers)
+                 ~id:"form"
                  (Path.link Path.admin_form_delete f.id))
               ~csrf:ctx.csrf;
           ]
@@ -113,20 +134,23 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
     [
       Card.view
         [
-          Platform.Ui.Panel.view ~id:"form" ~locked
+          Platform.Ui.Panel.view ~words:ctx.lang.words ~id:"form" ~locked
             ~shown:
               (Details.rich
                  [
-                   ("Title", [ txt (D.Text.to_string f.title) ]);
-                   ("Shown on", [ Record.Form.shown_on event ]);
+                   (ctx.lang.form.title, [ txt title ]);
+                   ( ctx.lang.forms.shown_on,
+                     [ Record.Form.shown_on ctx.lang event ] );
                  ])
             ~action:(Path.link Path.admin_form f.id)
-            ~key:Renaming ~focus Record.Form.section f ~csrf:ctx.csrf;
+            ~key:Renaming ~focus
+            (Record.Form.section ctx.lang)
+            (ctx.lang.language, f) ~csrf:ctx.csrf;
         ];
       Card.view
-        ([ h2 [ txt "Questions" ] ]
+        ([ h2 [ txt ctx.lang.forms.questions ] ]
         @ (match f.questions with
-          | [] -> [ p [ txt "No questions yet." ] ]
+          | [] -> [ p [ txt ctx.lang.forms.no_questions ] ]
           | qs ->
               let last = List.length qs - 1 in
               List.mapi
@@ -135,34 +159,35 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
                 qs)
         @ [
             hr ();
-            h3 [ txt "Ask a question" ];
+            h3 [ txt ctx.lang.forms.ask ];
             (let entry = Platform.Ui.Panel.entry Asking focus in
-             Platform.Ui.Editor.view ~submit:"Add question"
+             Platform.Ui.Editor.view ~words:ctx.lang.words
+               ~submit:ctx.lang.forms.add_question
                ~a:[ Css.cls Css.forms_question ]
                ~action:(Path.link Path.admin_form_questions f.id)
                entry
-               (Record.Question.inputs ~scope:"ask" entry)
+               (Record.Question.inputs ctx.lang ~scope:"ask" entry)
                ~csrf:ctx.csrf);
           ]);
     ]
 
-let lossy form (lost : (D.User.id D.User.t * D.Text.t list) list)
+let lossy form (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
     (D.Form.Question.Question q as question) (ctx : Common.Context.t) =
-  Layout.admin ~title:"Confirm change" ctx
+  Layout.admin ~title:ctx.lang.forms.confirm ctx
     [
       Card.view
         [
           Notice.view Warning
-            (Printf.sprintf
-               "This change to “%s” drops %s that no longer fit the question."
-               (D.Text.to_string q.prompt)
-               (Record.Question.answers (List.length lost)));
+            (ctx.lang.forms.lossy
+               ~prompt:
+                 (D.Text.to_string (D.Localised.get ctx.lang.language q.prompt))
+               ~answers:(Record.Question.answers ctx.lang (List.length lost)));
           Table.view ~empty:""
-            ~headers:[ "Guest"; "Answer being dropped" ]
-            ~row:(fun ((g : _ D.User.t), values) ->
+            ~headers:[ ctx.lang.table.guest; ctx.lang.forms.dropped ]
+            ~row:(fun ((g : _ D.User.t), D.Form.Answer.Answer a) ->
               [
                 [ txt (D.User.full_name g) ];
-                [ txt (String.concat ", " (List.map D.Text.to_string values)) ];
+                [ txt (Part.Question.show ctx.lang a.kind a.value) ];
               ])
             lost;
           Forms.form ~csrf:ctx.csrf
@@ -171,11 +196,11 @@ let lossy form (lost : (D.User.id D.User.t * D.Text.t list) list)
               [
                 Forms.button_link
                   (Path.link Path.admin_form form)
-                  [ txt "Cancel" ];
+                  [ txt ctx.lang.forms.cancel ];
               ]
-            ~submit:[ txt "Save and drop answers" ]
+            ~submit:[ txt ctx.lang.forms.save_dropping ]
             (List.map Forms.hidden
                ((Wire.Form.Question.confirm, "yes")
-               :: Wire.Form.Question.encode question));
+               :: Wire.Form.Question.encode ctx.lang.language question));
         ];
     ]

@@ -37,11 +37,12 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 Each layer may have its own `AGENTS.md` with rules that apply only there.
 
 - `platform/`: framework we built for ourselves, with no knowledge of the app; anything that would work unchanged in another app belongs here.
-- `domain/`: the business, plus the primitives it is written in. Identity is not a field. An aggregate is one record holding its parts; its field GADT covers only what is edited directly.
+- `domain/`: the business, plus the primitives it is written in. Identity is not a field. An aggregate is one record holding its parts; its field GADT covers only what is edited directly. Text written for guests is a `Text.t Localised.t`: a source text and a translation per other language. An edit in one language makes it the source and the other languages stale (`Localised.update`); `Localised.translate` fills in another.
 - `wire/`: codecs between domain records and strings, shared by forms and the database; each record's `decode` stays an explicit `let+ … and+ …` chain.
 - `core/`: one service per resource, a functor over only the store signatures it uses.
 - `handler/`: errors become responses in one place, `respond`. A handler that needs the configuration takes it as an argument.
 - `path.ml`: every route, defined once; pages link only through `Path.link`.
+- `lang/`: one JSON file per language, named by its tag, holding ICU messages grouped one level deep by area. `tools/lang` generates `Language` and `Lang` from them, failing the build when the files disagree; `dune test` fails on an unused key. The visitor's language is their choice in the session, else `Accept-Language`, else English.
 - `static/`: tokens, reset, element defaults and scripts. Component CSS belongs with its component.
 
 ## Constraints

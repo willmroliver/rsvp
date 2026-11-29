@@ -10,10 +10,11 @@ let card ?delete ~key ~focus ~action (ctx : Common.Context.t) questions
   Card.view
     ~a:[ a_id id ]
     [
-      Panel.view ~id
+      Panel.view ~words:ctx.lang.words ~id
         ~title:(h3 [ txt (D.User.full_name g) ])
         ?delete ~key ~focus ~action
         Platform.Ui.Section.(
-          Record.User.section ++ Question.section questions answers)
+          Record.User.section ctx.lang
+          ++ Question.section ctx.lang questions answers)
         g ~csrf:ctx.csrf;
     ]

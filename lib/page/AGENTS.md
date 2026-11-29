@@ -2,6 +2,10 @@
 
 These rules apply to every page, component and stylesheet: `lib/page/`, `lib/platform/ui/` and the stylesheets in `static/`.
 
+## Text
+
+- Every user-facing string is a key in `lang/`, read from `ctx.lang` in pages and from `Words.t` in `platform/ui`; a page never holds literal text. Localised text is shown with `Localised.get ctx.lang.language`.
+
 ## Styles
 
 - A styled module has one `name.css` beside it. Each top-level rule is a single class, `.name` or `.name-part`, with everything else nested inside it. OCaml refers to classes only through the generated `Css` module.

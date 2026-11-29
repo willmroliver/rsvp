@@ -23,7 +23,8 @@ let update =
       (Invalid.load (load link) (fun h s -> Page.view (Open (User id, s)) h))
     (W.Form.Answer.profile id questions)
     (fun ctx user -> Service.update ctx link id user)
-  @@ Out.to_path ~notice:"Saved"
+  @@ Out.to_path
+       ~notice:(fun l -> l.notice.saved)
        (Path.with_fragment
           ("user-" ^ string_of_int (Domain.User.id_to_int id))
           page)
@@ -36,4 +37,4 @@ let readdress =
          (Invalid.load (load link) (fun h s -> Page.view (Open (Address, s)) h))
        W.Address.decode
        (fun ctx address -> Service.update_address ctx link address)
-  @@ Out.to_path ~notice:"Saved" page
+  @@ Out.to_path ~notice:(fun l -> l.notice.saved) page

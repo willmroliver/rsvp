@@ -4,54 +4,66 @@ module D = Domain
 module Entry = Platform.Ui.Entry
 module W = Wire.Form.Answer
 
-let widget : type a. a D.Form.Question.kind -> a Platform.Ui.Widget.t =
-  let options os =
+let widget : type a.
+    Lang.t ->
+    (D.Form.Choice.id, a) D.Form.Question.kind ->
+    a Platform.Ui.Widget.t =
+ fun l kind ->
+  let choices =
     List.map
-      (fun o -> (o, D.Text.to_string o))
-      (Platform.Proof.Lists.to_list os)
+      (fun (c : _ D.Form.Choice.t) ->
+        (c.id, D.Text.to_string (D.Localised.get l.language c.label)))
+      (D.Form.Question.choices kind)
   in
-  function
-  | One os -> Choice (options os)
-  | Many os -> Checks (options os, Fun.id)
+  match kind with
+  | One _ -> Choice choices
+  | Many _ -> Checks (choices, Fun.id)
   | Free -> Area { placeholder = "" }
 
-let input entry user (D.Form.Question.Question q) =
-  Platform.Ui.Widget.render ~name:(W.name user q.id)
-    ~label:(D.Text.to_string q.prompt)
-    ~encode:(fun v ->
-      List.map D.Text.to_string (D.Form.Question.values q.kind v))
-    (widget q.kind) entry
+let input (l : Lang.t) entry user (D.Form.Question.Question q) =
+  Platform.Ui.Widget.render ~words:l.words ~name:(W.name user q.id)
+    ~label:(D.Text.to_string (D.Localised.get l.language q.prompt))
+    ~encode:(Wire.Form.Question.answer_codec q.kind).encode (widget l q.kind)
+    entry
 
-let inputs entry user = function
-  | [ (f : _ D.Form.t) ] -> List.map (input entry user) f.questions
+let inputs (l : Lang.t) entry user = function
+  | [ (f : _ D.Form.t) ] -> List.map (input l entry user) f.questions
   | fs ->
       List.concat_map
         (fun (f : _ D.Form.t) ->
-          h4 [ txt (D.Text.to_string f.title) ]
-          :: List.map (input entry user) f.questions)
+          h4 [ txt (D.Text.to_string (D.Localised.get l.language f.title)) ]
+          :: List.map (input l entry user) f.questions)
         fs
 
-let show : type a. a D.Form.Question.kind -> a -> string =
- fun kind v ->
+let show : type a.
+    Lang.t -> (D.Form.Choice.id, a) D.Form.Question.kind -> a -> string =
+ fun l kind v ->
   match kind with
-  | One _ -> D.Text.to_string v
-  | Many _ -> String.concat ", " (List.map D.Text.to_string v)
   | Free -> Platform.Ui.Spec.optional D.Text.to_string v
+  | _ ->
+      String.concat ", "
+        (List.filter_map
+           (fun (c : _ D.Form.Choice.t) ->
+             if List.mem c.id (D.Form.Question.chosen kind v) then
+               Some (D.Text.to_string (D.Localised.get l.language c.label))
+             else None)
+           (D.Form.Question.choices kind))
 
-let answer answers user question =
+let answer l answers user question =
   Option.fold ~none:""
-    ~some:(fun (D.Form.Answer.Answer a) -> show a.kind a.value)
+    ~some:(fun (D.Form.Answer.Answer a) -> show l a.kind a.value)
     (D.Form.Answer.find user question answers)
 
-let display questions answers user =
+let display (l : Lang.t) questions answers user =
   List.map
     (fun (D.Form.Question.Question q) ->
-      (D.Text.to_string q.prompt, answer answers user q.id))
+      ( D.Text.to_string (D.Localised.get l.language q.prompt),
+        answer l answers user q.id ))
     questions
 
-let section questions answers : D.User.id D.User.t Platform.Ui.Section.t =
+let section l questions answers : D.User.id D.User.t Platform.Ui.Section.t =
   {
-    display = (fun g -> display questions answers g.id);
+    display = (fun g -> display l questions answers g.id);
     prefill = (fun _ -> W.encode answers);
-    inputs = (fun g ~scope:_ entry -> List.map (input entry g.id) questions);
+    inputs = (fun g ~scope:_ entry -> List.map (input l entry g.id) questions);
   }

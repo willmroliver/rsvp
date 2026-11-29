@@ -17,6 +17,10 @@ let question =
 let form =
   id_param ~to_int:Domain.Form.id_to_int ~of_int:(fun i -> Domain.Form.Id i)
 
+let text =
+  id_param ~to_int:Domain.Localised.id_to_int ~of_int:(fun i ->
+      Domain.Localised.Id i)
+
 let auth_link =
   id_param ~to_int:Domain.Auth.id_to_int ~of_int:(fun i -> Domain.Auth.Id i)
 
@@ -27,6 +31,7 @@ let profile = Static [ "details" ]
 let profile_address = Static [ "details"; "address" ]
 let profile_user = user [ "details"; "users" ] []
 let theme = Static [ "theme" ]
+let language = Static [ "language" ]
 let choose = Static [ "auth" ]
 
 let auth =
@@ -74,3 +79,5 @@ let admin_question_delete = question [ "admin"; "questions" ] [ "delete" ]
 let admin_question_move = question [ "admin"; "questions" ] [ "move" ]
 let admin_responses = Static [ "admin"; "responses" ]
 let admin_answers = Static [ "admin"; "answers" ]
+let admin_translations = Static [ "admin"; "translations" ]
+let admin_translation = text [ "admin"; "translations" ] []

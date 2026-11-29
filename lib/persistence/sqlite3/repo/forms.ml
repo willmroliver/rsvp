@@ -3,40 +3,51 @@ module D = Domain
 
 type db = Caqti_lwt.connection
 
-let questions ~db (forms : D.Form.id D.Form.t list) =
-  Question.of_forms ~db (List.map (fun (f : _ D.Form.t) -> f.id) forms)
-
 let fill questions (f : D.Form.id D.Form.t) =
   { f with questions = under f.id questions }
 
-let many ~db forms =
-  let* forms = forms in
+let assemble ~db rows =
+  let* texts =
+    Texts.of_ids ~db (List.map (fun (t, _) -> D.Localised.Id t) rows)
+  in
+  let* forms =
+    Lwt.return
+      (corrupt
+         (Platform.Encoding.Decode.all (List.map (Form.decode texts) rows)))
+  in
   Lwt_result.map
     (fun questions -> List.map (fill questions) forms)
-    (questions ~db forms)
+    (Questions.of_forms ~db (List.map (fun (f : _ D.Form.t) -> f.id) forms))
 
 let get ~db f =
-  let* form = Form.get ~db f in
-  Lwt_result.map (fun questions -> fill questions form) (questions ~db [ form ])
+  let* row = Form.get ~db f in
+  let* forms = assemble ~db [ row ] in
+  Lwt.return (Option.to_result ~none:Error.Not_found (List.nth_opt forms 0))
 
-let list ~db = many ~db (Form.list ~db)
-let profile ~db = many ~db (Form.profile ~db)
+let list ~db = Lwt_result.bind (Form.list ~db) (assemble ~db)
+let profile ~db = Lwt_result.bind (Form.profile ~db) (assemble ~db)
 
 let of_events ~db events =
   let* rows = Form.of_events ~db events in
   Lwt_result.map
-    (fun questions -> List.map (fun (e, f) -> (e, fill questions f)) rows)
-    (questions ~db (List.map snd rows))
+    (List.combine (List.map (fun (e, _) -> D.Event.Id e) rows))
+    (assemble ~db (List.map snd rows))
 
 let builtin ~db name =
-  let* found = Form.builtin ~db name in
-  Option.fold ~none:(Lwt_result.return None)
-    ~some:(fun form ->
-      Lwt_result.map
-        (fun questions -> Some (fill questions form))
-        (questions ~db [ form ]))
-    found
+  Lwt_result.map
+    (fun forms -> List.nth_opt forms 0)
+    (Lwt_result.bind (Form.builtin ~db name) (assemble ~db))
 
-let insert = Form.insert
-let rename = Form.rename
-let delete = Form.delete
+let insert ~db event (form : D.Form.draft D.Form.t) =
+  transaction db (fun () ->
+      let* title = Texts.insert ~db form.title in
+      Form.insert ~db event form title)
+
+let rename ~db form name =
+  let* title, _ = Form.get ~db form in
+  Texts.update ~db (D.Localised.Id title) name
+
+let delete ~db form =
+  transaction db (fun () ->
+      let* () = Form.delete ~db form in
+      Texts.delete_unused ~db)

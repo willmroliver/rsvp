@@ -1,19 +1,22 @@
 open Platform.Ui
 open Domain.User
 
-let label : type a. a field -> string = function
-  | FirstName -> "First name"
-  | LastName -> "Last name"
-  | Email -> "Email"
-  | Mobile -> "Mobile"
+let label : type a. Lang.t -> a field -> string =
+ fun l -> function
+  | FirstName -> l.user.first_name
+  | LastName -> l.user.last_name
+  | Email -> l.user.email
+  | Mobile -> l.user.mobile
 
-let widget : type a. a field -> a Widget.t = function
+let widget : type a. Lang.t -> a field -> a Widget.t =
+ fun l -> function
   | FirstName -> Input { kind = Text; placeholder = "" }
   | LastName -> Input { kind = Text; placeholder = "" }
-  | Email -> Input { kind = Email; placeholder = "name@example.com" }
-  | Mobile -> Input { kind = Tel; placeholder = "+44 7700 900000" }
+  | Email -> Input { kind = Email; placeholder = l.user.email_example }
+  | Mobile -> Input { kind = Tel; placeholder = l.user.mobile_example }
 
-let show : type a. a field -> a -> string = function
+let show : type a. Lang.t -> a field -> a -> string =
+ fun _ -> function
   | FirstName -> Domain.Text.to_string
   | LastName -> Domain.Text.to_string
   | Email -> Platform.Ui.Spec.optional Domain.Contact.email_to_string
@@ -23,6 +26,9 @@ include Platform.Ui.Spec.Make (struct
   include Domain.User
   include Wire.User.Model
 
+  type lang = Lang.t
+
+  let words (l : Lang.t) = l.words
   let label = label
   let widget = widget
   let show = show

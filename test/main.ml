@@ -9,6 +9,7 @@ let () =
       Household_test.suite;
       Event_test.suite;
       Question_test.suite;
+      Localised_test.suite;
       Html_test.suite;
       Persistence_test.suite;
       Config_test.suite;

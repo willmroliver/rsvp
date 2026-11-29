@@ -21,7 +21,7 @@ module Households = struct
   let create =
     In.form
     @@ pipe ~invalid:(Invalid.page Page.create) W.User.decode Service.create
-    @@ Out.to_route ~notice:"Guest added" Path.admin_household
+    @@ Out.to_route ~notice:(fun l -> l.notice.guest_added) Path.admin_household
 
   let show config =
     In.param Path.admin_household
@@ -38,13 +38,14 @@ module Households = struct
               (fun v s -> view config (Open (Settings, s)) v))
          W.Household.decode
          (fun ctx settings -> Service.update ctx id settings)
-    @@ Out.to_path ~notice:"Saved" (household id)
+    @@ Out.to_path ~notice:(fun l -> l.notice.saved) (household id)
 
   let delete =
     In.param Path.admin_household_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
-    @@ Out.to_path ~notice:"Household deleted"
+    @@ Out.to_path
+         ~notice:(fun l -> l.notice.household_deleted)
          (Path.link Path.admin_households ())
 end
 
@@ -56,7 +57,7 @@ module Invitations = struct
     In.form
     @@ pipe W.Household.decode_invited (fun ctx events ->
         Service.update ctx id events)
-    @@ Out.to_path ~notice:"Invitations saved" (household id)
+    @@ Out.to_path ~notice:(fun l -> l.notice.invitations_saved) (household id)
 end
 
 module Users = struct
@@ -78,7 +79,7 @@ module Users = struct
               (fun v s -> view config (Open (Joining, s)) v))
          W.User.decode
          (fun ctx user -> Service.create ctx id user)
-    @@ Out.to_path ~notice:"Added to household" (household id)
+    @@ Out.to_path ~notice:(fun l -> l.notice.household_joined) (household id)
 
   let update config =
     In.param Path.admin_user @@ fun id ->
@@ -89,15 +90,16 @@ module Users = struct
         user config id (Entry.invalid fields errors) ctx)
       (W.Form.Answer.profile id questions)
       (fun ctx user -> Service.update ctx id user)
-    @@ Out.to_route ~notice:"Saved" Path.admin_household
+    @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_household
 
   let delete =
     In.param Path.admin_user_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
-    @@ Out.redirect ~notice:"Guest removed" (function
-      | Some h -> household h
-      | None -> Path.link Path.admin_households ())
+    @@ Out.redirect
+         ~notice:(fun l -> l.notice.guest_removed)
+         (function
+           | Some h -> household h | None -> Path.link Path.admin_households ())
 end
 
 module Links = struct
@@ -113,7 +115,7 @@ module Links = struct
               (fun v s -> view config (Open (New_link, s)) v))
          W.Auth.decode
          (fun ctx users -> Service.create ctx id users)
-    @@ Out.to_path ~notice:"Link created" (household id)
+    @@ Out.to_path ~notice:(fun l -> l.notice.link_created) (household id)
 
   let update config =
     In.param Path.admin_link @@ fun id ->
@@ -127,13 +129,13 @@ module Links = struct
            (fun v s -> view config (Open (Link id, s)) v))
       W.Auth.decode
       (fun ctx users -> Service.update ctx id users)
-    @@ Out.redirect ~notice:"Saved" household
+    @@ Out.redirect ~notice:(fun l -> l.notice.saved) household
 
   let delete =
     In.param Path.admin_link_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
-    @@ Out.redirect ~notice:"Link deleted" household
+    @@ Out.redirect ~notice:(fun l -> l.notice.link_deleted) household
 end
 
 module Events = struct
@@ -144,9 +146,11 @@ module Events = struct
   let new_ = Out.static (Page.create Entry.blank)
 
   let create =
+    In.language @@ fun language ->
     In.form
-    @@ pipe ~invalid:(Invalid.page Page.create) W.Event.decode Service.create
-    @@ Out.to_route ~notice:"Event added" Path.admin_event
+    @@ pipe ~invalid:(Invalid.page Page.create) (W.Event.decode language)
+         Service.create
+    @@ Out.to_route ~notice:(fun l -> l.notice.event_added) Path.admin_event
 
   let show =
     In.param Path.admin_event @@ pipe Result.ok Service.get
@@ -154,21 +158,24 @@ module Events = struct
 
   let update =
     In.param Path.admin_event @@ fun id ->
+    In.language @@ fun language ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
               (fun ctx -> Service.get ctx id)
               (fun v s -> Page.view (Open (Editing, s)) v))
-         W.Event.decode
-         (fun ctx e -> Service.update ctx id e)
-    @@ Out.to_path ~notice:"Saved" (event id)
+         (W.Event.decode language)
+         (fun ctx e -> Service.update ctx language id e)
+    @@ Out.to_path ~notice:(fun l -> l.notice.saved) (event id)
 
   let delete =
     In.param Path.admin_event_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
-    @@ Out.to_path ~notice:"Event deleted" (Path.link Path.admin_events ())
+    @@ Out.to_path
+         ~notice:(fun l -> l.notice.event_deleted)
+         (Path.link Path.admin_events ())
 end
 
 module Forms = struct
@@ -183,18 +190,20 @@ module Forms = struct
 
   let create =
     In.param Path.admin_event_forms @@ fun id ->
+    In.language @@ fun language ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
               (fun ctx -> Events.Service.get ctx id)
               (fun v s -> Events.Page.view (Open (Adding, s)) v))
-         W.Form.decode
+         (W.Form.decode language)
          (fun ctx f -> Service.create ctx id f)
-    @@ Out.redirect ~notice:"Form added" form
+    @@ Out.redirect ~notice:(fun l -> l.notice.form_added) form
 
   let update =
     In.param Path.admin_form @@ fun id ->
+    In.language @@ fun language ->
     In.form
     @@ pipe
          ~invalid:
@@ -202,14 +211,15 @@ module Forms = struct
               (fun ctx -> Service.get ctx id)
               (fun v s -> Page.view (Open (Renaming, s)) v))
          W.Form.title
-         (fun ctx title -> Service.update ctx id title)
-    @@ Out.to_path ~notice:"Saved" (form id)
+         (fun ctx title -> Service.update ctx language id title)
+    @@ Out.to_path ~notice:(fun l -> l.notice.saved) (form id)
 
   let delete =
     In.param Path.admin_form_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
-    @@ Out.redirect ~notice:"Form deleted"
+    @@ Out.redirect
+         ~notice:(fun l -> l.notice.form_deleted)
          (Option.fold ~none:(Path.link Path.admin_forms ()) ~some:event)
 end
 
@@ -219,18 +229,20 @@ module Questions = struct
 
   let create =
     In.param Path.admin_form_questions @@ fun id ->
+    In.language @@ fun language ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
               (fun ctx -> Forms.Service.get ctx id)
               (fun v s -> Page.view (Open (Asking, s)) v))
-         W.Form.Question.decode
+         (W.Form.Question.decode language)
          (fun ctx question -> Service.create ctx id question)
-    @@ Out.to_path ~notice:"Question added" (form id)
+    @@ Out.to_path ~notice:(fun l -> l.notice.question_added) (form id)
 
   let update =
     In.param Path.admin_question @@ fun id ->
+    In.language @@ fun language ->
     In.form
     @@ In.load (fun ctx -> Service.form ctx id)
     @@ fun owner ->
@@ -239,11 +251,11 @@ module Questions = struct
         (Invalid.load
            (fun ctx -> Forms.Service.get ctx owner)
            (fun v s -> Page.view (Open (Revising id, s)) v))
-      W.Form.Question.revision
-      (fun ctx revision -> Service.update ctx id revision)
+      (W.Form.Question.revision language)
+      (fun ctx revision -> Service.update ctx language id revision)
     @@ fun revision req ->
     match revision with
-    | Saved f -> Out.to_path ~notice:"Saved" (form f) () req
+    | Saved f -> Out.to_path ~notice:(fun l -> l.notice.saved) (form f) () req
     | Lossy { form; question; lost } ->
         Out.html (Page.lossy form lost) question req
 
@@ -251,13 +263,29 @@ module Questions = struct
     In.param Path.admin_question_move @@ fun id ->
     In.form
     @@ pipe W.Form.move (fun ctx direction -> Service.move ctx id direction)
-    @@ Out.redirect ~notice:"Question moved" form
+    @@ Out.redirect ~notice:(fun l -> l.notice.question_moved) form
 
   let delete =
     In.param Path.admin_question_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
-    @@ Out.redirect ~notice:"Question removed" form
+    @@ Out.redirect ~notice:(fun l -> l.notice.question_removed) form
+end
+
+module Translations = struct
+  module Service = Core.Admin.Translations (Context) (Stores)
+
+  let list =
+    In.unit
+    @@ pipe Result.ok Service.list
+    @@ Out.html Page.Admin.Translations.view
+
+  let update =
+    In.param Path.admin_translation @@ fun id ->
+    In.form
+    @@ pipe W.Localised.decode (fun ctx translations ->
+        Service.update ctx id translations)
+    @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_translations
 end
 
 module Responses = struct

@@ -11,7 +11,8 @@ let suite =
       case "rendering is deterministic" (fun () ->
           let form () =
             String.concat ""
-            @@ List.map render (Page.Record.User.inputs Platform.Ui.Entry.blank)
+            @@ List.map render
+                 (Page.Record.User.inputs Lang.en_gb Platform.Ui.Entry.blank)
           in
           Check.equal ~pp:Show.string ~expected:(form ()) (form ()));
       case "stylesheet class names are unique" (fun () ->
@@ -40,7 +41,8 @@ let suite =
                ]));
       case "a sign-in link encodes to a QR code with a download" (fun () ->
           match
-            Platform.Ui.Qr.view ~label:"QR" ~file:"link.svg"
+            Platform.Ui.Qr.view ~words:Lang.en_gb.words ~label:"QR"
+              ~file:"link.svg"
               "https://example.com/auth/12-0123456789abcdef0123456789abcdef"
           with
           | None -> Fail "not encoded"

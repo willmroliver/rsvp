@@ -8,8 +8,7 @@ let post ?(a = []) ~csrf ~action children =
     ~a:(a_action (Http.Route.to_string action) :: a_method `Post :: a)
     (hidden ("dream.csrf", csrf) :: children)
 
-let form ?a ?(submit = [ txt "Submit" ]) ?(actions = []) ~csrf ~action children
-    =
+let form ?a ~submit ?(actions = []) ~csrf ~action children =
   post ?a ~csrf ~action
     (children
     @ [

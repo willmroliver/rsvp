@@ -26,20 +26,12 @@ let out (s : session) (v : Core.Welcome.view) fields = function
   | Right Core.Responses.Sent -> (
       match s.link.users with
       | { tail = []; _ } ->
-          Out.to_route ~notice:Page.Common.Site.thanks Path.home ()
+          Out.to_route ~notice:(fun l -> l.site.thanks) Path.home ()
       | _ ->
-          Out.to_route
-            ~notice:
-              (Page.Common.Site.thanks
-             ^ " If someone else on your invitation hasn't replied yet, you \
-                can reply for them too.")
-            Path.choose ())
+          Out.to_route ~notice:(fun l -> l.notice.thanks_others) Path.choose ())
   | Right Outdated ->
       Out.to_route
-        ~notice:
-          "Someone replied for you while you were going through this, so \
-           nothing was saved. Here's what they sent; change anything you need \
-           to."
+        ~notice:(fun l -> l.notice.welcome_outdated)
         Path.responses ()
 
 let post =

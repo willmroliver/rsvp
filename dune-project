@@ -25,4 +25,5 @@
   (caqti-driver-sqlite3 (>= 2.3))
   lwt_ppx
   (qrc (>= 0.2))
+  (yojson (>= 3.0))
   (qcheck-core (and :with-test (>= 0.91)))))

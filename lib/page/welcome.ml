@@ -14,12 +14,17 @@ let submit ?(a = []) action content =
       :: a)
     content
 
-let next = submit ~a:[ a_user_data "primary" "" ] Next [ txt "Next" ]
-let back = submit ~a:[ a_class [ "quiet" ] ] Back [ txt "Back" ]
-let send = submit ~a:[ a_user_data "primary" "" ] Send [ txt "Send RSVP" ]
+let next (l : Lang.t) =
+  submit ~a:[ a_user_data "primary" "" ] Next [ txt l.welcome.next ]
 
-let review (v : Core.Welcome.view) (t : D.Welcome.t) answers profile address
-    (earlier : D.Welcome.t) =
+let back (l : Lang.t) =
+  submit ~a:[ a_class [ "quiet" ] ] Back [ txt l.welcome.back ]
+
+let send (l : Lang.t) =
+  submit ~a:[ a_user_data "primary" "" ] Send [ txt l.welcome.send ]
+
+let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
+    profile address (earlier : D.Welcome.t) =
   let part title rows =
     [
       section
@@ -30,7 +35,7 @@ let review (v : Core.Welcome.view) (t : D.Welcome.t) answers profile address
               submit
                 ~a:[ a_class [ "quiet" ] ]
                 (Change (W.name earlier))
-                [ txt "Change" ];
+                [ txt l.welcome.change ];
             ];
           Details.view rows;
         ];
@@ -38,66 +43,62 @@ let review (v : Core.Welcome.view) (t : D.Welcome.t) answers profile address
   in
   match earlier.stage with
   | Attending ->
-      part "Your replies"
+      part l.welcome.replies
         (List.map
            (fun (r : D.Event.user) ->
-             (D.Text.to_string r.event.title, Part.Response.label r.response))
+             ( D.Text.to_string (D.Localised.get l.language r.event.title),
+               Part.Response.label l r.response ))
            t.event_users)
   | Event_forms { forms } ->
-      part "Your answers"
-        (Part.Question.display
+      part l.welcome.answers
+        (Part.Question.display l
            (D.Form.questions (Lists.to_list forms))
            answers t.user.id)
   | Profile _ ->
-      part "About you" (Part.Question.display v.profile profile t.user.id)
-  | Address _ -> part "Postal address" (Record.Address.optional.display address)
+      part l.welcome.about (Part.Question.display l v.profile profile t.user.id)
+  | Address _ ->
+      part l.address.postal ((Record.Address.optional l).display address)
   | Confirm _ -> []
 
-let stage (v : Core.Welcome.view) entry (t : D.Welcome.t) =
+let stage (l : Lang.t) (v : Core.Welcome.view) entry (t : D.Welcome.t) =
   match t.stage with
   | Attending ->
-      ( "Hello " ^ D.Text.to_string t.user.first_name,
-        p [ txt Common.Site.welcome ]
+      ( l.welcome.hello ~name:(D.Text.to_string t.user.first_name),
+        p [ txt l.site.welcome ]
         :: List.map
              (fun (r : D.Event.user) ->
                section
-                 (Part.Event.view r.event
+                 (Part.Event.view l r.event
                  @ [
-                     Part.Response.choice ~label:"Will you join us?" entry
+                     Part.Response.choice l ~label:l.welcome.join entry
                        t.user.id r.event;
                    ]))
              t.event_users,
-        [ next ] )
+        [ next l ] )
   | Event_forms { forms } ->
-      ( "A few questions",
-        Part.Question.inputs entry t.user.id (Lists.to_list forms),
-        [ next; back ] )
+      ( l.welcome.questions,
+        Part.Question.inputs l entry t.user.id (Lists.to_list forms),
+        [ next l; back l ] )
   | Profile _ ->
-      ( "About you",
-        p [ txt "Anything we should know so we can look after you on the day?" ]
-        :: List.map (Part.Question.input entry t.user.id) v.profile,
-        [ next; back ] )
+      ( l.welcome.about,
+        p [ txt l.welcome.about_prompt ]
+        :: List.map (Part.Question.input l entry t.user.id) v.profile,
+        [ next l; back l ] )
   | Address _ ->
-      ( "Your address",
-        p
-          [
-            txt
-              "Optional, and shared with everyone on your invitation. It helps \
-               if we want to post you anything; leave it blank to skip.";
-          ]
-        :: Record.Address.inputs entry,
-        [ next; back ] )
+      ( l.welcome.address,
+        p [ txt l.welcome.address_prompt ] :: Record.Address.inputs l entry,
+        [ next l; back l ] )
   | Confirm { answers; profile; address } ->
-      ( "All looking good?",
+      ( l.welcome.confirm,
         List.concat_map
-          (review v t answers profile address)
+          (review l v t answers profile address)
           (D.Welcome.earlier t),
-        [ send; back ] )
+        [ send l; back l ] )
 
 let view (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
   let shown = W.stage_name :: W.action_name :: W.names v.profile t in
   let n, total = D.Welcome.progress t in
-  let title, body, actions = stage v entry t in
+  let title, body, actions = stage ctx.lang v entry t in
   Layout.page ~title ctx
     [
       Card.view
@@ -107,10 +108,10 @@ let view (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
             [
               p
                 ~a:[ a_user_data "progress" "" ]
-                [ txt (Printf.sprintf "Step %d of %d" n total) ];
+                [ txt (ctx.lang.welcome.step ~step:n ~steps:total) ];
               Forms.post ~csrf:ctx.csrf
                 ~action:(Path.link Path.welcome ())
-                (Entry.problems entry
+                (Entry.problems ctx.lang.words entry
                 @ List.map Forms.hidden
                     (List.filter
                        (fun (k, _) -> not (List.mem k shown))

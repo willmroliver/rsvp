@@ -2,36 +2,32 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let reply (rows : D.Event.user list) =
+let reply (l : Lang.t) (rows : D.Event.user list) =
   let prompt, action =
     match D.Event.replied rows with
-    | [] -> ("Please let us know if you can make it.", "RSVP")
-    | _ :: _ ->
-        ( "Thank you for replying. You can change your answers at any time.",
-          "Change your RSVP" )
+    | [] -> (l.home.prompt, l.home.rsvp)
+    | _ :: _ -> (l.home.replied, l.home.change)
   in
   Card.view
     [
       Stack.view
         [
           p [ txt prompt ];
-          Forms.button_link (Path.link Path.responses ())
+          Forms.button_link
+            (Path.link Path.responses ())
             [ txt action; Icon.(view ArrowRight) ];
         ];
     ]
 
-let view (rows : D.Event.user list) ctx =
+let view (rows : D.Event.user list) (ctx : Common.Context.t) =
   Layout.page ~title:Common.Site.title ctx
-    ([ p [ txt Common.Site.invitation ] ]
+    ([ p [ txt ctx.lang.site.invitation ] ]
     @
     match rows with
-    | [] ->
-        [
-          Card.view
-            [ p [ txt "Your invitation details will appear here soon." ] ];
-        ]
+    | [] -> [ Card.view [ p [ txt ctx.lang.home.pending ] ] ]
     | _ :: _ ->
         List.map
-          (fun (r : D.Event.user) -> Card.view (Part.Event.view r.event))
+          (fun (r : D.Event.user) ->
+            Card.view (Part.Event.view ctx.lang r.event))
           rows
-        @ [ reply rows ])
+        @ [ reply ctx.lang rows ])

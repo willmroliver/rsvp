@@ -1,0 +1,295 @@
+{
+  "this_language": "Italiano",
+  "words": {
+    "save": "Salva",
+    "delete": "Elimina",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "download": "Scarica",
+    "previous": "Precedente",
+    "next": "Successivo",
+    "range": "{first, number}–{last, number} di {total, number}",
+    "problems": "Controlla le risposte evidenziate qui sotto.",
+    "choose": "Scegli un’opzione",
+    "email": "Inserisci un indirizzo email valido",
+    "phone": "Inserisci un numero di telefono valido, ad es. +39 333 123 4567",
+    "number": "Inserisci un numero nell’intervallo consentito",
+    "span": "Indica un inizio e una fine validi",
+    "duplicate": "Dai una sola risposta",
+    "unexpected": "Risposta non prevista",
+    "missing": "Compila questo campo"
+  },
+  "nav": {
+    "home": "Home",
+    "rsvp": "RSVP",
+    "details": "I tuoi dati",
+    "guests": "Ospiti",
+    "events": "Eventi",
+    "forms": "Moduli",
+    "responses": "Partecipazioni",
+    "translations": "Traduzioni",
+    "admin": "Amministrazione",
+    "person": "Non sei tu? Cambia persona",
+    "theme": "Cambia tema"
+  },
+  "site": {
+    "invitation": "Ci sposiamo! E vogliamo che ci siate anche voi <3",
+    "welcome": "Siamo felicissimi che tu sia qui. Ci vorranno solo pochi minuti: ti chiederemo se puoi venire, qualcosa su di te e dove spedirti le cose.",
+    "thanks": "Grazie! Non vediamo l’ora di festeggiare con te."
+  },
+  "notice": {
+    "guest_added": "Ospite aggiunto",
+    "saved": "Salvato",
+    "household_joined": "Aggiunto al nucleo familiare",
+    "invitations_saved": "Inviti salvati",
+    "household_deleted": "Nucleo familiare eliminato",
+    "link_created": "Link creato",
+    "link_deleted": "Link eliminato",
+    "guest_removed": "Ospite rimosso",
+    "event_added": "Evento aggiunto",
+    "event_deleted": "Evento eliminato",
+    "form_added": "Modulo aggiunto",
+    "form_deleted": "Modulo eliminato",
+    "question_added": "Domanda aggiunta",
+    "question_moved": "Domanda spostata",
+    "question_removed": "Domanda rimossa",
+    "rsvp_sent": "Grazie, abbiamo ricevuto la tua risposta",
+    "rsvp_outdated": "Qualcuno del tuo invito ha aggiornato la risposta mentre rispondevi, quindi non è stato salvato nulla. Ecco la versione più recente: controllala e inviala di nuovo.",
+    "thanks_others": "Grazie! Non vediamo l’ora di festeggiare con te. Se qualcun altro del tuo invito non ha ancora risposto, puoi rispondere anche al suo posto.",
+    "welcome_outdated": "Qualcuno ha risposto per te mentre compilavi, quindi non è stato salvato nulla. Ecco cosa ha inviato: modifica pure quello che serve.",
+    "expired": "La pagina era scaduta, quindi non è stato salvato nulla. Riprova."
+  },
+  "home": {
+    "prompt": "Facci sapere se puoi venire.",
+    "rsvp": "Rispondi",
+    "replied": "Grazie per aver risposto. Puoi modificare le tue risposte in qualsiasi momento.",
+    "change": "Modifica la tua risposta",
+    "pending": "I dettagli del tuo invito appariranno qui a breve."
+  },
+  "choose": {
+    "title": "Chi sei?",
+    "prompt": "Questo invito è per alcuni di voi. Tu chi sei?"
+  },
+  "reply": {
+    "waiting": "In attesa di risposta",
+    "given": "Ha risposto",
+    "accepted": "Accetta con gioia",
+    "declined": "Declina con dispiacere"
+  },
+  "welcome": {
+    "next": "Avanti",
+    "back": "Indietro",
+    "send": "Invia la risposta",
+    "change": "Modifica",
+    "replies": "La tua partecipazione",
+    "answers": "Le tue risposte",
+    "about": "Su di te",
+    "hello": "Ciao {name}",
+    "join": "Ci sarai?",
+    "questions": "Qualche domanda",
+    "about_prompt": "C’è qualcosa che dovremmo sapere per prenderci cura di te durante la giornata?",
+    "address": "Il tuo indirizzo",
+    "address_prompt": "Facoltativo, e condiviso con tutte le persone del tuo invito. Ci è utile se vogliamo spedirti qualcosa; lascialo vuoto per saltare.",
+    "confirm": "Tutto a posto?",
+    "step": "Passo {step, number} di {steps, number}"
+  },
+  "address": {
+    "postal": "Indirizzo postale",
+    "line1": "Indirizzo",
+    "line2": "Indirizzo (riga 2)",
+    "city": "Città",
+    "country": "Paese",
+    "post_code": "CAP",
+    "none": "Non indicato"
+  },
+  "rsvp": {
+    "join": "Sarai dei nostri?",
+    "pending": "Stiamo dando gli ultimi ritocchi agli inviti. Torna a trovarci presto.",
+    "replied": "Hai già risposto. Modifica quello che vuoi qui sotto e invia di nuovo.",
+    "send": "Invia"
+  },
+  "profile": {
+    "address_none": "Non indicato. È facoltativo, ma ci è utile se dobbiamo spedirti qualcosa.",
+    "prompt": "Tienili aggiornati, così possiamo organizzare cibo, posti a sedere e qualsiasi altra cosa ti serva.",
+    "title": "Su di te",
+    "diet": "Alimentazione",
+    "allergies": "Allergie",
+    "notes": "C’è altro che dovremmo sapere?"
+  },
+  "diet": {
+    "none": "Nessuna restrizione",
+    "pescatarian": "Pescetariana",
+    "vegetarian": "Vegetariana",
+    "vegan": "Vegana"
+  },
+  "allergen": {
+    "celery": "Sedano",
+    "gluten": "Glutine",
+    "crustaceans": "Crostacei",
+    "eggs": "Uova",
+    "fish": "Pesce",
+    "lupin": "Lupini",
+    "milk": "Latte",
+    "molluscs": "Molluschi",
+    "mustard": "Senape",
+    "tree_nuts": "Frutta a guscio",
+    "peanuts": "Arachidi",
+    "sesame": "Sesamo",
+    "soya": "Soia",
+    "sulphites": "Solfiti"
+  },
+  "error": {
+    "bad_request": "Qualcosa non torna",
+    "bad_request_detail": "Non è stato possibile capire la richiesta. Torna indietro e riprova.",
+    "signed_out": "Usa il link del tuo invito",
+    "signed_out_detail": "Apri il link del tuo invito per vedere la tua risposta e i tuoi dati.",
+    "forbidden": "Accesso non consentito",
+    "forbidden_detail": "Non hai accesso a questa pagina.",
+    "not_found": "Qui non c’è niente",
+    "not_found_detail": "La pagina che cerchi non esiste.",
+    "conflict": "C’è un conflitto",
+    "conflict_detail": "Questa modifica è in conflitto con dati esistenti.",
+    "server": "Qualcosa è andato storto",
+    "server_detail": "Riprova tra un momento."
+  },
+  "user": {
+    "first_name": "Nome",
+    "last_name": "Cognome",
+    "email": "Email",
+    "mobile": "Cellulare",
+    "email_example": "nome@esempio.it",
+    "mobile_example": "+39 333 123 4567"
+  },
+  "day": {
+    "monday": "lunedì",
+    "tuesday": "martedì",
+    "wednesday": "mercoledì",
+    "thursday": "giovedì",
+    "friday": "venerdì",
+    "saturday": "sabato",
+    "sunday": "domenica"
+  },
+  "month": {
+    "january": "gennaio",
+    "february": "febbraio",
+    "march": "marzo",
+    "april": "aprile",
+    "may": "maggio",
+    "june": "giugno",
+    "july": "luglio",
+    "august": "agosto",
+    "september": "settembre",
+    "october": "ottobre",
+    "november": "novembre",
+    "december": "dicembre"
+  },
+  "date": "{weekday} {day, number} {month} {year, number}",
+  "schedule": {
+    "day": "{date}, dalle {from} alle {until}",
+    "days": "{from_date}, {from} – {until_date}, {until}"
+  },
+  "event": {
+    "title": "Titolo",
+    "schedule": "Quando",
+    "venue": "Luogo",
+    "description": "Dettagli",
+    "title_example": "es. Cerimonia",
+    "starts": "Inizio",
+    "ends": "Fine",
+    "venue_example": "es. Chiesa di Santa Maria",
+    "description_example": "Tutto ciò che gli ospiti devono sapere"
+  },
+  "household": {
+    "name": "Nome del nucleo familiare",
+    "seats": "Posti",
+    "name_example": "es. Famiglia Rossi",
+    "seats_taken": "{taken, number} su {seats, number}"
+  },
+  "form": {
+    "title": "Titolo",
+    "title_example": "es. Cena",
+    "questions": "{count, plural, one {# domanda} other {# domande}}"
+  },
+  "question": {
+    "one": "Una tra più opzioni",
+    "many": "Una o più opzioni",
+    "free": "Risposta libera",
+    "prompt": "Domanda",
+    "kind": "Tipo di risposta",
+    "options": "Opzioni, una per riga",
+    "prompt_example": "es. Vorresti un posto sulla navetta?",
+    "answers": "{count, plural, one {# risposta} other {# risposte}}"
+  },
+  "forms": {
+    "intro": "I moduli contengono le domande a cui rispondono gli ospiti. Aggiungi un modulo dalla pagina di un evento; le domande in “{title}” compaiono nei dati di ogni ospite.",
+    "empty": "Ancora nessun modulo",
+    "form": "Modulo",
+    "shown_on": "Mostrato in",
+    "questions": "Domande",
+    "drops": "Scarta {answers}",
+    "move_up": "Sposta su",
+    "move_down": "Sposta giù",
+    "answers": "Risposte",
+    "delete": "Elimina modulo",
+    "no_questions": "Ancora nessuna domanda.",
+    "ask": "Fai una domanda",
+    "add_question": "Aggiungi domanda",
+    "confirm": "Conferma la modifica",
+    "lossy": "Questa modifica a “{prompt}” scarta {answers} non più compatibili con la domanda.",
+    "dropped": "Risposta scartata",
+    "cancel": "Annulla",
+    "save_dropping": "Salva e scarta le risposte"
+  },
+  "table": {
+    "guest": "Ospite"
+  },
+  "households": {
+    "add": "Aggiungi ospite",
+    "empty": "Ancora nessun ospite",
+    "household": "Nucleo familiare",
+    "invitations": "Inviti",
+    "no_events": "Ancora nessun evento. Aggiungili in",
+    "save_invitations": "Salva inviti",
+    "invited_to": "Invitati a",
+    "users": "Per",
+    "sign_in_link": "Link di accesso",
+    "qr": "Codice QR per questo link di accesso",
+    "links": "Link di accesso",
+    "new_link": "Nuovo link",
+    "all_linked": "Hanno già tutti un link.",
+    "create_link": "Crea link",
+    "join": "Aggiungi al nucleo familiare",
+    "full": "Tutti i posti sono occupati. Aggiungi un posto qui sopra per invitare qualcun altro.",
+    "guests": "Ospiti, {seats}"
+  },
+  "events": {
+    "add": "Aggiungi evento",
+    "empty": "Ancora nessun evento",
+    "event": "Evento",
+    "add_form": "Aggiungi modulo",
+    "delete": "Elimina evento",
+    "no_forms": "Ancora nessun modulo. Aggiungine uno per fare domande agli ospiti."
+  },
+  "answers": {
+    "edit_form": "Modifica modulo",
+    "edit_event": "Modifica evento",
+    "none_written": "Nessuno ha ancora scritto nulla.",
+    "nobody": "Ancora nessuno",
+    "answer": "Risposta",
+    "everyone": "Mostra tutti",
+    "no_questions": "Ancora nessuna domanda qui."
+  },
+  "responses": {
+    "waiting": "In attesa",
+    "coming": "Partecipa",
+    "declined": "Non partecipa",
+    "empty": "Ancora nessun invitato",
+    "status": "Stato",
+    "all": "Mostra tutti gli eventi"
+  },
+  "translations": {
+    "intro": "Gli ospiti leggono ogni testo nella propria lingua. A questi manca una traduzione, oppure sono cambiati da quando sono stati tradotti.",
+    "empty": "Tutti i testi sono tradotti.",
+    "stale": "{language}, da aggiornare"
+  }
+}

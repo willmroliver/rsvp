@@ -3,7 +3,7 @@ document.addEventListener("click", (event) => {
   if (!button) return;
   const field = document.getElementById(button.dataset.copyFrom);
   const copied = () => {
-    button.querySelector("span").textContent = "Copied";
+    button.querySelector("span").textContent = button.dataset.copied;
   };
   const fallback = () => {
     field.select();

@@ -2,17 +2,14 @@ type t =
   | Answer : {
       user : User.id;
       question : Question.id;
-      kind : 'a Question.kind;
+      kind : (Choice.id, 'a) Question.kind;
       value : 'a;
     }
       -> t
 
 let user (Answer a) = a.user
 let question (Answer a) = a.question
-let values (Answer a) = Question.values a.kind a.value
-
-let chosen (Answer a) : Text.t list =
-  match a.kind with One _ -> [ a.value ] | Many _ -> a.value | Free -> []
+let chosen (Answer a) = Question.chosen a.kind a.value
 
 let wrote (Answer a) : Text.t option =
   match a.kind with Free -> a.value | One _ | Many _ -> None
@@ -23,7 +20,7 @@ let find u q answers =
 let to_question q answers =
   List.filter (fun a -> question a = Question.id q) answers
 
-let by_option (Question.Question q as question) audience answers =
+let by_choice (Question.Question q as question) audience answers =
   let chosen_by =
     List.filter_map
       (fun (u : _ User.t) ->
@@ -33,12 +30,12 @@ let by_option (Question.Question q as question) audience answers =
       audience
   in
   List.map
-    (fun o ->
-      ( o,
+    (fun (c : _ Choice.t) ->
+      ( c,
         List.filter_map
-          (fun (u, chosen) -> if List.mem o chosen then Some u else None)
+          (fun (u, chosen) -> if List.mem c.id chosen then Some u else None)
           chosen_by ))
-    (Question.options q.kind)
+    (Question.choices q.kind)
 
 let written question audience answers =
   List.filter_map
@@ -49,10 +46,20 @@ let written question audience answers =
     audience
 
 let carry (Answer a) (Question.Question q) =
-  Question.accept q.kind (Question.values a.kind a.value)
-  |> Result.to_option
-  |> Option.map (fun value ->
-      Answer { user = a.user; question = q.id; kind = q.kind; value })
+  let value : type a b.
+      (Choice.id, a) Question.kind ->
+      a ->
+      (Choice.id, b) Question.kind ->
+      b option =
+   fun from v into ->
+    match (from, into) with
+    | Free, Free -> Some v
+    | _ -> Result.to_option (Question.accept into (Question.chosen from v))
+  in
+  Option.bind (Question.kept q.kind) (fun kind ->
+      Option.map
+        (fun value -> Answer { user = a.user; question = q.id; kind; value })
+        (value a.kind a.value kind))
 
 let migrate answers question =
   List.partition_map

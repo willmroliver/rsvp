@@ -26,20 +26,24 @@ let fonts =
     ]
 
 let scripts = List.map (Path.link Path.static) [ "copy.js" ]
+let back = "back"
+let theme = "theme"
+let language = "language"
 
-let guest_links =
+let guest_links (l : Lang.t) =
   [
-    ("Home", Path.link Path.home ());
-    ("RSVP", Path.link Path.responses ());
-    ("Your details", Path.link Path.profile ());
+    (l.nav.home, Path.link Path.home ());
+    (l.nav.rsvp, Path.link Path.responses ());
+    (l.nav.details, Path.link Path.profile ());
   ]
 
-let admin_links =
+let admin_links (l : Lang.t) =
   [
-    ("Guests", Path.link Path.admin_households ());
-    ("Events", Path.link Path.admin_events ());
-    ("Forms", Path.link Path.admin_forms ());
-    ("Responses", Path.link Path.admin_responses ());
+    (l.nav.guests, Path.link Path.admin_households ());
+    (l.nav.events, Path.link Path.admin_events ());
+    (l.nav.forms, Path.link Path.admin_forms ());
+    (l.nav.responses, Path.link Path.admin_responses ());
+    (l.nav.translations, Path.link Path.admin_translations ());
   ]
 
 let theme_switch (ctx : Context.t) =
@@ -49,10 +53,26 @@ let theme_switch (ctx : Context.t) =
     | Dark | Default -> (Theme.Light, Icon.WeatherSunny)
   in
   Forms.button_form ~csrf:ctx.csrf ~action:(Path.link Path.theme ())
-    ~fields:
-      [ ("theme", Theme.to_string next); ("back", Path.to_string ctx.path) ]
-    ~a:[ a_aria "label" [ "Switch theme" ] ]
+    ~fields:[ (theme, Theme.to_string next); (back, Path.to_string ctx.path) ]
+    ~a:[ a_aria "label" [ ctx.lang.nav.theme ] ]
     [ Icon.view icon ]
+
+let language_switch (ctx : Context.t) =
+  List.filter_map
+    (fun other ->
+      if other = ctx.lang.language then None
+      else
+        let l = Lang.get other in
+        Some
+          (Forms.button_form ~csrf:ctx.csrf
+             ~action:(Path.link Path.language ())
+             ~fields:
+               [
+                 (language, Language.tag other); (back, Path.to_string ctx.path);
+               ]
+             ~a:[ a_lang (Language.tag other); a_class [ "quiet" ] ]
+             [ txt l.this_language ]))
+    Language.all
 
 let theme_marker = function
   | Theme.Default -> []
@@ -96,31 +116,35 @@ let nav (ctx : Context.t) =
              a_user_data "brand" "";
            ]
          [ txt Site.title ];
-       links ctx guest_links;
+       links ctx (guest_links ctx.lang);
      ]
     @ (match ctx.user with
       | Some { admin = true; _ } ->
           [
             links
-              ~a:[ a_user_data "admin" ""; a_aria "label" [ "Admin" ] ]
-              ctx admin_links;
+              ~a:
+                [
+                  a_user_data "admin" ""; a_aria "label" [ ctx.lang.nav.admin ];
+                ]
+              ctx (admin_links ctx.lang);
           ]
       | Some _ | None -> [])
     @ Option.fold ~none:[]
         ~some:(fun (u : _ Domain.User.t) ->
           [
             links
-              ~a:[ a_aria "label" [ "Not you? Switch person" ] ]
+              ~a:[ a_aria "label" [ ctx.lang.nav.person ] ]
               ctx
               [ (Domain.Text.to_string u.first_name, Path.link Path.choose ()) ];
           ])
         ctx.user
+    @ language_switch ctx
     @ [ theme_switch ctx ])
 
 let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
     (ctx : Context.t) content =
   html
-    ~a:[ a_lang "en-GB" ]
+    ~a:[ a_lang (Language.tag ctx.lang.language) ]
     (head
        (title (txt (heading ^ " · " ^ Site.title)))
        (meta ~a:[ a_charset "utf-8" ] ()

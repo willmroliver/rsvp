@@ -37,11 +37,20 @@ let lift = function
 let data (g : _ D.User.t) = { g with id = () }
 let event db = Repo.Events.insert ~db (one Gen.event)
 let text s = Option.get (D.Text.parse s)
-let options l = Option.get (Platform.Proof.Lists.of_list (List.map text l))
+let prompt s = Gen.english (text s)
+
+let options l =
+  Platform.Proof.Lists.map
+    (fun (c : _ D.Form.Choice.t) ->
+      {
+        c with
+        key = Some (D.Text.to_string (D.Localised.get Language.En_gb c.label));
+      })
+    (Gen.choices (fun _ -> ()) (List.map text l))
 
 let form db e =
   Repo.Forms.insert ~db (Some e)
-    { id = (); builtin = None; title = text "Dinner"; questions = [] }
+    { id = (); builtin = None; title = prompt "Dinner"; questions = [] }
 
 let decoded = function
   | Ok v -> Lwt_result.return v
@@ -74,19 +83,29 @@ let invited db p =
        (List.sort_uniq compare
           (List.map (fun (r : D.Event.user) -> r.event.id) events)))
 
-let answer g (D.Form.Question.Question q as question) values =
+let chose (D.Form.Question.Question q) key =
+  List.find_map
+    (fun (c : _ D.Form.Choice.t) ->
+      if c.key = Some key then
+        Some (Wire.Form.Question.choice_codec.encode c.id)
+      else None)
+    (D.Form.Question.choices q.kind)
+
+let answer g (D.Form.Question.Question q as question) keys =
   decoded
     (Wire.Form.Answer.decode
-       (List.map (fun v -> (Wire.Form.Answer.name g q.id, v)) values)
+       (List.map
+          (fun v -> (Wire.Form.Answer.name g q.id, v))
+          (List.filter_map (chose question) keys))
        g question)
 
 let builtin db name kind =
   let* f = Migrate.Builtin.form (Migrate.context db) in
   let* () =
     Migrate.Builtin.question (Migrate.context db) f
-      (D.Form.Question.make ~builtin:name (text "Main") kind)
+      (D.Form.Question.make ~builtin:name (prompt "Main") kind)
   in
-  let* q = Repo.Question.builtin ~db f name in
+  let* q = Repo.Questions.builtin ~db f name in
   lift q
 
 let suite =
@@ -150,6 +169,28 @@ let suite =
               let* () = Repo.User.update ~db { b with id = g.id } in
               let* got = Repo.User.get ~db g.id in
               Lwt_result.return (data got = b)));
+      property ~count "localised text round-trips" Gen.localised (fun t ->
+          holds
+          @@ with_db (fun db ->
+              let* id = Repo.Texts.insert ~db t in
+              let* got = Repo.Texts.get ~db id in
+              Lwt_result.return (got = t)));
+      case "deleting an event deletes its texts" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* before = Repo.Texts.list ~db in
+              let* e = event db in
+              let* f = form db e in
+              let* _ =
+                Repo.Questions.insert ~db f
+                  (D.Form.Question.make (prompt "Coach?")
+                     (One (options [ "Yes"; "No" ])))
+              in
+              let* () = Repo.Events.delete ~db e in
+              let* after = Repo.Texts.list ~db in
+              Lwt_result.return
+                (Check.equal ~pp:string_of_int ~expected:(List.length before)
+                   (List.length after))));
       property ~count "event round-trips" ~print:Show.event Gen.event (fun e ->
           holds
           @@ with_db (fun db ->
@@ -163,10 +204,58 @@ let suite =
               let* event = event db in
               let* f = form db event in
               let question = D.Form.Question.make q.prompt q.kind in
-              let* id = Repo.Question.insert ~db f question in
+              let* id = Repo.Questions.insert ~db f question in
               let* got = Repo.Forms.get ~db f in
               Lwt_result.return
-                (got.questions = [ D.Form.Question.with_id id question ])));
+                (List.map
+                   (fun q ->
+                     ( D.Form.Question.id q,
+                       Wire.Form.Question.encode Language.En_gb q ))
+                   got.questions
+                = [ (id, Wire.Form.Question.encode Language.En_gb question) ])));
+      case "an edit keeps the choices of unchanged lines and adds the rest"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* e = event db in
+              let* f = form db e in
+              let* id =
+                Repo.Questions.insert ~db f
+                  (D.Form.Question.make (prompt "Coach?")
+                     (One (options [ "Yes"; "No" ])))
+              in
+              let* old = Repo.Questions.get ~db id in
+              let* () =
+                Repo.Questions.update ~db
+                  (D.Form.Question.update Language.En_gb old
+                     (D.Form.Question.make (prompt "Coach?")
+                        (One (options [ "Maybe"; "Yes" ]))))
+              in
+              let* edited = Repo.Questions.get ~db id in
+              let ids (D.Form.Question.Question q) =
+                List.map
+                  (fun (c : _ D.Form.Choice.t) -> c.id)
+                  (D.Form.Question.choices q.kind)
+              in
+              Lwt_result.return
+                (match (ids old, ids edited) with
+                | [ _; yes ], [ maybe; yes' ] ->
+                    Check.all
+                      [
+                        Check.equal ~expected:yes yes';
+                        Check.holds "the new choice has a new id"
+                          (not (List.mem maybe (ids old)));
+                      ]
+                | _ -> Fail "expected two choices before and after")));
+      case "saving an unchanged event keeps its texts" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* id = event db in
+              let* e = Repo.Events.get ~db id in
+              let* before = Repo.Texts.list ~db in
+              let* () = Repo.Events.update ~db e in
+              let* after = Repo.Texts.list ~db in
+              Lwt_result.return (Check.equal ~expected:before after)));
       case "invitations round-trip" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -213,28 +302,25 @@ let suite =
               let* () = invite db p [ e ] in
               let* f = form db e in
               let draft =
-                D.Form.Question.make (text "Coach?")
+                D.Form.Question.make (prompt "Coach?")
                   (One (options [ "Yes"; "No" ]))
               in
-              let* q = Repo.Question.insert ~db f draft in
+              let* q = Repo.Questions.insert ~db f draft in
+              let* stored = Repo.Questions.get ~db q in
               let* users = members db p in
               let g = List.hd users in
               let* () =
                 rsvp db p
                   [
                     (Wire.Event.response_name g e, "accepted");
-                    (Wire.Form.Answer.name g q, "Yes");
+                    (Wire.Form.Answer.name g q, Option.get (chose stored "Yes"));
                   ]
               in
               let* () =
                 rsvp db p [ (Wire.Event.response_name g e, "declined") ]
               in
               let* events = Repo.Event_users.of_users ~db users in
-              let* xs =
-                Repo.Answers.of_users ~db
-                  [ D.Form.Question.with_id q draft ]
-                  users
-              in
+              let* xs = Repo.Answers.of_users ~db [ stored ] users in
               Lwt_result.return
                 (Check.all
                    [
@@ -307,15 +393,7 @@ let suite =
                 Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
               in
               let diet = List.hd profile in
-              let* answer =
-                decoded
-                  (Wire.Form.Answer.decode
-                     [
-                       ( Wire.Form.Answer.name g (D.Form.Question.id diet),
-                         "Vegan" );
-                     ]
-                     g diet)
-              in
+              let* answer = answer g diet [ "vegan" ] in
               let* () = Repo.Answers.save_profile ~db g [ answer ] in
               let* () =
                 rsvp db p [ (Wire.Event.response_name g e, "accepted") ]
@@ -364,11 +442,11 @@ let suite =
           @@ with_db (fun db ->
               let* f = Migrate.Builtin.form (Migrate.context db) in
               let draft =
-                D.Form.Question.make (text "Main?")
+                D.Form.Question.make (prompt "Main?")
                   (One (options [ "Fish"; "Beef" ]))
               in
-              let* id = Repo.Question.insert ~db f draft in
-              let q = D.Form.Question.with_id id draft in
+              let* id = Repo.Questions.insert ~db f draft in
+              let* q = Repo.Questions.get ~db id in
               let user choice =
                 let* p = found db (one Gen.user) in
                 let* h = Repo.Households.get ~db p in
@@ -383,19 +461,21 @@ let suite =
               let* beef = user "Beef" in
               let (D.Form.Question.Question d) = q in
               let revised =
-                D.Form.Question.revise q d.prompt (One (options [ "Beef" ]))
+                D.Form.Question.update Language.En_gb q
+                  (D.Form.Question.make d.prompt (One (options [ "Beef" ])))
               in
               let* answers = Repo.Answers.of_question ~db q in
               let _, lost = D.Form.Answer.migrate answers revised in
               let* () = Repo.Answers.revise ~db revised ~dropping:lost in
-              let* stored = Repo.Question.get ~db id in
-              let* left = Repo.Answers.of_question ~db revised in
+              let* stored = Repo.Questions.get ~db id in
+              let* left = Repo.Answers.of_question ~db stored in
               Lwt_result.return
                 (Check.all
                    [
                      Check.equal
-                       ~expected:(Wire.Form.Question.encode revised)
-                       (Wire.Form.Question.encode stored);
+                       ~expected:
+                         (Wire.Form.Question.encode Language.En_gb revised)
+                       (Wire.Form.Question.encode Language.En_gb stored);
                      Check.equal ~expected:[ beef ]
                        (List.map (fun (D.Form.Answer.Answer a) -> a.user) left);
                    ])));
@@ -407,23 +487,23 @@ let suite =
               let* () = invite db p [ e ] in
               let* f = form db e in
               let draft =
-                D.Form.Question.make (text "Coach?")
+                D.Form.Question.make (prompt "Coach?")
                   (One (options [ "Yes"; "No" ]))
               in
-              let* id = Repo.Question.insert ~db f draft in
-              let q = D.Form.Question.with_id id draft in
+              let* id = Repo.Questions.insert ~db f draft in
+              let* q = Repo.Questions.get ~db id in
               let* users = members db p in
               let g = List.hd users in
               let* () =
                 rsvp db p
                   [
                     (Wire.Event.response_name g e, "accepted");
-                    (Wire.Form.Answer.name g id, "Yes");
+                    (Wire.Form.Answer.name g id, Option.get (chose q "Yes"));
                   ]
               in
               let* before = Repo.Answers.of_question ~db q in
               let* () = Repo.Forms.delete ~db f in
-              let* questions = Repo.Question.list ~db in
+              let* questions = Repo.Questions.list ~db in
               let* after = Repo.Answers.of_question ~db q in
               Lwt_result.return
                 (Check.all
@@ -478,11 +558,11 @@ let suite =
               let* () = invite db p [ a; b ] in
               let* f = form db b in
               let draft =
-                D.Form.Question.make (text "Coach?")
+                D.Form.Question.make (prompt "Coach?")
                   (One (options [ "Yes"; "No" ]))
               in
-              let* id = Repo.Question.insert ~db f draft in
-              let q = D.Form.Question.with_id id draft in
+              let* id = Repo.Questions.insert ~db f draft in
+              let* q = Repo.Questions.get ~db id in
               let* users = members db p in
               let g = List.hd users in
               let* () =
@@ -490,7 +570,7 @@ let suite =
                   [
                     (Wire.Event.response_name g a, "accepted");
                     (Wire.Event.response_name g b, "accepted");
-                    (Wire.Form.Answer.name g id, "Yes");
+                    (Wire.Form.Answer.name g id, Option.get (chose q "Yes"));
                   ]
               in
               let* () = invite db p [ a ] in
@@ -509,10 +589,10 @@ let suite =
               let* e = event db in
               let* f = form db e in
               let ask prompt =
-                let draft = D.Form.Question.make (text prompt) Free in
-                Lwt_result.map
-                  (fun id -> D.Form.Question.with_id id draft)
-                  (Repo.Question.insert ~db f draft)
+                Lwt_result.bind
+                  (Repo.Questions.insert ~db f
+                     (D.Form.Question.make (Gen.english (text prompt)) Free))
+                  (Repo.Questions.get ~db)
               in
               let* a = ask "First" in
               let* b = ask "Second" in
@@ -521,7 +601,7 @@ let suite =
                 Repo.Forms.get ~db f
                 |> Lwt_result.map (fun (f : _ D.Form.t) -> f.questions)
               in
-              let* () = Repo.Question.reorder ~db [ c; a; b ] in
+              let* () = Repo.Questions.reorder ~db [ c; a; b ] in
               let* moved =
                 Repo.Forms.get ~db f
                 |> Lwt_result.map (fun (f : _ D.Form.t) -> f.questions)

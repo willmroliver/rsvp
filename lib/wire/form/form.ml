@@ -9,7 +9,11 @@ let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
-    (Domain.Form)
+    (struct
+      include Domain.Form
+
+      type 'id t = Language.t * 'id Domain.Form.t
+    end)
     (struct
       let name : type a. a field -> string = function Title -> "title"
 
@@ -17,13 +21,18 @@ module Model =
         | Title -> One Domain.Text.codec
     end)
 
-let encode = Model.encode
 let title = strict Model.names (fun fields -> Model.field fields Title)
 
-let decode fields =
+let decode language fields =
   title fields
   |> Result.map (fun title ->
-      ({ id = (); builtin = None; title; questions = [] } : draft t))
+      ({
+         id = ();
+         builtin = None;
+         title = Domain.Localised.make language title;
+         questions = [];
+       }
+        : draft t))
 
 let direction_codec =
   Platform.Encoding.Codec.enum

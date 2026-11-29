@@ -3,8 +3,12 @@ open Domain.Form.Question
 open Platform.Encoding
 open Field
 module Lists = Platform.Proof.Lists
+module Choice = Domain.Form.Choice
 
 let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+
+let choice_codec =
+  Platform.Encoding.Codec.map Choice.id_to_int (fun v -> Choice.Id v) int_codec
 
 module Kind = struct
   type t = One | Many | Free
@@ -17,7 +21,7 @@ module Kind = struct
       | Many -> "many"
       | Free -> "free")
 
-  let tag : type a. a kind -> t = function
+  let tag : type c a. (c, a) kind -> t = function
     | Domain.Form.Question.One _ -> One
     | Domain.Form.Question.Many _ -> Many
     | Domain.Form.Question.Free -> Free
@@ -63,67 +67,80 @@ module Name = struct
   let options = Model.name Options
 end
 
-let lines = function
-  | "" -> []
-  | s -> String.split_on_char '\n' s |> List.filter_map Text.parse
+let lines s =
+  List.fold_left
+    (fun kept line -> if List.mem line kept then kept else kept @ [ line ])
+    []
+    (List.filter_map Text.parse (String.split_on_char '\n' s))
 
-let draft (Question q) : _ Draft.t =
+let draft language (Question q) : _ Draft.t =
   {
-    prompt = q.prompt;
+    prompt = Localised.get language q.prompt;
     kind = Kind.tag q.kind;
-    options = String.concat "\n" (List.map Text.to_string (options q.kind));
+    options =
+      String.concat "\n"
+        (List.map
+           (fun (c : _ Choice.t) ->
+             Text.to_string (Localised.get language c.label))
+           (choices q.kind));
   }
 
-let encode q = Model.encode (draft q)
+let encode language q = Model.encode (draft language q)
 
-let parse ?builtin fields =
-  let listed kind os =
-    match Lists.of_list (lines os) with
-    | Some os -> Ok (kind os)
-    | None -> Error (Error.one Name.options Missing)
-  in
-  Result.bind
+let make ?builtin prompt kind choices =
+  match (kind, Lists.of_list choices) with
+  | Kind.One, Some cs -> Ok (make ?builtin prompt (One cs))
+  | Kind.Many, Some cs -> Ok (make ?builtin prompt (Many cs))
+  | Kind.Free, _ -> Ok (make ?builtin prompt Free)
+  | (Kind.One | Kind.Many), None -> Error (Error.one Name.options Missing)
+
+let parse language fields =
+  Result.join
     (let open Decode in
      let+ prompt = Model.field fields Prompt
      and+ kind = Model.field fields Kind
      and+ options = Model.field fields Options in
-     ({ prompt; kind; options } : _ Draft.t))
-    (fun (f : _ Draft.t) ->
-      match f.kind with
-      | Kind.One -> listed (fun os -> make ?builtin f.prompt (One os)) f.options
-      | Kind.Many ->
-          listed (fun os -> make ?builtin f.prompt (Many os)) f.options
-      | Kind.Free -> Ok (make ?builtin f.prompt Free))
+     make
+       (Localised.make language prompt)
+       kind
+       (List.map
+          (fun label ->
+            ({ id = (); key = None; label = Localised.make language label }
+              : _ Choice.t))
+          (lines options)))
 
-let decode ?builtin = strict Model.names (parse ?builtin)
+let decode language = strict Model.names (parse language)
 let confirm = "confirm"
 
-let revision =
+let revision language =
   strict (confirm :: Model.names) (fun fields ->
-      parse fields |> Result.map (fun q -> (q, List.mem_assoc confirm fields)))
+      parse language fields
+      |> Result.map (fun q -> (q, List.mem_assoc confirm fields)))
 
 let refusal = function
   | Missing -> "missing"
   | Too_many -> "more than one"
-  | Unknown v -> "not an option: " ^ Text.to_string v
+  | Unknown c -> "not a choice: " ^ choice_codec.encode c
 
-let answer_codec kind =
-  Platform.Encoding.Codec.
-    {
-      encode = (fun v -> List.map Text.to_string (values kind v));
-      decode =
-        (fun vs ->
-          accept kind (List.filter_map Text.parse vs)
-          |> Result.map_error refusal);
-    }
-
-let stored kind =
-  let c = answer_codec kind in
-  Platform.Encoding.Codec.
-    {
-      encode = (fun v -> String.concat "\n" (c.encode v));
-      decode =
-        (function
-        | "" -> c.decode []
-        | s -> c.decode (String.split_on_char '\n' s));
-    }
+let answer_codec : type a.
+    (Choice.id, a) kind -> (a, string list, string) Codec.t =
+ fun kind ->
+  match kind with
+  | Free ->
+      {
+        encode = (fun v -> Option.to_list (Option.map Text.to_string v));
+        decode =
+          (fun vs ->
+            match List.filter_map Text.parse vs with
+            | [] -> Ok None
+            | [ v ] -> Ok (Some v)
+            | _ -> Error (refusal Too_many));
+      }
+  | _ ->
+      {
+        encode = (fun v -> List.map choice_codec.encode (chosen kind v));
+        decode =
+          (fun vs ->
+            Result.bind ((many choice_codec).decode vs) (fun ids ->
+                accept kind ids |> Result.map_error refusal));
+      }

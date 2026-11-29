@@ -12,20 +12,20 @@ type _ t =
   | Span : { from : string; until : string } -> 'a t
   | Hidden : 'a t
 
-let message : type a. a t -> Error.reason -> string =
- fun widget reason ->
+let message : type a. Words.t -> a t -> Error.reason -> string =
+ fun words widget reason ->
   match (widget, reason) with
-  | (Choice _ | Checks _), _ -> "Please choose an option"
-  | Input { kind = Email; _ }, Invalid _ -> "Please enter a valid email address"
-  | Input { kind = Tel; _ }, Invalid _ ->
-      "Please enter a valid phone number, e.g. +44 7700 900000"
-  | Input { kind = Number; _ }, Invalid _ -> "Please enter a number in range"
-  | Span _, _ -> "Please give a valid start and end"
-  | _, Duplicate -> "Please give only one answer"
-  | _, Unexpected -> "Unexpected answer"
-  | _, (Missing | Invalid _) -> "Please fill this in"
+  | (Choice _ | Checks _), _ -> words.choose
+  | Input { kind = Email; _ }, Invalid _ -> words.email
+  | Input { kind = Tel; _ }, Invalid _ -> words.phone
+  | Input { kind = Number; _ }, Invalid _ -> words.number
+  | Span _, _ -> words.span
+  | _, Duplicate -> words.duplicate
+  | _, Unexpected -> words.unexpected
+  | _, (Missing | Invalid _) -> words.missing
 
 let render : type a.
+    words:Words.t ->
     ?scope:string ->
     name:string ->
     label:string ->
@@ -33,11 +33,11 @@ let render : type a.
     a t ->
     Entry.t ->
     _ elt =
- fun ?scope ~name ~label ~encode widget entry ->
+ fun ~words ?scope ~name ~label ~encode widget entry ->
   let wire v = match encode v with s :: _ -> s | [] -> "" in
   let current = values entry name in
   let value = value entry name in
-  let error = reason entry name |> Option.map (message widget) in
+  let error = reason entry name |> Option.map (message words widget) in
   let id =
     Forms.field_id
       (Option.fold ~none:name ~some:(fun s -> s ^ "-" ^ name) scope)

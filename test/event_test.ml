@@ -9,12 +9,16 @@ let form e questions : Form.id Form.t =
   {
     id = Form.Id (Event.id_to_int e);
     builtin = None;
-    title = Option.get (Text.parse "Questions");
+    title = Gen.english (Option.get (Text.parse "Questions"));
     questions;
   }
 
 let answer (Form.Question.Question q) =
-  let os = List.map Text.to_string (Form.Question.options q.kind) in
+  let os =
+    List.map
+      (fun (c : _ Form.Choice.t) -> W.Form.Question.choice_codec.encode c.id)
+      (Form.Question.choices q.kind)
+  in
   match q.kind with
   | One _ -> G.map (fun o -> [ o ]) (G.oneof_list os)
   | Many _ ->
@@ -179,12 +183,14 @@ let suite =
           let e = Event.Id 1 in
           let h = G.generate1 Gen.household in
           let g = (List.hd (Lists.to_list h.users) : _ User.t) in
-          let os =
-            Option.get (Lists.of_list [ Option.get (Text.parse "Fish") ])
-          in
           let q =
             Form.Question.with_id (Form.Question.Id 1)
-              (Form.Question.make (Option.get (Text.parse "Main")) (One os))
+              (Form.Question.make
+                 (Gen.english (Option.get (Text.parse "Main")))
+                 (One
+                    (Gen.choices
+                       (fun n -> Form.Choice.Id (n + 1))
+                       [ Option.get (Text.parse "Fish") ])))
           in
           let fields answer =
             List.concat_map
@@ -209,21 +215,21 @@ let suite =
           in
           Check.all
             [
-              Check.ok (W.Event.responses events (fields "Fish"));
-              Check.error (W.Event.responses events (fields "Pizza"));
+              Check.ok (W.Event.responses events (fields "1"));
+              Check.error (W.Event.responses events (fields "2"));
             ]);
-      property "by_option files every choice under exactly its options"
+      property "by_choice files every answer under exactly its choices"
         ~print:(fun (_, fields) -> Show.fields fields)
         grouping
         (fun (q, fields) ->
           let answers = decoded q fields in
-          let groups = Form.Answer.by_option q audience answers in
+          let groups = Form.Answer.by_choice q audience answers in
           List.for_all
-            (fun (o, users) ->
+            (fun ((c : _ Form.Choice.t), users) ->
               List.for_all
                 (fun (Form.Answer.Answer a as answer) ->
                   List.exists (fun (u : _ User.t) -> u.id = a.user) users
-                  = List.mem o (Form.Answer.chosen answer))
+                  = List.mem c.id (Form.Answer.chosen answer))
                 answers)
             groups
           && List.length (List.concat_map snd groups)
@@ -232,7 +238,9 @@ let suite =
         (fun (q, fields) ->
           let other =
             Form.Question.with_id (Form.Question.Id 2)
-              (Form.Question.make (Option.get (Text.parse "Other")) Free)
+              (Form.Question.make
+                 (Gen.english (Option.get (Text.parse "Other")))
+                 Free)
           in
           let noise =
             W.Form.Answer.decode
@@ -241,15 +249,15 @@ let suite =
             |> Result.to_list
           in
           let own = decoded q fields in
-          Form.Answer.by_option q audience (own @ noise)
-          = Form.Answer.by_option q audience own
+          Form.Answer.by_choice q audience (own @ noise)
+          = Form.Answer.by_choice q audience own
           && Form.Answer.written q audience (own @ noise)
              = Form.Answer.written q audience own);
       property "only the audience is counted" grouping (fun (q, fields) ->
           let answers = decoded q fields in
           List.for_all
             (fun (_, users) -> users = [])
-            (Form.Answer.by_option q [] answers)
+            (Form.Answer.by_choice q [] answers)
           && Form.Answer.written q [] answers = []);
       property "explore selections round-trip"
         G.(

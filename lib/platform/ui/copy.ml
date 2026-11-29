@@ -2,7 +2,7 @@ open Tyxml.Html
 
 let style = Css.copy
 
-let view ~id ~label value =
+let view ~(words : Words.t) ~id ~label value =
   div
     ~a:[ Css.cls style ]
     [
@@ -22,6 +22,7 @@ let view ~id ~label value =
             a_button_type `Button;
             a_class [ "quiet" ];
             a_user_data "copy-from" id;
+            a_user_data "copied" words.copied;
           ]
-        [ Icon.view ContentCopy; span [ txt "Copy" ] ];
+        [ Icon.view ContentCopy; span [ txt words.copy ] ];
     ]

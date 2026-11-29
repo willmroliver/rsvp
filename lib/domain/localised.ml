@@ -1,0 +1,59 @@
+type id = Id of int
+
+let id_to_int (Id id) = id
+
+type 'a translation = { text : 'a; stale : bool }
+
+type 'a t = {
+  source : Language.t * 'a;
+  translations : (Language.t * 'a translation) list;
+}
+
+let make language text = { source = (language, text); translations = [] }
+
+let get language t =
+  Option.fold ~none:(snd t.source)
+    ~some:(fun found -> found.text)
+    (List.assoc_opt language t.translations)
+
+let update language text t =
+  if get language t = text then t
+  else
+    {
+      source = (language, text);
+      translations =
+        List.remove_assoc language
+          ((fst t.source, { text = snd t.source; stale = true })
+          :: List.map
+               (fun (l, found) -> (l, { found with stale = true }))
+               t.translations);
+    }
+
+let translate language text t =
+  if language = fst t.source then t
+  else
+    {
+      t with
+      translations =
+        (language, { text; stale = false })
+        :: List.remove_assoc language t.translations;
+    }
+
+let gaps t =
+  List.filter_map
+    (fun language ->
+      match List.assoc_opt language t.translations with
+      | Some { stale = false; _ } -> None
+      | found when language <> fst t.source ->
+          Some (language, Option.map (fun found -> found.text) found)
+      | _ -> None)
+    Language.all
+
+let stored language rows =
+  Option.map
+    (fun source ->
+      {
+        source = (language, source.text);
+        translations = List.remove_assoc language rows;
+      })
+    (List.assoc_opt language rows)

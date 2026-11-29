@@ -10,6 +10,7 @@ let pages config =
        post Path.choose (Handler.Auth.choose config);
        get Path.auth (Handler.Auth.sign_in config);
        post Path.theme Handler.Site.theme;
+       post Path.language Handler.Site.language;
        get Path.responses Handler.Responses.get;
        post Path.responses Handler.Responses.post;
        get Path.welcome Handler.Welcome.get;
@@ -50,6 +51,8 @@ let pages config =
            post Path.admin_question_move Handler.Admin.Questions.move;
            get Path.admin_responses Handler.Admin.Responses.overview;
            get Path.admin_answers Handler.Admin.Responses.answers;
+           get Path.admin_translations Handler.Admin.Translations.list;
+           post Path.admin_translation Handler.Admin.Translations.update;
          ];
      ]
     @ [ Dream.any "/**" Handler.Common.not_found ])

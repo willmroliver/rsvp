@@ -14,5 +14,11 @@ let table, Expr.[ id; named; event_id; title ] =
         field "event_id"
           ~constraints:[ cascade Event.table Event.id ]
           ~ty:Type.int;
-        field (W.name Title) ~constraints:[ not_null () ] ~ty:Type.text;
+        field (W.name Title)
+          ~constraints:
+            [
+              not_null ();
+              foreign_key ~table:Text.table ~columns:Expr.[ Text.id ] ();
+            ]
+          ~ty:Type.int;
       ]

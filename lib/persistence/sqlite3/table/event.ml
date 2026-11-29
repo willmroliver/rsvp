@@ -25,7 +25,13 @@ let ( table,
         field
           ~constraints:[ primary_key ~auto_increment:true () ]
           "id" ~ty:Type.int;
-        field (W.name Title) ~constraints:[ not_null () ] ~ty:Type.text;
+        field (W.name Title)
+          ~constraints:
+            [
+              not_null ();
+              foreign_key ~table:Text.table ~columns:Expr.[ Text.id ] ();
+            ]
+          ~ty:Type.int;
         field "starts" ~constraints:[ not_null () ] ~ty:Type.text;
         field "ends" ~constraints:[ not_null () ] ~ty:Type.text;
         field (W.name Venue) ~constraints:[ not_null () ] ~ty:Type.text;
@@ -34,5 +40,8 @@ let ( table,
         field (L.name City) ~ty:Type.text;
         field (L.name Country) ~ty:Type.text;
         field (L.name PostCode) ~constraints:[ not_null () ] ~ty:Type.text;
-        field (W.name Description) ~ty:Type.text;
+        field (W.name Description)
+          ~constraints:
+            [ foreign_key ~table:Text.table ~columns:Expr.[ Text.id ] () ]
+          ~ty:Type.int;
       ]

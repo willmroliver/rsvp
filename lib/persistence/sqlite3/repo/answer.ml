@@ -13,16 +13,30 @@ let read ~db questions where =
       (fun x -> D.Form.Question.id_to_int (D.Form.Question.id x) = q)
       questions
   in
-  let decode (u, (q, (v, ()))) =
-    Wire.Form.Answer.read questions (D.User.Id u) (D.Form.Question.Id q) v
+  let encode (_, (_, (chosen, (written, ())))) =
+    Option.fold ~none:(opt written)
+      ~some:(fun c ->
+        Wire.Form.Question.choice_codec.encode (D.Form.Choice.Id c))
+      chosen
+  in
+  let decode (rows : _ Platform.Proof.Lists.non_empty) =
+    let u, (q, _) = rows.head in
+    Wire.Form.Answer.read questions (D.User.Id u) (D.Form.Question.Id q)
+      (List.map encode (Platform.Proof.Lists.to_list rows))
     |> Result.map_error (fun m -> Errors.one "value" (Invalid m))
   in
   let* rows =
-    Query.select Expr.[ user_id; question_id; value ] ~from:table
+    Query.select
+      Expr.[ user_id; question_id; nullable choice; nullable value ]
+      ~from:table
     |> where |> collect db Result.ok
   in
   Lwt.return
-    (Platform.Encoding.Decode.all (List.map decode (List.filter asked rows))
+    (Platform.Encoding.Decode.all
+       (List.map decode
+          (Platform.Proof.Lists.group
+             (fun (u, (q, _)) -> (u, q))
+             (List.filter asked rows)))
     |> corrupt)
 
 let list ~db questions = read ~db questions Fun.id
@@ -38,20 +52,22 @@ let of_question ~db q =
 
 let insert ~db answers =
   each
-    (fun (D.Form.Answer.Answer a) ->
-      Query.insert ~table
-        ~values:
-          Expr.
-            [
-              user_id := i (D.User.id_to_int a.user);
-              question_id := i (D.Form.Question.id_to_int a.question);
-              value := s ((Wire.Form.Question.stored a.kind).encode a.value);
-            ]
-      |> exec db)
-    (List.filter
-       (fun (D.Form.Answer.Answer a) ->
-         D.Form.Question.values a.kind a.value <> [])
-       answers)
+    (fun (D.Form.Answer.Answer a as answer) ->
+      each
+        (fun given ->
+          Query.insert ~table
+            ~values:
+              (Expr.(user_id := i (D.User.id_to_int a.user))
+              :: Expr.(question_id := i (D.Form.Question.id_to_int a.question))
+              :: given)
+          |> exec db)
+        (List.map
+           (fun c -> [ Expr.(choice := i (D.Form.Choice.id_to_int c)) ])
+           (D.Form.Answer.chosen answer)
+        @ List.map
+            (fun t -> [ Expr.(value := s (D.Text.to_string t)) ])
+            (Option.to_list (D.Form.Answer.wrote answer))))
+    answers
 
 let delete ~db u q =
   Query.delete ~from:table

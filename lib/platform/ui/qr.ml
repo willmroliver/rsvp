@@ -2,7 +2,7 @@ open Tyxml.Html
 
 let style = Css.qr
 
-let view ~label ~file text =
+let view ~(words : Words.t) ~label ~file text =
   Option.map
     (fun matrix ->
       let svg = Qrc.Matrix.to_svg matrix in
@@ -19,6 +19,6 @@ let view ~label ~file text =
                 a_download (Some file);
                 a_class [ "button"; "quiet" ];
               ]
-            [ Icon.view Download; txt "Download" ];
+            [ Icon.view Download; txt words.download ];
         ])
     (Qrc.encode text)

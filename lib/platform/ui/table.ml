@@ -2,7 +2,7 @@ open Tyxml.Html
 
 let style = Css.table
 
-let view ?(empty = "Nothing here yet") ~headers ~row items =
+let view ~empty ~headers ~row items =
   let rows =
     match items with
     | [] -> [ tr [ td ~a:[ a_colspan (List.length headers) ] [ txt empty ] ] ]

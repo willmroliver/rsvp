@@ -7,7 +7,7 @@ let ( let* ) = Lwt_result.bind
 
 type profile = {
   household : Household.t;
-  questions : Form.Question.id Form.Question.t list;
+  questions : (Form.Question.id, Form.Choice.id) Form.Question.t list;
   users : (User.id User.t * Form.Answer.t list) list;
 }
 
@@ -187,8 +187,9 @@ struct
   let create ctx event = S.Events.insert ~db:ctx.db event
   let get ctx id = S.Events.get ~db:ctx.db id
 
-  let update ctx id (event : Event.draft Event.t) =
-    S.Events.update ~db:ctx.db { event with id }
+  let update ctx language id event =
+    let* old = S.Events.get ~db:ctx.db id in
+    S.Events.update ~db:ctx.db (Event.update language old event)
 
   let delete ctx id = S.Events.delete ~db:ctx.db id
 end
@@ -237,17 +238,17 @@ struct
   let custom ctx id =
     let* event, (form : _ Form.t) = locate ctx id in
     match form.builtin with
-    | None -> Lwt_result.return event
+    | None -> Lwt_result.return (event, form)
     | Some _ -> builtin
 
   let create ctx event form = S.Forms.insert ~db:ctx.db (Some event) form
 
-  let update ctx id title =
-    let* _ = custom ctx id in
-    S.Forms.rename ~db:ctx.db id title
+  let update ctx language id title =
+    let* _, form = custom ctx id in
+    S.Forms.rename ~db:ctx.db id (Localised.update language title form.title)
 
   let delete ctx id =
-    let* event = custom ctx id in
+    let* event, _ = custom ctx id in
     let* () = S.Forms.delete ~db:ctx.db id in
     Lwt_result.return (Option.map (fun (e : _ Event.t) -> e.id) event)
 end
@@ -256,8 +257,8 @@ type revision =
   | Saved of Form.id
   | Lossy of {
       form : Form.id;
-      question : Form.Question.id Form.Question.t;
-      lost : (User.id User.t * Text.t list) list;
+      question : (Form.Question.id, Form.Choice.id option) Form.Question.t;
+      lost : (User.id User.t * Form.Answer.t) list;
     }
 
 module Questions
@@ -280,11 +281,9 @@ struct
     | None -> Lwt_result.return q
     | Some _ -> builtin
 
-  let update ctx id
-      ( (Form.Question.Question d : Form.Question.draft Form.Question.t),
-        confirmed ) =
+  let update ctx language id (draft, confirmed) =
     let* old = custom ctx id in
-    let revised = Form.Question.revise old d.prompt d.kind in
+    let revised = Form.Question.update language old draft in
     let* answers = S.Answers.of_question ~db:ctx.db old in
     let* form = S.Questions.form ~db:ctx.db id in
     match Form.Answer.revise answers revised ~confirmed with
@@ -299,8 +298,7 @@ struct
                  List.filter_map
                    (fun (u : _ User.t) ->
                      Option.map
-                       (fun (Form.Answer.Answer a) ->
-                         (u, Form.Question.values a.kind a.value))
+                       (fun a -> (u, a))
                        (List.find_opt (fun a -> Form.Answer.user a = u.id) lost))
                    (Household.users households);
              })
@@ -321,6 +319,31 @@ struct
     let* form = S.Questions.form ~db:ctx.db id in
     let* () = S.Questions.delete ~db:ctx.db id in
     Lwt_result.return form
+end
+
+module Translations
+    (Context : Context)
+    (S : sig
+      module Texts : Stores.Texts with type db = Context.db
+    end) =
+struct
+  open Context
+
+  let list ctx () =
+    Lwt_result.map
+      (List.filter_map (fun (id, text) ->
+           Option.map
+             (fun gaps -> (id, text, gaps))
+             (Lists.of_list (Localised.gaps text))))
+      (S.Texts.list ~db:ctx.db)
+
+  let update ctx id translations =
+    let* text = S.Texts.get ~db:ctx.db id in
+    S.Texts.update ~db:ctx.db id
+      (List.fold_left
+         (fun text (language, translation) ->
+           Localised.translate language translation text)
+         text translations)
 end
 
 type overview = {

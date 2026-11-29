@@ -61,6 +61,16 @@ let preload =
           (link "as=font; type=\"font/woff2\"; crossorigin")
           Page.Layout.fonts) )
 
+let lang req =
+  [
+    Option.bind (Dream.session_field req Page.Layout.language) Language.of_tag;
+    Option.bind
+      (Dream.header req "Accept-Language")
+      (Platform.Http.Accept.language Language.tag Language.all);
+  ]
+  |> List.find_map Fun.id
+  |> Option.fold ~none:Lang.en_gb ~some:Lang.get
+
 let context req : Page.Common.Context.t =
   {
     csrf = Dream.csrf_token req;
@@ -72,6 +82,7 @@ let context req : Page.Common.Context.t =
       Option.map
         (fun (s : _ Platform.Auth.Session.t) -> s.user)
         (Dream.field req session);
+    lang = lang req;
   }
 
 let render ?status req page =
@@ -92,8 +103,7 @@ let respond req = function
         |> Fun.flip Option.bind Path.local
         |> Option.value ~default:(Path.link Path.home ())
       in
-      Dream.add_flash_message req "notice"
-        "That page had expired, so nothing was saved. Please try again.";
+      Dream.add_flash_message req "notice" (lang req).notice.expired;
       Dream.redirect req (Path.to_string back)
   | Signed_out -> render ~status:`Forbidden req (Page.Error.view Signed_out)
   | Unidentified ->
@@ -177,6 +187,9 @@ module In = struct
           | None, None -> Error Signed_out))
       pipeline
 
+  let language pipeline =
+    source (fun req -> Lwt.return_ok (lang req).language) pipeline
+
   let link pipeline =
     source
       (fun req ->
@@ -200,7 +213,10 @@ end
 module Out = struct
   let html page r req = render req (page r)
   let static page req = render req page
-  let notice req = Option.iter (Dream.add_flash_message req "notice")
+
+  let notice req =
+    Option.iter (fun say ->
+        Dream.add_flash_message req "notice" (say (lang req)))
 
   let redirect ?notice:n to_path r req =
     notice req n;

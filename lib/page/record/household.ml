@@ -2,15 +2,16 @@ open Platform.Ui
 module H = Domain.Household
 open H
 
-let label : type a. a field -> string = function
-  | Name -> "Household name"
-  | Seats -> "Seats"
+let label : type a. Lang.t -> a field -> string =
+ fun l -> function Name -> l.household.name | Seats -> l.household.seats
 
-let widget : type a. a field -> a Widget.t = function
-  | Name -> Input { kind = Text; placeholder = "e.g. The Lovelaces" }
+let widget : type a. Lang.t -> a field -> a Widget.t =
+ fun l -> function
+  | Name -> Input { kind = Text; placeholder = l.household.name_example }
   | Seats -> Input { kind = Number; placeholder = "" }
 
-let show : type a. a field -> a -> string = function
+let show : type a. Lang.t -> a field -> a -> string =
+ fun _ -> function
   | Name -> Platform.Ui.Spec.optional Domain.Text.to_string
   | Seats -> fun s -> string_of_int (Seats.to_int s)
 
@@ -24,6 +25,9 @@ include Platform.Ui.Spec.Make (struct
 
   include Wire.Household.Model
 
+  type lang = Lang.t
+
+  let words (l : Lang.t) = l.words
   let label = label
   let widget = widget
   let show = show
@@ -41,5 +45,5 @@ let names users =
 let title (h : t) =
   Option.fold ~none:(names h.users) ~some:Domain.Text.to_string h.settings.name
 
-let seats (h : t) =
-  Printf.sprintf "%d of %d" (size h) (Seats.to_int h.settings.seats)
+let seats (l : Lang.t) (h : t) =
+  l.household.seats_taken ~taken:(size h) ~seats:(Seats.to_int h.settings.seats)

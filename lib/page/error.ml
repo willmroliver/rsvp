@@ -10,34 +10,25 @@ type kind =
   | Conflict
   | Server_error
 
-let title = function
-  | Bad_request -> "That didn't look right"
-  | Signed_out -> "Please use your invitation link"
-  | Forbidden -> "Not allowed"
-  | Not_found -> "Nothing here"
-  | Conflict -> "That clashes with something"
-  | Server_error -> "Something went wrong"
+let text (l : Lang.t) = function
+  | Bad_request -> (l.error.bad_request, l.error.bad_request_detail)
+  | Signed_out -> (l.error.signed_out, l.error.signed_out_detail)
+  | Forbidden -> (l.error.forbidden, l.error.forbidden_detail)
+  | Not_found -> (l.error.not_found, l.error.not_found_detail)
+  | Conflict -> (l.error.conflict, l.error.conflict_detail)
+  | Server_error -> (l.error.server, l.error.server_detail)
 
-let explanation = function
-  | Bad_request ->
-      "The request couldn't be understood. Please go back and try again."
-  | Signed_out ->
-      "Open the link from your invitation to see your RSVP and details."
-  | Forbidden -> "You don't have access to this page."
-  | Not_found -> "The page you're looking for doesn't exist."
-  | Conflict -> "This change conflicts with existing data."
-  | Server_error -> "Please try again in a moment."
-
-let view kind ctx =
-  Layout.page ~title:(title kind) ctx
+let view kind (ctx : Common.Context.t) =
+  let title, explanation = text ctx.lang kind in
+  Layout.page ~title ctx
     [
       Card.view
         [
           Stack.view
             [
-              p [ txt (explanation kind) ];
+              p [ txt explanation ];
               Forms.button_link (Path.link Path.home ())
-                [ Icon.(view HomeOutline); txt "Home" ];
+                [ Icon.(view HomeOutline); txt ctx.lang.nav.home ];
             ];
         ];
     ]

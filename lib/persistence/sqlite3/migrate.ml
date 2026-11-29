@@ -17,11 +17,14 @@ let context db : Context.t =
 let tables =
   Table.
     [
+      Text.table;
+      Translation.table;
       Household.table;
       User.table;
       Event.table;
       Form.table;
       Question.table;
+      Choice.table;
       Event_user.table;
       Answer.table;
       Link.table;
