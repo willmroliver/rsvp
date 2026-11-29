@@ -78,7 +78,7 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
 1. **Tokens.**
    - DigitalOcean: a full-access token for `production` and a read-only token for `preview`.
-   - Cloudflare: for `production`, a token limited to the `willoliver.io` zone with Zone Read, DNS Edit, Zone Settings Edit and Cache Settings Edit, plus Account Cloudflare Tunnel Edit. For `preview`, the same permissions at Read. If a run reports a missing permission, add the one it names.
+   - Cloudflare: for `production`, a token limited to the `willoliver.io` zone with Zone Read, DNS Edit, Zone Settings Edit, Cache Settings Edit and SSL and Certificates Edit, plus Account Cloudflare Tunnel Edit. For `preview`, the same permissions at Read. If a run reports a missing permission, add the one it names.
    - Pulumi: a personal access token from Pulumi Cloud.
 2. **Stack.** These commands need only the Pulumi CLI (`brew install pulumi/tap/pulumi`); the program itself runs in CI.
 
@@ -106,7 +106,9 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
    done
    ```
 
-4. **Your own SSH access.** The deploy key belongs to CI; give yourself a key used for nothing else, protected by a passphrase kept in the macOS keychain:
+4. **Your own access.** Use the Droplet Console: in the DigitalOcean control panel, open the droplet, then Access, then Launch Droplet Console, and log in as `deploy`. It is authenticated by your DigitalOcean account (turn on two-factor authentication), so there is no key to keep. The deploy key belongs to CI only.
+
+   If you also want a terminal on your own machine, give yourself a key used for nothing else, protected by a passphrase kept in the macOS keychain:
 
    ```sh
    ssh-keygen -t ed25519 -f ~/.ssh/id_rsvp -C rsvp

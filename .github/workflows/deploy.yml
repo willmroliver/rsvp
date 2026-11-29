@@ -63,7 +63,9 @@ jobs:
           load: true
           cache-from: type=gha
       - name: Wait for the host
-        run: ssh "$TARGET" cloud-init status --wait
+        run: |
+          timeout 600 sh -c 'until ssh -o ConnectTimeout=5 "$0" true; do sleep 5; done' "$TARGET"
+          ssh "$TARGET" cloud-init status --wait
       - name: Ship the image
         run: docker save "rsvp:$TAG" | gzip | ssh "$TARGET" 'gunzip | docker load'
       - name: Write the host's files
