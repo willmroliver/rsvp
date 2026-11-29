@@ -1,0 +1,87 @@
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+      DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TAG: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: deploy/infra/package-lock.json
+      - run: npm ci
+        working-directory: deploy/infra
+      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551
+        with:
+          command: up
+          stack-name: prod
+          work-dir: deploy/infra
+      - name: Read stack outputs
+        working-directory: deploy/infra
+        run: |
+          pulumi stack select prod
+          pulumi stack output ssh --show-secrets --json > "$RUNNER_TEMP/ssh.json"
+          pulumi stack output files --show-secrets --json > "$RUNNER_TEMP/files.json"
+          install -d -m 700 ~/.ssh
+          jq -j .key "$RUNNER_TEMP/ssh.json" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          jq -r .known "$RUNNER_TEMP/ssh.json" > ~/.ssh/known_hosts
+          echo "TARGET=$(jq -r '.user + "@" + .host' "$RUNNER_TEMP/ssh.json")" >> "$GITHUB_ENV"
+          echo "DIR=$(jq -r .dir "$RUNNER_TEMP/ssh.json")" >> "$GITHUB_ENV"
+          echo "URL=$(pulumi stack output url)" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          file: deploy/Dockerfile
+          tags: rsvp:${{ env.TAG }}
+          load: true
+          cache-from: type=gha
+      - name: Wait for the host
+        run: ssh "$TARGET" cloud-init status --wait
+      - name: Ship the image
+        run: docker save "rsvp:$TAG" | gzip | ssh "$TARGET" 'gunzip | docker load'
+      - name: Write the host's files
+        run: |
+          jq -r 'keys[]' "$RUNNER_TEMP/files.json" | while read -r name; do
+            case "$name" in *.env) mask=077 ;; *) mask=022 ;; esac
+            jq -j --arg name "$name" '.[$name]' "$RUNNER_TEMP/files.json" \
+              | ssh "$TARGET" "umask $mask && cat > '$DIR/$name'"
+          done
+          echo "TAG=$TAG" | ssh "$TARGET" "cat > '$DIR/.env'"
+      - name: Start the services
+        run: |
+          ssh "$TARGET" "cd '$DIR' && docker compose -f compose.json up --detach --remove-orphans"
+          ssh "$TARGET" "docker image prune --all --force --filter until=168h"
+      - name: Check the site
+        run: >-
+          curl --fail --silent --show-error
+          --retry 30 --retry-delay 2 --retry-all-errors
+          --output /dev/null
+          --write-out 'status %{http_code}, first byte after %{time_starttransfer}s\n'
+          "$URL/health"

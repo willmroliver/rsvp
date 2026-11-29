@@ -40,6 +40,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 - `path.ml`: every route, defined once as a typed `route`; pages link only through `Path.link`.
 - `config.ml`: the environment, parsed once at startup into `Config.t`. `bin/main` requires every value; `bin/dev` supplies local ones. `routes.ml` builds the router from it.
 - `static/`: tokens, reset and element defaults only. Component CSS belongs with its component. `tools/assets` embeds every file here into the generated `Static` module; `Path.static` serves it under the content digest, cached as immutable, and links name a file through `Path.link Path.static`.
+- `deploy/`: infrastructure and delivery, in TypeScript; `deploy/AGENTS.md` states how these principles apply there.
 
 ## Constraints
 

@@ -1,0 +1,8 @@
+.git
+_build*
+data
+deploy
+node_modules
+*.md
+Dockerfile
+docker-compose.yml

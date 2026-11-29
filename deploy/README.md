@@ -1,0 +1,144 @@
+# deploy
+
+How the rsvp site runs in production at `https://wedding.willoliver.io`: a Pulumi program in TypeScript for DigitalOcean and Cloudflare, the production image, and the GitHub Actions pipeline that ships it. Workflows live in `.github/workflows`, where GitHub requires them. Conventions are in `AGENTS.md`.
+
+Status: the image and the local target run; nothing is provisioned yet.
+
+## Architecture
+
+```
+guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
+                     |
+                     | outbound tunnel; the droplet opens no web ports
+                     v
+            Droplet (fra1, s-1vcpu-1gb, Ubuntu 24.04, Docker Compose)
+              app      rsvp under litestream, port 8080
+              tunnel   cloudflared
+                     |
+            Volume at /mnt/data: db.sqlite3  --litestream-->  Spaces bucket
+```
+
+- **Region.** Frankfurt sits between the guests in the UK and in Italy.
+- **State.** The SQLite database sits on a block volume, so it survives the droplet being replaced. Litestream wraps the app: it restores the database when the volume is empty and streams every change to the bucket.
+- **Host.** Disposable. Cloud-init installs Docker, mounts the volume and creates a `deploy` user; the next deploy brings the services back. SSH is the only open port, key-only, no root login.
+- **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt.
+- **Certificates.** None to manage. Cloudflare's Universal SSL certificate covers `willoliver.io` and `*.willoliver.io` and is issued and renewed by Cloudflare; `infra/cloudflare.ts` pins it on, with SSL mode Full (strict), HTTPS only, HSTS and TLS 1.2 or later. Between Cloudflare and the droplet, the tunnel is encrypted by `cloudflared` itself, so the origin holds no certificate and opens no web port.
+
+## Secrets
+
+- **Provider tokens** (DigitalOcean, Cloudflare, Pulumi): GitHub environments and your shell. Never in the repo.
+- **The app's `SECRET`**: a Pulumi config secret. It signs every sign-in link, including the ones printed as QR codes, so it must never change. Keep a copy in a password manager.
+- **Everything else**: created by Pulumi and read by CI from stack outputs. This covers the deploy SSH key, the droplet's SSH host key (so CI pins it instead of trusting on first use), the tunnel token and the bucket key.
+
+## Layout
+
+```
+deploy/
+  Dockerfile         deps, build (with format check and tests) and runtime stages; context is the repo root
+  node               runs node or npm in a container: deploy/node npm run check
+  infra/
+    site.ts          the site in its own terms: Target and files; no Pulumi imports
+    digitalocean.ts  droplet, volume, firewall, SSH keys, bucket, project
+    cloudflare.ts    zone settings, certificates, tiered cache, tunnel, DNS
+    index.ts         cloud composition root: exports url, ssh and the host's files
+    local.ts         local composition root: writes local/
+  local/             generated and ignored: the local target's files, data and backups
+.github/workflows/
+  ci.yml             every push and pull request
+  deploy.yml         after ci passes on main, one run at a time
+```
+
+The host's files (`compose.json`, `app.env`, `tunnel.env`, `litestream.yml`) come from one pure function, `files`, so ports, paths and service names are defined once.
+
+## Running it locally
+
+The local target runs the production image with the same `files`, except that the app publishes port 8080 instead of using a tunnel, and Litestream replicates to `local/backup` instead of the bucket.
+
+Node and npm only ever run in a container: `deploy/node <command>` runs the command in `node:24-slim` with the repo mounted and `node_modules` kept in a Docker volume, so no package touches your machine. From the repo root:
+
+```sh
+deploy/node npm ci
+deploy/node node local.ts
+docker compose -f deploy/local/compose.json up --build
+docker compose -f deploy/local/compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
+```
+
+`local.ts` writes `deploy/local/`; compose builds the production image and starts it. The site answers at `http://localhost:8080`, and `rsvp-admin` prints a local sign-in link. `/health` reports whether the database answers. `deploy/node npm run check` runs the infra's typecheck, lint and format check.
+
+To rehearse disaster recovery, stop it, delete `deploy/local/data` and start it again: Litestream restores the database from `local/backup` before the app starts. CI runs this same target as a smoke test on every push.
+
+## Pipeline
+
+- **ci**: build the image (its build stage runs `dune build`, the format check and `dune test`), with layers cached in GitHub Actions; run the local target and request `/health`. Infra gets `npm run check` (types, lint, format). Pull requests from this repository also get `pulumi preview` with read-only tokens.
+- **deploy**: after ci passes on `main`: `pulumi up`; build the image tagged with the commit; wait for cloud-init; `docker save | ssh docker load`, so no registry is needed; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte.
+
+To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run `docker compose -f compose.json up --detach`, or re-run that commit's deploy.
+
+## One-time setup
+
+1. **Tokens.**
+   - DigitalOcean: a full-access token for `production` and a read-only token for `preview`.
+   - Cloudflare: for `production`, a token limited to the `willoliver.io` zone with Zone Read, DNS Edit, Zone Settings Edit and Cache Settings Edit, plus Account Cloudflare Tunnel Edit. For `preview`, the same permissions at Read. If a run reports a missing permission, add the one it names.
+   - Pulumi: a personal access token from Pulumi Cloud.
+2. **Stack.** These commands need only the Pulumi CLI (`brew install pulumi/tap/pulumi`); the program itself runs in CI.
+
+   ```sh
+   cd deploy/infra
+   pulumi login
+   pulumi stack init prod
+   pulumi config set --secret secret "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
+   pulumi config get secret
+   ```
+
+   Save the printed secret in your password manager, then commit `Pulumi.prod.yaml` (the value in it is encrypted).
+
+3. **GitHub environments.** `production` is usable only from `main`:
+
+   ```sh
+   gh api -X PUT repos/willmroliver/rsvp/environments/production \
+     -F 'deployment_branch_policy[protected_branches]=false' \
+     -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X POST repos/willmroliver/rsvp/environments/production/deployment-branch-policies -f name=main
+   gh api -X PUT repos/willmroliver/rsvp/environments/preview
+   for name in PULUMI_ACCESS_TOKEN DIGITALOCEAN_TOKEN CLOUDFLARE_API_TOKEN; do
+     gh secret set "$name" --env production
+     gh secret set "$name" --env preview
+   done
+   ```
+
+4. **Your own SSH access.** The deploy key belongs to CI; give yourself a key used for nothing else, protected by a passphrase kept in the macOS keychain:
+
+   ```sh
+   ssh-keygen -t ed25519 -f ~/.ssh/id_rsvp -C rsvp
+   ssh-add --apple-use-keychain ~/.ssh/id_rsvp
+   cat ~/.ssh/id_rsvp.pub
+   ```
+
+   Paste the printed line into `admins` in `infra/site.ts` and commit it before the first deploy: keys are installed by cloud-init, so adding one later replaces the droplet (the data survives on the volume, but the site is down for a few minutes). After a deploy, trust the host key that Pulumi generated and add a shortcut:
+
+   ```sh
+   cd deploy/infra
+   pulumi stack output ssh --show-secrets --json | jq -r .known >> ~/.ssh/known_hosts
+   printf 'Host rsvp\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_rsvp\n' \
+     "$(pulumi stack output ssh --show-secrets --json | jq -r .host)" >> ~/.ssh/config
+   ```
+
+   `ssh rsvp` then signs you in. Re-run both after the droplet is replaced, removing the old lines first.
+5. **First admin.** After the first deploy, sign yourself in from the host:
+
+   ```sh
+   ssh rsvp
+   cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
+   ```
+
+   `rsvp-admin` takes the fields of the new-household form (every field must be present; leave optional ones empty) and prints your sign-in link. It refuses once an admin exists; run it with no arguments at any time to print the admins' links. Add the rest of your household from the admin pages.
+
+## Cost (USD per month, approximate)
+
+| Item                                         | Cost |
+| -------------------------------------------- | ---: |
+| Droplet `s-1vcpu-1gb` (includes 1 TB egress) |    6 |
+| Volume, 1 GiB                                | 0.10 |
+| Spaces (250 GiB, 1 TB egress)                |    5 |
+| Cloudflare, Pulumi Cloud, GitHub Actions     |    0 |
+| **Total**                                    |  ~11 |

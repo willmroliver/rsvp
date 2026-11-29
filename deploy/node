@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+tty=$([ -t 0 ] && echo --tty || true)
+exec docker run --rm --interactive $tty \
+  --volume "$root:/repo" \
+  --volume rsvp-infra-modules:/repo/deploy/infra/node_modules \
+  --workdir /repo/deploy/infra \
+  --env NPM_CONFIG_UPDATE_NOTIFIER=false \
+  node:24-slim "$@"

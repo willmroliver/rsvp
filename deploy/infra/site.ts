@@ -1,0 +1,122 @@
+export const zone = "willoliver.io";
+export const hostname = `wedding.${zone}`;
+export const port = 8080;
+export const uid = 10001;
+export const volume = "/mnt/data";
+export const admins: readonly string[] = [];
+export const local = { data: "data", backup: "backup" };
+
+export type Target =
+  | { readonly kind: "local" }
+  | {
+      readonly kind: "cloud";
+      readonly secret: string;
+      readonly tunnel: string;
+      readonly bucket: {
+        readonly endpoint: string;
+        readonly region: string;
+        readonly name: string;
+        readonly id: string;
+        readonly key: string;
+      };
+    };
+
+const app = "app";
+const tunnel = "tunnel";
+const data = "/data";
+const backup = "/backup";
+const database = `${data}/db.sqlite3`;
+const litestream = "litestream.yml";
+const config = `/etc/${litestream}`;
+
+export const upstream = `http://${app}:${String(port)}`;
+
+const env = (service: string): string => `${service}.env`;
+
+const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+const dotenv = (vars: Readonly<Record<string, string>>): string =>
+  Object.entries(vars)
+    .map(([name, value]) => `${name}=${value}\n`)
+    .join("");
+
+const run = [
+  "sh",
+  "-c",
+  [
+    `litestream restore -config ${config} -if-db-not-exists -if-replica-exists ${database}`,
+    `exec litestream replicate -config ${config} -exec rsvp`,
+  ].join(" && "),
+];
+
+const replica = (target: Target) =>
+  target.kind === "local"
+    ? { type: "file", path: backup }
+    : {
+        type: "s3",
+        bucket: target.bucket.name,
+        path: "db",
+        endpoint: target.bucket.endpoint,
+        region: target.bucket.region,
+      };
+
+const vars = (target: Target): Readonly<Record<string, string>> => ({
+  PORT: String(port),
+  DB: `sqlite3:${database}?busy_timeout=5000`,
+  ...(target.kind === "local"
+    ? {
+        ORIGIN: `http://localhost:${String(port)}`,
+        SECRET: "local secret, not for production",
+      }
+    : {
+        ORIGIN: `https://${hostname}`,
+        SECRET: target.secret,
+        LITESTREAM_ACCESS_KEY_ID: target.bucket.id,
+        LITESTREAM_SECRET_ACCESS_KEY: target.bucket.key,
+      }),
+});
+
+const services = (target: Target) =>
+  target.kind === "local"
+    ? {
+        [app]: {
+          image: "rsvp:local",
+          build: { context: "../..", dockerfile: "deploy/Dockerfile" },
+          ports: [`${String(port)}:${String(port)}`],
+          env_file: [env(app)],
+          volumes: [
+            `./${local.data}:${data}`,
+            `./${local.backup}:${backup}`,
+            `./${litestream}:${config}:ro`,
+          ],
+          command: run,
+        },
+      }
+    : {
+        [app]: {
+          image: "rsvp:${TAG:?}",
+          restart: "unless-stopped",
+          env_file: [env(app)],
+          volumes: [`${volume}:${data}`, `./${litestream}:${config}:ro`],
+          command: run,
+        },
+        [tunnel]: {
+          image: "cloudflare/cloudflared:2026.11.2",
+          restart: "unless-stopped",
+          command: ["tunnel", "--no-autoupdate", "run"],
+          env_file: [env(tunnel)],
+          depends_on: [app],
+        },
+      };
+
+export const files = (target: Target): Readonly<Record<string, string>> => ({
+  "compose.json": json({
+    name: `rsvp-${target.kind}`,
+    services: services(target),
+  }),
+  [litestream]: json({ dbs: [{ path: database, replica: replica(target) }] }),
+  [env(app)]: dotenv(vars(target)),
+  ...(target.kind === "cloud"
+    ? { [env(tunnel)]: dotenv({ TUNNEL_TOKEN: target.tunnel }) }
+    : {}),
+});

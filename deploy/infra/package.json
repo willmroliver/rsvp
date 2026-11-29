@@ -1,0 +1,27 @@
+{
+  "name": "rsvp-infra",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc && eslint . && prettier --check .",
+    "local": "node local.ts"
+  },
+  "dependencies": {
+    "@pulumi/cloudflare": "6.24.0",
+    "@pulumi/digitalocean": "4.86.0",
+    "@pulumi/pulumi": "3.278.0",
+    "@pulumi/tls": "5.6.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "eslint-plugin-functional": "10.0.1",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}
