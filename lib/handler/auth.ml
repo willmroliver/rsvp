@@ -1,7 +1,7 @@
 open Common
 module Repo = Persistence.Sqlite3.Repo
 module Session = Platform.Auth.Session
-module Rsvp = Core.Rsvp.Make (Context) (Persistence.Sqlite3.Stores)
+module Responses = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
 
 let home = Path.to_string (Path.link Path.home ())
 
@@ -33,7 +33,7 @@ let sign_in config =
 let people =
   In.link @@ fun l ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Rsvp.load ctx l)
+  @@ pipe Result.ok (fun ctx () -> Responses.get ctx l)
   @@ Out.html Page.Choose.view
 
 let choose config =

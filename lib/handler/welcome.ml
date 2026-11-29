@@ -3,7 +3,7 @@ module Stores = Persistence.Sqlite3.Stores
 module Service = Core.Welcome.Make (Context) (Stores)
 module W = Wire
 
-let load (s : session) ctx = Service.load ctx s.link s.user
+let load (s : session) ctx = Service.get ctx s.link s.user
 
 let start (s : session) (v : Core.Welcome.view) =
   Domain.Welcome.start s.user v.event_users
@@ -19,11 +19,11 @@ let get =
   @@ fun v ->
   match start s v with
   | Some t -> Out.html (Page.Welcome.view v t) (prefill v)
-  | None -> Out.to_route Path.rsvp ()
+  | None -> Out.to_route Path.responses ()
 
 let out (s : session) (v : Core.Welcome.view) fields = function
   | Either.Left t -> Out.html (Page.Welcome.view v t) (Entry.of_values fields)
-  | Right Core.Rsvp.Sent -> (
+  | Right Core.Responses.Sent -> (
       match s.link.users with
       | { tail = []; _ } ->
           Out.to_route ~notice:Page.Common.Site.thanks Path.home ()
@@ -40,7 +40,7 @@ let out (s : session) (v : Core.Welcome.view) fields = function
           "Someone replied for you while you were going through this, so \
            nothing was saved. Here's what they sent; change anything you need \
            to."
-        Path.rsvp ()
+        Path.responses ()
 
 let post =
   In.session @@ fun s ->
@@ -48,7 +48,7 @@ let post =
   @@ In.load (load s)
   @@ fun v fields ->
   match start s v with
-  | None -> Out.to_route Path.rsvp ()
+  | None -> Out.to_route Path.responses ()
   | Some first ->
       pipe
         ~invalid:
@@ -59,6 +59,6 @@ let post =
         (fun fields -> W.Welcome.move v.profile fields first)
         (fun ctx -> function
           | W.Welcome.Send, t ->
-              Service.submit ctx s.link t |> Lwt_result.map Either.right
+              Service.update ctx s.link t |> Lwt_result.map Either.right
           | (Next | Back | Change _), t -> Lwt_result.return (Either.Left t))
         (out s v fields) fields

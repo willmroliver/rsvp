@@ -7,9 +7,6 @@ module Error = Platform.Service.Error
 
 let ( let* ) = Lwt_result.bind
 
-module Profile_questions =
-  Core.Stores.Profile_questions (Repo.Forms) (Repo.Answers)
-
 let with_db f =
   Lwt_main.run
   @@
@@ -189,7 +186,10 @@ let suite =
       case "joining a household copies its invitations" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let module H = Core.Admin.Households (Migrate.Context) (Stores) in
+              let module Invitations =
+                Core.Admin.Invitations (Migrate.Context) (Stores)
+              in
+              let module Users = Core.Admin.Users (Migrate.Context) (Stores) in
               let ctx = Migrate.context db in
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
@@ -199,8 +199,8 @@ let suite =
               in
               let* () = Repo.Households.update ~db h in
               let* e = event db in
-              let* () = H.invite ctx p [ e ] in
-              let* joined = H.join ctx p (data (one Gen.user)) in
+              let* () = Invitations.update ctx p [ e ] in
+              let* joined = Users.create ctx p (data (one Gen.user)) in
               let* events = Repo.Event_users.of_users ~db [ joined ] in
               Lwt_result.return
                 (Check.equal ~expected:[ e ]
@@ -281,9 +281,13 @@ let suite =
         (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* qs = Profile_questions.questions ~db in
+              let* qs =
+                Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+              in
               let* () = Migrate.Builtin.ensure (Migrate.context db) in
-              let* again = Profile_questions.questions ~db in
+              let* again =
+                Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+              in
               Lwt_result.return
                 (Check.all
                    [
@@ -299,7 +303,9 @@ let suite =
               let* () = invite db p [ e ] in
               let* users = members db p in
               let g = List.hd users in
-              let* profile = Profile_questions.questions ~db in
+              let* profile =
+                Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+              in
               let diet = List.hd profile in
               let* answer =
                 decoded
@@ -314,7 +320,7 @@ let suite =
               let* () =
                 rsvp db p [ (Wire.Event.response_name g e, "accepted") ]
               in
-              let* kept = Profile_questions.answers ~db profile users in
+              let* kept = Repo.Answers.of_users ~db profile users in
               Lwt_result.return
                 (Check.equal ~pp:string_of_int ~expected:1 (List.length kept))));
       case "a built-in question that keeps its answers migrates in place"

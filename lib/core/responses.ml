@@ -22,30 +22,31 @@ module Make
 struct
   open Context
 
-  let load ctx (link : _ Auth.link) =
+  let get ctx (link : _ Auth.link) =
     let db = ctx.db in
     let ids =
       List.map (fun (u : _ User.t) -> u.id) (Lists.to_list link.users)
     in
-    let* rows = S.Event_users.of_users ~db ids in
+    let* event_users = S.Event_users.of_users ~db ids in
     let* answers =
       S.Answers.of_users ~db
         (Form.questions
-           (List.concat_map (fun (r : Event.user) -> r.event.forms) rows))
+           (List.concat_map (fun (r : Event.user) -> r.event.forms) event_users))
         ids
     in
     Lwt_result.return
       {
         users = link.users;
-        events = Lists.group (fun (r : Event.user) -> r.event.id) rows;
+        events = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
         answers;
       }
 
-  let mine ctx (user : _ User.t) = S.Event_users.of_users ~db:ctx.db [ user.id ]
+  let of_user ctx (user : _ User.t) =
+    S.Event_users.of_users ~db:ctx.db [ user.id ]
 
-  let submit ctx = function
-    | Some (replies, answers) ->
-        S.Event_users.update ~db:ctx.db replies answers
+  let update ctx = function
+    | Some (event_users, answers) ->
+        S.Event_users.update ~db:ctx.db event_users answers
         |> Lwt_result.map (fun () -> Sent)
     | None -> Lwt_result.return Outdated
 end

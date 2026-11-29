@@ -11,9 +11,6 @@ module N = W.Form.Question.Name
 
 let ( let* ) = Lwt_result.bind
 
-module Profile_questions =
-  Core.Stores.Profile_questions (Repo.Forms) (Repo.Answers)
-
 let rec each f = function
   | [] -> Lwt_result.return ()
   | x :: xs ->
@@ -230,7 +227,9 @@ let seed db =
                 Lwt_result.return ())
               (List.tl p.people)
           in
-          let* profile = Profile_questions.questions ~db in
+          let* profile =
+            Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+          in
           let* h = Repo.Households.get ~db id in
           let* () =
             each

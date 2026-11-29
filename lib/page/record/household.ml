@@ -29,14 +29,14 @@ include Platform.Ui.Spec.Make (struct
   let show = show
 end)
 
-let rec join = function
-  | [] -> ""
-  | [ a ] -> a
-  | [ a; b ] -> a ^ " & " ^ b
-  | a :: rest -> a ^ ", " ^ join rest
-
 let names users =
-  join (List.map Domain.User.full_name (Platform.Proof.Lists.to_list users))
+  let rec listed = function
+    | [] -> ""
+    | [ a ] -> a
+    | [ a; b ] -> a ^ " & " ^ b
+    | a :: rest -> a ^ ", " ^ listed rest
+  in
+  listed (List.map Domain.User.full_name (Platform.Proof.Lists.to_list users))
 
 let title (h : t) =
   Option.fold ~none:(names h.users) ~some:Domain.Text.to_string h.settings.name

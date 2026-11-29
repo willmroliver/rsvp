@@ -1,5 +1,3 @@
-module Replies = Rsvp
-module Details = Profile
 open Platform.Service
 open Port
 open Domain
@@ -17,35 +15,38 @@ module Make
     (Context : Context)
     (S : sig
       module Households : Stores.Households with type db = Context.db
-      module Users : Stores.Users with type db = Context.db
       module Forms : Stores.Forms with type db = Context.db
       module Event_users : Stores.Event_users with type db = Context.db
       module Answers : Stores.Answers with type db = Context.db
     end) =
 struct
-  module R = Replies.Make (Context) (S)
-  module D = Details.Make (Context) (S)
-  module P = Stores.Profile_questions (S.Forms) (S.Answers)
   open Context
 
-  let load ctx (link : _ Auth.link) (user : _ User.t) =
-    let* event_users = R.mine ctx user in
-    let* profile = P.questions ~db:ctx.db in
-    let* answers = P.answers ~db:ctx.db profile [ user.id ] in
-    let* household = S.Households.get ~db:ctx.db link.household in
+  let get ctx (link : _ Auth.link) (user : _ User.t) =
+    let db = ctx.db in
+    let* event_users = S.Event_users.of_users ~db [ user.id ] in
+    let* profile = Lwt_result.map Form.questions (S.Forms.profile ~db) in
+    let* answers = S.Answers.of_users ~db profile [ user.id ] in
+    let* household = S.Households.get ~db link.household in
     Lwt_result.return
       { event_users; profile; answers; address = household.settings.address }
 
-  let submit ctx (link : _ Auth.link) = function
+  let update ctx (link : _ Auth.link) = function
     | ({ user; event_users; stage = Confirm { answers; profile; address } } :
         Welcome.t) -> (
-        let* current = R.mine ctx user in
+        let db = ctx.db in
+        let* current = S.Event_users.of_users ~db [ user.id ] in
         match Welcome.start user current with
-        | None -> Lwt_result.return Replies.Outdated
-        | Some _ ->
-            let* () = S.Event_users.update ~db:ctx.db event_users answers in
-            let* () = S.Answers.save_profile ~db:ctx.db user.id profile in
-            let* () = D.readdress ctx link address in
-            Lwt_result.return Replies.Sent)
+        | None -> Lwt_result.return Responses.Outdated
+        | Some _ -> (
+            let* () = S.Event_users.update ~db event_users answers in
+            let* () = S.Answers.save_profile ~db user.id profile in
+            let* h = S.Households.get ~db link.household in
+            match Household.update h { h.settings with address } with
+            | Some h ->
+                let* () = S.Households.update ~db h in
+                Lwt_result.return Responses.Sent
+            | None ->
+                Lwt_result.fail (Error.Conflict "household outside its seats")))
     | _ -> Lwt_result.fail (Error.Conflict "rsvp not confirmed")
 end

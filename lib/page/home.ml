@@ -15,7 +15,7 @@ let reply (rows : D.Event.user list) =
       Stack.view
         [
           p [ txt prompt ];
-          Forms.button_link (Path.link Path.rsvp ())
+          Forms.button_link (Path.link Path.responses ())
             [ txt action; Icon.(view ArrowRight) ];
         ];
     ]

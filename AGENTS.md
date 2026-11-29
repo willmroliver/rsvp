@@ -21,6 +21,21 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 - Partial functions (`Option.get`, `Result.get_ok`) only in tests and generators.
 - Define every name once (fields, columns, routes, classes) and reference it everywhere else; never repeat a string literal. The exceptions are a selector in a `.css` file that needs a name defined in OCaml, and a file in `static/` named from OCaml; a test pins each such name to its definition.
 
+## Naming
+
+- One vocabulary, set by the domain. A concept keeps its name in every layer: domain type, codec, table, repo, store, service, handler, page, route and class. Renaming a concept is a design decision, discussed first.
+- Build names from words the code already has (`event_user`, `ids_of_forms`) before coining new ones. Every new word is a concept each reader has to learn and map back.
+- Name CRUD as CRUD. Services `create`, `list`, `get`, `update`, `delete`; repos `insert`, `list`, `get`, `update`, `delete`; selects after what they select (`of_users`, `of_event`). Keep a domain verb for an operation that is not CRUD (`Form.move`, `Household.join`). Split services by resource so their verbs stay plain: `Links.create`, not `Households.link`.
+- Alias a module only to shorten a long path used throughout a file (`D = Domain`). Write stores and services out in full (`S.Households.get`); an alias for them hides which one is meant, and the same letter ends up meaning different things in different files.
+
+## Clarity
+
+- Code reads top to bottom where it runs. Prefer a library's own explicit form, such as a query written out in Petrol, over generic machinery that saves a few repeated lines. An abstraction earns its place by removing repeated logic, not repeated text, and never by working around the types of the library it wraps.
+- No alias or helper that only renames an expression, and nothing defined for a single use that reads as well inline.
+- Shape data to its use: fetch only what the caller needs, partition once and hand each part to its consumer. Repeated lookups, filters or re-derivations of the same fact mean the data was shaped wrong upstream; fix the shape rather than the lookups.
+- Embed one entity in another only when it is cheap and most readers of the parent want the child; otherwise pair them at the point of use.
+- Branch on structure (variants, options, results, the shape of a list), never on a boolean computed from data a type could carry.
+
 ## Layers
 
 - `platform/`: framework we built for ourselves, with no knowledge of the app; anything that would work unchanged in another app belongs here.
@@ -32,7 +47,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
   - `ui/`: components, with variants via `data-` attributes; `Icon.t`; `Forms`; and the form framework: `Entry` (a form's values and errors), `Widget`, `Section`, `Spec.Make` (derives `inputs`, `display`, `details`, `prefill` and table cells from a record's labels and widgets), `Panel`, `Editor`, `Delete`, `Pager`.
 - `domain/`: the business, plus the primitives it is written in (`Text`, `Contact`, `Calendar`). Each record is its module's `t`, parameterised by identity (`'id User.t`), where `draft = unit` means unsaved. Each record has a GADT of its data fields (`_ field`, `Any`, `all`, `get`); identity is not a field. An aggregate is one record holding its parts (a household's users, an event's forms, a form's questions); the GADT covers only what is edited directly.
 - `wire/`: codecs between domain records and strings, used by both forms and the database; each record's `decode` stays an explicit `let+ … and+ …` chain.
-- `core/`: services as functors over a `Context` and the store signatures in `Core.Stores` (one per aggregate). Services depend only on those signatures.
+- `core/`: services as functors over a `Context` and the store signatures in `Core.Stores` (one per aggregate), one service per resource. Each service declares only the stores it uses and depends only on those signatures.
 - `persistence/sqlite3/`: `Sql` runs Petrol queries (`exec`, `find`, `collect`, `transaction`, `one_of`, `maybe`). `table/` holds one schema per table and nothing else. `repo/` has one module per table (singular: its `select`, `decode`, `values` shared by `insert` and `update`, and plainly named queries written out in Petrol) and one per store signature that needs more than one table (plural: aggregates and multi-table transactions). Load by relation, never one query per parent: an aggregate's parts come in one query per table for all loaded parents and are grouped by key; a link table joins to its far entity (alias the joined columns with `Expr.as_`); a reference to another aggregate is matched against that aggregate, loaded once. Column names come from the wire model when it names the field, and are written inline otherwise.
 - `handler/`: `In` sources, `pipe ?invalid decode core out`, `Out` sinks. Errors become responses in one place, `respond`. A handler that needs the configuration takes it as an argument.
 - `page/`: pure functions `… -> Context.t -> Tyxml.Html.doc`; labels, widgets and display text, one module per record in `page/record`.
@@ -48,6 +63,8 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 - Minimal dependencies. Ask before adding one.
 - Any change to an established pattern, and any main design decision, is discussed first. Show the key types before writing the bulk of the code.
 - Rules in this file are stated in their general form, in the section they apply to: no conversation context, and nothing narrowed to the part of the code where it came up.
+- Check a library's capability against working code before ruling it out or writing a rule around its absence.
+- After a change meant to simplify, compare line counts against the code it replaced; if it grew, find out why before keeping it.
 
 ## Visual design
 
@@ -59,7 +76,7 @@ Letterpress: ink on paper. Traditional through type and ornament, modern through
 - **Guest pages.** Centred titles over the ❦ ornament, the faint static `--wash`, a frosted sticky header.
 - **Admin pages.** Plain paper, compact titles with actions on the same row, dense hairline tables with actions right-aligned.
 - **Links.** A thing's name is the link to it; no separate icon-only "view" buttons.
-- **Buttons.** Tones via `--tone` (`.accent`, `.danger`, …); `.quiet` for secondary actions. Destructive actions are quiet until confirmed through a CSS toggle (`Confirm`).
+- **Buttons.** Tones via `--tone` (`.accent`, `.danger`, …); `.quiet` for secondary actions. Destructive actions are quiet until confirmed through a CSS toggle (`Delete`).
 - **Feedback.** A notice after each action; on invalid input, a summary above the form and a message on each field, worded per widget.
 - **Motion.** A short fade-up on load and a spring pop on ticking a choice. Nothing loops.
 

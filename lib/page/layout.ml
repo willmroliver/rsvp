@@ -30,7 +30,7 @@ let scripts = List.map (Path.link Path.static) [ "copy.js" ]
 let guest_links =
   [
     ("Home", Path.link Path.home ());
-    ("RSVP", Path.link Path.rsvp ());
+    ("RSVP", Path.link Path.responses ());
     ("Your details", Path.link Path.profile ());
   ]
 

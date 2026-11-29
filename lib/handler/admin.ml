@@ -2,15 +2,20 @@ open Persistence.Sqlite3
 open Common
 module W = Wire
 
-let listing = Platform.Service.Listing.decode
+let household id = Path.link Path.admin_household id
+let event id = Path.link Path.admin_event id
+let form id = Path.link Path.admin_form id
+let view config = Page.Admin.Households.view (sign_in config)
 
 module Households = struct
   module Service = Core.Admin.Households (Context) (Stores)
   module Page = Page.Admin.Households
 
-  let household id = Path.link Path.admin_household id
-  let view config = Page.view (sign_in config)
-  let list = In.query @@ pipe listing Service.list @@ Out.html Page.list
+  let list =
+    In.query
+    @@ pipe Platform.Service.Listing.decode Service.list
+    @@ Out.html Page.list
+
   let new_ = Out.static (Page.create Entry.blank)
 
   let create =
@@ -35,74 +40,45 @@ module Households = struct
          (fun ctx settings -> Service.update ctx id settings)
     @@ Out.to_path ~notice:"Saved" (household id)
 
-  let join config =
-    In.param Path.admin_household_users @@ fun id ->
-    In.form
-    @@ pipe
-         ~invalid:
-           (Invalid.load
-              (fun ctx -> Service.get ctx id)
-              (fun v s -> view config (Open (Joining, s)) v))
-         W.User.decode
-         (fun ctx user -> Service.join ctx id user)
-    @@ Out.to_path ~notice:"Added to household" (household id)
-
-  let invite =
-    In.param Path.admin_household_invitations @@ fun id ->
-    In.form
-    @@ pipe W.Household.decode_invited (fun ctx events ->
-        Service.invite ctx id events)
-    @@ Out.to_path ~notice:"Invitations saved" (household id)
-
   let delete =
     In.param Path.admin_household_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
     @@ Out.to_path ~notice:"Household deleted"
          (Path.link Path.admin_households ())
+end
 
-  let link config =
-    In.param Path.admin_household_links @@ fun id ->
+module Invitations = struct
+  module Service = Core.Admin.Invitations (Context) (Stores)
+
+  let update =
+    In.param Path.admin_household_invitations @@ fun id ->
+    In.form
+    @@ pipe W.Household.decode_invited (fun ctx events ->
+        Service.update ctx id events)
+    @@ Out.to_path ~notice:"Invitations saved" (household id)
+end
+
+module Users = struct
+  module Service = Core.Admin.Users (Context) (Stores)
+
+  let user config id state ctx =
+    let open Lwt_result.Syntax in
+    let* h = Households.Service.of_user ctx id in
+    let+ v = Households.Service.get ctx h in
+    view config (Open (User id, state)) v
+
+  let create config =
+    In.param Path.admin_household_users @@ fun id ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
-              (fun ctx -> Service.get ctx id)
-              (fun v s -> view config (Open (New_link, s)) v))
-         W.Auth.decode
-         (fun ctx users -> Service.link ctx id users)
-    @@ Out.to_path ~notice:"Link created" (household id)
-
-  let relink config =
-    In.param Path.admin_link @@ fun id ->
-    In.form
-    @@ In.load (fun ctx -> Service.household_of_link ctx id)
-    @@ fun owner ->
-    pipe
-      ~invalid:
-        (Invalid.load
-           (fun ctx -> Service.get ctx owner)
-           (fun v s -> view config (Open (Link id, s)) v))
-      W.Auth.decode
-      (fun ctx users -> Service.relink ctx id users)
-    @@ Out.redirect ~notice:"Saved" household
-
-  let unlink =
-    In.param Path.admin_link_delete @@ fun id ->
-    In.form
-    @@ pipe (fun _ -> Ok id) Service.unlink
-    @@ Out.redirect ~notice:"Link deleted" household
-end
-
-module Users = struct
-  module Households = Households.Service
-  module Service = Core.Admin.Users (Context) (Stores)
-
-  let view config id state ctx =
-    let open Lwt_result.Syntax in
-    let* party = Households.of_user ctx id in
-    let+ v = Households.get ctx party in
-    Page.Admin.Households.view (sign_in config) (Open (User id, state)) v
+              (fun ctx -> Households.Service.get ctx id)
+              (fun v s -> view config (Open (Joining, s)) v))
+         W.User.decode
+         (fun ctx user -> Service.create ctx id user)
+    @@ Out.to_path ~notice:"Added to household" (household id)
 
   let update config =
     In.param Path.admin_user @@ fun id ->
@@ -110,7 +86,7 @@ module Users = struct
     @@ fun questions ->
     pipe
       ~invalid:(fun fields errors ctx ->
-        view config id (Entry.invalid fields errors) ctx)
+        user config id (Entry.invalid fields errors) ctx)
       (W.Form.Answer.profile id questions)
       (fun ctx user -> Service.update ctx id user)
     @@ Out.to_route ~notice:"Saved" Path.admin_household
@@ -118,17 +94,52 @@ module Users = struct
   let delete =
     In.param Path.admin_user_delete @@ fun id ->
     In.form
-    @@ pipe (fun _ -> Ok id) Service.remove
+    @@ pipe (fun _ -> Ok id) Service.delete
     @@ Out.redirect ~notice:"Guest removed" (function
-      | Some party -> Path.link Path.admin_household party
+      | Some h -> household h
       | None -> Path.link Path.admin_households ())
+end
+
+module Links = struct
+  module Service = Core.Admin.Links (Context) (Stores)
+
+  let create config =
+    In.param Path.admin_household_links @@ fun id ->
+    In.form
+    @@ pipe
+         ~invalid:
+           (Invalid.load
+              (fun ctx -> Households.Service.get ctx id)
+              (fun v s -> view config (Open (New_link, s)) v))
+         W.Auth.decode
+         (fun ctx users -> Service.create ctx id users)
+    @@ Out.to_path ~notice:"Link created" (household id)
+
+  let update config =
+    In.param Path.admin_link @@ fun id ->
+    In.form
+    @@ In.load (fun ctx -> Service.get ctx id)
+    @@ fun link ->
+    pipe
+      ~invalid:
+        (Invalid.load
+           (fun ctx -> Households.Service.get ctx link.household)
+           (fun v s -> view config (Open (Link id, s)) v))
+      W.Auth.decode
+      (fun ctx users -> Service.update ctx id users)
+    @@ Out.redirect ~notice:"Saved" household
+
+  let delete =
+    In.param Path.admin_link_delete @@ fun id ->
+    In.form
+    @@ pipe (fun _ -> Ok id) Service.delete
+    @@ Out.redirect ~notice:"Link deleted" household
 end
 
 module Events = struct
   module Service = Core.Admin.Events (Context) (Stores)
   module Page = Page.Admin.Events
 
-  let event id = Path.link Path.admin_event id
   let list = In.unit @@ pipe Result.ok Service.list @@ Out.html Page.list
   let new_ = Out.static (Page.create Entry.blank)
 
@@ -150,7 +161,7 @@ module Events = struct
               (fun ctx -> Service.get ctx id)
               (fun v s -> Page.view (Open (Editing, s)) v))
          W.Event.decode
-         (fun ctx event -> Service.update ctx id event)
+         (fun ctx e -> Service.update ctx id e)
     @@ Out.to_path ~notice:"Saved" (event id)
 
   let delete =
@@ -158,32 +169,31 @@ module Events = struct
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
     @@ Out.to_path ~notice:"Event deleted" (Path.link Path.admin_events ())
-
-  let add_form =
-    In.param Path.admin_event_forms @@ fun id ->
-    In.form
-    @@ pipe
-         ~invalid:
-           (Invalid.load
-              (fun ctx -> Service.get ctx id)
-              (fun v s -> Page.view (Open (Adding, s)) v))
-         W.Form.decode
-         (fun ctx form -> Service.add_form ctx id form)
-    @@ Out.redirect ~notice:"Form added" (Path.link Path.admin_form)
 end
 
 module Forms = struct
   module Service = Core.Admin.Forms (Context) (Stores)
   module Page = Page.Admin.Forms
 
-  let form id = Path.link Path.admin_form id
   let list = In.unit @@ pipe Result.ok Service.list @@ Out.html Page.list
 
   let show =
     In.param Path.admin_form @@ pipe Result.ok Service.get
     @@ Out.html (Page.view Viewing)
 
-  let rename =
+  let create =
+    In.param Path.admin_event_forms @@ fun id ->
+    In.form
+    @@ pipe
+         ~invalid:
+           (Invalid.load
+              (fun ctx -> Events.Service.get ctx id)
+              (fun v s -> Events.Page.view (Open (Adding, s)) v))
+         W.Form.decode
+         (fun ctx f -> Service.create ctx id f)
+    @@ Out.redirect ~notice:"Form added" form
+
+  let update =
     In.param Path.admin_form @@ fun id ->
     In.form
     @@ pipe
@@ -192,7 +202,7 @@ module Forms = struct
               (fun ctx -> Service.get ctx id)
               (fun v s -> Page.view (Open (Renaming, s)) v))
          W.Form.title
-         (fun ctx title -> Service.rename ctx id title)
+         (fun ctx title -> Service.update ctx id title)
     @@ Out.to_path ~notice:"Saved" (form id)
 
   let delete =
@@ -200,34 +210,37 @@ module Forms = struct
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
     @@ Out.redirect ~notice:"Form deleted"
-         (Option.fold
-            ~none:(Path.link Path.admin_forms ())
-            ~some:(Path.link Path.admin_event))
+         (Option.fold ~none:(Path.link Path.admin_forms ()) ~some:event)
+end
 
-  let ask =
+module Questions = struct
+  module Service = Core.Admin.Questions (Context) (Stores)
+  module Page = Page.Admin.Forms
+
+  let create =
     In.param Path.admin_form_questions @@ fun id ->
     In.form
     @@ pipe
          ~invalid:
            (Invalid.load
-              (fun ctx -> Service.get ctx id)
+              (fun ctx -> Forms.Service.get ctx id)
               (fun v s -> Page.view (Open (Asking, s)) v))
          W.Form.Question.decode
-         (fun ctx question -> Service.ask ctx id question)
+         (fun ctx question -> Service.create ctx id question)
     @@ Out.to_path ~notice:"Question added" (form id)
 
-  let revise =
+  let update =
     In.param Path.admin_question @@ fun id ->
     In.form
-    @@ In.load (fun ctx -> Service.form_of ctx id)
+    @@ In.load (fun ctx -> Service.form ctx id)
     @@ fun owner ->
     pipe
       ~invalid:
         (Invalid.load
-           (fun ctx -> Service.get ctx owner)
+           (fun ctx -> Forms.Service.get ctx owner)
            (fun v s -> Page.view (Open (Revising id, s)) v))
       W.Form.Question.revision
-      (fun ctx revision -> Service.revise ctx id revision)
+      (fun ctx revision -> Service.update ctx id revision)
     @@ fun revision req ->
     match revision with
     | Saved f -> Out.to_path ~notice:"Saved" (form f) () req
@@ -240,10 +253,10 @@ module Forms = struct
     @@ pipe W.Form.move (fun ctx direction -> Service.move ctx id direction)
     @@ Out.redirect ~notice:"Question moved" form
 
-  let unask =
+  let delete =
     In.param Path.admin_question_delete @@ fun id ->
     In.form
-    @@ pipe (fun _ -> Ok id) Service.unask
+    @@ pipe (fun _ -> Ok id) Service.delete
     @@ Out.redirect ~notice:"Question removed" form
 end
 

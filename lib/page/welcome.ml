@@ -6,7 +6,7 @@ module Lists = Platform.Proof.Lists
 
 let style = Css.welcome
 
-let act ?(a = []) action content =
+let submit ?(a = []) action content =
   button
     ~a:
       (a_button_type `Submit :: a_name W.action_name
@@ -14,9 +14,9 @@ let act ?(a = []) action content =
       :: a)
     content
 
-let next = act ~a:[ a_user_data "primary" "" ] Next [ txt "Next" ]
-let back = act ~a:[ a_class [ "quiet" ] ] Back [ txt "Back" ]
-let send = act ~a:[ a_user_data "primary" "" ] Send [ txt "Send RSVP" ]
+let next = submit ~a:[ a_user_data "primary" "" ] Next [ txt "Next" ]
+let back = submit ~a:[ a_class [ "quiet" ] ] Back [ txt "Back" ]
+let send = submit ~a:[ a_user_data "primary" "" ] Send [ txt "Send RSVP" ]
 
 let review (v : Core.Welcome.view) (t : D.Welcome.t) answers profile address
     (earlier : D.Welcome.t) =
@@ -27,7 +27,7 @@ let review (v : Core.Welcome.view) (t : D.Welcome.t) answers profile address
           Stack.view ~dir:Row ~spread:true
             [
               h3 [ txt title ];
-              act
+              submit
                 ~a:[ a_class [ "quiet" ] ]
                 (Change (W.name earlier))
                 [ txt "Change" ];
@@ -41,7 +41,7 @@ let review (v : Core.Welcome.view) (t : D.Welcome.t) answers profile address
       part "Your replies"
         (List.map
            (fun (r : D.Event.user) ->
-             (D.Text.to_string r.event.title, Rsvp.label r.response))
+             (D.Text.to_string r.event.title, Part.Response.label r.response))
            t.event_users)
   | Event_forms { forms } ->
       part "Your answers"
@@ -63,8 +63,8 @@ let stage (v : Core.Welcome.view) entry (t : D.Welcome.t) =
                section
                  (Part.Event.view r.event
                  @ [
-                     Rsvp.reply ~label:"Will you join us?" entry t.user.id
-                       r.event;
+                     Part.Response.choice ~label:"Will you join us?" entry
+                       t.user.id r.event;
                    ]))
              t.event_users,
         [ next ] )

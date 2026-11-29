@@ -4,7 +4,7 @@ module W = Wire
 module Service = Core.Profile.Make (Context) (Stores)
 module Page = Page.Profile
 
-let load link ctx = Service.load ctx link
+let load link ctx = Service.get ctx link
 let page = Path.link Path.profile ()
 
 let show =
@@ -35,5 +35,5 @@ let readdress =
        ~invalid:
          (Invalid.load (load link) (fun h s -> Page.view (Open (Address, s)) h))
        W.Address.decode
-       (fun ctx address -> Service.readdress ctx link address)
+       (fun ctx address -> Service.update_address ctx link address)
   @@ Out.to_path ~notice:"Saved" page

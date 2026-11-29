@@ -2,7 +2,7 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let person (v : Core.Rsvp.view) (ctx : Common.Context.t) (u : _ D.User.t) =
+let person (v : Core.Responses.view) (ctx : Common.Context.t) (u : _ D.User.t) =
   Forms.button_form ~csrf:ctx.csrf ~action:(Path.link Path.choose ())
     ~fields:[ (Wire.Auth.user, Wire.User.id_codec.encode u.id) ]
     [
@@ -21,7 +21,7 @@ let person (v : Core.Rsvp.view) (ctx : Common.Context.t) (u : _ D.User.t) =
         ];
     ]
 
-let view (v : Core.Rsvp.view) ctx =
+let view (v : Core.Responses.view) ctx =
   Layout.page ~title:"Who are you?" ctx
     [
       Card.view

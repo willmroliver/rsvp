@@ -108,8 +108,3 @@ module type Answers = sig
 
   val save_profile : db:db -> User.id -> Form.Answer.t list -> unit io
 end
-
-module Profile_questions (F : Forms) (A : Answers with type db = F.db) = struct
-  let questions ~db = Lwt_result.map Form.questions (F.profile ~db)
-  let answers ~db questions users = A.of_users ~db questions users
-end

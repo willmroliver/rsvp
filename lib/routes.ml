@@ -10,8 +10,8 @@ let pages config =
        post Path.choose (Handler.Auth.choose config);
        get Path.auth (Handler.Auth.sign_in config);
        post Path.theme Handler.Site.theme;
-       get Path.rsvp Handler.Rsvp.get;
-       post Path.rsvp Handler.Rsvp.post;
+       get Path.responses Handler.Responses.get;
+       post Path.responses Handler.Responses.post;
        get Path.welcome Handler.Welcome.get;
        post Path.welcome Handler.Welcome.post;
        get Path.profile Handler.Profile.show;
@@ -25,13 +25,12 @@ let pages config =
            get Path.admin_household (Handler.Admin.Households.show config);
            post Path.admin_household (Handler.Admin.Households.update config);
            post Path.admin_household_delete Handler.Admin.Households.delete;
-           post Path.admin_household_users
-             (Handler.Admin.Households.join config);
-           post Path.admin_household_invitations Handler.Admin.Households.invite;
-           post Path.admin_household_links
-             (Handler.Admin.Households.link config);
-           post Path.admin_link (Handler.Admin.Households.relink config);
-           post Path.admin_link_delete Handler.Admin.Households.unlink;
+           post Path.admin_household_users (Handler.Admin.Users.create config);
+           post Path.admin_household_invitations
+             Handler.Admin.Invitations.update;
+           post Path.admin_household_links (Handler.Admin.Links.create config);
+           post Path.admin_link (Handler.Admin.Links.update config);
+           post Path.admin_link_delete Handler.Admin.Links.delete;
            post Path.admin_user (Handler.Admin.Users.update config);
            post Path.admin_user_delete Handler.Admin.Users.delete;
            get Path.admin_events Handler.Admin.Events.list;
@@ -40,15 +39,15 @@ let pages config =
            get Path.admin_event Handler.Admin.Events.show;
            post Path.admin_event Handler.Admin.Events.update;
            post Path.admin_event_delete Handler.Admin.Events.delete;
-           post Path.admin_event_forms Handler.Admin.Events.add_form;
+           post Path.admin_event_forms Handler.Admin.Forms.create;
            get Path.admin_forms Handler.Admin.Forms.list;
            get Path.admin_form Handler.Admin.Forms.show;
-           post Path.admin_form Handler.Admin.Forms.rename;
+           post Path.admin_form Handler.Admin.Forms.update;
            post Path.admin_form_delete Handler.Admin.Forms.delete;
-           post Path.admin_form_questions Handler.Admin.Forms.ask;
-           post Path.admin_question Handler.Admin.Forms.revise;
-           post Path.admin_question_delete Handler.Admin.Forms.unask;
-           post Path.admin_question_move Handler.Admin.Forms.move;
+           post Path.admin_form_questions Handler.Admin.Questions.create;
+           post Path.admin_question Handler.Admin.Questions.update;
+           post Path.admin_question_delete Handler.Admin.Questions.delete;
+           post Path.admin_question_move Handler.Admin.Questions.move;
            get Path.admin_responses Handler.Admin.Responses.overview;
            get Path.admin_answers Handler.Admin.Responses.answers;
          ];

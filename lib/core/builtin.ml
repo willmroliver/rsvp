@@ -12,9 +12,6 @@ module Make
       module Answers : Stores.Answers with type db = Context.db
     end) =
 struct
-  module F = S.Forms
-  module Q = S.Questions
-  module R = S.Answers
   open Context
 
   let lift = function
@@ -23,25 +20,25 @@ struct
 
   let form ctx =
     let* title = lift Profile.title in
-    let* found = F.builtin ~db:ctx.db Profile.form in
+    let* found = S.Forms.builtin ~db:ctx.db Profile.form in
     match found with
     | Some (f : _ Form.t) ->
-        let* () = F.rename ~db:ctx.db f.id title in
+        let* () = S.Forms.rename ~db:ctx.db f.id title in
         Lwt_result.return f.id
     | None ->
-        F.insert ~db:ctx.db None
+        S.Forms.insert ~db:ctx.db None
           { id = (); builtin = Some Profile.form; title; questions = [] }
 
   let question ctx form (Form.Question.Question d as draft) =
     let name = Option.value ~default:"" d.builtin in
-    let* found = Q.builtin ~db:ctx.db form name in
+    let* found = S.Questions.builtin ~db:ctx.db form name in
     match found with
-    | None -> Lwt_result.map ignore (Q.insert ~db:ctx.db form draft)
+    | None -> Lwt_result.map ignore (S.Questions.insert ~db:ctx.db form draft)
     | Some old -> (
         let revised = Form.Question.revise old d.prompt d.kind in
-        let* answers = R.of_question ~db:ctx.db old in
+        let* answers = S.Answers.of_question ~db:ctx.db old in
         match Form.Answer.revise answers revised ~confirmed:false with
-        | Save dropping -> R.revise ~db:ctx.db revised ~dropping
+        | Save dropping -> S.Answers.revise ~db:ctx.db revised ~dropping
         | Lossy lost ->
             Lwt_result.fail
               (Error.Conflict

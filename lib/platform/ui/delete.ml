@@ -5,10 +5,22 @@ type t = { id : string; action : Http.Route.t; impact : string option }
 let make ?impact ~id action = { id; action; impact }
 
 let confirm t button =
-  Confirm.view ~id:("delete-" ^ t.id)
-    (Stack.view ~dir:Row ~gap:Small
-       (Option.fold ~none:[] ~some:(fun text -> [ small [ txt text ] ]) t.impact
-       @ [ button ]))
+  let id = "delete-" ^ t.id in
+  Stack.view ~dir:Row ~gap:Small ~end_:true
+    [
+      Toggle.control ~id ~checked:false;
+      Toggle.button ~classes:[ "danger"; "quiet" ] ~id
+        [ Icon.(view TrashCanOutline) ]
+        [ Icon.(view Close) ];
+      Toggle.on
+        [
+          Stack.view ~dir:Row ~gap:Small
+            (Option.fold ~none:[]
+               ~some:(fun text -> [ small [ txt text ] ])
+               t.impact
+            @ [ button ]);
+        ];
+    ]
 
 let standalone ~label ~csrf t =
   confirm t

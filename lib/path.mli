@@ -3,7 +3,7 @@ include module type of struct
 end
 
 val home : unit route
-val rsvp : unit route
+val responses : unit route
 val welcome : unit route
 val choose : unit route
 val profile : unit route

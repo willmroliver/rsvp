@@ -3,7 +3,7 @@ open Common
 let home =
   In.session @@ fun s ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Rsvp.Service.mine ctx s.user)
+  @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user)
   @@ fun rows ->
   match Domain.Welcome.start s.user rows with
   | Some _ -> Out.to_route Path.welcome ()

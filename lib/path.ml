@@ -21,7 +21,7 @@ let auth_link =
   id_param ~to_int:Domain.Auth.id_to_int ~of_int:(fun i -> Domain.Auth.Id i)
 
 let home = Static []
-let rsvp = Static [ "rsvp" ]
+let responses = Static [ "rsvp" ]
 let welcome = Static [ "welcome" ]
 let profile = Static [ "details" ]
 let profile_address = Static [ "details"; "address" ]

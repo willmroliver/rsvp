@@ -21,15 +21,13 @@ end)
 let questions qs =
   Platform.Ui.Spec.plural (List.length qs) "question" "questions"
 
-let owner (event : _ Domain.Event.t option) =
+let shown_on (event : _ Domain.Event.t option) =
   match event with
-  | Some e -> Domain.Text.to_string e.title
-  | None -> "Your details"
-
-let home (event : _ Domain.Event.t option) =
-  match event with
-  | Some e -> Path.link Path.admin_event e.id
-  | None -> Path.link Path.profile ()
-
-let shown_on event =
-  Platform.Ui.Forms.link (home event) [ Tyxml.Html.txt (owner event) ]
+  | Some e ->
+      Platform.Ui.Forms.link
+        (Path.link Path.admin_event e.id)
+        [ Tyxml.Html.txt (Domain.Text.to_string e.title) ]
+  | None ->
+      Platform.Ui.Forms.link
+        (Path.link Path.profile ())
+        [ Tyxml.Html.txt "Your details" ]
