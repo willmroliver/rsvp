@@ -9,12 +9,12 @@ module Make
     (S : sig
       module Forms : Stores.Forms with type db = Context.db
       module Questions : Stores.Questions with type db = Context.db
-      module Responses : Stores.Responses with type db = Context.db
+      module Answers : Stores.Answers with type db = Context.db
     end) =
 struct
   module F = S.Forms
   module Q = S.Questions
-  module R = S.Responses
+  module R = S.Answers
   open Context
 
   let lift = function
@@ -25,32 +25,22 @@ struct
     let* title = lift Profile.title in
     let* found = F.builtin ~db:ctx.db Profile.form in
     match found with
-    | Some (f : _ Form.form) ->
-        let* () =
-          if f.title = title then Lwt_result.return ()
-          else F.rename ~db:ctx.db f.id title
-        in
+    | Some (f : _ Form.t) ->
+        let* () = F.rename ~db:ctx.db f.id title in
         Lwt_result.return f.id
     | None ->
-        F.insert ~db:ctx.db
-          {
-            id = ();
-            owner = Profile;
-            builtin = Some Profile.form;
-            title;
-            questions = [];
-          }
+        F.insert ~db:ctx.db None
+          { id = (); builtin = Some Profile.form; title; questions = [] }
 
-  let question ctx form (Question.Question d as draft) =
+  let question ctx form (Form.Question.Question d as draft) =
     let name = Option.value ~default:"" d.builtin in
     let* found = Q.builtin ~db:ctx.db form name in
     match found with
     | None -> Lwt_result.map ignore (Q.insert ~db:ctx.db form draft)
-    | Some old when Question.same old draft -> Lwt_result.return ()
     | Some old -> (
-        let revised = Question.revise old d.prompt d.kind in
+        let revised = Form.Question.revise old d.prompt d.kind in
         let* answers = R.of_question ~db:ctx.db old in
-        match Answer.revise answers revised ~confirmed:false with
+        match Form.Answer.revise answers revised ~confirmed:false with
         | Save dropping -> R.revise ~db:ctx.db revised ~dropping
         | Lossy lost ->
             Lwt_result.fail

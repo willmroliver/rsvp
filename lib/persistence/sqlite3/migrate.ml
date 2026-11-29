@@ -19,11 +19,10 @@ let tables =
     [
       Household.table;
       User.table;
-      Invitation.table;
       Event.table;
       Form.table;
       Question.table;
-      Response.table;
+      Event_user.table;
       Answer.table;
       Link.table;
       Link_user.table;

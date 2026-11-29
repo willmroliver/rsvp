@@ -51,13 +51,11 @@ let show : type a. a field -> a -> string = function
   | Title -> Domain.Text.to_string
   | Schedule -> schedule
   | Venue -> Domain.Text.to_string
-  | Description -> Fun.id
+  | Description -> Platform.Ui.Spec.optional Domain.Text.to_string
 
 include Platform.Ui.Spec.Make (struct
   include Domain.Event
   include Wire.Event.Model
-
-  type 'k t = 'k event
 
   let label = label
   let widget = widget

@@ -8,7 +8,7 @@ module Error = Platform.Service.Error
 let ( let* ) = Lwt_result.bind
 
 module Profile_questions =
-  Core.Stores.Profile_questions (Repo.Forms) (Repo.Responses)
+  Core.Stores.Profile_questions (Repo.Forms) (Repo.Answers)
 
 let with_db f =
   Lwt_main.run
@@ -37,20 +37,14 @@ let lift = function
   | Some v -> Lwt_result.return v
   | None -> Lwt_result.fail (Error.Conflict "invariant")
 
-let data (g : _ D.User.user) = { g with id = () }
+let data (g : _ D.User.t) = { g with id = () }
 let event db = Repo.Events.insert ~db (one Gen.event)
 let text s = Option.get (D.Text.parse s)
 let options l = Option.get (Platform.Proof.Lists.of_list (List.map text l))
 
 let form db e =
-  Repo.Forms.insert ~db
-    {
-      id = ();
-      owner = Event e;
-      builtin = None;
-      title = text "Dinner";
-      questions = [];
-    }
+  Repo.Forms.insert ~db (Some e)
+    { id = (); builtin = None; title = text "Dinner"; questions = [] }
 
 let decoded = function
   | Ok v -> Lwt_result.return v
@@ -58,19 +52,44 @@ let decoded = function
       Lwt_result.fail
         (Error.Backend (Platform.Encoding.Error.errors_to_string es))
 
-let answer g (D.Question.Question q as question) values =
+let members db p =
+  let* h = Repo.Households.get ~db p in
+  Lwt_result.return
+    (List.map
+       (fun (u : _ D.User.t) -> u.id)
+       (Platform.Proof.Lists.to_list h.users))
+
+let invite db p events =
+  let* users = members db p in
+  Repo.Event_users.replace ~db users events
+
+let rsvp db p fields =
+  let* users = members db p in
+  let* events = Repo.Event_users.of_users ~db users in
+  let* replies, answers = decoded (Wire.Event.responses events fields) in
+  Repo.Event_users.update ~db replies answers
+
+let invited db p =
+  let* users = members db p in
+  let* events = Repo.Event_users.of_users ~db users in
+  Lwt_result.return
+    (List.sort compare
+       (List.sort_uniq compare
+          (List.map (fun (r : D.Event.user) -> r.event.id) events)))
+
+let answer g (D.Form.Question.Question q as question) values =
   decoded
-    (Wire.Rsvp.answer
-       (List.map (fun v -> (Wire.Rsvp.answer_name g q.id, v)) values)
+    (Wire.Form.Answer.decode
+       (List.map (fun v -> (Wire.Form.Answer.name g q.id, v)) values)
        g question)
 
 let builtin db name kind =
   let* f = Migrate.Builtin.form (Migrate.context db) in
   let* () =
     Migrate.Builtin.question (Migrate.context db) f
-      (D.Question.make ~builtin:name (text "Main") kind)
+      (D.Form.Question.make ~builtin:name (text "Main") kind)
   in
-  let* q = Repo.Questions.builtin ~db f name in
+  let* q = Repo.Question.builtin ~db f name in
   lift q
 
 let suite =
@@ -108,7 +127,7 @@ let suite =
               let join () =
                 let* h = Repo.Households.get ~db id in
                 let* j = lift (D.Household.join h (one Gen.user)) in
-                Repo.Households.join ~db j
+                Repo.Households.join ~db j []
               in
               let* _ = join () in
               let* _ = join () in
@@ -128,11 +147,11 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db a in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.user =
+              let g : _ D.User.t =
                 Platform.Proof.Lists.to_list h.users |> List.hd
               in
-              let* () = Repo.Users.update ~db { b with id = g.id } in
-              let* got = Repo.Users.get ~db g.id in
+              let* () = Repo.User.update ~db { b with id = g.id } in
+              let* got = Repo.User.get ~db g.id in
               Lwt_result.return (data got = b)));
       property ~count "event round-trips" ~print:Show.event Gen.event (fun e ->
           holds
@@ -141,86 +160,86 @@ let suite =
               let* got = Repo.Events.get ~db id in
               Lwt_result.return (got = { e with id })));
       property ~count "questions round-trip" ~print:Show.question
-        Gen.draft_question (fun (D.Question.Question q) ->
+        Gen.draft_question (fun (D.Form.Question.Question q) ->
           holds
           @@ with_db (fun db ->
               let* event = event db in
               let* f = form db event in
-              let question = D.Question.make q.prompt q.kind in
-              let* id = Repo.Questions.insert ~db f question in
+              let question = D.Form.Question.make q.prompt q.kind in
+              let* id = Repo.Question.insert ~db f question in
               let* got = Repo.Forms.get ~db f in
               Lwt_result.return
-                (got.questions = [ D.Question.with_id id question ])));
+                (got.questions = [ D.Form.Question.with_id id question ])));
       case "invitations round-trip" (fun () ->
           outcome
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* a = event db in
               let* b = event db in
-              let* () = Repo.Invitations.set ~db p [ b; a ] in
-              let* invited = Repo.Households.get ~db p in
-              let* () = Repo.Invitations.set ~db p [] in
-              let* none = Repo.Households.get ~db p in
+              let* () = invite db p [ b; a ] in
+              let* both = invited db p in
+              let* () = invite db p [] in
+              let* none = invited db p in
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal
-                       ~expected:(List.sort compare [ a; b ])
-                       invited.invited;
-                     Check.equal ~expected:[] none.invited;
+                     Check.equal ~expected:(List.sort compare [ a; b ]) both;
+                     Check.equal ~expected:[] none;
                    ])));
+      case "joining a household copies its invitations" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let module H = Core.Admin.Households (Migrate.Context) (Stores) in
+              let ctx = Migrate.context db in
+              let* p = found db (one Gen.user) in
+              let* h = Repo.Households.get ~db p in
+              let* h =
+                lift
+                  (D.Household.update h { h.settings with seats = Gen.seats 2 })
+              in
+              let* () = Repo.Households.update ~db h in
+              let* e = event db in
+              let* () = H.invite ctx p [ e ] in
+              let* joined = H.join ctx p (data (one Gen.user)) in
+              let* events = Repo.Event_users.of_users ~db [ joined ] in
+              Lwt_result.return
+                (Check.equal ~expected:[ e ]
+                   (List.map (fun (r : D.Event.user) -> r.event.id) events))));
       case "a submission is read back, and replaced on resubmission" (fun () ->
           outcome
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* e = event db in
-              let* () = Repo.Invitations.set ~db p [ e ] in
+              let* () = invite db p [ e ] in
               let* f = form db e in
-              let* _ =
-                Repo.Questions.insert ~db f
-                  (D.Question.make
-                     (Option.get (D.Text.parse "Coach?"))
-                     (One
-                        (Option.get
-                           (Platform.Proof.Lists.of_list
-                              (List.filter_map D.Text.parse [ "Yes"; "No" ])))))
+              let draft =
+                D.Form.Question.make (text "Coach?")
+                  (One (options [ "Yes"; "No" ]))
               in
-              let* h = Repo.Households.get ~db p in
-              let* forms = Repo.Forms.of_household ~db p in
-              let qs = D.Form.questions forms in
-              let g : _ D.User.user =
-                Platform.Proof.Lists.to_list h.users |> List.hd
-              in
-              let submit fields =
-                let* sub =
-                  Lwt.return
-                    (Wire.Rsvp.decode h forms fields
-                    |> Result.map_error (fun es ->
-                        Error.Backend
-                          (Platform.Encoding.Error.errors_to_string es)))
-                in
-                Repo.Responses.submit ~db sub
-              in
-              let q = D.Question.id (List.hd qs) in
+              let* q = Repo.Question.insert ~db f draft in
+              let* users = members db p in
+              let g = List.hd users in
               let* () =
-                submit
+                rsvp db p
                   [
-                    (Wire.Rsvp.status_name g.id e, "coming");
-                    (Wire.Rsvp.answer_name g.id q, "Yes");
+                    (Wire.Event.response_name g e, "accepted");
+                    (Wire.Form.Answer.name g q, "Yes");
                   ]
               in
               let* () =
-                submit [ (Wire.Rsvp.status_name g.id e, "not_coming") ]
+                rsvp db p [ (Wire.Event.response_name g e, "declined") ]
               in
-              let* rs, xs = Repo.Responses.of_household ~db qs p in
+              let* events = Repo.Event_users.of_users ~db users in
+              let* xs =
+                Repo.Answers.of_users ~db
+                  [ D.Form.Question.with_id q draft ]
+                  users
+              in
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~pp:string_of_int ~expected:1 (List.length rs);
-                     Check.holds "not replaced"
-                       (List.for_all
-                          (fun (r : D.Rsvp.response) -> r.status = NotComing)
-                          rs);
+                     Check.equal ~expected:[ Some D.Event.Declined ]
+                       (List.map (fun (r : D.Event.user) -> r.response) events);
                      Check.equal ~pp:string_of_int ~expected:0 (List.length xs);
                    ])));
       case "a missing row is Not_found" (fun () ->
@@ -248,14 +267,14 @@ let suite =
       case "an invitation needs an existing event" (fun () ->
           with_db (fun db ->
               let* p = found db (one Gen.user) in
-              Repo.Invitations.set ~db p [ D.Event.Id 99 ])
+              invite db p [ D.Event.Id 99 ])
           |> expect_error (function Error.Conflict _ -> true | _ -> false));
       case "deleting a household deletes its guests" (fun () ->
           outcome
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* () = Repo.Households.delete ~db p in
-              let* users = Repo.Users.all ~db in
+              let* users = Repo.User.list ~db in
               Lwt_result.return
                 (Check.equal ~pp:string_of_int ~expected:0 (List.length users))));
       case "profile questions are stored once, however often we connect"
@@ -277,35 +296,25 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* e = event db in
-              let* () = Repo.Invitations.set ~db p [ e ] in
-              let* h = Repo.Households.get ~db p in
-              let g : _ D.User.user =
-                Platform.Proof.Lists.to_list h.users |> List.hd
-              in
+              let* () = invite db p [ e ] in
+              let* users = members db p in
+              let g = List.hd users in
               let* profile = Profile_questions.questions ~db in
               let diet = List.hd profile in
-              let fields =
-                [ (Wire.Rsvp.answer_name g.id (D.Question.id diet), "Vegan") ]
+              let* answer =
+                decoded
+                  (Wire.Form.Answer.decode
+                     [
+                       ( Wire.Form.Answer.name g (D.Form.Question.id diet),
+                         "Vegan" );
+                     ]
+                     g diet)
               in
-              let* answers =
-                Lwt.return
-                  (Wire.Rsvp.answer fields g.id diet
-                  |> Result.map (fun a -> [ a ])
-                  |> Result.map_error (fun es ->
-                      Error.Backend
-                        (Platform.Encoding.Error.errors_to_string es)))
+              let* () = Repo.Answers.save_profile ~db g [ answer ] in
+              let* () =
+                rsvp db p [ (Wire.Event.response_name g e, "accepted") ]
               in
-              let* () = Repo.Responses.save_profile ~db g.id answers in
-              let* sub =
-                Lwt.return
-                  (Wire.Rsvp.decode h []
-                     [ (Wire.Rsvp.status_name g.id e, "coming") ]
-                  |> Result.map_error (fun es ->
-                      Error.Backend
-                        (Platform.Encoding.Error.errors_to_string es)))
-              in
-              let* () = Repo.Responses.submit ~db sub in
-              let* kept = Profile_questions.answers ~db profile p in
+              let* kept = Profile_questions.answers ~db profile users in
               Lwt_result.return
                 (Check.equal ~pp:string_of_int ~expected:1 (List.length kept))));
       case "a built-in question that keeps its answers migrates in place"
@@ -314,21 +323,21 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.user =
+              let g : _ D.User.t =
                 Platform.Proof.Lists.to_list h.users |> List.hd
               in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
-              let* () = Repo.Responses.save_profile ~db g.id [ a ] in
+              let* () = Repo.Answers.save_profile ~db g.id [ a ] in
               let* revised =
                 builtin db "main" (Many (options [ "Fish"; "Beef"; "Tofu" ]))
               in
-              let* kept = Repo.Responses.of_question ~db revised in
+              let* kept = Repo.Answers.of_question ~db revised in
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~expected:(D.Question.id old)
-                       (D.Question.id revised);
+                     Check.equal ~expected:(D.Form.Question.id old)
+                       (D.Form.Question.id revised);
                      Check.equal ~pp:string_of_int ~expected:1
                        (List.length kept);
                    ])));
@@ -336,12 +345,12 @@ let suite =
           with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.user =
+              let g : _ D.User.t =
                 Platform.Proof.Lists.to_list h.users |> List.hd
               in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
-              let* () = Repo.Responses.save_profile ~db g.id [ a ] in
+              let* () = Repo.Answers.save_profile ~db g.id [ a ] in
               builtin db "main" (One (options [ "Beef" ])))
           |> expect_error (function Error.Conflict _ -> true | _ -> false));
       case "revising a question drops only the answers it is told to" (fun () ->
@@ -349,71 +358,67 @@ let suite =
           @@ with_db (fun db ->
               let* f = Migrate.Builtin.form (Migrate.context db) in
               let draft =
-                D.Question.make (text "Main?")
+                D.Form.Question.make (text "Main?")
                   (One (options [ "Fish"; "Beef" ]))
               in
-              let* id = Repo.Questions.insert ~db f draft in
-              let q = D.Question.with_id id draft in
+              let* id = Repo.Question.insert ~db f draft in
+              let q = D.Form.Question.with_id id draft in
               let user choice =
                 let* p = found db (one Gen.user) in
                 let* h = Repo.Households.get ~db p in
-                let g : _ D.User.user =
+                let g : _ D.User.t =
                   Platform.Proof.Lists.to_list h.users |> List.hd
                 in
                 let* a = answer g.id q [ choice ] in
-                let* () = Repo.Responses.save_profile ~db g.id [ a ] in
+                let* () = Repo.Answers.save_profile ~db g.id [ a ] in
                 Lwt_result.return g.id
               in
               let* _ = user "Fish" in
               let* beef = user "Beef" in
-              let (D.Question.Question d) = q in
+              let (D.Form.Question.Question d) = q in
               let revised =
-                D.Question.revise q d.prompt (One (options [ "Beef" ]))
+                D.Form.Question.revise q d.prompt (One (options [ "Beef" ]))
               in
-              let* answers = Repo.Responses.of_question ~db q in
-              let _, lost = D.Answer.migrate answers revised in
-              let* () = Repo.Responses.revise ~db revised ~dropping:lost in
-              let* stored = Repo.Questions.get ~db id in
-              let* left = Repo.Responses.of_question ~db revised in
+              let* answers = Repo.Answers.of_question ~db q in
+              let _, lost = D.Form.Answer.migrate answers revised in
+              let* () = Repo.Answers.revise ~db revised ~dropping:lost in
+              let* stored = Repo.Question.get ~db id in
+              let* left = Repo.Answers.of_question ~db revised in
               Lwt_result.return
                 (Check.all
                    [
                      Check.equal
-                       ~expected:(Wire.Question.encode revised)
-                       (Wire.Question.encode stored);
+                       ~expected:(Wire.Form.Question.encode revised)
+                       (Wire.Form.Question.encode stored);
                      Check.equal ~expected:[ beef ]
-                       (List.map (fun (D.Answer.Answer a) -> a.user) left);
+                       (List.map (fun (D.Form.Answer.Answer a) -> a.user) left);
                    ])));
       case "deleting a form takes its questions and answers with it" (fun () ->
           outcome
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* e = event db in
-              let* () = Repo.Invitations.set ~db p [ e ] in
+              let* () = invite db p [ e ] in
               let* f = form db e in
               let draft =
-                D.Question.make (text "Coach?") (One (options [ "Yes"; "No" ]))
+                D.Form.Question.make (text "Coach?")
+                  (One (options [ "Yes"; "No" ]))
               in
-              let* id = Repo.Questions.insert ~db f draft in
-              let q = D.Question.with_id id draft in
-              let* h = Repo.Households.get ~db p in
-              let g : _ D.User.user =
-                Platform.Proof.Lists.to_list h.users |> List.hd
+              let* id = Repo.Question.insert ~db f draft in
+              let q = D.Form.Question.with_id id draft in
+              let* users = members db p in
+              let g = List.hd users in
+              let* () =
+                rsvp db p
+                  [
+                    (Wire.Event.response_name g e, "accepted");
+                    (Wire.Form.Answer.name g id, "Yes");
+                  ]
               in
-              let* forms = Repo.Forms.of_household ~db p in
-              let* sub =
-                decoded
-                  (Wire.Rsvp.decode h forms
-                     [
-                       (Wire.Rsvp.status_name g.id e, "coming");
-                       (Wire.Rsvp.answer_name g.id id, "Yes");
-                     ])
-              in
-              let* () = Repo.Responses.submit ~db sub in
-              let* before = Repo.Responses.of_question ~db q in
+              let* before = Repo.Answers.of_question ~db q in
               let* () = Repo.Forms.delete ~db f in
-              let* questions = Repo.Questions.all ~db in
-              let* after = Repo.Responses.of_question ~db q in
+              let* questions = Repo.Question.list ~db in
+              let* after = Repo.Answers.of_question ~db q in
               Lwt_result.return
                 (Check.all
                    [
@@ -436,8 +441,8 @@ let suite =
               let* h = Repo.Households.get ~db p in
               let* first = lift (D.Household.join h (one Gen.user)) in
               let* second = lift (D.Household.join h (one Gen.user)) in
-              let* _ = Repo.Households.join ~db first in
-              Repo.Households.join ~db second)
+              let* _ = Repo.Households.join ~db first [] in
+              Repo.Households.join ~db second [])
           |> expect_error (function Error.Conflict _ -> true | _ -> false));
       case "a stale resize cannot leave guests without seats" (fun () ->
           with_db (fun db ->
@@ -450,7 +455,7 @@ let suite =
               let* () = Repo.Households.update ~db wide in
               let* stale = Repo.Households.get ~db p in
               let* j = lift (D.Household.join stale (one Gen.user)) in
-              let* _ = Repo.Households.join ~db j in
+              let* _ = Repo.Households.join ~db j [] in
               let* narrow =
                 lift
                   (D.Household.update stale
@@ -464,36 +469,31 @@ let suite =
               let* p = found db (one Gen.user) in
               let* a = event db in
               let* b = event db in
-              let* () = Repo.Invitations.set ~db p [ a; b ] in
+              let* () = invite db p [ a; b ] in
               let* f = form db b in
               let draft =
-                D.Question.make (text "Coach?") (One (options [ "Yes"; "No" ]))
+                D.Form.Question.make (text "Coach?")
+                  (One (options [ "Yes"; "No" ]))
               in
-              let* id = Repo.Questions.insert ~db f draft in
-              let q = D.Question.with_id id draft in
-              let* h = Repo.Households.get ~db p in
-              let g : _ D.User.user =
-                Platform.Proof.Lists.to_list h.users |> List.hd
+              let* id = Repo.Question.insert ~db f draft in
+              let q = D.Form.Question.with_id id draft in
+              let* users = members db p in
+              let g = List.hd users in
+              let* () =
+                rsvp db p
+                  [
+                    (Wire.Event.response_name g a, "accepted");
+                    (Wire.Event.response_name g b, "accepted");
+                    (Wire.Form.Answer.name g id, "Yes");
+                  ]
               in
-              let* forms = Repo.Forms.of_household ~db p in
-              let* sub =
-                decoded
-                  (Wire.Rsvp.decode h forms
-                     [
-                       (Wire.Rsvp.status_name g.id a, "coming");
-                       (Wire.Rsvp.status_name g.id b, "coming");
-                       (Wire.Rsvp.answer_name g.id id, "Yes");
-                     ])
-              in
-              let* () = Repo.Responses.submit ~db sub in
-              let* () = Repo.Invitations.set ~db p [ a ] in
-              let* rs, _ = Repo.Responses.of_household ~db [] p in
-              let* answers = Repo.Responses.of_question ~db q in
+              let* () = invite db p [ a ] in
+              let* still = invited db p in
+              let* answers = Repo.Answers.of_question ~db q in
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~expected:[ a ]
-                       (List.map (fun (r : D.Rsvp.response) -> r.event) rs);
+                     Check.equal ~expected:[ a ] still;
                      Check.equal ~pp:string_of_int ~expected:0
                        (List.length answers);
                    ])));
@@ -503,24 +503,24 @@ let suite =
               let* e = event db in
               let* f = form db e in
               let ask prompt =
-                let draft = D.Question.make (text prompt) Free in
+                let draft = D.Form.Question.make (text prompt) Free in
                 Lwt_result.map
-                  (fun id -> D.Question.with_id id draft)
-                  (Repo.Questions.insert ~db f draft)
+                  (fun id -> D.Form.Question.with_id id draft)
+                  (Repo.Question.insert ~db f draft)
               in
               let* a = ask "First" in
               let* b = ask "Second" in
               let* c = ask "Third" in
               let* added =
                 Repo.Forms.get ~db f
-                |> Lwt_result.map (fun (f : _ D.Form.form) -> f.questions)
+                |> Lwt_result.map (fun (f : _ D.Form.t) -> f.questions)
               in
-              let* () = Repo.Questions.reorder ~db [ c; a; b ] in
+              let* () = Repo.Question.reorder ~db [ c; a; b ] in
               let* moved =
                 Repo.Forms.get ~db f
-                |> Lwt_result.map (fun (f : _ D.Form.form) -> f.questions)
+                |> Lwt_result.map (fun (f : _ D.Form.t) -> f.questions)
               in
-              let ids = List.map D.Question.id in
+              let ids = List.map D.Form.Question.id in
               Lwt_result.return
                 (Check.all
                    [
@@ -532,14 +532,14 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let u : _ D.User.user =
+              let u : _ D.User.t =
                 Platform.Proof.Lists.to_list h.users |> List.hd
               in
-              let* () = Repo.Users.promote ~db u.id in
+              let* () = Repo.User.promote ~db u.id in
               let* () =
-                Repo.Users.update ~db { (one Gen.user) with id = u.id }
+                Repo.User.update ~db { (one Gen.user) with id = u.id }
               in
-              let* got = Repo.Users.get ~db u.id in
+              let* got = Repo.User.get ~db u.id in
               let* h = Repo.Households.of_user ~db u.id in
               Lwt_result.return
                 (Check.all
@@ -555,6 +555,6 @@ let suite =
               Lwt_result.return
                 (Check.holds "nobody is an admin"
                    (List.for_all
-                      (fun (u : _ D.User.user) -> not u.admin)
+                      (fun (u : _ D.User.t) -> not u.admin)
                       (Platform.Proof.Lists.to_list h.users)))));
     ]

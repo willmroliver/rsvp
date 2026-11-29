@@ -3,7 +3,7 @@ type draft = unit
 
 let id_to_int (Id id) = id
 
-type 'id user = {
+type 'id t = {
   id : 'id;
   first_name : Text.t;
   last_name : Text.t;
@@ -22,7 +22,7 @@ type any = Any : _ field -> any
 
 let all = [ Any FirstName; Any LastName; Any Email; Any Mobile ]
 
-let get : type a. _ user -> a field -> a =
+let get : type a. _ t -> a field -> a =
  fun user -> function
   | FirstName -> user.first_name
   | LastName -> user.last_name

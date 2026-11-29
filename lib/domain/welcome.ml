@@ -1,118 +1,79 @@
-type user = User.id User.user
+module Lists = Platform.Proof.Lists
+module Decode = Platform.Encoding.Decode
 
-type t =
-  | Attending of { user : user; events : Event.id list }
-  | Event_forms of { user : user; replies : Rsvp.response list }
-  | Profile of {
-      user : user;
-      replies : Rsvp.response list;
-      answers : Answer.t list;
-    }
-  | Address of {
-      user : user;
-      replies : Rsvp.response list;
-      answers : Answer.t list;
-      profile : Answer.t list;
-    }
+type stage =
+  | Attending
+  | Event_forms of { forms : Form.id Form.t Lists.non_empty }
+  | Profile of { answers : Form.Answer.t list }
+  | Address of { answers : Form.Answer.t list; profile : Form.Answer.t list }
   | Confirm of {
-      user : user;
-      replies : Rsvp.response list;
-      answers : Answer.t list;
-      profile : Answer.t list;
+      answers : Form.Answer.t list;
+      profile : Form.Answer.t list;
       address : Address.complete Address.t option;
     }
 
-let user = function
-  | Attending { user; _ }
-  | Event_forms { user; _ }
-  | Profile { user; _ }
-  | Address { user; _ }
-  | Confirm { user; _ } ->
-      user
+type t = { user : User.id User.t; event_users : Event.user list; stage : stage }
 
-let start (user : user) events replies =
-  if events = [] || Rsvp.replied replies user.id then None
-  else Some (Attending { user; events })
+let start (user : _ User.t) event_users =
+  match Event.replied event_users with
+  | [] ->
+      Option.map
+        (fun _ -> { user; event_users; stage = Attending })
+        (Lists.of_list event_users)
+  | _ :: _ -> None
 
-let asked forms (user : user) replies =
-  List.filter
-    (fun (f : _ Form.form) ->
-      match f.owner with
-      | Event e ->
-          f.questions <> [] && Rsvp.status replies user.id e = Some Coming
-      | Profile -> false)
-    forms
+let asking t =
+  match Lists.of_list (Event.forms t.event_users) with
+  | Some forms -> { t with stage = Event_forms { forms } }
+  | None -> { t with stage = Profile { answers = [] } }
 
-let own (user : user) answers =
-  List.for_all (fun a -> Answer.user a = user.id) answers
+let next t ~respond ~answer ~profile ~address =
+  let open Decode in
+  match t.stage with
+  | Attending ->
+      let+ event_users =
+        all
+          (List.map
+             (fun (r : Event.user) ->
+               let+ response = respond r in
+               { r with response = Some response })
+             t.event_users)
+      in
+      asking { t with event_users }
+  | Event_forms { forms } ->
+      let+ answers =
+        all (List.map (answer t.user.id) (Form.questions (Lists.to_list forms)))
+      in
+      { t with stage = Profile { answers } }
+  | Profile { answers } ->
+      let+ profile = profile in
+      { t with stage = Address { answers; profile } }
+  | Address { answers; profile } ->
+      let+ address = address in
+      { t with stage = Confirm { answers; profile; address } }
+  | Confirm _ -> Ok t
 
-let attend forms t replies =
-  match t with
-  | Attending { user; events }
-    when List.sort compare
-           (List.map (fun (r : Rsvp.response) -> r.event) replies)
-         = List.sort compare events
-         && List.for_all (fun (r : Rsvp.response) -> r.user = user.id) replies
-    ->
-      Some
-        (if asked forms user replies = [] then
-           Profile { user; replies; answers = [] }
-         else Event_forms { user; replies })
-  | _ -> None
+let back t =
+  match t.stage with
+  | Attending -> None
+  | Event_forms _ -> Some { t with stage = Attending }
+  | Profile _ -> (
+      match asking t with
+      | { stage = Event_forms _; _ } as forms -> Some forms
+      | _ -> Some { t with stage = Attending })
+  | Address { answers; _ } -> Some { t with stage = Profile { answers } }
+  | Confirm { answers; profile; _ } ->
+      Some { t with stage = Address { answers; profile } }
 
-let answer forms t answers =
-  match t with
-  | Event_forms { user; replies }
-    when own user answers
-         && List.for_all
-              (fun a ->
-                List.mem (Answer.question a)
-                  (List.map Question.id
-                     (Form.questions (asked forms user replies))))
-              answers ->
-      Some (Profile { user; replies; answers })
-  | _ -> None
+let rec earlier t =
+  Option.fold ~none:[] ~some:(fun p -> earlier p @ [ p ]) (back t)
 
-let profile t profile =
-  match t with
-  | Profile { user; replies; answers } when own user profile ->
-      Some (Address { user; replies; answers; profile })
-  | _ -> None
-
-let address t address =
-  match t with
-  | Address { user; replies; answers; profile } ->
-      Some (Confirm { user; replies; answers; profile; address })
-  | _ -> None
-
-let back forms = function
-  | Attending _ -> None
-  | Profile { user; replies; _ } when asked forms user replies <> [] ->
-      Some (Event_forms { user; replies })
-  | Event_forms { user; replies } | Profile { user; replies; _ } ->
-      Some
-        (Attending
-           {
-             user;
-             events = List.map (fun (r : Rsvp.response) -> r.event) replies;
-           })
-  | Address { user; replies; answers; _ } ->
-      Some (Profile { user; replies; answers })
-  | Confirm { user; replies; answers; profile; _ } ->
-      Some (Address { user; replies; answers; profile })
-
-let rec earlier forms t =
-  Option.fold ~none:[] ~some:(fun p -> earlier forms p @ [ p ]) (back forms t)
-
-let progress forms t =
-  let questioned =
-    match t with
-    | Attending { events; _ } ->
-        List.exists (fun e -> Form.asked_at e forms <> []) events
-    | Event_forms { user; replies }
-    | Profile { user; replies; _ }
-    | Address { user; replies; _ }
-    | Confirm { user; replies; _ } ->
-        asked forms user replies <> []
+let progress t =
+  let forms =
+    match t.stage with
+    | Attending ->
+        List.concat_map (fun (r : Event.user) -> r.event.forms) t.event_users
+    | _ -> Event.forms t.event_users
   in
-  (List.length (earlier forms t) + 1, if questioned then 5 else 4)
+  ( List.length (earlier t) + 1,
+    match Form.questions forms with [] -> 4 | _ :: _ -> 5 )

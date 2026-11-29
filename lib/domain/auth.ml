@@ -1,9 +1,17 @@
+module Lists = Platform.Proof.Lists
+
 type id = Id of int
 type draft = unit
 
 let id_to_int (Id id) = id
 
-type 'id link = { id : 'id; household : Household.id; users : User.id list }
+type 'id link = {
+  id : 'id;
+  household : Household.id;
+  users : User.id User.t Lists.non_empty;
+}
+
+let ids l = List.map (fun (u : _ User.t) -> u.id) (Lists.to_list l.users)
 
 let others ?except links =
   List.filter
@@ -11,31 +19,34 @@ let others ?except links =
     links
 
 let unlinked (h : Household.t) ?except links =
-  let taken = List.concat_map (fun l -> l.users) (others ?except links) in
+  let taken = List.concat_map ids (others ?except links) in
   List.filter
-    (fun (u : _ User.user) -> not (List.mem u.id taken))
-    (Platform.Proof.Lists.to_list h.users)
+    (fun (u : _ User.t) -> not (List.mem u.id taken))
+    (Lists.to_list h.users)
 
 let scope h ?except links users =
-  let free =
-    List.map (fun (u : _ User.user) -> u.id) (unlinked h ?except links)
-  in
-  match List.sort_uniq compare users with
-  | [] -> None
-  | users when List.for_all (fun u -> List.mem u free) users -> Some users
-  | _ -> None
+  let free = unlinked h ?except links in
+  List.fold_right
+    (fun id found ->
+      Option.bind found (fun found ->
+          Option.map
+            (fun u -> u :: found)
+            (List.find_opt (fun (u : _ User.t) -> u.id = id) free)))
+    users (Some [])
+  |> Fun.flip Option.bind Lists.of_list
 
 let make (h : Household.t) ~links users =
   Option.map
     (fun users -> { id = (); household = h.id; users })
     (scope h links users)
 
-let rescope (h : Household.t) ~links l users =
-  if l.household <> h.id then None
-  else
-    Option.map (fun users -> { l with users }) (scope h ~except:l links users)
+let rescope h ~links l users =
+  Option.map (fun users -> { l with users }) (scope h ~except:l links users)
+
+let user l id =
+  List.find_opt (fun (u : _ User.t) -> u.id = id) (Lists.to_list l.users)
 
 let with_id id l = { l with id }
-let stored id household users = { id; household; users }
 
-let household h l = Household.only h l.users
+let stored id household users =
+  Option.map (fun users -> { id; household; users }) (Lists.of_list users)

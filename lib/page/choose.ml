@@ -2,7 +2,7 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let person (v : Core.Rsvp.view) (ctx : Common.Context.t) (u : _ D.User.user) =
+let person (v : Core.Rsvp.view) (ctx : Common.Context.t) (u : _ D.User.t) =
   Forms.button_form ~csrf:ctx.csrf ~action:(Path.link Path.choose ())
     ~fields:[ (Wire.Auth.user, Wire.User.id_codec.encode u.id) ]
     [
@@ -10,8 +10,14 @@ let person (v : Core.Rsvp.view) (ctx : Common.Context.t) (u : _ D.User.user) =
       small
         [
           txt
-            (if D.Rsvp.replied v.responses u.id then "Replied"
-             else "Not replied yet");
+            (match
+               D.Event.replied
+                 (List.filter
+                    (fun (r : D.Event.user) -> r.user.id = u.id)
+                    (List.concat_map Platform.Proof.Lists.to_list v.events))
+             with
+            | [] -> "Not replied yet"
+            | _ :: _ -> "Replied");
         ];
     ]
 
@@ -22,7 +28,6 @@ let view (v : Core.Rsvp.view) ctx =
         [
           Stack.view
             (p [ txt "This invitation is for a few of you. Which one are you?" ]
-            :: List.map (person v ctx)
-                 (Platform.Proof.Lists.to_list v.household.users));
+            :: List.map (person v ctx) (Platform.Proof.Lists.to_list v.users));
         ];
     ]

@@ -8,7 +8,9 @@ let user = "user"
 let person = strict [ user ] (fun fields -> one User.id_codec fields user)
 
 let encode (l : _ link) =
-  List.map (fun u -> (users, User.id_codec.encode u)) l.users
+  List.map
+    (fun (u : _ Domain.User.t) -> (users, User.id_codec.encode u.id))
+    (Platform.Proof.Lists.to_list l.users)
 
 let decode =
   strict [ users ] (fun fields ->

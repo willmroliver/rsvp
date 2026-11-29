@@ -10,7 +10,7 @@ let span s = String.concat " to " (W.Calendar.span_codec.encode s)
 let user g = fields @@ W.User.encode g
 let settings s = fields @@ W.Household.encode s
 let event e = fields @@ W.Event.encode e
-let question q = fields @@ W.Question.encode q
+let question q = fields @@ W.Form.Question.encode q
 let errors = Platform.Encoding.Error.errors_to_string
 
 let result ok err = function

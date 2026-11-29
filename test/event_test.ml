@@ -1,0 +1,282 @@
+open Harness
+open Rsvp
+open Domain
+module G = QCheck2.Gen
+module W = Wire
+module Lists = Platform.Proof.Lists
+
+let form e questions : Form.id Form.t =
+  {
+    id = Form.Id (Event.id_to_int e);
+    builtin = None;
+    title = Option.get (Text.parse "Questions");
+    questions;
+  }
+
+let answer (Form.Question.Question q) =
+  let os = List.map Text.to_string (Form.Question.options q.kind) in
+  match q.kind with
+  | One _ -> G.map (fun o -> [ o ]) (G.oneof_list os)
+  | Many _ ->
+      G.map
+        (fun keep -> List.filteri (fun i _ -> List.nth keep i) os)
+        (G.list_size (G.return (List.length os)) G.bool)
+  | Free -> G.oneof [ G.pure []; G.map (fun t -> [ t ]) Gen.text_string ]
+
+let ids (h : Household.t) =
+  List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users)
+
+let invite h events =
+  List.concat_map
+    (fun (event : _ Event.t) ->
+      List.map
+        (fun user -> ({ user; event; response = None } : Event.user))
+        (Lists.to_list h.Household.users))
+    events
+
+let scenario =
+  let open G in
+  let* n = int_range 1 2 in
+  let* h = Gen.household in
+  let* base = Gen.event in
+  let* questions =
+    flatten_list
+      (List.init n (fun i ->
+           let* asks = bool in
+           if asks then
+             map (fun q -> [ q ]) (Gen.question (Form.Question.Id (i + 1)))
+           else pure []))
+  in
+  let events =
+    List.mapi
+      (fun i qs ->
+        let id = Event.Id (i + 1) in
+        { base with id; forms = [ form id qs ] })
+      questions
+  in
+  let events = invite h events in
+  let+ entries =
+    flatten_list
+      (List.map
+         (fun ((e : _ Event.t), u) ->
+           let* coming = bool in
+           let+ answers =
+             flatten_list
+               (List.map
+                  (fun q ->
+                    map
+                      (List.map (fun v ->
+                           (W.Form.Answer.name u (Form.Question.id q), v)))
+                      (answer q))
+                  (Form.questions e.forms))
+           in
+           ( W.Event.response_name u e.id,
+             if coming then "accepted" else "declined" )
+           :: (if coming then List.concat answers else []))
+         (List.map (fun (r : Event.user) -> (r.event, r.user.id)) events))
+  in
+  (h, events, List.concat entries)
+
+let decode (_, events, fields) = W.Event.responses events fields
+let print (_, _, fields) = Show.fields fields
+
+let accepted fields =
+  List.filter
+    (fun (k, v) -> String.starts_with ~prefix:"response-" k && v = "accepted")
+    fields
+
+let grouping =
+  let open G in
+  let* q = Gen.question (Form.Question.Id 1) in
+  let+ fields =
+    flatten_list
+      (List.init 5 (fun i ->
+           map
+             (List.map (fun v ->
+                  (W.Form.Answer.name (User.Id (i + 1)) (Form.Question.Id 1), v)))
+             (answer q)))
+  in
+  (q, List.concat fields)
+
+let audience = List.init 5 (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))
+
+let decoded q fields =
+  List.init 5 (fun i -> W.Form.Answer.decode fields (User.Id (i + 1)) q)
+  |> List.filter_map Result.to_option
+
+let suite =
+  suite "Wire.Event"
+    [
+      property "a complete reply decodes, one reply per person and event" ~print
+        scenario (fun ((h, events, _) as s) ->
+          match decode s with
+          | Ok (replies, _) -> List.length replies = List.length events
+          | Error _ -> false);
+      property "a reply's version ignores the order it was read in" ~print
+        scenario (fun (_, events, _) ->
+          W.Event.version events [] = W.Event.version (List.rev events) []);
+      property "changing a reply changes the version" ~print scenario
+        (fun (_, events, _) ->
+          let flip = function
+            | Some Event.Accepted -> Some Event.Declined
+            | Some Declined | None -> Some Accepted
+          in
+          match events with
+          | (r : Event.user) :: others ->
+              W.Event.version events []
+              <> W.Event.version
+                   ({ r with response = flip r.response } :: others)
+                   []
+          | _ -> true);
+      property "a reply counts only against the version it was read from" ~print
+        scenario (fun ((_, events, fields) as input) ->
+          match decode input with
+          | Error _ -> false
+          | Ok sub ->
+              let current = W.Event.version events [] in
+              let post token =
+                W.Event.posted events ~current
+                  ((W.Event.version_name, token) :: fields)
+              in
+              post current = Ok (Some sub) && post (current ^ "x") = Ok None);
+      property "answers come only from those coming" ~print scenario
+        (fun ((_, events, fields) as s) ->
+          match decode s with
+          | Ok (_, answers) ->
+              let expected =
+                accepted fields
+                |> List.map (fun (k, _) ->
+                    Scanf.sscanf k "response-%d-%d" (fun u e ->
+                        List.concat_map
+                          (fun (r : Event.user) ->
+                            if r.event.id = Event.Id e && r.user.id = User.Id u
+                            then Form.questions r.event.forms
+                            else [])
+                          events
+                        |> List.length))
+                |> List.fold_left ( + ) 0
+              in
+              List.length answers = expected
+          | Error _ -> false);
+      property "everyone invited must reply to every event" ~print scenario
+        (fun (_, events, fields) ->
+          match
+            List.find_opt
+              (fun (k, _) -> String.starts_with ~prefix:"response-" k)
+              fields
+          with
+          | Some (missing, _) ->
+              Result.is_error
+                (W.Event.responses events (List.remove_assoc missing fields))
+          | None -> false);
+      property "replies for anyone not invited are refused" ~print scenario
+        (fun (_, events, fields) ->
+          Result.is_error
+            (W.Event.responses events
+               ((W.Event.response_name (User.Id 999) (Event.Id 1), "accepted")
+               :: fields)));
+      case "a choice must be one of its options" (fun () ->
+          let e = Event.Id 1 in
+          let h = G.generate1 Gen.household in
+          let g = (List.hd (Lists.to_list h.users) : _ User.t) in
+          let os =
+            Option.get (Lists.of_list [ Option.get (Text.parse "Fish") ])
+          in
+          let q =
+            Form.Question.with_id (Form.Question.Id 1)
+              (Form.Question.make (Option.get (Text.parse "Main")) (One os))
+          in
+          let fields answer =
+            List.concat_map
+              (fun (m : _ User.t) ->
+                ( W.Event.response_name m.id e,
+                  if m.id = g.id then "accepted" else "declined" )
+                ::
+                (if m.id = g.id then
+                   [ (W.Form.Answer.name m.id (Form.Question.Id 1), answer) ]
+                 else []))
+              (Lists.to_list h.users)
+          in
+          let events =
+            invite h
+              [
+                {
+                  (G.generate1 Gen.event) with
+                  id = e;
+                  forms = [ form e [ q ] ];
+                };
+              ]
+          in
+          Check.all
+            [
+              Check.ok (W.Event.responses events (fields "Fish"));
+              Check.error (W.Event.responses events (fields "Pizza"));
+            ]);
+      property "by_option files every choice under exactly its options"
+        ~print:(fun (_, fields) -> Show.fields fields)
+        grouping
+        (fun (q, fields) ->
+          let answers = decoded q fields in
+          let groups = Form.Answer.by_option q audience answers in
+          List.for_all
+            (fun (o, users) ->
+              List.for_all
+                (fun (Form.Answer.Answer a as answer) ->
+                  List.exists (fun (u : _ User.t) -> u.id = a.user) users
+                  = List.mem o (Form.Answer.chosen answer))
+                answers)
+            groups
+          && List.length (List.concat_map snd groups)
+             = List.length (List.concat_map Form.Answer.chosen answers));
+      property "answers to other questions are ignored" grouping
+        (fun (q, fields) ->
+          let other =
+            Form.Question.with_id (Form.Question.Id 2)
+              (Form.Question.make (Option.get (Text.parse "Other")) Free)
+          in
+          let noise =
+            W.Form.Answer.decode
+              [ (W.Form.Answer.name (User.Id 1) (Form.Question.Id 2), "hello") ]
+              (User.Id 1) other
+            |> Result.to_list
+          in
+          let own = decoded q fields in
+          Form.Answer.by_option q audience (own @ noise)
+          = Form.Answer.by_option q audience own
+          && Form.Answer.written q audience (own @ noise)
+             = Form.Answer.written q audience own);
+      property "only the audience is counted" grouping (fun (q, fields) ->
+          let answers = decoded q fields in
+          List.for_all
+            (fun (_, users) -> users = [])
+            (Form.Answer.by_option q [] answers)
+          && Form.Answer.written q [] answers = []);
+      property "explore selections round-trip"
+        G.(
+          triple
+            (oneof
+               [
+                 map (fun i -> Event.Scope.Event (Event.Id i)) Gen.id;
+                 map (fun i -> Event.Scope.Form (Form.Id i)) Gen.id;
+               ])
+            (option (map (fun i -> Form.Question.Id i) Gen.id))
+            (option
+               (map
+                  (fun n -> Option.get (Platform.Proof.Ints.Positive.of_int n))
+                  (int_range 1 20))))
+        (fun (scope, question, option) ->
+          let t : Wire.Selection.t = { scope; question; option } in
+          Wire.Selection.decode (Wire.Selection.encode t) = Ok (Some t));
+      case "an exploration takes one event or form, or selects nothing"
+        (fun () ->
+          let module X = Wire.Selection in
+          Check.all
+            [
+              Check.equal ~expected:(Ok None) (X.decode []);
+              Check.error (X.decode [ (X.Name.event, "1"); (X.Name.form, "1") ]);
+              Check.error
+                (X.decode [ (X.Name.event, "1"); (X.Name.option, "0") ]);
+              Check.error
+                (X.decode [ (X.Name.event, "1"); (X.Name.option, "-1") ]);
+            ]);
+    ]

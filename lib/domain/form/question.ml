@@ -32,14 +32,14 @@ let values : type a. a kind -> a -> Text.t list =
  fun kind v ->
   match kind with One _ -> [ v ] | Many _ -> v | Free -> Option.to_list v
 
-type 'id question =
+type 'id t =
   | Question : {
       id : 'id;
       builtin : string option;
       prompt : Text.t;
       kind : 'a kind;
     }
-      -> 'id question
+      -> 'id t
 
 let make ?builtin prompt kind = Question { id = (); builtin; prompt; kind }
 
@@ -60,5 +60,3 @@ let same (Question a) (Question b) =
   a.prompt = b.prompt
   && shape a.kind = shape b.kind
   && options a.kind = options b.kind
-
-let custom q = Option.is_none (builtin q)

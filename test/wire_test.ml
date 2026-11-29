@@ -41,8 +41,8 @@ let suite =
       property "int rejects non-numerals" ~print:Show.string
         (Gen.between 1 8 Gen.lower) (fun s ->
           Result.is_error (Platform.Encoding.Field.int_codec.decode s));
-      injective "status" Rsvp.status_codec Domain.Rsvp.statuses;
-      injective "question kind" Question.Kind.codec Question.Kind.all;
+      injective "response" Event.response_codec Domain.Event.responses;
+      injective "question kind" Form.Question.Kind.codec Form.Question.Kind.all;
       property "optional text treats blank as absent" ~print:Show.string
         G.(map (fun n -> String.make n ' ') (int_range 0 5))
         (fun s ->
@@ -57,7 +57,7 @@ let suite =
         (decodes Event.decode Event.encode);
       property "question round-trips, whatever its kind" ~print:Show.question
         Gen.draft_question
-        (decodes Question.decode Question.encode);
+        (decodes Form.Question.decode Form.Question.encode);
       case "an event needs a complete address" (fun () ->
           let fields =
             Event.encode (QCheck2.Gen.generate1 Gen.event)
@@ -67,14 +67,15 @@ let suite =
           Check.equal ~pp:(Show.list Fun.id) ~expected:[ line_1; post_code ]
             (errors_for fields Event.decode));
       case "a choice question needs options" (fun () ->
-          Check.equal ~pp:(Show.list Fun.id) ~expected:[ Question.Name.options ]
+          Check.equal ~pp:(Show.list Fun.id)
+            ~expected:[ Form.Question.Name.options ]
             (errors_for
                [
-                 (Question.Name.prompt, "Main?");
-                 (Question.Name.kind, Question.Kind.codec.encode One);
-                 (Question.Name.options, " \n ");
+                 (Form.Question.Name.prompt, "Main?");
+                 (Form.Question.Name.kind, Form.Question.Kind.codec.encode One);
+                 (Form.Question.Name.options, " \n ");
                ]
-               Question.decode));
+               Form.Question.decode));
       case "decode errors name only the offending fields" (fun () ->
           let replace k v = (k, v) :: List.remove_assoc k user_fields in
           Check.all

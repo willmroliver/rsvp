@@ -23,8 +23,6 @@ include Platform.Ui.Spec.Make (struct
   include Domain.User
   include Wire.User.Model
 
-  type 'k t = 'k user
-
   let label = label
   let widget = widget
   let show = show

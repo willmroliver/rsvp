@@ -1,25 +1,31 @@
 open Sql
 module D = Domain
-module T = Table
 
 type db = Caqti_lwt.connection
 
-let assemble ~db (l, h) =
-  let* users = T.Link_user.users ~db l in
-  Lwt_result.return (D.Auth.stored l h users)
+let ids (l : _ D.Auth.link) =
+  List.map (fun (u : _ D.User.t) -> u.id) (Platform.Proof.Lists.to_list l.users)
 
-let get ~db l = Lwt_result.bind (T.Link.get ~db l) (assemble ~db)
+let assemble ~db rows =
+  let* users = Link_user.users ~db (List.map fst rows) in
+  Lwt_result.return
+    (List.filter_map (fun (l, h) -> D.Auth.stored l h (under l users)) rows)
+
+let get ~db l =
+  let* row = Link.get ~db l in
+  let* links = assemble ~db [ row ] in
+  Lwt.return (Option.to_result ~none:Error.Not_found (List.nth_opt links 0))
 
 let of_household ~db h =
-  Lwt_result.bind (T.Link.of_household ~db h) (map (assemble ~db))
+  Lwt_result.bind (Link.of_household ~db h) (assemble ~db)
 
 let insert ~db (l : D.Auth.draft D.Auth.link) =
   transaction db (fun () ->
-      let* id = T.Link.insert ~db l.household in
-      let* () = T.Link_user.replace ~db id l.users in
+      let* id = Link.insert ~db l.household in
+      let* () = Link_user.replace ~db id (ids l) in
       Lwt_result.return id)
 
 let update ~db (l : D.Auth.id D.Auth.link) =
-  transaction db (fun () -> T.Link_user.replace ~db l.id l.users)
+  transaction db (fun () -> Link_user.replace ~db l.id (ids l))
 
-let delete = T.Link.delete
+let delete = Link.delete

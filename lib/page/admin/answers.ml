@@ -2,7 +2,7 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 module A = Core.Admin
-module Selection = Wire.Answers
+module Selection = Wire.Selection
 module Ordinal = Selection.Ordinal
 
 let link (selection : Selection.t) =
@@ -10,11 +10,11 @@ let link (selection : Selection.t) =
 
 let actions (x : A.answers) =
   Option.fold ~none:[]
-    ~some:(fun (f : _ D.Form.form) ->
+    ~some:(fun (f : _ D.Form.t) ->
       [ Forms.button_link (Path.link Path.admin_form f.id) [ txt "Edit form" ] ])
     x.form
   @ Option.fold ~none:[]
-      ~some:(fun (e : _ D.Event.event) ->
+      ~some:(fun (e : _ D.Event.t) ->
         [
           Forms.button_link
             (Path.link Path.admin_event e.id)
@@ -33,22 +33,17 @@ let title (x : A.answers) =
   | None, None -> ""
 
 let view (x : A.answers) (selection : Selection.t) ctx =
-  let answers = D.Attendance.answers x.audience x.overview.answers in
+  let answers = x.answers in
   let at ?option q =
-    link { selection with question = Some (D.Question.id q); option }
+    link { selection with question = Some (D.Form.Question.id q); option }
   in
-  let name id =
-    Option.fold ~none:""
-      ~some:(fun (a : D.Attendance.attendee) -> D.User.full_name a.user)
-      (D.Attendance.find id x.audience)
-  in
-  let chart ?chosen (D.Question.Question q as question) =
+  let chart ?chosen (D.Form.Question.Question q as question) =
     match q.kind with
     | Free ->
         Quotes.view ~empty:"Nobody has written anything yet."
           (List.map
-             (fun (g, t) -> (name g, D.Text.to_string t))
-             (D.Answer.written question answers))
+             (fun (u, t) -> (D.User.full_name u, D.Text.to_string t))
+             (D.Form.Answer.written question x.audience answers))
     | One _ | Many _ ->
         Bars.view ~out_of:(List.length x.audience)
           (List.mapi
@@ -58,28 +53,28 @@ let view (x : A.answers) (selection : Selection.t) ctx =
                  List.length users,
                  at ?option:nth question,
                  chosen = nth ))
-             (D.Answer.by_option question answers))
+             (D.Form.Answer.by_option question x.audience answers))
   in
-  let roster question attendees =
+  let roster question users =
     Table.view ~empty:"Nobody yet"
       ~headers:[ "Guest"; "Household"; "Answer" ]
-      ~row:(fun (a : D.Attendance.attendee) ->
+      ~row:(fun ((h : D.Household.t), (u : _ D.User.t)) ->
         [
-          [ txt (D.User.full_name a.user) ];
+          [ txt (D.User.full_name u) ];
           [
             Forms.link
-              (Path.link Path.admin_household a.household.id)
-              [ txt (Record.Household.title a.household) ];
+              (Path.link Path.admin_household h.id)
+              [ txt (Record.Household.title h) ];
           ];
           [
             txt
-              (Part.Question.answer answers a.user.id (D.Question.id question));
+              (Part.Question.answer answers u.id (D.Form.Question.id question));
           ];
         ])
-      attendees
+      (D.Household.within x.households (fun (u : _ D.User.t) -> u.id) users)
   in
-  let detail (D.Question.Question q as question) =
-    let groups = D.Answer.by_option question answers in
+  let detail (D.Form.Question.Question q as question) =
+    let groups = D.Form.Answer.by_option question x.audience answers in
     let chosen =
       Option.bind selection.option (fun o ->
           List.nth_opt groups (Ordinal.to_int o - 1))
@@ -96,7 +91,7 @@ let view (x : A.answers) (selection : Selection.t) ctx =
                 h3 [ txt (D.Text.to_string o) ];
                 Forms.link (at question) [ txt "Show everyone" ];
               ];
-            roster question (D.Attendance.among users x.audience);
+            roster question users;
           ]
       | _, None -> [ roster question x.audience ]))
   in
@@ -104,7 +99,7 @@ let view (x : A.answers) (selection : Selection.t) ctx =
   let current =
     match
       Option.bind selection.question (fun id ->
-          List.find_opt (fun q -> D.Question.id q = id) asked)
+          List.find_opt (fun q -> D.Form.Question.id q = id) asked)
     with
     | Some q -> Some q
     | None -> List.nth_opt asked 0
@@ -117,9 +112,9 @@ let view (x : A.answers) (selection : Selection.t) ctx =
           Tabs.view ~label:"Questions"
             (List.map
                (fun question ->
-                 ( D.Text.to_string (D.Question.prompt question),
+                 ( D.Text.to_string (D.Form.Question.prompt question),
                    at question,
-                   D.Question.id question = D.Question.id current ))
+                   D.Form.Question.id question = D.Form.Question.id current ))
                asked);
           detail current;
         ])

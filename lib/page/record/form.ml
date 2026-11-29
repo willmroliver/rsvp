@@ -13,8 +13,6 @@ include Platform.Ui.Spec.Make (struct
   include Domain.Form
   include Wire.Form.Model
 
-  type 'k t = 'k form
-
   let label = label
   let widget = widget
   let show = show
@@ -23,12 +21,12 @@ end)
 let questions qs =
   Platform.Ui.Spec.plural (List.length qs) "question" "questions"
 
-let owner (event : _ Domain.Event.event option) =
+let owner (event : _ Domain.Event.t option) =
   match event with
   | Some e -> Domain.Text.to_string e.title
   | None -> "Your details"
 
-let home (event : _ Domain.Event.event option) =
+let home (event : _ Domain.Event.t option) =
   match event with
   | Some e -> Path.link Path.admin_event e.id
   | None -> Path.link Path.profile ()

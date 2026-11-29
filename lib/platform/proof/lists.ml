@@ -10,3 +10,9 @@ let map f { head; tail } = make (f head) (List.map f tail)
 
 let concat_map f { head; tail } =
   List.fold_left (fun acc x -> append acc (f x)) (f head) tail
+
+let rec group key = function
+  | [] -> []
+  | x :: rest ->
+      let same, others = List.partition (fun y -> key y = key x) rest in
+      make x same :: group key others

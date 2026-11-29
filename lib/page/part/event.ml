@@ -1,7 +1,7 @@
 open Tyxml.Html
 module D = Domain
 
-let view (e : _ D.Event.event) =
+let view (e : _ D.Event.t) =
   [
     h2 [ txt (D.Text.to_string e.title) ];
     Platform.Ui.Stack.view ~gap:Small
@@ -11,4 +11,6 @@ let view (e : _ D.Event.event) =
         p [ small [ txt (Record.Address.lines e.address) ] ];
       ];
   ]
-  @ if e.description = "" then [] else [ p [ txt e.description ] ]
+  @ Option.fold ~none:[]
+      ~some:(fun d -> [ p [ txt (D.Text.to_string d) ] ])
+      e.description

@@ -4,14 +4,18 @@ module Service = Core.Rsvp.Make (Context) (Stores)
 module W = Wire
 
 let load link ctx = Service.load ctx link
-let version (v : Core.Rsvp.view) = W.Rsvp.version v.responses v.answers
+
+let rows (v : Core.Rsvp.view) =
+  List.concat_map Platform.Proof.Lists.to_list v.events
+
+let version (v : Core.Rsvp.view) = W.Event.version (rows v) v.answers
 
 let prefill (v : Core.Rsvp.view) =
   Entry.of_values
-    ((W.Rsvp.version_name, version v) :: W.Rsvp.encode v.responses v.answers)
+    ((W.Event.version_name, version v)
+    :: W.Event.encode_responses (rows v) v.answers)
 
-let decode (v : Core.Rsvp.view) =
-  W.Rsvp.posted v.household v.forms ~current:(version v)
+let decode (v : Core.Rsvp.view) = W.Event.posted (rows v) ~current:(version v)
 
 let get =
   In.session @@ fun { link; _ } ->
@@ -24,10 +28,7 @@ let post =
   In.form
   @@ In.load (load link)
   @@ fun v ->
-  pipe
-    ~invalid:(Invalid.page (Page.Rsvp.view v))
-    (decode v)
-    (fun ctx s -> Service.submit ctx v s)
+  pipe ~invalid:(Invalid.page (Page.Rsvp.view v)) (decode v) Service.submit
   @@ fun outcome ->
   Out.to_path
     ~notice:

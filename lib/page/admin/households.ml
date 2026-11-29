@@ -31,7 +31,7 @@ let list page ctx =
                 (Path.link Path.admin_household h.id)
                 [ txt (Record.Household.title h) ];
             ];
-            [ txt (Record.Household.names h) ];
+            [ txt (Record.Household.names h.users) ];
             [ txt (Record.Household.seats h) ];
           ])
         page.Platform.Service.Listing.items;
@@ -87,9 +87,9 @@ let invitations (v : Core.Admin.household) (ctx : Common.Context.t) =
               (let value = Wire.Event.id_codec.encode in
                Choices.view ~kind:`Checkbox ~name:Wire.Household.invited
                  ~id:"invitations" ~legend:"Invited to"
-                 ~chosen:(List.map value v.profile.household.invited)
+                 ~chosen:(List.map value v.invited)
                  (List.map
-                    (fun (e : _ D.Event.event) ->
+                    (fun (e : _ D.Event.t) ->
                       (value e.id, D.Text.to_string e.title))
                     events));
             ]);
@@ -101,7 +101,7 @@ let scope_inputs h ?except links ~scope entry =
       ~encode:(List.map Wire.User.id_codec.encode)
       (Checks
          ( List.map
-             (fun (u : _ D.User.user) -> (u.id, D.User.full_name u))
+             (fun (u : _ D.User.t) -> (u.id, D.User.full_name u))
              (D.Auth.unlinked h ?except links),
            Fun.id ))
       entry;
@@ -111,13 +111,7 @@ let link focus (ctx : Common.Context.t) h links (l : D.Auth.id D.Auth.link) =
   let id = "link-" ^ Wire.Auth.id_codec.encode l.id in
   let section : D.Auth.id D.Auth.link Platform.Ui.Section.t =
     {
-      display =
-        (fun l ->
-          [
-            ( "For",
-              Option.fold ~none:"" ~some:Record.Household.names
-                (D.Auth.household h l) );
-          ]);
+      display = (fun l -> [ ("For", Record.Household.names l.users) ]);
       prefill = Wire.Auth.encode;
       inputs = (fun _ -> scope_inputs h ~except:l links);
     }
@@ -147,7 +141,7 @@ let links focus (v : Core.Admin.household) ctx =
       ~default:
         (Entry.of_values
            (List.map
-              (fun (u : _ D.User.user) ->
+              (fun (u : _ D.User.t) ->
                 (Wire.Auth.users, Wire.User.id_codec.encode u.id))
               free))
   in
@@ -166,8 +160,8 @@ let links focus (v : Core.Admin.household) ctx =
              ~csrf:ctx.csrf);
       ])
 
-let user focus ctx p (g : D.User.id D.User.user) =
-  Part.User.card ctx p g ~key:(User g.id) ~focus
+let user focus ctx questions (((g : D.User.id D.User.t), _) as person) =
+  Part.User.card ctx questions person ~key:(User g.id) ~focus
     ~delete:
       (Platform.Ui.Delete.make ~id:(Part.User.anchor g)
          (Path.link Path.admin_user_delete g.id))
@@ -200,5 +194,5 @@ let view focus (v : Core.Admin.household) ctx =
        links focus v ctx;
        h2 [ txt ("Guests, " ^ Record.Household.seats h) ];
      ]
-    @ List.map (user focus ctx v.profile) (Platform.Proof.Lists.to_list h.users)
+    @ List.map (user focus ctx v.profile.questions) v.profile.users
     @ [ joining focus h ctx ])

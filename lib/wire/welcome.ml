@@ -1,4 +1,5 @@
-module Replies = Rsvp
+module Events = Event
+module Answers = Form.Answer
 module Addresses = Address
 open Domain
 open Platform.Encoding
@@ -6,8 +7,9 @@ open Platform.Encoding
 let stage_name = "stage"
 let action_name = "action"
 
-let name = function
-  | Welcome.Attending _ -> "attending"
+let name (t : Welcome.t) =
+  match t.stage with
+  | Attending -> "attending"
   | Event_forms _ -> "event-forms"
   | Profile _ -> "profile"
   | Address _ -> "address"
@@ -35,69 +37,56 @@ let action_codec =
             | _ -> Error ("not an action: " ^ s)));
     }
 
-let names forms profile t =
-  let user = (Welcome.user t).id in
-  match t with
-  | Welcome.Attending { events; _ } ->
-      List.map (Replies.status_name user) events
-  | Event_forms { user = u; replies } ->
-      Replies.answer_names user (Form.questions (Welcome.asked forms u replies))
-  | Profile _ -> Replies.answer_names user profile
+let names profile (t : Welcome.t) =
+  let user = t.user.id in
+  match t.stage with
+  | Attending ->
+      List.map
+        (fun (r : Event.user) -> Events.response_name user r.event.id)
+        t.event_users
+  | Event_forms { forms } ->
+      Answers.names user (Form.questions (Platform.Proof.Lists.to_list forms))
+  | Profile _ -> Answers.names user profile
   | Address _ -> Addresses.Model.names
   | Confirm _ -> []
 
-let next forms profile fields t =
-  let user = (Welcome.user t).id in
-  let answers questions =
-    Decode.all (List.map (Replies.answer fields user) questions)
-  in
-  let reply event =
-    Field.one Replies.status_codec fields (Replies.status_name user event)
-    |> Result.map (fun status -> ({ user; event; status } : Rsvp.response))
-  in
-  let step parsed transition =
-    Result.bind parsed (fun v ->
-        transition v
-        |> Option.to_result
-             ~none:(Error.one stage_name (Invalid "answered out of order")))
-  in
-  match t with
-  | Welcome.Attending { events; _ } ->
-      step (Decode.all (List.map reply events)) (Welcome.attend forms t)
-  | Event_forms { user = u; replies } ->
-      step
-        (answers (Form.questions (Welcome.asked forms u replies)))
-        (Welcome.answer forms t)
-  | Profile _ -> step (answers profile) (Welcome.profile t)
-  | Address _ -> step (Addresses.parse_optional fields) (Welcome.address t)
-  | Confirm _ -> Ok t
+let next profile fields (t : Welcome.t) =
+  Welcome.next t
+    ~respond:(fun r ->
+      Field.one Events.response_codec fields
+        (Events.response_name r.user.id r.event.id))
+    ~answer:(Answers.decode fields)
+    ~profile:(Decode.all (List.map (Answers.decode fields t.user.id) profile))
+    ~address:(Addresses.parse_optional fields)
 
-let rec reach forms profile fields stage t =
-  match t with
-  | _ when name t = stage -> t
-  | Welcome.Confirm _ -> t
+let rec path profile fields (t : Welcome.t) =
+  t
+  ::
+  (match t.stage with
+  | Confirm _ -> []
   | _ ->
       Result.fold
-        ~error:(fun _ -> t)
-        ~ok:(reach forms profile fields stage)
-        (next forms profile fields t)
+        ~error:(fun _ -> [])
+        ~ok:(path profile fields) (next profile fields t))
 
-let at forms profile fields t =
-  reach forms profile fields
-    (Field.one Codec.identity fields stage_name |> Result.value ~default:"")
-    t
+let named stage = List.find_opt (fun t -> name t = stage)
 
-let move forms profile fields t =
-  let here = at forms profile fields t in
+let at profile fields t =
+  Option.value ~default:t
+    (Option.bind
+       (Result.to_option (Field.one Codec.identity fields stage_name))
+       (fun stage -> named stage (path profile fields t)))
+
+let move profile fields (t : Welcome.t) =
+  let here = at profile fields t in
   Result.bind (Field.one action_codec fields action_name) (function
-    | Next -> next forms profile fields here |> Result.map (fun t -> (Next, t))
-    | Back -> Ok (Back, Option.value ~default:here (Welcome.back forms here))
+    | Next -> next profile fields here |> Result.map (fun t -> (Next, t))
+    | Back -> Ok (Back, Option.value ~default:here (Welcome.back here))
     | Change stage ->
         Ok
           ( Change stage,
-            List.find_opt (fun t -> name t = stage) (Welcome.earlier forms here)
-            |> Option.value ~default:here )
+            named stage (Welcome.earlier here) |> Option.value ~default:here )
     | Send -> (
-        match here with
+        match here.stage with
         | Confirm _ -> Ok (Send, here)
         | _ -> Error (Error.one action_name (Invalid "not ready to send"))))

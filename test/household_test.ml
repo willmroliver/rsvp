@@ -6,7 +6,7 @@ module G = QCheck2.Gen
 
 let users n = List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))
 let settings seats = { (G.generate1 Gen.settings) with seats = Gen.seats seats }
-let make seats n = Household.make (Household.Id 1) (settings seats) (users n) []
+let make seats n = Household.make (Household.Id 1) (settings seats) (users n)
 let sizes = G.(pair (int_range 1 12) (int_range 0 14))
 
 let suite =
@@ -38,7 +38,7 @@ let suite =
       property "its guests are recognised, others are not" Gen.household
         (fun h ->
           List.for_all
-            (fun (g : _ User.user) -> Option.is_some (Household.user h g.id))
+            (fun (g : _ User.t) -> Option.is_some (Household.user h g.id))
             (Lists.to_list h.users)
           && Option.is_none (Household.user h (User.Id 999)));
       property "completeness names exactly the missing required lines"
@@ -75,7 +75,7 @@ let suite =
         G.(int_range 1 6)
         (fun n ->
           let h = Option.get (make 12 n) in
-          let first = (List.hd (Lists.to_list h.users) : _ User.user).id in
+          let first = (List.hd (Lists.to_list h.users) : _ User.t).id in
           match Household.remove h first with
           | Some Emptied -> n = 1
           | Some (Remains rest) ->

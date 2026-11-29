@@ -7,11 +7,7 @@ let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
-    (struct
-      include Domain.User
-
-      type 'k t = 'k user
-    end)
+    (Domain.User)
     (struct
       let name : type a. a field -> string = function
         | FirstName -> "first_name"
@@ -34,7 +30,6 @@ let parse fields =
   and+ last_name = Model.field fields LastName
   and+ email = Model.field fields Email
   and+ mobile = Model.field fields Mobile in
-  ({ id = (); first_name; last_name; email; mobile; admin = false }
-    : draft user)
+  ({ id = (); first_name; last_name; email; mobile; admin = false } : draft t)
 
 let decode = strict Model.names parse

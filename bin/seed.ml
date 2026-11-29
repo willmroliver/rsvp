@@ -7,12 +7,12 @@ module E = W.Event.Model
 module L = W.Address.Model
 module G = W.User.Model
 module H = W.Household.Model
-module N = W.Question.Name
+module N = W.Form.Question.Name
 
 let ( let* ) = Lwt_result.bind
 
 module Profile_questions =
-  Core.Stores.Profile_questions (Repo.Forms) (Repo.Responses)
+  Core.Stores.Profile_questions (Repo.Forms) (Repo.Answers)
 
 let rec each f = function
   | [] -> Lwt_result.return ()
@@ -47,7 +47,7 @@ let event title (starts, ends) venue description =
 let question prompt kind options =
   [
     (N.prompt, prompt);
-    (N.kind, W.Question.Kind.codec.encode kind);
+    (N.kind, W.Form.Question.Kind.codec.encode kind);
     (N.options, String.concat "\n" options);
   ]
 
@@ -71,19 +71,20 @@ let user ?(diet = "No restrictions") ?(allergies = []) name =
     allergies;
   }
 
-let preferences questions (g : _ D.User.user) m =
+let preferences questions (g : _ D.User.t) m =
   let fields =
     List.concat_map
-      (fun (D.Question.Question q) ->
+      (fun (D.Form.Question.Question q) ->
         List.map
-          (fun v -> (W.Rsvp.answer_name g.id q.id, v))
+          (fun v -> (W.Form.Answer.name g.id q.id, v))
           (match q.kind with
           | One _ -> [ m.diet ]
           | Many _ -> m.allergies
           | Free -> []))
       questions
   in
-  Platform.Encoding.Decode.all (List.map (W.Rsvp.answer fields g.id) questions)
+  Platform.Encoding.Decode.all
+    (List.map (W.Form.Answer.decode fields g.id) questions)
 
 type plan = {
   name : string;
@@ -133,29 +134,27 @@ let plans =
 
 let pick i l = List.nth l (i mod List.length l)
 
-let answer i (D.Question.Question q) =
-  let os = List.map D.Text.to_string (D.Question.options q.kind) in
+let answer i (D.Form.Question.Question q) =
+  let os = List.map D.Text.to_string (D.Form.Question.options q.kind) in
   match q.kind with
   | One _ -> [ pick i os ]
   | Many _ -> List.filteri (fun j _ -> (i + j) mod 3 <> 0) os
   | Free -> pick i [ [ "September by Earth, Wind & Fire" ]; []; [] ]
 
-let reply i (h : D.Household.t) forms =
-  Platform.Proof.Lists.to_list h.users
-  |> List.concat_map (fun (g : _ D.User.user) ->
-      let n = D.User.id_to_int g.id + i in
-      h.invited
-      |> List.concat_map (fun e ->
-          let coming = n mod 5 <> 3 in
-          (W.Rsvp.status_name g.id e, if coming then "coming" else "not_coming")
-          ::
-          (if coming then
-             D.Form.asked_at e forms
-             |> List.concat_map (fun q ->
-                 List.map
-                   (fun v -> (W.Rsvp.answer_name g.id (D.Question.id q), v))
-                   (answer n q))
-           else [])))
+let reply i events =
+  List.map (fun (r : D.Event.user) -> (r.event, r.user.id)) events
+  |> List.concat_map (fun ((e : _ D.Event.t), u) ->
+      let n = D.User.id_to_int u + i in
+      let coming = n mod 5 <> 3 in
+      (W.Event.response_name u e.id, if coming then "accepted" else "declined")
+      ::
+      (if coming then
+         D.Form.questions e.forms
+         |> List.concat_map (fun q ->
+             List.map
+               (fun v -> (W.Form.Answer.name u (D.Form.Question.id q), v))
+               (answer n q))
+       else []))
 
 let seed db =
   let* page = Repo.Households.page ~db Platform.Service.Listing.default in
@@ -180,17 +179,15 @@ let seed db =
     in
     let form title =
       Lwt_result.bind
-        (parse
-           (W.Form.decode ~owner:(Event reception))
-           [ (W.Form.Model.name Title, title) ])
-        (Repo.Forms.insert ~db)
+        (parse W.Form.decode [ (W.Form.Model.name Title, title) ])
+        (Repo.Forms.insert ~db (Some reception))
     in
     let* travel = form "Travel" in
     let* dinner = form "Dinner" in
     let ask form fields =
       Lwt_result.bind
-        (parse W.Question.decode fields)
-        (Repo.Questions.insert ~db form)
+        (parse W.Form.Question.decode fields)
+        (Repo.Question.insert ~db form)
     in
     let* _ =
       ask travel
@@ -208,7 +205,7 @@ let seed db =
            [ "Wine"; "Beer"; "Cocktails"; "Soft drinks" ])
     in
     let* _ = ask dinner (question "Any song requests?" Free []) in
-    let* forms = Repo.Forms.all ~db in
+    let* forms = Repo.Forms.list ~db in
     let* () =
       plans
       |> List.mapi (fun i p -> (i, p))
@@ -229,7 +226,7 @@ let seed db =
                 let* g = parse W.User.decode m.fields in
                 let* h = Repo.Households.get ~db id in
                 let* j = lift (D.Household.join h g) in
-                let* _ = Repo.Households.join ~db j in
+                let* _ = Repo.Households.join ~db j [] in
                 Lwt_result.return ())
               (List.tl p.people)
           in
@@ -237,34 +234,40 @@ let seed db =
           let* h = Repo.Households.get ~db id in
           let* () =
             each
-              (fun ((g : _ D.User.user), m) ->
+              (fun ((g : _ D.User.t), m) ->
                 let* answers = parse (preferences profile g) m in
-                Repo.Responses.save_profile ~db g.id answers)
+                Repo.Answers.save_profile ~db g.id answers)
               (List.combine (Platform.Proof.Lists.to_list h.users) p.people)
           in
+          let users =
+            List.map
+              (fun (u : _ D.User.t) -> u.id)
+              (Platform.Proof.Lists.to_list h.users)
+          in
           let* () =
-            Repo.Invitations.set ~db id
+            Repo.Event_users.replace ~db users
               (if p.evening_only then [ reception ] else [ ceremony; reception ])
           in
           if not p.replies then Lwt_result.return ()
           else
-            let* h = Repo.Households.get ~db id in
-            let* asked = Repo.Forms.of_household ~db id in
-            let* sub = parse (W.Rsvp.decode h asked) (reply i h forms) in
-            Repo.Responses.submit ~db sub)
+            let* events = Repo.Event_users.of_users ~db users in
+            let* replies, answers =
+              parse (W.Event.responses events) (reply i events)
+            in
+            Repo.Event_users.update ~db replies answers)
     in
     let* couple = Repo.Households.get ~db (D.Household.Id 1) in
     let* () =
       each
-        (fun (u : _ D.User.user) -> Repo.Users.promote ~db u.id)
+        (fun (u : _ D.User.t) -> Repo.User.promote ~db u.id)
         (Platform.Proof.Lists.to_list couple.users)
     in
-    let* households = Repo.Households.all ~db in
+    let* households = Repo.Households.list ~db in
     each
       (fun (h : D.Household.t) ->
         let users =
           List.map
-            (fun (u : _ D.User.user) -> u.id)
+            (fun (u : _ D.User.t) -> u.id)
             (Platform.Proof.Lists.to_list h.users)
         in
         let* link = lift (D.Auth.make h ~links:[] users) in

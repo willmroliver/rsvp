@@ -16,7 +16,7 @@
     &:empty { display: none; }
   }
 
-  & [data-user]:not(:has([value="coming"]:checked)) [data-questions] {
+  & [data-user]:not(:has([value="accepted"]:checked)) [data-questions] {
     display: none;
   }
 }

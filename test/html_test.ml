@@ -19,7 +19,7 @@ let suite =
           Check.equal ~pp:string_of_int ~expected:(List.length names)
             (List.length @@ List.sort_uniq String.compare names));
       case "the question form's styles name what the form renders" (fun () ->
-          let module Q = Wire.Question in
+          let module Q = Wire.Form.Question in
           let css = Css.sheet [ Css.forms_question ] in
           let contains part =
             let n = String.length part in

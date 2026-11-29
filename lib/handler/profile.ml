@@ -21,7 +21,7 @@ let update =
   pipe
     ~invalid:
       (Invalid.load (load link) (fun h s -> Page.view (Open (User id, s)) h))
-    (W.Rsvp.profile id questions)
+    (W.Form.Answer.profile id questions)
     (fun ctx user -> Service.update ctx link id user)
   @@ Out.to_path ~notice:"Saved"
        (Path.with_fragment

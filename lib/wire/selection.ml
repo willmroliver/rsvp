@@ -1,6 +1,6 @@
 open Platform.Encoding
 open Field
-module Scope = Domain.Form.Scope
+module Scope = Domain.Event.Scope
 
 module Name = struct
   let event = "event"
@@ -13,13 +13,13 @@ module Ordinal = Platform.Proof.Ints.Positive
 
 type t = {
   scope : Scope.t;
-  question : Domain.Question.id option;
+  question : Domain.Form.Question.id option;
   option : Ordinal.t option;
 }
 
 let event_codec = optional Event.id_codec
 let form_codec = optional Form.id_codec
-let question_codec = optional Question.id_codec
+let question_codec = optional Form.Question.id_codec
 let option_codec = optional (bounded Ordinal.of_int Ordinal.to_int)
 
 let scope event form =

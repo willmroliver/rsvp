@@ -64,7 +64,7 @@ let user =
   and+ email = option email
   and+ mobile = option mobile in
   ({ id = (); first_name; last_name; email; mobile; admin = false }
-    : User.draft User.user)
+    : User.draft User.t)
 
 let partial =
   let+ line_1 = option text
@@ -98,12 +98,14 @@ let event =
   and+ schedule = span
   and+ venue = text
   and+ address = complete
-  and+ description = string_printable in
-  ({ id = (); title; schedule; venue; address; description }
-    : Event.draft Event.event)
+  and+ description = option text in
+  ({ id = (); title; schedule; venue; address; description; forms = [] }
+    : Event.draft Event.t)
 
 let question id =
-  let pack kind prompt = Question.with_id id (Question.make prompt kind) in
+  let pack kind prompt =
+    Form.Question.with_id id (Form.Question.make prompt kind)
+  in
   let* prompt = text in
   let options =
     map
@@ -118,16 +120,13 @@ let question id =
     ]
 
 let draft_question = question ()
-let with_id i (g : _ User.user) = { g with id = User.Id i }
+let with_id i (g : _ User.t) = { g with id = User.Id i }
 
-let invited events =
+let household =
   let* size = int_range 1 4 in
   let* spare = int_range 0 2 in
   let+ s = settings and+ users = list_size (pure size) user in
   Option.get
     (Household.make (Household.Id 1)
        { s with seats = seats (size + spare) }
-       (List.mapi (fun i g -> with_id (i + 1) g) users)
-       events)
-
-let household = invited []
+       (List.mapi (fun i g -> with_id (i + 1) g) users))

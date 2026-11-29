@@ -9,7 +9,7 @@ type focus = key Platform.Ui.Panel.focus
 let event =
   Platform.Ui.Section.(
     Record.Event.section
-    ++ map (fun (e : _ D.Event.event) -> e.address) Record.Address.section)
+    ++ map (fun (e : _ D.Event.t) -> e.address) Record.Address.section)
 
 let list events ctx =
   Layout.admin ~title:"Events"
@@ -23,7 +23,7 @@ let list events ctx =
     [
       Table.view ~empty:"No events yet"
         ~headers:[ "Event"; "When"; "Venue" ]
-        ~row:(fun (e : D.Event.id D.Event.event) ->
+        ~row:(fun (e : D.Event.id D.Event.t) ->
           [
             [
               Forms.link
@@ -49,7 +49,7 @@ let create state ctx =
         ];
     ]
 
-let form (f : _ D.Form.form) =
+let form (f : _ D.Form.t) =
   Stack.view ~dir:Row ~spread:true
     [
       Forms.link
@@ -65,19 +65,18 @@ let add (ctx : Common.Context.t) event entry =
     (Record.Form.inputs ~scope:"add" entry)
     ~csrf:ctx.csrf
 
-let view focus ((e : D.Event.id D.Event.event), forms) (ctx : Common.Context.t)
-    =
+let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
   Layout.admin ~title:(D.Text.to_string e.title)
     ~actions:
       [
         Forms.button_link
           (Path.with_query
-             (Wire.Answers.for_event e.id)
+             (Wire.Selection.for_event e.id)
              (Path.link Path.admin_responses ()))
           [ txt "Responses" ];
         Forms.button_link
           (Path.with_query
-             (Wire.Answers.for_event e.id)
+             (Wire.Selection.for_event e.id)
              (Path.link Path.admin_answers ()))
           [ txt "Answers" ];
         Platform.Ui.Delete.standalone ~label:"Delete event"
@@ -95,7 +94,7 @@ let view focus ((e : D.Event.id D.Event.event), forms) (ctx : Common.Context.t)
         ];
       Card.view
         ([ h2 [ txt "Forms" ] ]
-        @ (match forms with
+        @ (match e.forms with
           | [] -> [ p [ txt "No forms yet. Add one to ask guests questions." ] ]
           | fs -> List.map form fs)
         @ [

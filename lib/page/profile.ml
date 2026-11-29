@@ -6,8 +6,8 @@ module Entry = Platform.Ui.Entry
 type key = Address | User of D.User.id
 type focus = key Platform.Ui.Panel.focus
 
-let user focus ctx profile (g : D.User.id D.User.user) =
-  Part.User.card ctx profile g ~key:(User g.id) ~focus
+let user focus ctx questions (((g : D.User.id D.User.t), _) as person) =
+  Part.User.card ctx questions person ~key:(User g.id) ~focus
     ~action:(Path.link Path.profile_user g.id)
 
 let address focus (h : D.Household.t) (ctx : Common.Context.t) =
@@ -46,5 +46,5 @@ let view focus (profile : Core.Admin.profile) ctx =
               else you need.";
          ];
      ]
-    @ List.map (user focus ctx profile) (Platform.Proof.Lists.to_list h.users)
+    @ List.map (user focus ctx profile.questions) profile.users
     @ [ address focus h ctx ])

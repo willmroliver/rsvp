@@ -3,12 +3,11 @@ open Common
 let home =
   In.session @@ fun s ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Rsvp.load s.link ctx)
-  @@ fun v ->
-  if
-    Option.is_some (Domain.Welcome.start s.user v.household.invited v.responses)
-  then Out.to_route Path.welcome ()
-  else Out.html Page.Home.view v
+  @@ pipe Result.ok (fun ctx () -> Rsvp.Service.mine ctx s.user)
+  @@ fun rows ->
+  match Domain.Welcome.start s.user rows with
+  | Some _ -> Out.to_route Path.welcome ()
+  | None -> Out.html Page.Home.view rows
 
 let theme =
   In.form @@ fun fields req ->

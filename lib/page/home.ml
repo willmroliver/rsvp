@@ -1,11 +1,12 @@
 open Tyxml.Html
 open Platform.Ui
+module D = Domain
 
-let reply (v : Core.Rsvp.view) =
+let reply (rows : D.Event.user list) =
   let prompt, action =
-    match v.responses with
+    match D.Event.replied rows with
     | [] -> ("Please let us know if you can make it.", "RSVP")
-    | _ ->
+    | _ :: _ ->
         ( "Thank you for replying. You can change your answers at any time.",
           "Change your RSVP" )
   in
@@ -19,16 +20,18 @@ let reply (v : Core.Rsvp.view) =
         ];
     ]
 
-let view (v : Core.Rsvp.view) ctx =
+let view (rows : D.Event.user list) ctx =
   Layout.page ~title:Common.Site.title ctx
     ([ p [ txt Common.Site.invitation ] ]
     @
-    match v.household.invited with
+    match rows with
     | [] ->
         [
           Card.view
             [ p [ txt "Your invitation details will appear here soon." ] ];
         ]
-    | _ ->
-        List.map (fun e -> Card.view (Part.Event.view e)) v.events @ [ reply v ]
-    )
+    | _ :: _ ->
+        List.map
+          (fun (r : D.Event.user) -> Card.view (Part.Event.view r.event))
+          rows
+        @ [ reply rows ])

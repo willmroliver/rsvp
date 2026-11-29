@@ -3,28 +3,75 @@ type draft = unit
 
 let id_to_int (Id id) = id
 
-type 'id event = {
+type 'id t = {
   id : 'id;
   title : Text.t;
   schedule : Calendar.span;
   venue : Text.t;
   address : Address.complete Address.t;
-  description : string;
+  description : Text.t option;
+  forms : Form.id Form.t list;
 }
 
 type _ field =
   | Title : Text.t field
   | Schedule : Calendar.span field
   | Venue : Text.t field
-  | Description : string field
+  | Description : Text.t option field
 
 type any = Any : _ field -> any
 
 let all = [ Any Title; Any Schedule; Any Venue; Any Description ]
 
-let get : type a. _ event -> a field -> a =
+let get : type a. _ t -> a field -> a =
  fun e -> function
   | Title -> e.title
   | Schedule -> e.schedule
   | Venue -> e.venue
   | Description -> e.description
+
+type response = Accepted | Declined
+type user = { user : User.id User.t; event : id t; response : response option }
+
+let responses = [ Accepted; Declined ]
+
+let forms users =
+  List.concat_map
+    (fun r ->
+      match r.response with
+      | Some Accepted ->
+          List.filter_map
+            (fun (f : _ Form.t) ->
+              Option.map (fun _ -> f) (Platform.Proof.Lists.of_list f.questions))
+            r.event.forms
+      | Some Declined | None -> [])
+    users
+
+let accepted users =
+  List.filter_map
+    (fun r ->
+      match r.response with
+      | Some Accepted -> Some r.user
+      | Some Declined | None -> None)
+    users
+
+let replied users = List.filter_map (fun r -> r.response) users
+
+let tally users =
+  List.map
+    (fun response ->
+      ( response,
+        List.length (List.filter (fun r -> r.response = response) users) ))
+    (List.map Option.some responses @ [ None ])
+
+let locate events id =
+  List.find_map
+    (fun e ->
+      Option.map
+        (fun f -> (e, f))
+        (List.find_opt (fun (f : _ Form.t) -> f.id = id) e.forms))
+    events
+
+module Scope = struct
+  type t = Event of id | Form of Form.id
+end

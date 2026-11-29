@@ -11,8 +11,8 @@ let event =
   id_param ~to_int:Domain.Event.id_to_int ~of_int:(fun i -> Domain.Event.Id i)
 
 let question =
-  id_param ~to_int:Domain.Question.id_to_int ~of_int:(fun i ->
-      Domain.Question.Id i)
+  id_param ~to_int:Domain.Form.Question.id_to_int ~of_int:(fun i ->
+      Domain.Form.Question.Id i)
 
 let form =
   id_param ~to_int:Domain.Form.id_to_int ~of_int:(fun i -> Domain.Form.Id i)

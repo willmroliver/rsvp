@@ -9,7 +9,7 @@ let form = "profile"
 let title = text "About you"
 
 let ask builtin prompt kind =
-  Result.map (fun p -> Question.make ~builtin p kind) (text prompt)
+  Result.map (fun p -> Form.Question.make ~builtin p kind) (text prompt)
 
 let diets = [ "No restrictions"; "Pescatarian"; "Vegetarian"; "Vegan" ]
 

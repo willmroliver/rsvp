@@ -1,5 +1,5 @@
 open Domain
-open Domain.Question
+open Domain.Form.Question
 open Platform.Encoding
 open Field
 module Lists = Platform.Proof.Lists
@@ -18,9 +18,9 @@ module Kind = struct
       | Free -> "free")
 
   let tag : type a. a kind -> t = function
-    | Question.One _ -> One
-    | Question.Many _ -> Many
-    | Question.Free -> Free
+    | Domain.Form.Question.One _ -> One
+    | Domain.Form.Question.Many _ -> Many
+    | Domain.Form.Question.Free -> Free
 end
 
 module Draft = struct

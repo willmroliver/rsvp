@@ -32,8 +32,8 @@ val admin_forms : unit route
 val admin_form : Domain.Form.id route
 val admin_form_delete : Domain.Form.id route
 val admin_form_questions : Domain.Form.id route
-val admin_question : Domain.Question.id route
-val admin_question_delete : Domain.Question.id route
-val admin_question_move : Domain.Question.id route
+val admin_question : Domain.Form.Question.id route
+val admin_question_delete : Domain.Form.Question.id route
+val admin_question_move : Domain.Form.Question.id route
 val admin_responses : unit route
 val admin_answers : unit route

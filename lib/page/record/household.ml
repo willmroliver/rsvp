@@ -35,11 +35,11 @@ let rec join = function
   | [ a; b ] -> a ^ " & " ^ b
   | a :: rest -> a ^ ", " ^ join rest
 
-let names (h : t) =
-  join (List.map Domain.User.full_name (Platform.Proof.Lists.to_list h.users))
+let names users =
+  join (List.map Domain.User.full_name (Platform.Proof.Lists.to_list users))
 
 let title (h : t) =
-  Option.fold ~none:(names h) ~some:Domain.Text.to_string h.settings.name
+  Option.fold ~none:(names h.users) ~some:Domain.Text.to_string h.settings.name
 
 let seats (h : t) =
   Printf.sprintf "%d of %d" (size h) (Seats.to_int h.settings.seats)

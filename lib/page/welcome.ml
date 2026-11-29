@@ -2,6 +2,7 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 module W = Wire.Welcome
+module Lists = Platform.Proof.Lists
 
 let style = Css.welcome
 
@@ -17,8 +18,8 @@ let next = act ~a:[ a_user_data "primary" "" ] Next [ txt "Next" ]
 let back = act ~a:[ a_class [ "quiet" ] ] Back [ txt "Back" ]
 let send = act ~a:[ a_user_data "primary" "" ] Send [ txt "Send RSVP" ]
 
-let review (v : Core.Welcome.view) (u : _ D.User.user) replies answers profile
-    address stage =
+let review (v : Core.Welcome.view) (t : D.Welcome.t) answers profile address
+    (earlier : D.Welcome.t) =
   let part title rows =
     [
       section
@@ -28,58 +29,53 @@ let review (v : Core.Welcome.view) (u : _ D.User.user) replies answers profile
               h3 [ txt title ];
               act
                 ~a:[ a_class [ "quiet" ] ]
-                (Change (W.name stage))
+                (Change (W.name earlier))
                 [ txt "Change" ];
             ];
           Details.view rows;
         ];
     ]
   in
-  match stage with
-  | D.Welcome.Attending _ ->
+  match earlier.stage with
+  | Attending ->
       part "Your replies"
         (List.map
-           (fun (e : _ D.Event.event) ->
-             ( D.Text.to_string e.title,
-               Option.fold ~none:""
-                 ~some:(fun s -> List.assoc s Rsvp.replies)
-                 (D.Rsvp.status replies u.id e.id) ))
-           v.rsvp.events)
-  | Event_forms _ ->
+           (fun (r : D.Event.user) ->
+             (D.Text.to_string r.event.title, Rsvp.label r.response))
+           t.event_users)
+  | Event_forms { forms } ->
       part "Your answers"
         (Part.Question.display
-           (D.Form.questions (D.Welcome.asked v.rsvp.forms u replies))
-           answers u.id)
-  | Profile _ -> part "About you" (Part.Question.display v.profile profile u.id)
+           (D.Form.questions (Lists.to_list forms))
+           answers t.user.id)
+  | Profile _ ->
+      part "About you" (Part.Question.display v.profile profile t.user.id)
   | Address _ -> part "Postal address" (Record.Address.optional.display address)
   | Confirm _ -> []
 
-let stage (v : Core.Welcome.view) entry t =
-  match t with
-  | D.Welcome.Attending { user; events } ->
-      ( "Hello " ^ D.Text.to_string user.first_name,
+let stage (v : Core.Welcome.view) entry (t : D.Welcome.t) =
+  match t.stage with
+  | Attending ->
+      ( "Hello " ^ D.Text.to_string t.user.first_name,
         p [ txt Common.Site.welcome ]
-        :: List.filter_map
-             (fun (e : _ D.Event.event) ->
-               if List.mem e.id events then
-                 Some
-                   (section
-                      (Part.Event.view e
-                      @ [
-                          Rsvp.reply ~label:"Will you join us?" entry user.id e;
-                        ]))
-               else None)
-             v.rsvp.events,
+        :: List.map
+             (fun (r : D.Event.user) ->
+               section
+                 (Part.Event.view r.event
+                 @ [
+                     Rsvp.reply ~label:"Will you join us?" entry t.user.id
+                       r.event;
+                   ]))
+             t.event_users,
         [ next ] )
-  | Event_forms { user; replies } ->
+  | Event_forms { forms } ->
       ( "A few questions",
-        Part.Question.inputs entry user.id
-          (D.Welcome.asked v.rsvp.forms user replies),
+        Part.Question.inputs entry t.user.id (Lists.to_list forms),
         [ next; back ] )
-  | Profile { user; _ } ->
+  | Profile _ ->
       ( "About you",
         p [ txt "Anything we should know so we can look after you on the day?" ]
-        :: List.map (Part.Question.input entry user.id) v.profile,
+        :: List.map (Part.Question.input entry t.user.id) v.profile,
         [ next; back ] )
   | Address _ ->
       ( "Your address",
@@ -91,18 +87,16 @@ let stage (v : Core.Welcome.view) entry t =
           ]
         :: Record.Address.inputs entry,
         [ next; back ] )
-  | Confirm { user; replies; answers; profile; address } ->
+  | Confirm { answers; profile; address } ->
       ( "All looking good?",
         List.concat_map
-          (review v user replies answers profile address)
-          (D.Welcome.earlier v.rsvp.forms t),
+          (review v t answers profile address)
+          (D.Welcome.earlier t),
         [ send; back ] )
 
 let view (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
-  let shown =
-    W.stage_name :: W.action_name :: W.names v.rsvp.forms v.profile t
-  in
-  let n, total = D.Welcome.progress v.rsvp.forms t in
+  let shown = W.stage_name :: W.action_name :: W.names v.profile t in
+  let n, total = D.Welcome.progress t in
   let title, body, actions = stage v entry t in
   Layout.page ~title ctx
     [

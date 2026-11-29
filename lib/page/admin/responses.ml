@@ -1,17 +1,19 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module Selection = Wire.Answers
+module Selection = Wire.Selection
+module Lists = Platform.Proof.Lists
 
 let filtered e = Path.with_query (Selection.for_event e)
 
-let status = function
-  | Some D.Rsvp.Coming -> "Coming"
-  | Some NotComing -> "Declined"
-  | None -> "Awaiting"
+let status =
+  Option.fold ~none:"Awaiting" ~some:(function
+    | D.Event.Accepted -> "Coming"
+    | Declined -> "Declined")
 
-let event (s : Core.Admin.overview) (e : D.Event.id D.Event.event) =
-  let attendees = D.Attendance.invited s.households s.responses e.id in
+let event (s : Core.Admin.overview) (rows : D.Event.user Lists.non_empty) =
+  let e = rows.head.event in
+  let users = Lists.to_list rows in
   Card.view
     [
       Stack.view ~dir:Row ~spread:true
@@ -32,26 +34,30 @@ let event (s : Core.Admin.overview) (e : D.Event.id D.Event.event) =
       p [ small [ txt (Record.Event.schedule e.schedule) ] ];
       Details.view
         (List.map
-           (fun (st, n) -> (status st, string_of_int n))
-           (D.Attendance.tally attendees));
+           (fun (a, n) -> (status a, string_of_int n))
+           (D.Event.tally users));
       Table.view ~empty:"Nobody invited yet" ~headers:[ "Guest"; "Status" ]
-        ~row:(fun (a : D.Attendance.attendee) ->
+        ~row:(fun ((h : D.Household.t), (r : D.Event.user)) ->
           [
             [
               Forms.link
-                (Path.link Path.admin_household a.household.id)
-                [ txt (D.User.full_name a.user) ];
+                (Path.link Path.admin_household h.id)
+                [ txt (D.User.full_name r.user) ];
             ];
-            [ txt (status a.status) ];
+            [ txt (status r.response) ];
           ])
-        attendees;
+        (D.Household.within s.households
+           (fun (r : D.Event.user) -> r.user.id)
+           users);
     ]
 
 let view ((s : Core.Admin.overview), filter) ctx =
   let shown =
     Option.fold ~none:s.events
       ~some:(fun id ->
-        List.filter (fun (e : _ D.Event.event) -> e.id = id) s.events)
+        List.filter
+          (fun (rows : D.Event.user Lists.non_empty) -> rows.head.event.id = id)
+          s.events)
       filter
   in
   Layout.admin ~title:"Responses"

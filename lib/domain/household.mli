@@ -20,11 +20,10 @@ val default : settings
 type t = private {
   id : id;
   settings : settings;
-  users : User.id User.user Platform.Proof.Lists.non_empty;
-  invited : Event.id list;
+  users : User.id User.t Platform.Proof.Lists.non_empty;
 }
 
-val make : id -> settings -> User.id User.user list -> Event.id list -> t option
+val make : id -> settings -> User.id User.t list -> t option
 val size : t -> int
 val solo : t -> bool
 val full : t -> bool
@@ -34,10 +33,10 @@ val only : t -> User.id list -> t option
 type removal = Emptied | Remains of t
 
 val remove : t -> User.id -> removal option
-val invited_events : t -> Event.id Event.event list -> Event.id Event.event list
-val user : t -> User.id -> User.id User.user option
+val user : t -> User.id -> User.id User.t option
 
-type joining = private { household : id; user : User.draft User.user }
+type joining = private { household : id; user : User.draft User.t }
 
-val join : t -> User.draft User.user -> joining option
-val find : t list -> User.id -> User.id User.user option
+val join : t -> User.draft User.t -> joining option
+val within : t list -> ('a -> User.id) -> 'a list -> (t * 'a) list
+val users : t list -> User.id User.t list

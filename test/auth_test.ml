@@ -9,7 +9,7 @@ module Error = Platform.Service.Error
 let ( let* ) = Lwt_result.bind
 
 let ids (h : D.Household.t) =
-  List.map (fun (u : _ D.User.user) -> u.id) (Lists.to_list h.users)
+  List.map (fun (u : _ D.User.t) -> u.id) (Lists.to_list h.users)
 
 let with_db f =
   Lwt_main.run
@@ -36,7 +36,7 @@ let household db n =
       (fun _ ->
         let* h = Repo.Households.get ~db id in
         match D.Household.join h (G.generate1 Gen.user) with
-        | Some j -> Lwt_result.map ignore (Repo.Households.join ~db j)
+        | Some j -> Lwt_result.map ignore (Repo.Households.join ~db j [])
         | None -> Lwt_result.fail (Error.Conflict "full"))
       (List.init (n - 1) Fun.id)
   in
@@ -87,33 +87,54 @@ let suite =
                 Repo.Links.insert ~db
                   (Option.get (D.Auth.make h ~links:[] (ids h)))
               in
-              let* () = Repo.Users.delete ~db (List.hd (ids h)) in
+              let* () = Repo.User.delete ~db (List.hd (ids h)) in
               let* l = Repo.Links.get ~db id in
               Lwt_result.return
-                (Check.equal ~expected:(List.tl (ids h)) l.users)));
+                (Check.equal
+                   ~expected:(List.tl (ids h))
+                   (List.map
+                      (fun (u : _ D.User.t) -> u.id)
+                      (Lists.to_list l.users)))));
+      case "a link whose only person is removed no longer exists" (fun () ->
+          with_db (fun db ->
+              let* h = household db 2 in
+              let first = List.hd (ids h) in
+              let* id =
+                Repo.Links.insert ~db
+                  (Option.get (D.Auth.make h ~links:[] [ first ]))
+              in
+              let* () = Repo.User.delete ~db first in
+              Repo.Links.get ~db id)
+          |> function
+          | Error Error.Not_found -> Pass
+          | Ok _ -> Fail "the empty link was still found"
+          | Error e -> Fail (Error.to_string e));
       case "an rsvp through one link leaves the other link's replies alone"
         (fun () ->
           outcome
           @@ with_db (fun db ->
               let* e = Repo.Events.insert ~db (G.generate1 Gen.event) in
               let* h = household db 2 in
-              let* () = Repo.Invitations.set ~db h.id [ e ] in
-              let* h = Repo.Households.get ~db h.id in
+              let* () = Repo.Event_users.replace ~db (ids h) [ e ] in
               let a, b = (List.hd (ids h), List.nth (ids h) 1) in
               let reply user status =
-                let only = Option.get (D.Household.only h [ user ]) in
-                let sub =
-                  Wire.Rsvp.decode only []
-                    [ (Wire.Rsvp.status_name user e, status) ]
+                let* events = Repo.Event_users.of_users ~db [ user ] in
+                let replies, answers =
+                  Wire.Event.responses events
+                    [ (Wire.Event.response_name user e, status) ]
                   |> Result.get_ok
                 in
-                Repo.Responses.submit ~db sub
+                Repo.Event_users.update ~db replies answers
               in
-              let* () = reply a "coming" in
-              let* () = reply b "not_coming" in
-              let* rs, _ = Repo.Responses.of_household ~db [] h.id in
+              let* () = reply a "accepted" in
+              let* () = reply b "declined" in
+              let* events = Repo.Event_users.of_users ~db (ids h) in
               Lwt_result.return
-                (Check.equal ~pp:string_of_int ~expected:2 (List.length rs))));
+                (Check.equal
+                   ~expected:[ (a, Some D.Event.Accepted); (b, Some Declined) ]
+                   (List.map
+                      (fun (r : D.Event.user) -> (r.user.id, r.response))
+                      events))));
       property "a user already on one link cannot join another" Gen.household
         (fun h ->
           let first = List.hd (ids h) in
@@ -122,7 +143,7 @@ let suite =
           Option.is_none (D.Auth.make h ~links:[ saved ] [ first ])
           && (not
                 (List.exists
-                   (fun (u : _ D.User.user) -> u.id = first)
+                   (fun (u : _ D.User.t) -> u.id = first)
                    (D.Auth.unlinked h [ saved ])))
           && Option.is_some (D.Auth.rescope h ~links:[ saved ] saved [ first ]));
     ]

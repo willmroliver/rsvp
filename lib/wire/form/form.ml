@@ -1,3 +1,5 @@
+module Question = Question
+module Answer = Answer
 open Domain.Form
 open Platform.Encoding
 open Field
@@ -7,11 +9,7 @@ let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
-    (struct
-      include Domain.Form
-
-      type 'k t = 'k form
-    end)
+    (Domain.Form)
     (struct
       let name : type a. a field -> string = function Title -> "title"
 
@@ -22,10 +20,10 @@ module Model =
 let encode = Model.encode
 let title = strict Model.names (fun fields -> Model.field fields Title)
 
-let decode ~owner fields =
+let decode fields =
   title fields
   |> Result.map (fun title ->
-      ({ id = (); owner; builtin = None; title; questions = [] } : draft form))
+      ({ id = (); builtin = None; title; questions = [] } : draft t))
 
 let direction_codec =
   Platform.Encoding.Codec.enum

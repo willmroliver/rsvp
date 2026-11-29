@@ -31,7 +31,7 @@ type link = Domain.Auth.id Domain.Auth.link
 
 let link : link Dream.field = Dream.new_field ~name:"link" ()
 
-type session = (link, Domain.User.id Domain.User.user) Platform.Auth.Session.t
+type session = (link, Domain.User.id Domain.User.t) Platform.Auth.Session.t
 
 let session : session Dream.field = Dream.new_field ~name:"session" ()
 let purpose = "auth-link"
@@ -114,26 +114,14 @@ let identify inner req =
   | Some (id, user) ->
       let%lwt found =
         sql req (fun ctx ->
-            let open Lwt_result.Syntax in
-            let* l =
-              Persistence.Sqlite3.Repo.Links.get ~db:ctx.db (Domain.Auth.Id id)
-            in
-            let+ h =
-              Persistence.Sqlite3.Repo.Households.get ~db:ctx.db l.household
-            in
-            ( l,
-              Option.bind user (fun u ->
-                  if List.mem (Domain.User.Id u) l.users then
-                    Domain.Household.user h (Domain.User.Id u)
-                  else None) ))
+            Persistence.Sqlite3.Repo.Links.get ~db:ctx.db (Domain.Auth.Id id))
       in
       Result.iter
-        (fun ((l : link), user) ->
-          if l.users <> [] then (
-            Dream.set_field req link l;
-            Option.iter
-              (fun user -> Dream.set_field req session { link = l; user })
-              user))
+        (fun (l : link) ->
+          Dream.set_field req link l;
+          Option.iter
+            (fun user -> Dream.set_field req session { link = l; user })
+            (Option.bind user (fun u -> Domain.Auth.user l (Domain.User.Id u))))
         found;
       inner req
 

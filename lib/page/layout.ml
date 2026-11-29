@@ -96,7 +96,7 @@ let nav (ctx : Context.t) =
           ]
       | Some _ | None -> [])
     @ Option.fold ~none:[]
-        ~some:(fun (u : _ Domain.User.user) ->
+        ~some:(fun (u : _ Domain.User.t) ->
           [
             links
               ~a:[ a_aria "label" [ "Not you? Switch person" ] ]

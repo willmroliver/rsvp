@@ -110,7 +110,7 @@ module Users = struct
     pipe
       ~invalid:(fun fields errors ctx ->
         view id (Entry.invalid fields errors) ctx)
-      (W.Rsvp.profile id questions)
+      (W.Form.Answer.profile id questions)
       (fun ctx user -> Service.update ctx id user)
     @@ Out.to_route ~notice:"Saved" Path.admin_household
 
@@ -166,8 +166,8 @@ module Events = struct
            (Invalid.load
               (fun ctx -> Service.get ctx id)
               (fun v s -> Page.view (Open (Adding, s)) v))
-         (W.Form.decode ~owner:(Event id))
-         Service.add_form
+         W.Form.decode
+         (fun ctx form -> Service.add_form ctx id form)
     @@ Out.redirect ~notice:"Form added" (Path.link Path.admin_form)
 end
 
@@ -198,9 +198,10 @@ module Forms = struct
     In.param Path.admin_form_delete @@ fun id ->
     In.form
     @@ pipe (fun _ -> Ok id) Service.delete
-    @@ Out.redirect ~notice:"Form deleted" (function
-      | Domain.Form.Event e -> Path.link Path.admin_event e
-      | Profile -> Path.link Path.admin_forms ())
+    @@ Out.redirect ~notice:"Form deleted"
+         (Option.fold
+            ~none:(Path.link Path.admin_forms ())
+            ~some:(Path.link Path.admin_event))
 
   let ask =
     In.param Path.admin_form_questions @@ fun id ->
@@ -210,7 +211,7 @@ module Forms = struct
            (Invalid.load
               (fun ctx -> Service.get ctx id)
               (fun v s -> Page.view (Open (Asking, s)) v))
-         W.Question.decode
+         W.Form.Question.decode
          (fun ctx question -> Service.ask ctx id question)
     @@ Out.to_path ~notice:"Question added" (form id)
 
@@ -224,7 +225,7 @@ module Forms = struct
         (Invalid.load
            (fun ctx -> Service.get ctx owner)
            (fun v s -> Page.view (Open (Revising id, s)) v))
-      W.Question.revision
+      W.Form.Question.revision
       (fun ctx revision -> Service.revise ctx id revision)
     @@ fun revision req ->
     match revision with
@@ -250,14 +251,14 @@ module Responses = struct
 
   let overview =
     In.query
-    @@ pipe W.Answers.by_event (fun ctx filter ->
+    @@ pipe W.Selection.by_event (fun ctx filter ->
         Service.overview ctx () |> Lwt_result.map (fun s -> (s, filter)))
     @@ Out.html Page.Admin.Responses.view
 
   let answers =
     In.query
-    @@ pipe W.Answers.decode (fun ctx -> function
-      | Some (selection : W.Answers.t) ->
+    @@ pipe W.Selection.decode (fun ctx -> function
+      | Some (selection : W.Selection.t) ->
           Service.answers ctx selection.scope
           |> Lwt_result.map (fun x -> Some (x, selection))
       | None -> Lwt_result.return None)

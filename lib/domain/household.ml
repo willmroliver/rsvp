@@ -31,20 +31,13 @@ let default = { name = None; seats = Seats.min; address = None }
 type t = {
   id : id;
   settings : settings;
-  users : User.id User.user Lists.non_empty;
-  invited : Event.id list;
+  users : User.id User.t Lists.non_empty;
 }
 
-let make id settings users invited =
+let make id settings users =
   Option.bind (Lists.of_list users) (fun users ->
       if Lists.length users <= Seats.to_int settings.seats then
-        Some
-          {
-            id;
-            settings;
-            users;
-            invited = List.sort_uniq Stdlib.compare invited;
-          }
+        Some { id; settings; users }
       else None)
 
 let size h = Lists.length h.users
@@ -56,15 +49,15 @@ let only h ids =
     (fun users -> { h with users })
     (Lists.of_list
        (List.filter
-          (fun (u : _ User.user) -> List.mem u.id ids)
+          (fun (u : _ User.t) -> List.mem u.id ids)
           (Lists.to_list h.users)))
 
-let update h settings = make h.id settings (Lists.to_list h.users) h.invited
+let update h settings = make h.id settings (Lists.to_list h.users)
 
 let user h id =
-  List.find_opt (fun (g : _ User.user) -> g.id = id) (Lists.to_list h.users)
+  List.find_opt (fun (g : _ User.t) -> g.id = id) (Lists.to_list h.users)
 
-type joining = { household : id; user : User.draft User.user }
+type joining = { household : id; user : User.draft User.t }
 
 let join h user = if full h then None else Some { household = h.id; user }
 
@@ -74,16 +67,20 @@ let remove h id =
   Option.map
     (fun _ ->
       let rest =
-        List.filter
-          (fun (u : _ User.user) -> u.id <> id)
-          (Lists.to_list h.users)
+        List.filter (fun (u : _ User.t) -> u.id <> id) (Lists.to_list h.users)
       in
       Option.fold ~none:Emptied
         ~some:(fun users -> Remains { h with users })
         (Lists.of_list rest))
     (user h id)
 
-let invited_events h (events : Event.id Event.event list) =
-  List.filter (fun (e : _ Event.event) -> List.mem e.id h.invited) events
+let within households id_of items =
+  List.concat_map
+    (fun h ->
+      List.filter_map
+        (fun x -> Option.map (fun _ -> (h, x)) (user h (id_of x)))
+        items)
+    households
 
-let find households id = List.find_map (fun h -> user h id) households
+let users households =
+  List.concat_map (fun h -> Lists.to_list h.users) households

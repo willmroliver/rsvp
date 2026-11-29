@@ -1,6 +1,6 @@
 open Platform.Ui
-open Wire.Question.Draft
-module Kind = Wire.Question.Kind
+open Wire.Form.Question.Draft
+module Kind = Wire.Form.Question.Kind
 
 let kind = function
   | Kind.One -> "One of several options"
@@ -28,8 +28,8 @@ let show : type a. a field -> a -> string = function
   | Options -> Fun.id
 
 include Platform.Ui.Spec.Make (struct
-  include Wire.Question.Draft
-  include Wire.Question.Model
+  include Wire.Form.Question.Draft
+  include Wire.Form.Question.Model
 
   let label = label
   let widget = widget

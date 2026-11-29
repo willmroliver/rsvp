@@ -20,6 +20,11 @@ let corrupt r =
         ("corrupt row: " ^ Platform.Encoding.Error.errors_to_string es))
     r
 
+let one_of column ids =
+  List.fold_left (fun any n -> Expr.(any || column = i n)) Expr.false_ ids
+
+let under key rows = List.map snd (List.filter (fun (k, _) -> k = key) rows)
+
 let exec db query =
   query |> Request.make_zero |> exec db |> Lwt_result.map_error of_caqti
 
@@ -68,27 +73,6 @@ let page db table select decode (args : Platform.Service.Listing.args) =
   in
   Lwt_result.return ({ args; total; items } : _ L.page)
 
-type column =
-  | Text of string Expr.t
-  | Int of int Expr.t
-  | Nth of int * string Expr.t
-
-let assignments columns fields =
-  List.map
-    (fun (name, column) ->
-      let open Expr in
-      let values = Platform.Encoding.Decode.values fields name in
-      match (column, String.concat "," values) with
-      | Nth (n, c), _ -> (
-          match List.nth_opt values n with
-          | Some v -> c := s v
-          | None -> unset c)
-      | Text c, "" -> unset c
-      | Text c, v -> c := s v
-      | Int c, "" -> unset c
-      | Int c, v -> c := i (int_of_string v))
-    columns
-
 let transaction (db : Caqti_lwt.connection) f =
   let module C = (val db) in
   C.with_transaction (fun () -> f () |> Lwt_result.map_error (fun e -> `Core e))
@@ -111,59 +95,12 @@ let rec each f = function
 
 let opt = Option.value ~default:""
 
+let maybe column value =
+  Option.fold ~none:(Expr.unset column)
+    ~some:(fun v -> Expr.(column := s v))
+    value
+
 let cascade table column =
   Schema.foreign_key ~table
     ~columns:Expr.[ column ]
     ~on_update:`CASCADE ~on_delete:`CASCADE ()
-
-type 'r reader =
-  | Reader :
-      (unit -> ('row, [ `SELECT_CORE ]) Query.t)
-      * ('row -> ('r, Platform.Encoding.Error.errors) result)
-      -> 'r reader
-
-module type Table = sig
-  type key
-  type 'k t
-
-  val table : table_name
-  val id : int Expr.t
-  val columns : (string * column) list
-  val reader : key t reader
-  val encode : _ t -> (string * string) list
-  val key : int -> key
-  val key_to_int : key -> int
-  val key_of : key t -> key
-end
-
-module Crud (T : Table) = struct
-  type db = Caqti_lwt.connection
-
-  let by_key k = Expr.(T.id = i (T.key_to_int k))
-  let values r = assignments T.columns (T.encode r)
-
-  let insert ~db r =
-    Query.insert ~table:T.table ~values:(values r)
-    |> insert db |> Lwt_result.map T.key
-
-  let get ~db k =
-    match T.reader with
-    | Reader (select, decode) ->
-        select () |> Query.where (by_key k) |> find db decode
-
-  let list ~db args =
-    match T.reader with
-    | Reader (select, decode) -> page db T.table (select ()) decode args
-
-  let all ~db =
-    match T.reader with
-    | Reader (select, decode) -> select () |> collect db decode
-
-  let update ~db r =
-    Query.update ~table:T.table ~set:(values r)
-    |> Query.where (by_key (T.key_of r))
-    |> exec db
-
-  let delete ~db k =
-    Query.delete ~from:T.table |> Query.where (by_key k) |> exec db
-end

@@ -15,20 +15,19 @@ type refusal = Missing | Too_many | Unknown of Text.t
 val accept : 'a kind -> Text.t list -> ('a, refusal) result
 val values : 'a kind -> 'a -> Text.t list
 
-type 'id question = private
+type 'id t = private
   | Question : {
       id : 'id;
       builtin : string option;
       prompt : Text.t;
       kind : 'a kind;
     }
-      -> 'id question
+      -> 'id t
 
-val make : ?builtin:string -> Text.t -> 'a kind -> draft question
-val revise : 'id question -> Text.t -> 'a kind -> 'id question
-val with_id : 'id -> _ question -> 'id question
-val id : 'id question -> 'id
-val builtin : _ question -> string option
-val prompt : _ question -> Text.t
-val same : _ question -> _ question -> bool
-val custom : _ question -> bool
+val make : ?builtin:string -> Text.t -> 'a kind -> draft t
+val revise : 'id t -> Text.t -> 'a kind -> 'id t
+val with_id : 'id -> _ t -> 'id t
+val id : 'id t -> 'id
+val builtin : _ t -> string option
+val prompt : _ t -> Text.t
+val same : _ t -> _ t -> bool
