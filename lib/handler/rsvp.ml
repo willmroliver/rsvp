@@ -14,13 +14,13 @@ let decode (v : Core.Rsvp.view) =
   W.Rsvp.posted v.household v.forms ~current:(version v)
 
 let get =
-  In.link @@ fun link ->
+  In.session @@ fun { link; _ } ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load link ctx)
   @@ Out.html (fun v -> Page.Rsvp.view v (prefill v))
 
 let post =
-  In.link @@ fun link ->
+  In.session @@ fun { link; _ } ->
   In.form
   @@ In.load (load link)
   @@ fun v ->

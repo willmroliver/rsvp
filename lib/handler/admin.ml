@@ -256,8 +256,12 @@ module Responses = struct
 
   let answers =
     In.query
-    @@ pipe W.Answers.decode (fun ctx (selection : W.Answers.t) ->
-        Service.answers ctx selection.scope
-        |> Lwt_result.map (fun x -> (x, selection)))
-    @@ Out.html (fun (x, selection) -> Page.Admin.Answers.view x selection)
+    @@ pipe W.Answers.decode (fun ctx -> function
+      | Some (selection : W.Answers.t) ->
+          Service.answers ctx selection.scope
+          |> Lwt_result.map (fun x -> Some (x, selection))
+      | None -> Lwt_result.return None)
+    @@ function
+    | Some (x, selection) -> Out.html (Page.Admin.Answers.view x) selection
+    | None -> Out.to_route Path.admin_responses ()
 end

@@ -38,11 +38,9 @@ let view (x : A.answers) (selection : Selection.t) ctx =
     link { selection with question = Some (D.Question.id q); option }
   in
   let name id =
-    List.find_map
-      (fun (a : D.Attendance.attendee) ->
-        if a.user.id = id then Some (D.User.full_name a.user) else None)
-      x.audience
-    |> Option.value ~default:""
+    Option.fold ~none:""
+      ~some:(fun (a : D.Attendance.attendee) -> D.User.full_name a.user)
+      (D.Attendance.find id x.audience)
   in
   let chart ?chosen (D.Question.Question q as question) =
     match q.kind with
@@ -98,10 +96,7 @@ let view (x : A.answers) (selection : Selection.t) ctx =
                 h3 [ txt (D.Text.to_string o) ];
                 Forms.link (at question) [ txt "Show everyone" ];
               ];
-            roster question
-              (List.filter
-                 (fun (a : D.Attendance.attendee) -> List.mem a.user.id users)
-                 x.audience);
+            roster question (D.Attendance.among users x.audience);
           ]
       | _, None -> [ roster question x.audience ]))
   in

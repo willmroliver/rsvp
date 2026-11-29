@@ -9,6 +9,7 @@ type error =
   | Rejected of string
   | Stale
   | Signed_out
+  | Unidentified
   | Forbidden
 
 module Context = struct
@@ -26,10 +27,13 @@ let theme req =
   Option.fold ~none:Theme.Default ~some:Theme.of_string
     (Dream.session_field req "theme")
 
-type visitor = { link : Domain.Auth.id Domain.Auth.link; admin : bool }
+type link = Domain.Auth.id Domain.Auth.link
 
-let visitor : visitor Dream.field = Dream.new_field ~name:"visitor" ()
-let cookie = "auth"
+let link : link Dream.field = Dream.new_field ~name:"link" ()
+
+type session = (link, Domain.User.id Domain.User.user) Platform.Auth.Session.t
+
+let session : session Dream.field = Dream.new_field ~name:"session" ()
 let purpose = "auth-link"
 
 let secret =
@@ -56,8 +60,10 @@ let context req : Page.Common.Context.t =
     theme = theme req;
     stylesheet = Path.link Path.stylesheet Page.Stylesheet.file;
     notices = List.map snd (Dream.flash_messages req);
-    admin =
-      Option.fold ~none:false ~some:(fun v -> v.admin) (Dream.field req visitor);
+    user =
+      Option.map
+        (fun (s : _ Platform.Auth.Session.t) -> s.user)
+        (Dream.field req session);
     sign_in =
       (fun id -> origin req ^ Path.to_string (Path.link Path.auth (token id)));
   }
@@ -84,6 +90,8 @@ let respond req = function
         "That page had expired, so nothing was saved. Please try again.";
       Dream.redirect req (Path.to_string back)
   | Signed_out -> render ~status:`Forbidden req (Page.Error.view Signed_out)
+  | Unidentified ->
+      Dream.redirect req (Path.to_string (Path.link Path.choose ()))
   | Forbidden -> render ~status:`Forbidden req (Page.Error.view Forbidden)
   | Failed Not_found ->
       render ~status:`Not_Found req (Page.Error.view Not_found)
@@ -101,31 +109,40 @@ type 'i pipeline = 'i -> Dream.handler
 let sql req f = Dream.sql req (fun db -> f (Context.make db))
 
 let identify inner req =
-  match
-    Option.bind (Dream.cookie req cookie) (fun v ->
-        Result.to_option (Wire.Auth.id_codec.decode v))
-  with
+  match Platform.Auth.Session.read req with
   | None -> inner req
-  | Some id ->
+  | Some (id, user) ->
       let%lwt found =
         sql req (fun ctx ->
             let open Lwt_result.Syntax in
-            let* link = Persistence.Sqlite3.Repo.Links.get ~db:ctx.db id in
-            let+ h =
-              Persistence.Sqlite3.Repo.Households.get ~db:ctx.db link.household
+            let* l =
+              Persistence.Sqlite3.Repo.Links.get ~db:ctx.db (Domain.Auth.Id id)
             in
-            { link; admin = Domain.Auth.admin h link })
+            let+ h =
+              Persistence.Sqlite3.Repo.Households.get ~db:ctx.db l.household
+            in
+            ( l,
+              Option.bind user (fun u ->
+                  if List.mem (Domain.User.Id u) l.users then
+                    Domain.Household.user h (Domain.User.Id u)
+                  else None) ))
       in
       Result.iter
-        (fun v -> if v.link.users <> [] then Dream.set_field req visitor v)
+        (fun ((l : link), user) ->
+          if l.users <> [] then (
+            Dream.set_field req link l;
+            Option.iter
+              (fun user -> Dream.set_field req session { link = l; user })
+              user))
         found;
       inner req
 
 let admin inner req =
-  match Dream.field req visitor with
-  | Some { admin = true; _ } -> inner req
-  | Some _ -> respond req Forbidden
-  | None -> respond req Signed_out
+  match (Dream.field req session, Dream.field req link) with
+  | Some { user = { admin = true; _ }; _ }, _ -> inner req
+  | Some _, _ -> respond req Forbidden
+  | None, Some _ -> respond req Unidentified
+  | None, None -> respond req Signed_out
 
 module In = struct
   let source get (pipeline : _ pipeline) req =
@@ -156,13 +173,20 @@ module In = struct
         |> Lwt.return)
       pipeline
 
-  let link pipeline =
+  let session pipeline =
     source
       (fun req ->
         Lwt.return
-          (match Dream.field req visitor with
-          | Some v -> Ok v.link
-          | None -> Error Signed_out))
+          (match (Dream.field req session, Dream.field req link) with
+          | Some s, _ -> Ok s
+          | None, Some _ -> Error Unidentified
+          | None, None -> Error Signed_out))
+      pipeline
+
+  let link pipeline =
+    source
+      (fun req ->
+        Lwt.return (Option.to_result ~none:Signed_out (Dream.field req link)))
       pipeline
 
   let load f continue input req =

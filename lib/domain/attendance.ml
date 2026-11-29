@@ -6,17 +6,12 @@ type attendee = {
   status : Rsvp.status option;
 }
 
-let status responses (u : _ User.user) e =
-  List.find_map
-    (fun (r : Rsvp.response) ->
-      if r.user = u.id && r.event = e then Some r.status else None)
-    responses
-
 let invited households responses e =
   List.filter (fun (h : Household.t) -> List.mem e h.invited) households
   |> List.concat_map (fun (h : Household.t) ->
       List.map
-        (fun user -> { household = h; user; status = status responses user e })
+        (fun (user : _ User.user) ->
+          { household = h; user; status = Rsvp.status responses user.id e })
         (Lists.to_list h.users))
 
 let everyone households =
@@ -33,6 +28,9 @@ let asked households responses (owner : Form.owner) =
   match owner with
   | Profile -> everyone households
   | Event e -> coming (invited households responses e)
+
+let find u = List.find_opt (fun a -> a.user.User.id = u)
+let among users = List.filter (fun a -> List.mem a.user.User.id users)
 
 let answers attendees =
   Answer.of_users (List.map (fun a -> a.user.User.id) attendees)

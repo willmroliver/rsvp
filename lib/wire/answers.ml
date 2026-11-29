@@ -24,9 +24,11 @@ let option_codec = optional (bounded Ordinal.of_int Ordinal.to_int)
 
 let scope event form =
   match (event, form) with
-  | Some e, None -> Ok (Scope.Event e)
-  | None, Some f -> Ok (Scope.Form f)
-  | _ -> Error (Error.one Name.event (Invalid "give one event or one form"))
+  | Some e, None -> Ok (Some (Scope.Event e))
+  | None, Some f -> Ok (Some (Scope.Form f))
+  | None, None -> Ok None
+  | Some _, Some _ ->
+      Error (Error.one Name.event (Invalid "give one event or one form"))
 
 let decode =
   strict
@@ -39,7 +41,7 @@ let decode =
          and+ question = one ~missing:"" question_codec fields Name.question
          and+ option = one ~missing:"" option_codec fields Name.option in
          Result.map
-           (fun scope -> { scope; question; option })
+           (Option.map (fun scope -> { scope; question; option }))
            (scope event form)))
 
 let encode_scope = function

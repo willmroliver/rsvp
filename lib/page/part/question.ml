@@ -38,12 +38,9 @@ let show : type a. a D.Question.kind -> a -> string =
   | Free -> Platform.Ui.Spec.optional D.Text.to_string v
 
 let answer answers user question =
-  List.find_map
-    (fun (D.Answer.Answer a) ->
-      if a.user = user && a.question = question then Some (show a.kind a.value)
-      else None)
-    answers
-  |> Option.value ~default:""
+  Option.fold ~none:""
+    ~some:(fun (D.Answer.Answer a) -> show a.kind a.value)
+    (D.Answer.find user question answers)
 
 let display questions answers user =
   List.map
@@ -51,12 +48,9 @@ let display questions answers user =
       (D.Text.to_string q.prompt, answer answers user q.id))
     questions
 
-let of_user answers user =
-  List.filter (fun (D.Answer.Answer a) -> a.user = user) answers
-
 let section questions answers : D.User.id D.User.user Platform.Ui.Section.t =
   {
     display = (fun g -> display questions answers g.id);
-    prefill = (fun g -> W.encode [] (of_user answers g.id));
+    prefill = (fun g -> W.encode [] (D.Answer.of_user g.id answers));
     inputs = (fun g ~scope:_ entry -> List.map (input entry g.id) questions);
   }

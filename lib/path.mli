@@ -5,6 +5,7 @@ end
 val home : unit route
 val rsvp : unit route
 val welcome : unit route
+val choose : unit route
 val profile : unit route
 val profile_address : unit route
 val profile_user : Domain.User.id route

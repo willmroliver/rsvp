@@ -38,13 +38,4 @@ let rescope (h : Household.t) ~links l users =
 let with_id id l = { l with id }
 let stored id household users = { id; household; users }
 
-let admin h l =
-  l.users <> []
-  && List.for_all
-       (fun u ->
-         Option.fold ~none:false
-           ~some:(fun (u : _ User.user) -> u.admin)
-           (Household.user h u))
-       l.users
-
 let household h l = Household.only h l.users

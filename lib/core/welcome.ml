@@ -34,22 +34,23 @@ struct
     Lwt_result.return
       { rsvp; profile; answers = Answer.of_users link.users answers }
 
-  let complete ctx link (submission, profiles, address) =
-    let db = ctx.db in
-    let* () = S.Responses.submit ~db submission in
-    let* () =
-      List.fold_left
-        (fun saved (user, answers) ->
-          let* () = saved in
-          S.Responses.save_profile ~db user answers)
-        (Lwt_result.return ()) profiles
-    in
-    D.readdress ctx link address
-
-  let move ctx link = function
-    | Welcome.Show step -> Lwt_result.return (Welcome.Show step)
-    | Send None -> Lwt_result.return (Welcome.Send Replies.Outdated)
-    | Send (Some done_) ->
-        complete ctx link done_
-        |> Lwt_result.map (fun () -> Welcome.Send Replies.Sent)
+  let submit ctx (link : _ Auth.link) = function
+    | Welcome.Confirm { user; replies; answers; profile; address } -> (
+        let* v = R.load ctx link in
+        if Rsvp.replied v.responses user.id then
+          Lwt_result.return Replies.Outdated
+        else
+          match
+            Option.bind (Household.only v.household [ user.id ]) (fun h ->
+                Rsvp.submit h v.forms replies answers)
+          with
+          | None ->
+              Lwt_result.fail
+                (Error.Conflict "rsvp does not cover the invitation")
+          | Some submission ->
+              let* () = S.Responses.submit ~db:ctx.db submission in
+              let* () = S.Responses.save_profile ~db:ctx.db user.id profile in
+              let* () = D.readdress ctx link address in
+              Lwt_result.return Replies.Sent)
+    | _ -> Lwt_result.fail (Error.Conflict "rsvp not confirmed")
 end

@@ -23,5 +23,4 @@ val rescope :
 
 val with_id : 'id -> _ link -> 'id link
 val stored : 'id -> Household.id -> User.id list -> 'id link
-val admin : Household.t -> _ link -> bool
 val household : Household.t -> _ link -> Household.t option

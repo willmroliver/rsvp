@@ -87,13 +87,23 @@ let nav (ctx : Context.t) =
          [ txt Site.title ];
        links ctx guest_links;
      ]
-    @ (if ctx.admin then
-         [
-           links
-             ~a:[ a_user_data "admin" ""; a_aria "label" [ "Admin" ] ]
-             ctx admin_links;
-         ]
-       else [])
+    @ (match ctx.user with
+      | Some { admin = true; _ } ->
+          [
+            links
+              ~a:[ a_user_data "admin" ""; a_aria "label" [ "Admin" ] ]
+              ctx admin_links;
+          ]
+      | Some _ | None -> [])
+    @ Option.fold ~none:[]
+        ~some:(fun (u : _ Domain.User.user) ->
+          [
+            links
+              ~a:[ a_aria "label" [ "Not you? Switch person" ] ]
+              ctx
+              [ (Domain.Text.to_string u.first_name, Path.link Path.choose ()) ];
+          ])
+        ctx.user
     @ [ theme_switch ctx ])
 
 let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading

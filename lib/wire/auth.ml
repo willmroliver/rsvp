@@ -4,6 +4,8 @@ open Field
 
 let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 let users = "users"
+let user = "user"
+let person = strict [ user ] (fun fields -> one User.id_codec fields user)
 
 let encode (l : _ link) =
   List.map (fun u -> (users, User.id_codec.encode u)) l.users

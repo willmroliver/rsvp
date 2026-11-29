@@ -1,12 +1,13 @@
 open Common
 
 let home =
-  In.link @@ fun link ->
+  In.session @@ fun s ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Rsvp.load link ctx)
+  @@ pipe Result.ok (fun ctx () -> Rsvp.load s.link ctx)
   @@ fun v ->
-  if Domain.Welcome.due v.household v.responses then
-    Out.to_route Path.welcome ()
+  if
+    Option.is_some (Domain.Welcome.start s.user v.household.invited v.responses)
+  then Out.to_route Path.welcome ()
   else Out.html Page.Home.view v
 
 let theme =

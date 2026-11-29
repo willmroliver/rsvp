@@ -1,7 +1,17 @@
 open Common
 module Repo = Persistence.Sqlite3.Repo
+module Session = Platform.Auth.Session
+module Rsvp = Core.Rsvp.Make (Context) (Persistence.Sqlite3.Stores)
 
-let year = 365. *. 24. *. 60. *. 60.
+let home = Path.to_string (Path.link Path.home ())
+
+let enter ?user (l : link) req =
+  let%lwt response = Dream.redirect req home in
+  Session.write
+    ?user:(Option.map Domain.User.id_to_int user)
+    response req
+    (Domain.Auth.id_to_int l.id);
+  Lwt.return response
 
 let sign_in =
   In.param Path.auth @@ fun token req ->
@@ -9,12 +19,25 @@ let sign_in =
   | None -> respond req Signed_out
   | Some id -> (
       match%lwt sql req (fun ctx -> Repo.Links.get ~db:ctx.db id) with
-      | Ok link when link.users <> [] ->
+      | Ok ({ users = [ user ]; _ } as l) -> enter ~user l req
+      | Ok ({ users = _ :: _; _ } as l) ->
           let%lwt response =
-            Dream.redirect req (Path.to_string (Path.link Path.home ()))
+            Dream.redirect req (Path.to_string (Path.link Path.choose ()))
           in
-          Dream.set_cookie response req cookie
-            (Wire.Auth.id_codec.encode id)
-            ~max_age:year ~http_only:true ~same_site:(Some `Lax);
+          Session.write response req (Domain.Auth.id_to_int l.id);
           Lwt.return response
-      | _ -> respond req Signed_out)
+      | Ok { users = []; _ } | Error _ -> respond req Signed_out)
+
+let people =
+  In.link @@ fun l ->
+  In.unit
+  @@ pipe Result.ok (fun ctx () -> Rsvp.load ctx l)
+  @@ Out.html Page.Choose.view
+
+let choose =
+  In.link @@ fun l ->
+  In.form
+  @@ pipe Wire.Auth.person (fun _ user ->
+      Lwt.return
+        (if List.mem user l.users then Ok user else Error Core_error.Not_found))
+  @@ fun user -> enter ~user l

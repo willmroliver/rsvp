@@ -6,7 +6,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 
 1. **Declarative.** Say what, not how. Handlers are pipelines (`In.form @@ pipe decode core @@ Out.redirect route`); routes, forms and tables are derived from types, not hand-assembled.
 2. **No mutation.** No `ref`, mutable fields, arrays or `Hashtbl`. State lives in the database or the request.
-3. **Type-driven.** Design the types first and let them carry the invariants: phantom types, `private` and abstract types behind `.mli`, GADTs. An invariant spanning several values is guarded by a proof type that only its owner can produce.
+3. **Type-driven.** Types should carry as much of the programme's meaning as possible, in as few types as possible. Meaning left out of the types is invisible to the compiler; but every type is a concept to keep aligned with the others, and types that depend on one another create new ways for the programme to be wrong. So design the types first, and before adding one, look for an existing type that can carry the meaning: a field, a constructor, a type parameter. Add a type only for meaning or an invariant nothing else carries, and reach for the stronger tools (phantom types, `private` and abstract types behind `.mli`, GADTs) only where they rule out a real mistake. An invariant spanning several values is guarded by a proof type that only its owner can produce.
 4. **Domain-driven.** `lib/domain` models the business-logic in its own terms; every other layer adapts to it.
 5. **Parse, don't validate.** Raw input becomes a domain type exactly once, at the boundary (`Wire`, `Platform.Proof`). Past that point, nothing re-checks.
 6. **Composition.** Small lawful pieces combined: codec combinators, applicative `let+`/`and+`, functors over ports, `Lists.non_empty`.
@@ -27,7 +27,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
   - `proof/`: refinements: `Strings` (phantom tags), `Ints.Bounded` (generative functor), `Lists.non_empty`.
   - `encoding/`: `Codec` pairs, `Decode` (applicative `let+`/`and+`), `Error`, and `Field` combinators with `Field.GADT.Make`, which derives encoders and field decoders from a record's field GADT.
   - `service/`: `Error`, `Port` (`io`, `Context`), `Listing` (paging and its codec).
-  - `auth/`: `Secret` and `Signed` (an id signed under a purpose).
+  - `auth/`: `Secret`, `Signed` (an id signed under a purpose) and `Session` (who is signed in, through which link, kept in a cookie).
   - `http/`: `Route`, typed routes and their links.
   - `ui/`: components, with variants via `data-` attributes; `Icon.t`; `Forms`; and the form framework: `Entry` (a form's values and errors), `Widget`, `Section`, `Spec.Make` (derives `inputs`, `display`, `details`, `prefill` and table cells from a record's labels and widgets), `Panel`, `Editor`, `Delete`, `Pager`.
 - `domain/`: the business, plus the primitives it is written in (`Text`, `Contact`, `Calendar`). Records are parameterised by identity, `'id user`, where `draft = unit` means unsaved. Each record has a GADT of its data fields (`_ field`, `Any`, `all`, `get`); identity is not a field. An aggregate is one record holding its parts (a household's users, a form's questions); the GADT covers only what is edited directly.

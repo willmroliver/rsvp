@@ -27,6 +27,7 @@ let profile = Static [ "details" ]
 let profile_address = Static [ "details"; "address" ]
 let profile_user = user [ "details"; "users" ] []
 let theme = Static [ "theme" ]
+let choose = Static [ "auth" ]
 
 let auth =
   Param { before = [ "auth" ]; after = []; print = Fun.id; read = Option.some }

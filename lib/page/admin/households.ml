@@ -107,17 +107,17 @@ let scope_inputs h ?except links ~scope entry =
       entry;
   ]
 
-let names (h : D.Household.t) users =
-  List.filter_map
-    (fun u -> Option.map D.User.full_name (D.Household.user h u))
-    users
-  |> String.concat ", "
-
 let link focus (ctx : Common.Context.t) h links (l : D.Auth.id D.Auth.link) =
   let id = "link-" ^ Wire.Auth.id_codec.encode l.id in
   let section : D.Auth.id D.Auth.link Platform.Ui.Section.t =
     {
-      display = (fun l -> [ ("For", names h l.users) ]);
+      display =
+        (fun l ->
+          [
+            ( "For",
+              Option.fold ~none:"" ~some:Record.Household.names
+                (D.Auth.household h l) );
+          ]);
       prefill = Wire.Auth.encode;
       inputs = (fun _ -> scope_inputs h ~except:l links);
     }

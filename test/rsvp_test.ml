@@ -264,12 +264,13 @@ let suite =
                   (int_range 1 20))))
         (fun (scope, question, option) ->
           let t : Wire.Answers.t = { scope; question; option } in
-          Wire.Answers.decode (Wire.Answers.encode t) = Ok t);
-      case "an exploration needs exactly one event or form" (fun () ->
+          Wire.Answers.decode (Wire.Answers.encode t) = Ok (Some t));
+      case "an exploration takes one event or form, or selects nothing"
+        (fun () ->
           let module X = Wire.Answers in
           Check.all
             [
-              Check.error (X.decode []);
+              Check.equal ~expected:(Ok None) (X.decode []);
               Check.error (X.decode [ (X.Name.event, "1"); (X.Name.form, "1") ]);
               Check.error
                 (X.decode [ (X.Name.event, "1"); (X.Name.option, "0") ]);

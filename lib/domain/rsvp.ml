@@ -13,6 +13,13 @@ type submission = {
 let of_users users responses =
   List.filter (fun r -> List.mem r.user users) responses
 
+let status responses user event =
+  List.find_map
+    (fun r -> if r.user = user && r.event = event then Some r.status else None)
+    responses
+
+let replied responses user = List.exists (fun r -> r.user = user) responses
+
 let asked forms responses user =
   List.concat_map
     (fun r ->

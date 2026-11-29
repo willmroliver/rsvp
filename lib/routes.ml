@@ -7,6 +7,8 @@ let router =
        Dream.get "/static/**" @@ Dream.static "static";
        get Path.stylesheet Handler.Site.stylesheet;
        get Path.home Handler.Site.home;
+       get Path.choose Handler.Auth.people;
+       post Path.choose Handler.Auth.choose;
        get Path.auth Handler.Auth.sign_in;
        post Path.theme Handler.Site.theme;
        get Path.rsvp Handler.Rsvp.get;

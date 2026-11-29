@@ -8,13 +8,13 @@ let load link ctx = Service.load ctx link
 let page = Path.link Path.profile ()
 
 let show =
-  In.link @@ fun link ->
+  In.session @@ fun { link; _ } ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load link ctx)
   @@ Out.html (Page.view Viewing)
 
 let update =
-  In.link @@ fun link ->
+  In.session @@ fun { link; _ } ->
   In.param Path.profile_user @@ fun id ->
   In.form @@ In.load Service.questions
   @@ fun questions ->
@@ -29,7 +29,7 @@ let update =
           page)
 
 let readdress =
-  In.link @@ fun link ->
+  In.session @@ fun { link; _ } ->
   In.form
   @@ pipe
        ~invalid:

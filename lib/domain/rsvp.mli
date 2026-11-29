@@ -11,6 +11,8 @@ type submission = private {
 }
 
 val of_users : User.id list -> response list -> response list
+val replied : response list -> User.id -> bool
+val status : response list -> User.id -> Event.id -> status option
 
 val submit :
   Household.t ->

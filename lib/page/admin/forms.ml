@@ -8,11 +8,6 @@ module Kind = Wire.Question.Kind
 type key = Renaming | Asking | Revising of D.Question.id
 type focus = key Platform.Ui.Panel.focus
 
-let event_of (events : D.Event.id D.Event.event list) (f : _ D.Form.form) =
-  match f.owner with
-  | Profile -> None
-  | Event e -> List.find_opt (fun (x : _ D.Event.event) -> x.id = e) events
-
 let list ({ forms; events } : Core.Admin.forms) ctx =
   Layout.admin ~title:"Forms" ctx
     [
@@ -32,7 +27,7 @@ let list ({ forms; events } : Core.Admin.forms) ctx =
                 (Path.link Path.admin_form f.id)
                 [ txt (D.Text.to_string f.title) ];
             ];
-            [ Record.Form.shown_on (event_of events f) ];
+            [ Record.Form.shown_on (D.Form.event events f) ];
             [ txt (string_of_int (List.length f.questions)) ];
           ])
         forms;
@@ -44,12 +39,7 @@ let describe (D.Question.Question q) =
   ^ match options with [] -> "" | os -> ": " ^ String.concat " · " os
 
 let drops n = if n = 0 then None else Some ("Drops " ^ Record.Question.answers n)
-
-let answered answers q =
-  List.length
-    (List.filter
-       (fun (D.Answer.Answer a) -> a.question = D.Question.id q)
-       answers)
+let answered answers q = List.length (D.Answer.to_question q answers)
 
 let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
   Forms.button_form ~csrf:ctx.csrf

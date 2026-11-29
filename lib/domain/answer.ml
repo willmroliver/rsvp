@@ -56,3 +56,8 @@ let revise answers question ~confirmed =
 
 let of_users users answers =
   List.filter (fun a -> List.mem (user a) users) answers
+
+let of_user u answers = List.filter (fun a -> user a = u) answers
+
+let find u q answers =
+  List.find_opt (fun a -> user a = u && question a = q) answers

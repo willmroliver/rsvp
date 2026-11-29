@@ -2,47 +2,20 @@ module Replies = Rsvp
 module Addresses = Address
 open Domain
 open Platform.Encoding
-module Lists = Platform.Proof.Lists
 
-let step_name = "step"
-let go_name = "go"
+let stage_name = "stage"
+let action_name = "action"
 
-let users (h : Household.t) =
-  List.map (fun (u : _ User.user) -> u.id) (Lists.to_list h.users)
+let name = function
+  | Welcome.Attending _ -> "attending"
+  | Event_forms _ -> "event-forms"
+  | Profile _ -> "profile"
+  | Address _ -> "address"
+  | Confirm _ -> "confirm"
 
-let person = Codec.map User.id_to_int (fun i -> User.Id i) Field.int_codec
+type action = Next | Back | Change of string | Send
 
-let step_codec =
-  let each = function
-    | Welcome.Greeting -> "greeting"
-    | Attending u -> "attending-" ^ person.encode u
-    | Asking u -> "asking-" ^ person.encode u
-    | About u -> "about-" ^ person.encode u
-    | Address -> "address"
-    | Review -> "review"
-  in
-  Codec.
-    {
-      encode = each;
-      decode =
-        (fun s ->
-          match String.split_on_char '-' s with
-          | [ "greeting" ] -> Ok Welcome.Greeting
-          | [ "address" ] -> Ok Address
-          | [ "review" ] -> Ok Review
-          | [ kind; id ] ->
-              Result.bind (person.decode id) (fun u ->
-                  match kind with
-                  | "attending" -> Ok (Welcome.Attending u)
-                  | "asking" -> Ok (Asking u)
-                  | "about" -> Ok (About u)
-                  | _ -> Error ("not a step: " ^ s))
-          | _ -> Error ("not a step: " ^ s));
-    }
-
-type go = Next | Back | Send | To of Welcome.step
-
-let go_codec =
+let action_codec =
   Codec.
     {
       encode =
@@ -50,7 +23,7 @@ let go_codec =
         | Next -> "next"
         | Back -> "back"
         | Send -> "send"
-        | To s -> "to:" ^ step_codec.encode s);
+        | Change stage -> "change:" ^ stage);
       decode =
         (function
         | "next" -> Ok Next
@@ -58,98 +31,73 @@ let go_codec =
         | "send" -> Ok Send
         | s -> (
             match String.split_on_char ':' s with
-            | [ "to"; step ] ->
-                Result.map (fun s -> To s) (step_codec.decode step)
-            | _ -> Error ("not a direction: " ^ s)));
+            | [ "change"; stage ] -> Ok (Change stage)
+            | _ -> Error ("not an action: " ^ s)));
     }
 
-let step fields =
-  Field.one step_codec fields step_name
-  |> Result.value ~default:Welcome.Greeting
+let names forms profile t =
+  let user = (Welcome.user t).id in
+  match t with
+  | Welcome.Attending { events; _ } ->
+      List.map (Replies.status_name user) events
+  | Event_forms { user = u; replies } ->
+      Replies.answer_names user (Form.questions (Welcome.asked forms u replies))
+  | Profile _ -> Replies.answer_names user profile
+  | Address _ -> Addresses.Model.names
+  | Confirm _ -> []
 
-let responses (h : Household.t) fields =
-  List.concat_map
-    (fun user ->
-      List.filter_map
-        (fun event ->
-          Field.one Replies.status_codec fields (Replies.status_name user event)
-          |> Result.to_option
-          |> Option.map (fun status ->
-              ({ user; event; status } : Rsvp.response)))
-        h.invited)
-    (users h)
-
-let asked forms responses user =
-  List.concat_map
-    (fun (r : Rsvp.response) ->
-      if r.user = user && r.status = Coming then Form.asked_at r.event forms
-      else [])
-    responses
-
-let names (h : Household.t) forms profile fields = function
-  | Welcome.Greeting | Review -> []
-  | Attending u -> List.map (Replies.status_name u) h.invited
-  | Asking u -> Replies.answer_names u (asked forms (responses h fields) u)
-  | About u -> Replies.answer_names u profile
-  | Address -> Addresses.Model.names
-
-let check (h : Household.t) forms profile fields =
-  let all rs = Result.map ignore (Decode.all rs) in
-  function
-  | Welcome.Greeting | Review -> Ok ()
-  | Attending u ->
-      all
-        (List.map
-           (fun e ->
-             Field.one Replies.status_codec fields (Replies.status_name u e))
-           h.invited)
-  | Asking u ->
-      all
-        (List.map (Replies.answer fields u)
-           (asked forms (responses h fields) u))
-  | About u -> all (List.map (Replies.answer fields u) profile)
-  | Address -> Result.map ignore (Addresses.parse_optional fields)
-
-let parse (h : Household.t) forms profile fields =
-  let rsvp =
-    List.concat_map
-      (fun u ->
-        List.concat_map
-          (fun e ->
-            Replies.status_name u e
-            :: Replies.answer_names u (Form.asked_at e forms))
-          h.invited)
-      (users h)
+let next forms profile fields t =
+  let user = (Welcome.user t).id in
+  let answers questions =
+    Decode.all (List.map (Replies.answer fields user) questions)
   in
-  let open Decode in
-  let+ submission =
-    Replies.decode h forms (List.filter (fun (k, _) -> List.mem k rsvp) fields)
-  and+ profiles =
-    all
-      (List.map
-         (fun u ->
-           let+ answers = all (List.map (Replies.answer fields u) profile) in
-           (u, answers))
-         (users h))
-  and+ address = Addresses.parse_optional fields in
-  (submission, profiles, address)
+  let reply event =
+    Field.one Replies.status_codec fields (Replies.status_name user event)
+    |> Result.map (fun status -> ({ user; event; status } : Rsvp.response))
+  in
+  let step parsed transition =
+    Result.bind parsed (fun v ->
+        transition v
+        |> Option.to_result
+             ~none:(Error.one stage_name (Invalid "answered out of order")))
+  in
+  match t with
+  | Welcome.Attending { events; _ } ->
+      step (Decode.all (List.map reply events)) (Welcome.attend forms t)
+  | Event_forms { user = u; replies } ->
+      step
+        (answers (Form.questions (Welcome.asked forms u replies)))
+        (Welcome.answer forms t)
+  | Profile _ -> step (answers profile) (Welcome.profile t)
+  | Address _ -> step (Addresses.parse_optional fields) (Welcome.address t)
+  | Confirm _ -> Ok t
 
-let decode h forms profile ~current fields =
-  let open Decode in
-  let+ seen = Field.one Codec.identity fields Replies.version_name
-  and+ parsed = parse h forms profile fields in
-  if seen = current then Some parsed else None
+let rec reach forms profile fields stage t =
+  match t with
+  | _ when name t = stage -> t
+  | Welcome.Confirm _ -> t
+  | _ ->
+      Result.fold
+        ~error:(fun _ -> t)
+        ~ok:(reach forms profile fields stage)
+        (next forms profile fields t)
 
-let move h forms profile ~current fields =
-  let at = step fields in
-  let steps = Welcome.steps h forms (responses h fields) in
-  let show s = Welcome.Show (Option.value ~default:Welcome.Greeting s) in
-  Result.bind (Field.one go_codec fields go_name) (function
-    | Back -> Ok (show (Welcome.before at steps))
-    | To s -> Ok (Welcome.Show s)
-    | Next ->
-        check h forms profile fields at
-        |> Result.map (fun () -> show (Welcome.after at steps))
-    | Send ->
-        decode h forms profile ~current fields
-        |> Result.map (fun x -> Welcome.Send x))
+let at forms profile fields t =
+  reach forms profile fields
+    (Field.one Codec.identity fields stage_name |> Result.value ~default:"")
+    t
+
+let move forms profile fields t =
+  let here = at forms profile fields t in
+  Result.bind (Field.one action_codec fields action_name) (function
+    | Next -> next forms profile fields here |> Result.map (fun t -> (Next, t))
+    | Back -> Ok (Back, Option.value ~default:here (Welcome.back forms here))
+    | Change stage ->
+        Ok
+          ( Change stage,
+            List.find_opt (fun t -> name t = stage) (Welcome.earlier forms here)
+            |> Option.value ~default:here )
+    | Send -> (
+        match here with
+        | Confirm _ -> Ok (Send, here)
+        | _ -> Error (Error.one action_name (Invalid "not ready to send"))))

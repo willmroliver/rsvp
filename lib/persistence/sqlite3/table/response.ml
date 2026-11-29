@@ -21,7 +21,7 @@ let table, Expr.[ user_id; event_id; status ] =
 let decode (u, (e, (v, ()))) =
   Wire.Rsvp.status_codec.decode v
   |> Result.map (fun status ->
-      D.Rsvp.{ user = D.User.Id u; event = D.Event.Id e; status })
+      ({ user = D.User.Id u; event = D.Event.Id e; status } : D.Rsvp.response))
   |> Result.map_error (fun m -> Errors.one "status" (Invalid m))
 
 let select () = Query.select Expr.[ user_id; event_id; status ] ~from:table
