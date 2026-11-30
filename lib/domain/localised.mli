@@ -18,3 +18,10 @@ type status = Untranslated | Stale | Translated
 
 val status : 'a t -> status
 val stored : Language.t -> (Language.t * 'a translation) list -> 'a t option
+
+type use =
+  | Event_title
+  | Event_description
+  | Form_title
+  | Question_prompt
+  | Choice_label

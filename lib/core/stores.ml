@@ -137,5 +137,6 @@ module type Texts = sig
 
   val list : db:db -> (Localised.id * Text.t Localised.t) list io
   val get : db:db -> Localised.id -> Text.t Localised.t io
+  val use : db:db -> Localised.id -> Localised.use io
   val update : db:db -> Localised.id -> Text.t Localised.t -> unit io
 end

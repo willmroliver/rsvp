@@ -47,46 +47,72 @@ let view (v : Core.Admin.translations) (ctx : Common.Context.t) =
           v.translated;
       ])
 
-let edit id (t : D.Text.t D.Localised.t) (ctx : Common.Context.t) =
+type suggestions = Off | On of (Language.t * D.Text.t) list
+
+let edit suggestions id (t : D.Text.t D.Localised.t) (ctx : Common.Context.t) =
   let source, written = t.source in
+  let suggested = match suggestions with Off -> [] | On s -> s in
   let others =
     List.filter_map
       (fun language ->
-        if language = source then None
-        else Some (language, List.assoc_opt language t.translations))
+        let name = named language in
+        match
+          ( List.assoc_opt language suggested,
+            List.assoc_opt language t.translations )
+        with
+        | _ when language = source -> None
+        | Some text, _ ->
+            Some
+              ( language,
+                ctx.lang.translations.suggested ~language:name,
+                Some text )
+        | None, Some { D.Localised.text; stale = true } ->
+            Some
+              (language, ctx.lang.translations.stale ~language:name, Some text)
+        | None, Some { text; stale = false } -> Some (language, name, Some text)
+        | None, None -> Some (language, name, None))
       Language.all
   in
   let entry =
     Entry.of_values
       (List.filter_map
-         (fun (language, found) ->
+         (fun (language, _, text) ->
            Option.map
-             (fun (f : _ D.Localised.translation) ->
-               (Wire.Localised.language.encode language, D.Text.to_string f.text))
-             found)
+             (fun text ->
+               (Wire.Localised.language.encode language, D.Text.to_string text))
+             text)
          others)
   in
-  Layout.admin ~title:ctx.lang.translations.edit ctx
+  Layout.admin ~title:ctx.lang.translations.edit
+    ~actions:
+      (match (suggestions, D.Localised.status t) with
+      | On _, (Untranslated | Stale) ->
+          [
+            Forms.button_form ~csrf:ctx.csrf
+              ~action:(Path.link Path.admin_translation_suggest id)
+              ~a:[ a_class [ "quiet" ] ]
+              [ txt ctx.lang.translations.suggest ];
+          ]
+      | Off, _ | On _, Translated -> [])
+    ctx
     [
       Card.view
-        [
-          Forms.form ~csrf:ctx.csrf
-            ~action:(Path.link Path.admin_translation id)
-            ~submit:[ txt ctx.lang.words.save ]
-            (Details.view [ (named source, D.Text.to_string written) ]
-            :: List.map
-                 (fun (language, found) ->
-                   Widget.render ~words:ctx.lang.words
-                     ~name:(Wire.Localised.language.encode language)
-                     ~label:
-                       (match found with
-                       | Some { D.Localised.stale = true; _ } ->
-                           ctx.lang.translations.stale
-                             ~language:(named language)
-                       | _ -> named language)
-                     ~encode:(fun t -> [ D.Text.to_string t ])
-                     (Input { kind = Text; placeholder = "" })
-                     entry)
-                 others);
-        ];
+        ((match suggested with
+           | [] -> []
+           | _ :: _ -> [ Notice.view Warning ctx.lang.translations.review ])
+        @ [
+            Forms.form ~csrf:ctx.csrf
+              ~action:(Path.link Path.admin_translation id)
+              ~submit:[ txt ctx.lang.words.save ]
+              (Details.view [ (named source, D.Text.to_string written) ]
+              :: List.map
+                   (fun (language, label, _) ->
+                     Widget.render ~words:ctx.lang.words
+                       ~name:(Wire.Localised.language.encode language)
+                       ~label
+                       ~encode:(fun t -> [ D.Text.to_string t ])
+                       (Input { kind = Text; placeholder = "" })
+                       entry)
+                   others);
+          ]);
     ]

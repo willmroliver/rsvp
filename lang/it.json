@@ -69,7 +69,8 @@
     "no_address": "Non inviato, senza indirizzo: {names}",
     "no_link": "Non inviato, senza link: {names}",
     "not_emailed": "Invio non riuscito: {names}",
-    "link_emailed": "Se l’indirizzo è nella nostra lista, gli abbiamo inviato un link."
+    "link_emailed": "Se l’indirizzo è nella nostra lista, gli abbiamo inviato un link.",
+    "not_suggested": "Al momento non è stato possibile suggerire una traduzione. Riprova, oppure scrivila tu."
   },
   "home": {
     "prompt": "Facci sapere se puoi venire.",
@@ -329,7 +330,10 @@
     "source": "originale",
     "out_of_date": "da aggiornare",
     "edit": "Traduci",
-    "stale": "{language}, da aggiornare"
+    "stale": "{language}, da aggiornare",
+    "suggest": "Suggerisci una traduzione",
+    "suggested": "{language}, suggerimento",
+    "review": "Questi sono suggerimenti automatici. Controllali uno per uno e modifica quello che serve: non viene salvato nulla finché non salvi."
   },
   "mail": {
     "sign_in_subject": "Il tuo invito al nostro matrimonio",

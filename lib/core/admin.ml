@@ -399,6 +399,7 @@ struct
       (S.Texts.list ~db:ctx.db)
 
   let get ctx id = S.Texts.get ~db:ctx.db id
+  let use ctx id = S.Texts.use ~db:ctx.db id
 
   let update ctx id translations =
     let* text = S.Texts.get ~db:ctx.db id in

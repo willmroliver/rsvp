@@ -59,3 +59,10 @@ let stored language rows =
         translations = List.remove_assoc language rows;
       })
     (List.assoc_opt language rows)
+
+type use =
+  | Event_title
+  | Event_description
+  | Form_title
+  | Question_prompt
+  | Choice_label

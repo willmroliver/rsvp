@@ -69,7 +69,8 @@
     "no_address": "Not emailed, with no address: {names}",
     "no_link": "Not emailed, with no link: {names}",
     "not_emailed": "Couldn’t email: {names}",
-    "link_emailed": "If that address is on our list, we've emailed it a link."
+    "link_emailed": "If that address is on our list, we've emailed it a link.",
+    "not_suggested": "Couldn't suggest a translation just now. Please try again, or write it yourself."
   },
   "home": {
     "prompt": "Please let us know if you can make it.",
@@ -329,7 +330,10 @@
     "source": "source",
     "out_of_date": "out of date",
     "edit": "Translate",
-    "stale": "{language}, out of date"
+    "stale": "{language}, out of date",
+    "suggest": "Suggest a translation",
+    "suggested": "{language}, suggested",
+    "review": "These are machine suggestions. Check each one and change what you need; nothing is saved until you save."
   },
   "mail": {
     "sign_in_subject": "Your invitation to our wedding",

@@ -414,17 +414,21 @@ end
 
 module Translations = struct
   module Service = Core.Admin.Translations (Context) (Stores)
+  module Page = Page.Admin.Translations
 
   let list =
     In.query
     @@ pipe Platform.Service.Listing.decode Service.list
-    @@ Out.html Page.Admin.Translations.view
+    @@ Out.html Page.view
 
-  let show =
+  let show (config : Config.t) =
     In.param Path.admin_translation @@ fun id ->
     In.unit
     @@ pipe Result.ok (fun ctx () -> Service.get ctx id)
-    @@ Out.html (Page.Admin.Translations.edit id)
+    @@ Out.html
+         (Page.edit
+            (Option.fold ~none:Page.Off ~some:(fun _ -> Page.On []) config.ai)
+            id)
 
   let update =
     In.param Path.admin_translation @@ fun id ->
@@ -432,6 +436,31 @@ module Translations = struct
     @@ pipe W.Localised.decode (fun ctx translations ->
         Service.update ctx id translations)
     @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_translations
+
+  let suggest (config : Config.t) =
+    match config.ai with
+    | None -> not_found
+    | Some ai -> (
+        In.param Path.admin_translation_suggest @@ fun id ->
+        In.form
+        @@ pipe
+             (fun _ -> Ok id)
+             (fun ctx id ->
+               let open Lwt_result.Syntax in
+               let* t = Service.get ctx id in
+               let+ use = Service.use ctx id in
+               (use, t))
+        @@ fun (use, t) req ->
+        match%lwt Core.Suggestion.suggest ai use t with
+        | Ok suggested -> Out.html (Page.edit (On suggested) id) t req
+        | Error reason ->
+            Dream.log "text %d not suggested: %s"
+              (Domain.Localised.id_to_int id)
+              reason;
+            Out.to_path
+              ~notice:(fun l -> l.notice.not_suggested)
+              (Path.link Path.admin_translation id)
+              () req)
 end
 
 module Responses = struct

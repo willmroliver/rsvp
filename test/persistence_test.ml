@@ -196,6 +196,53 @@ let suite =
               let* id = Repo.Texts.insert ~db t in
               let* got = Repo.Texts.get ~db id in
               Lwt_result.return (got = t)));
+      case "a text's use is where it appears" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* e =
+                Repo.Events.insert ~db
+                  {
+                    (one Gen.event) with
+                    title = prompt "Ceremony";
+                    description = Some (prompt "Smart dress, please");
+                  }
+              in
+              let* f = form db e in
+              let* _ =
+                Repo.Questions.insert ~db f
+                  (D.Form.Question.make (prompt "Coach?")
+                     (One (options [ "Yes please"; "No thanks" ])))
+              in
+              let* texts = Repo.Texts.list ~db in
+              let* uses =
+                Sql.map
+                  (fun (t, l) ->
+                    Lwt_result.map
+                      (fun use ->
+                        ( D.Text.to_string (D.Localised.get Language.En_gb l),
+                          use ))
+                      (Repo.Texts.use ~db t))
+                  texts
+              in
+              let expected =
+                D.Localised.
+                  [
+                    ("Ceremony", Event_title);
+                    ("Smart dress, please", Event_description);
+                    ("Dinner", Form_title);
+                    ("Coach?", Question_prompt);
+                    ("Yes please", Choice_label);
+                    ("No thanks", Choice_label);
+                  ]
+              in
+              Lwt_result.return
+                (Check.equal ~expected
+                   (List.filter_map
+                      (fun (written, _) ->
+                        Option.map
+                          (fun use -> (written, use))
+                          (List.assoc_opt written uses))
+                      expected))));
       case "deleting an event deletes its texts" (fun () ->
           outcome
           @@ with_db (fun db ->

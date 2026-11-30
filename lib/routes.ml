@@ -71,8 +71,10 @@ let pages (config : Config.t) =
            get Path.admin_responses Handler.Admin.Responses.overview;
            get Path.admin_answers Handler.Admin.Responses.answers;
            get Path.admin_translations Handler.Admin.Translations.list;
-           get Path.admin_translation Handler.Admin.Translations.show;
+           get Path.admin_translation (Handler.Admin.Translations.show config);
            post Path.admin_translation Handler.Admin.Translations.update;
+           post Path.admin_translation_suggest
+             (Handler.Admin.Translations.suggest config);
          ];
      ]
     @ [ Dream.any "/**" Handler.Common.not_found ])

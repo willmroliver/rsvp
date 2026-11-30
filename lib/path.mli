@@ -50,3 +50,4 @@ val admin_responses : unit route
 val admin_answers : unit route
 val admin_translations : unit route
 val admin_translation : Domain.Localised.id route
+val admin_translation_suggest : Domain.Localised.id route

@@ -22,6 +22,29 @@ let get ~db t =
   let* texts = of_ids ~db [ t ] in
   Lwt.return (Option.to_result ~none:Error.Not_found (List.assoc_opt t texts))
 
+let use ~db t =
+  let open Petrol in
+  let open Petrol.Sqlite3 in
+  let* found =
+    map
+      (fun (use, column, table) ->
+        Query.select Expr.[ column ] ~from:table
+        |> Query.where Expr.(column = i (D.Localised.id_to_int t))
+        |> collect db (fun _ -> Ok use))
+      D.Localised.
+        [
+          (Event_title, Table.Event.title, Table.Event.table);
+          (Event_description, Table.Event.description, Table.Event.table);
+          (Form_title, Table.Form.title, Table.Form.table);
+          (Question_prompt, Table.Question.prompt, Table.Question.table);
+          (Choice_label, Table.Choice.label, Table.Choice.table);
+        ]
+  in
+  Lwt.return
+    (match List.concat found with
+    | use :: _ -> Ok use
+    | [] -> Error Error.Not_found)
+
 let find texts key =
   Option.to_result
     ~none:(Errors.one "text" Missing)
