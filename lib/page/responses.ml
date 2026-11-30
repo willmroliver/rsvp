@@ -23,15 +23,15 @@ let user l (v : Core.Responses.view) state (e : _ D.Event.t) (g : _ D.User.t) =
         (Part.Question.inputs l state g.id e.forms);
     ]
 
-let event l (v : Core.Responses.view) state
+let event l maps (v : Core.Responses.view) state
     (rows : D.Event.user Lists.non_empty) =
   section
-    ([ header (Part.Event.view l rows.head.event) ]
+    ([ header (Part.Event.view l maps rows.head.event) ]
     @ List.map
         (fun (r : D.Event.user) -> user l v state r.event r.user)
         (Lists.to_list rows))
 
-let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
+let view maps (v : Core.Responses.view) state (ctx : Common.Context.t) =
   Layout.page ~title:ctx.lang.nav.rsvp ctx
     [
       Card.view
@@ -53,7 +53,10 @@ let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
                         ~a:[ Css.cls style ]
                         (List.concat_map
                            (fun rows ->
-                             [ event ctx.lang v state rows; Ornament.view () ])
+                             [
+                               event ctx.lang maps v state rows;
+                               Ornament.view ();
+                             ])
                            events);
                     ]);
               ]);

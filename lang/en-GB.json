@@ -70,7 +70,8 @@
     "rsvp": "RSVP",
     "replied": "Thank you for replying. You can change your answers at any time.",
     "change": "Change your RSVP",
-    "pending": "Your invitation details will appear here soon."
+    "pending": "Your invitation details will appear here soon.",
+    "calendar": "Add all to my calendar"
   },
   "choose": {
     "title": "Who are you?",
@@ -211,7 +212,11 @@
     "starts": "Starts",
     "ends": "Ends",
     "venue_example": "e.g. St Mary's Church",
-    "description_example": "Anything guests should know"
+    "description_example": "Anything guests should know",
+    "map": "Show map",
+    "apple_maps": "Open in Apple Maps",
+    "google_maps": "Open in Google Maps",
+    "google_calendar": "Add to Google Calendar"
   },
   "household": {
     "name": "Household name",

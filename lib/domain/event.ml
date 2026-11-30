@@ -70,6 +70,14 @@ let accepted users =
 
 let replied users = List.filter_map (fun r -> r.response) users
 
+let calendar users =
+  List.filter_map
+    (fun r ->
+      match r.response with
+      | Some Declined -> None
+      | Some Accepted | None -> Some r.event)
+    users
+
 let tally users =
   List.map
     (fun response ->

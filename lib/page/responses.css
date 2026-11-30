@@ -4,6 +4,7 @@
 
   & section { display: grid; gap: var(--gap-lg); }
   & section > header { display: grid; gap: var(--gap-xs); text-align: center; }
+  & section > header .event { justify-content: center; }
 
   & [data-user] { display: grid; gap: var(--gap-lg); }
 

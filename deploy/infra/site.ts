@@ -34,6 +34,7 @@ const backup = "/backup";
 const database = `${data}/db.sqlite3`;
 const litestream = "litestream.yml";
 const config = `/etc/${litestream}`;
+const maps = "AIzaSyDarOOUTBkCbJuTTEi3xSI83_bQLlPh7-k";
 
 export const upstream = `http://${app}:${String(port)}`;
 
@@ -69,6 +70,7 @@ const replica = (target: Target) =>
 const vars = (target: Target): Readonly<Record<string, string>> => ({
   PORT: String(port),
   DB: `sqlite3:${database}?busy_timeout=5000`,
+  MAPS_KEY: maps,
   ...(target.kind === "local"
     ? {
         ORIGIN: `http://localhost:${String(port)}`,

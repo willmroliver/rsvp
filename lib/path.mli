@@ -16,6 +16,7 @@ val language : unit route
 val auth : string route
 val stylesheet : string route
 val health : unit route
+val calendar : string route
 val admin_households : unit route
 val admin_household_new : unit route
 val admin_household : Domain.Household.id route

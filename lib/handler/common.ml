@@ -54,6 +54,27 @@ let sign_in (config : Config.t) id =
     (Uri.with_path config.origin
        (Path.to_string (Path.link Path.auth (token config id))))
 
+let calendar_purpose = "calendar-user"
+
+let calendar_token (config : Config.t) id =
+  Platform.Auth.Signed.encode ~secret:config.secret ~purpose:calendar_purpose
+    (Domain.User.id_to_int id)
+
+let user_of (config : Config.t) token =
+  Platform.Auth.Signed.decode ~secret:config.secret ~purpose:calendar_purpose
+    token
+  |> Option.map (fun n -> Domain.User.Id n)
+
+let calendar (config : Config.t) id language =
+  Uri.to_string
+    (Uri.with_query'
+       (Uri.with_scheme
+          (Uri.with_path config.origin
+             (Path.to_string
+                (Path.link Path.calendar (calendar_token config id))))
+          (Some "webcal"))
+       [ (Page.Layout.language, Language.tag language) ])
+
 let immutable = ("Cache-Control", "public, max-age=31536000, immutable")
 let stylesheet = Path.link Path.stylesheet Page.Stylesheet.file
 

@@ -60,7 +60,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
       part l.address.postal ((Record.Address.optional l).display address)
   | Confirm _ -> []
 
-let stage (l : Lang.t) (v : Core.Welcome.view) entry (t : D.Welcome.t) =
+let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
   match t.stage with
   | Attending ->
       ( l.welcome.hello ~name:(D.Text.to_string t.user.first_name),
@@ -68,7 +68,7 @@ let stage (l : Lang.t) (v : Core.Welcome.view) entry (t : D.Welcome.t) =
         :: List.map
              (fun (r : D.Event.user) ->
                section
-                 (Part.Event.view l r.event
+                 (Part.Event.view l maps r.event
                  @ [
                      Part.Response.choice l ~label:l.welcome.join entry
                        t.user.id r.event;
@@ -95,10 +95,10 @@ let stage (l : Lang.t) (v : Core.Welcome.view) entry (t : D.Welcome.t) =
           (D.Welcome.earlier t),
         [ send l; back l ] )
 
-let view (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
+let view maps (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
   let shown = W.stage_name :: W.action_name :: W.names v.profile t in
   let n, total = D.Welcome.progress t in
-  let title, body, actions = stage ctx.lang v entry t in
+  let title, body, actions = stage ctx.lang maps v entry t in
   Layout.page ~title ctx
     [
       Card.view

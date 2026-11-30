@@ -15,6 +15,101 @@ let print2 = Show.(pair datetime datetime)
 let print3 (a, b, c) = Show.(list datetime [ a; b; c ])
 let print_ints (y, m, d) = Printf.sprintf "%d-%d-%d" y m d
 
+let utf_8_text =
+  let char =
+    G.oneof
+      [
+        G.map (String.make 1) Gen.visible;
+        G.oneof_list [ "à"; "é"; "ò"; "’"; "€"; "🎉" ];
+      ]
+  in
+  let word = G.map (String.concat "") (G.list_size (G.int_range 1 12) char) in
+  G.map
+    (fun words ->
+      Option.get (Rsvp.Domain.Text.parse (String.concat "\n " words)))
+    (G.list_size (G.int_range 1 12) word)
+
+let events =
+  G.list_size (G.int_range 0 3)
+    G.(
+      let+ e = Gen.event
+      and+ id = Gen.id
+      and+ title = utf_8_text
+      and+ venue = utf_8_text
+      and+ description = option utf_8_text in
+      ({
+         e with
+         id = Rsvp.Domain.Event.Id id;
+         title = Gen.english title;
+         venue;
+         description = Option.map Gen.english description;
+       }
+        : Rsvp.Domain.Event.id Rsvp.Domain.Event.t))
+
+let print_events = Show.list (fun (e : _ Rsvp.Domain.Event.t) -> Show.event e)
+
+let wedding title =
+  let at hour minute =
+    Result.get_ok (make_datetime ~year:2027 ~month:6 ~day:12 ~hour ~minute)
+  in
+  {
+    (G.generate1 Gen.event) with
+    id = Rsvp.Domain.Event.Id 1;
+    title = Gen.english (Option.get (Rsvp.Domain.Text.parse title));
+    schedule = make_span (at 14 30) (at 23 0);
+  }
+
+let text t = Rsvp.Domain.Text.to_string (Rsvp.Domain.Localised.get En_gb t)
+
+let ics =
+  Rsvp.Page.Calendar.file Rsvp.Lang.en_gb Rsvp.Page.Calendar.london
+    ~origin:(Uri.of_string "https://wedding.example")
+    ~now:0.
+
+let lines file =
+  List.map
+    (fun l -> String.sub l 0 (String.length l - 1))
+    (List.filter (( <> ) "") (String.split_on_char '\n' file))
+
+let unfold file =
+  List.rev
+    (List.fold_left
+       (fun acc line ->
+         match (acc, String.starts_with ~prefix:" " line) with
+         | last :: rest, true ->
+             (last ^ String.sub line 1 (String.length line - 1)) :: rest
+         | _ -> line :: acc)
+       [] (lines file))
+
+let unescape s =
+  let rec chars = function
+    | '\\' :: 'n' :: rest -> '\n' :: chars rest
+    | '\\' :: c :: rest -> c :: chars rest
+    | c :: rest -> c :: chars rest
+    | [] -> []
+  in
+  String.of_seq (List.to_seq (chars (List.of_seq (String.to_seq s))))
+
+let rec vevents = function
+  | "BEGIN:VEVENT" :: rest ->
+      let rec body = function
+        | "END:VEVENT" :: _ | [] -> []
+        | line :: lines -> line :: body lines
+      in
+      body rest :: vevents rest
+  | _ :: rest -> vevents rest
+  | [] -> []
+
+let value name lines =
+  List.find_map
+    (fun line ->
+      match String.index_opt line ':' with
+      | Some i
+        when List.hd (String.split_on_char ';' (String.sub line 0 i)) = name ->
+          Some (unescape (String.sub line (i + 1) (String.length line - i - 1)))
+      | _ -> None)
+    lines
+
 let suite =
   suite "Domain.Calendar"
     [
@@ -89,5 +184,52 @@ let suite =
                  ("2026-11-3T13:33", false);
                  ("2026-11-03T13:33:00", false);
                  ("2026-02-30T13:33", false);
+               ]));
+      property "every line ends in CRLF, fits 75 octets and splits no character"
+        ~print:print_events events (fun es ->
+          let file = ics es in
+          String.ends_with ~suffix:"\r\n" file
+          && List.for_all
+               (String.ends_with ~suffix:"\r")
+               (List.filter (( <> ) "") (String.split_on_char '\n' file))
+          && List.for_all
+               (fun l -> String.length l <= 75 && String.is_valid_utf_8 l)
+               (lines file));
+      property "unfolded and unescaped, each event gives back its text"
+        ~print:print_events events (fun es ->
+          List.map
+            (fun b ->
+              (value "SUMMARY" b, value "LOCATION" b, value "DESCRIPTION" b))
+            (vevents (unfold (ics es)))
+          = List.map
+              (fun (e : _ Rsvp.Domain.Event.t) ->
+                ( Some (text e.title),
+                  Some (Rsvp.Page.Record.Event.location e),
+                  Option.map text e.description ))
+              es);
+      property "every event has a UID, a start, an end and a summary"
+        ~print:print_events events (fun es ->
+          let blocks = vevents (unfold (ics es)) in
+          List.length blocks = List.length es
+          && List.for_all
+               (fun b ->
+                 List.for_all
+                   (fun name -> Option.is_some (value name b))
+                   [ "UID"; "DTSTART"; "DTEND"; "SUMMARY" ])
+               blocks);
+      case "text escapes backslashes, semicolons, commas and line breaks"
+        (fun () ->
+          Check.holds "escaped summary"
+            (List.mem "SUMMARY:a\\\\b\\;c\\,d\\ne"
+               (unfold (ics [ wedding "a\\b;c,d\r\ne" ]))));
+      case "london times are local to Europe/London" (fun () ->
+          let file = unfold (ics [ wedding "Wedding" ]) in
+          Check.all
+            (List.map
+               (fun line -> Check.holds line (List.mem line file))
+               [
+                 "TZID:Europe/London";
+                 "DTSTART;TZID=Europe/London:20270612T143000";
+                 "DTEND;TZID=Europe/London:20270612T230000";
                ]));
     ]

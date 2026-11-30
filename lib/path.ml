@@ -44,6 +44,17 @@ let stylesheet =
     { before = [ "assets" ]; after = []; print = Fun.id; read = Option.some }
 
 let health = Static [ "health" ]
+
+let calendar =
+  let suffix = ".ics" in
+  Param
+    {
+      before = [ "calendar" ];
+      after = [];
+      print = (fun token -> token ^ suffix);
+      read = Filename.chop_suffix_opt ~suffix;
+    }
+
 let households = [ "admin"; "households" ]
 let events = [ "admin"; "events" ]
 let admin_households = Static households

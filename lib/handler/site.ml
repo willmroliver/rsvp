@@ -1,13 +1,14 @@
 open Common
 
-let home =
+let home (config : Config.t) =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user)
   @@ fun rows ->
   match Domain.Welcome.start s.user rows with
   | Some _ -> Out.to_route Path.welcome ()
-  | None -> Out.html Page.Home.view rows
+  | None ->
+      Out.html (Page.Home.view config.maps (calendar config s.user.id)) rows
 
 let switch field parse =
   In.form @@ fun fields req ->
@@ -46,3 +47,31 @@ let health req =
       Dream.error (fun log ->
           log ~request:req "health: %s" (Core_error.to_string e));
       Dream.empty `Service_Unavailable
+
+let calendar (config : Config.t) req =
+  let lang =
+    Option.bind (Dream.query req Page.Layout.language) Language.of_tag
+    |> Option.fold ~none:Lang.en_gb ~some:Lang.get
+  in
+  match
+    Option.bind (Path.parse Path.calendar (Dream.param req)) (user_of config)
+  with
+  | None -> Dream.empty `Not_Found
+  | Some id -> (
+      match%lwt
+        sql req (fun ctx ->
+            Lwt_result.bind
+              (Persistence.Sqlite3.Repo.User.get ~db:ctx.db id)
+              (Responses.Service.of_user ctx))
+      with
+      | Ok rows ->
+          Dream.respond
+            ~headers:[ ("Content-Type", "text/calendar; charset=utf-8") ]
+            (Page.Calendar.file lang Page.Calendar.london ~origin:config.origin
+               ~now:(Unix.gettimeofday ())
+               (Domain.Event.calendar rows))
+      | Error Not_found -> Dream.empty `Not_Found
+      | Error e ->
+          Dream.error (fun log ->
+              log ~request:req "calendar: %s" (Core_error.to_string e));
+          Dream.empty `Internal_Server_Error)

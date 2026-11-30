@@ -5,16 +5,16 @@ let pages (config : Config.t) =
   Dream.scope "/"
     [ Dream.cookie_sessions; Dream.flash; Handler.Common.identify config ]
     ([
-       get Path.home Handler.Site.home;
+       get Path.home (Handler.Site.home config);
        get Path.choose Handler.Auth.people;
        post Path.choose (Handler.Auth.choose config);
        get Path.auth (Handler.Auth.sign_in config);
        post Path.theme Handler.Site.theme;
        post Path.language Handler.Site.language;
-       get Path.responses Handler.Responses.get;
-       post Path.responses Handler.Responses.post;
-       get Path.welcome Handler.Welcome.get;
-       post Path.welcome Handler.Welcome.post;
+       get Path.responses (Handler.Responses.get config);
+       post Path.responses (Handler.Responses.post config);
+       get Path.welcome (Handler.Welcome.get config);
+       post Path.welcome (Handler.Welcome.post config);
        get Path.profile Handler.Profile.show;
        post Path.profile_address Handler.Profile.readdress;
        post Path.profile_user Handler.Profile.update;
@@ -77,6 +77,7 @@ let router config =
   Dream.router
     [
       get Path.health Handler.Site.health;
+      get Path.calendar (Handler.Site.calendar config);
       get Path.static Handler.Site.static;
       get Path.stylesheet Handler.Site.stylesheet;
       pages config;

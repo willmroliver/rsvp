@@ -47,6 +47,9 @@ let schedule (l : Lang.t) ({ from; until } : Calendar.span) =
     l.schedule.days ~from_date:(date l from.date) ~from:(time from.time)
       ~until_date:(date l until.date) ~until:(time until.time)
 
+let location (e : _ t) =
+  Domain.Text.to_string e.venue ^ ", " ^ Address.lines e.address
+
 let label : type a. Lang.t -> a field -> string =
  fun l -> function
   | Title -> l.event.title

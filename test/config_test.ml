@@ -50,6 +50,15 @@ let suite =
                  ("https://wedding.example/rsvp", false);
                  ("ftp://wedding.example", false);
                ]));
+      case "a maps key is optional" (fun () ->
+          Check.equal
+            ~expected:[ Ok None; Ok None; Ok (Some "key") ]
+            (List.map
+               (fun extra ->
+                 Result.map
+                   (fun (c : Config.t) -> c.maps)
+                   (Config.decode (extra @ env)))
+               [ []; [ ("MAPS_KEY", "") ]; [ ("MAPS_KEY", "key") ] ]));
       case "a database is a sqlite3 URI" (fun () ->
           Check.error (Config.database.decode "postgresql://localhost/rsvp"));
       case "a secret shorter than 32 characters is rejected" (fun () ->

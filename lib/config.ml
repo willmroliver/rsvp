@@ -6,6 +6,7 @@ type t = {
   secret : string;
   origin : Uri.t;
   passkeys : Webauthn.t option;
+  maps : string option;
 }
 
 let database =
@@ -45,12 +46,13 @@ let origin =
 
 let decode env =
   let open Decode in
-  let one c name = Field.one c env name in
+  let one ?missing c name = Field.one ?missing c env name in
   let+ port = one Field.int_codec "PORT"
   and+ db = one database "DB"
   and+ secret = one secret "SECRET"
-  and+ origin, passkeys = one origin "ORIGIN" in
-  { port; db; secret; origin; passkeys }
+  and+ origin, passkeys = one origin "ORIGIN"
+  and+ maps = one ~missing:"" (Field.optional Codec.identity) "MAPS_KEY" in
+  { port; db; secret; origin; passkeys; maps }
 
 let environment () = List.map Field.pair (Array.to_list (Unix.environment ()))
 
@@ -70,6 +72,7 @@ let local () =
     secret = Platform.Auth.Secret.load db;
     origin = Uri.make ~scheme:"http" ~host:"localhost" ~port ();
     passkeys = None;
+    maps = None;
   }
 
 let secure t = Uri.scheme t.origin = Some "https"

@@ -12,17 +12,19 @@ let prefill (v : Core.Welcome.view) =
   Entry.of_values
     (W.Form.Answer.encode v.answers @ W.Address.encode_optional v.address)
 
-let get =
+let get (config : Config.t) =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load s ctx)
   @@ fun v ->
   match start s v with
-  | Some t -> Out.html (Page.Welcome.view v t) (prefill v)
+  | Some t -> Out.html (Page.Welcome.view config.maps v t) (prefill v)
   | None -> Out.to_route Path.responses ()
 
-let out (s : session) (v : Core.Welcome.view) fields = function
-  | Either.Left t -> Out.html (Page.Welcome.view v t) (Entry.of_values fields)
+let out (config : Config.t) (s : session) (v : Core.Welcome.view) fields =
+  function
+  | Either.Left t ->
+      Out.html (Page.Welcome.view config.maps v t) (Entry.of_values fields)
   | Right Core.Responses.Sent -> (
       match s.link.users with
       | { tail = []; _ } ->
@@ -34,7 +36,7 @@ let out (s : session) (v : Core.Welcome.view) fields = function
         ~notice:(fun l -> l.notice.welcome_outdated)
         Path.responses ()
 
-let post =
+let post (config : Config.t) =
   In.session @@ fun s ->
   In.form
   @@ In.load (load s)
@@ -45,7 +47,7 @@ let post =
       pipe
         ~invalid:
           (Invalid.page (fun entry ->
-               Page.Welcome.view v
+               Page.Welcome.view config.maps v
                  (W.Welcome.at v.profile entry.values first)
                  entry))
         (fun fields -> W.Welcome.move v.profile fields first)
@@ -53,4 +55,4 @@ let post =
           | W.Welcome.Send, t ->
               Service.update ctx s.link t |> Lwt_result.map Either.right
           | (Next | Back | Change _), t -> Lwt_result.return (Either.Left t))
-        (out s v fields) fields
+        (out config s v fields) fields

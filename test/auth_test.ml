@@ -74,6 +74,25 @@ let suite =
           Handler.Common.link_of Config_test.config token = Some id
           && Handler.Common.link_of Config_test.config forged = None
           && Handler.Common.link_of Config_test.config (token ^ "0") = None);
+      property "a calendar token names its user, through its route, and no link"
+        G.(int_range 1 100_000)
+        (fun n ->
+          let config = Config_test.config in
+          let token = Handler.Common.calendar_token config (D.User.Id n) in
+          let segment =
+            List.nth
+              (String.split_on_char '/'
+                 (Path.to_string (Path.link Path.calendar token)))
+              2
+          in
+          Option.bind
+            (Path.parse Path.calendar (Fun.const segment))
+            (Handler.Common.user_of config)
+          = Some (D.User.Id n)
+          && Handler.Common.link_of config token = None
+          && Handler.Common.user_of config
+               (Handler.Common.token config (D.Auth.Id n))
+             = None);
       case "an admin can make and unmake others but not unmake themselves"
         (fun () ->
           outcome

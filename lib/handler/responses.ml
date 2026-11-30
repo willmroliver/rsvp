@@ -18,18 +18,20 @@ let prefill (v : Core.Responses.view) =
 let decode (v : Core.Responses.view) =
   W.Event.posted (rows v) ~current:(version v)
 
-let get =
+let get (config : Config.t) =
   In.session @@ fun { link; _ } ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load link ctx)
-  @@ Out.html (fun v -> Page.Responses.view v (prefill v))
+  @@ Out.html (fun v -> Page.Responses.view config.maps v (prefill v))
 
-let post =
+let post (config : Config.t) =
   In.session @@ fun { link; _ } ->
   In.form
   @@ In.load (load link)
   @@ fun v ->
-  pipe ~invalid:(Invalid.page (Page.Responses.view v)) (decode v) Service.update
+  pipe
+    ~invalid:(Invalid.page (Page.Responses.view config.maps v))
+    (decode v) Service.update
   @@ fun outcome ->
   Out.to_path
     ~notice:(fun l ->
