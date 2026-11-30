@@ -5,6 +5,12 @@
 
   & details { flex-basis: 100%; }
 
+  & summary {
+    justify-content: start;
+    gap: var(--gap-sm);
+    &::after { margin-inline-start: auto; }
+  }
+
   & iframe {
     display: block;
     inline-size: 100%;

@@ -18,6 +18,18 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
         ]
       [ Icon.view icon; txt text ]
   in
+  let directions =
+    [
+      offsite Icon.Apple l.event.apple_maps
+        (Uri.with_query'
+           (Uri.of_string "https://maps.apple.com/")
+           [ ("q", venue); ("address", address) ]);
+      offsite Icon.GoogleMaps l.event.google_maps
+        (Uri.with_query'
+           (Uri.of_string "https://www.google.com/maps/search/")
+           [ ("api", "1"); ("query", location) ]);
+    ]
+  in
   [
     h2 [ txt (D.Text.to_string (D.Localised.get l.language e.title)) ];
     Stack.view ~gap:Small
@@ -35,14 +47,6 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
       div
         ~a:[ Css.cls style ]
         ([
-           offsite Icon.Apple l.event.apple_maps
-             (Uri.with_query'
-                (Uri.of_string "https://maps.apple.com/")
-                [ ("q", venue); ("address", address) ]);
-           offsite Icon.GoogleMaps l.event.google_maps
-             (Uri.with_query'
-                (Uri.of_string "https://www.google.com/maps/search/")
-                [ ("api", "1"); ("query", location) ]);
            Forms.link
              ~a:[ a_class [ "button"; "quiet" ] ]
              (Path.link Path.event_calendar e.id)
@@ -50,26 +54,31 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
            offsite Icon.Google l.event.google_calendar
              (Calendar.google l Calendar.london e);
          ]
-        @ Option.fold ~none:[]
-            ~some:(fun key ->
-              [
-                details
-                  (summary [ txt l.event.map ])
-                  [
-                    iframe
-                      ~a:
-                        [
-                          a_src
-                            (Uri.to_string
-                               (Uri.with_query'
-                                  (Uri.of_string
-                                     "https://www.google.com/maps/embed/v1/place")
-                                  [ ("key", key); ("q", location) ]));
-                          a_loading `Lazy;
-                          a_title location;
-                        ]
-                      [];
-                  ];
-              ])
-            maps);
+        @
+        match maps with
+        | None -> directions
+        | Some key ->
+            [
+              details
+                (summary [ Icon.(view MapOutline); txt l.event.map ])
+                [
+                  Stack.view ~gap:Small
+                    [
+                      iframe
+                        ~a:
+                          [
+                            a_src
+                              (Uri.to_string
+                                 (Uri.with_query'
+                                    (Uri.of_string
+                                       "https://www.google.com/maps/embed/v1/place")
+                                    [ ("key", key); ("q", location) ]));
+                            a_loading `Lazy;
+                            a_title location;
+                          ]
+                        [];
+                      Stack.view ~dir:Row ~gap:Small directions;
+                    ];
+                ];
+            ]);
     ]
