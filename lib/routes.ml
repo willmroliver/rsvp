@@ -10,6 +10,7 @@ let pages (config : Config.t) =
        get Path.choose Handler.Auth.people;
        post Path.choose (Handler.Auth.choose config);
        get Path.auth (Handler.Auth.sign_in config);
+       post Path.auth_email (Handler.Auth.email config);
        post Path.theme Handler.Site.theme;
        post Path.language Handler.Site.language;
        get Path.responses (Handler.Responses.get config);
@@ -43,6 +44,8 @@ let pages (config : Config.t) =
            post Path.admin_household_invitations
              Handler.Admin.Invitations.update;
            post Path.admin_household_links (Handler.Admin.Links.create config);
+           post Path.admin_household_links_email
+             (Handler.Admin.Links.email config);
            post Path.admin_link (Handler.Admin.Links.update config);
            post Path.admin_link_delete Handler.Admin.Links.delete;
            post Path.admin_user (Handler.Admin.Users.update config);

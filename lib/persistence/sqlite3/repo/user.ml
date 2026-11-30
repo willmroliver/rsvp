@@ -60,6 +60,11 @@ let by_id u = Expr.(id = i (D.User.id_to_int u))
 let get ~db u = select () |> Query.where (by_id u) |> find db decode
 let list ~db = select () |> collect db decode
 
+let of_email ~db e =
+  select ()
+  |> Query.where Expr.(lower email = s (Wire.Contact.email_codec.encode e))
+  |> collect db decode
+
 let within ~db ids =
   select () |> Query.where Expr.(in_ id ids) |> collect db decode
 

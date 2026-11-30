@@ -7,6 +7,10 @@ let users = "users"
 let user = "user"
 let person = strict [ user ] (fun fields -> one User.id_codec fields user)
 
+let email =
+  let name = User.Model.name Domain.User.Email in
+  strict [ name ] (fun fields -> one Contact.email_codec fields name)
+
 let encode (l : _ link) =
   List.map
     (fun (u : _ Domain.User.t) -> (users, User.id_codec.encode u.id))

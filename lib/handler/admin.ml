@@ -144,6 +144,47 @@ module Links = struct
       (fun ctx users -> Service.update ctx id users)
     @@ Out.redirect ~notice:(fun l -> l.notice.saved) household
 
+  let email config =
+    In.param Path.admin_household_links_email @@ fun id ->
+    In.form
+    @@ pipe (fun _ -> Ok id) Households.Service.get
+    @@ fun v req ->
+    let addressed, unaddressed =
+      List.partition_map
+        (fun ((u : _ Domain.User.t), l) ->
+          match u.email with
+          | Some e -> Either.Left (u, e, l)
+          | None -> Either.Right u)
+        (List.concat_map
+           (fun (l : link) ->
+             List.map (fun u -> (u, l)) (Platform.Proof.Lists.to_list l.users))
+           v.links)
+    in
+    let%lwt results =
+      Lwt_list.map_s (fun (u, e, l) -> email_link config u e l) addressed
+    in
+    let sent, failed =
+      List.partition_map
+        (function Ok () -> Either.Left () | Error u -> Either.Right u)
+        results
+    in
+    let skipped say users =
+      Option.map
+        (fun users (l : Lang.t) ->
+          say l ~names:(Page.Record.Household.names users))
+        (Platform.Proof.Lists.of_list users)
+    in
+    List.iter (Out.notice req)
+      [
+        Some (fun l -> l.notice.links_emailed ~count:(List.length sent));
+        skipped (fun l -> l.notice.no_address) unaddressed;
+        skipped
+          (fun l -> l.notice.no_link)
+          (Domain.Auth.unlinked v.profile.household v.links);
+        skipped (fun l -> l.notice.not_emailed) failed;
+      ];
+    Out.to_path (household id) () req
+
   let delete =
     In.param Path.admin_link_delete @@ fun id ->
     In.form

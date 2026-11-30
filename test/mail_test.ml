@@ -36,9 +36,53 @@ let attached body =
         (List.nth_opt (Mail.strings (Mail.member "content" a)) 0)
   | _ -> None
 
+let contains s part =
+  let n = String.length part in
+  let rec at i =
+    i + n <= String.length s && (String.sub s i n = part || at (i + 1))
+  in
+  at 0
+
+let url = "https://wedding.example/auth/1-0123456789abcdef0123456789abcdef"
+
+let link (h : Domain.Household.t) =
+  Domain.Auth.with_id (Domain.Auth.Id 1)
+    (Option.get
+       (Domain.Auth.make h ~links:[]
+          (List.map
+             (fun (u : _ Domain.User.t) -> u.id)
+             (Platform.Proof.Lists.to_list h.users))))
+
 let suite =
   suite "Platform.Mail"
     [
+      property
+        "a sign-in email carries its link in both parts, in the guest's \
+         language"
+        G.(pair Gen.household Gen.email)
+        (fun (h, email) ->
+          let user = h.users.head in
+          let l = Lang.get user.language in
+          let m = Page.Mail.sign_in l ~url (link h) user email in
+          m.subject = l.mail.sign_in_subject
+          && contains m.text url && contains m.html url
+          && m.to_ = Domain.Contact.email_to_string email);
+      property "an rsvp email attaches a calendar exactly when there are events"
+        G.(triple Gen.household Gen.email Gen.event)
+        (fun (h, email, e) ->
+          let attached events =
+            List.map
+              (fun (a : Mail.attachment) -> a.kind)
+              (Page.Mail.rsvp Lang.en_gb ~url
+                 ~origin:(Uri.of_string "https://wedding.example")
+                 ~now:0. h.users.head email
+                 { users = h.users; events = []; answers = [] }
+                 events)
+                .attachments
+          in
+          attached [] = []
+          && attached [ { e with id = Domain.Event.Id 1 } ]
+             = [ Page.Calendar.media ]);
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)
         (fun (name, address) ->

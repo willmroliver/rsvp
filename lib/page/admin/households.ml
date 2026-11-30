@@ -165,6 +165,15 @@ let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
   Card.view
     ([ h2 [ txt ctx.lang.households.links ] ]
     @ List.map (link sign_in focus ctx h v.links) v.links
+    @ (match v.links with
+      | [] -> []
+      | _ :: _ ->
+          [
+            Forms.button_form ~csrf:ctx.csrf
+              ~action:(Path.link Path.admin_household_links_email h.id)
+              ~a:[ a_class [ "quiet" ] ]
+              [ txt ctx.lang.households.email_links ];
+          ])
     @ [
         hr ();
         h3 [ txt ctx.lang.households.new_link ];

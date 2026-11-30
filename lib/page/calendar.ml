@@ -26,6 +26,8 @@ let london =
           ];
   }
 
+let media = "text/calendar"
+
 let escape s =
   String.concat ""
     (List.map

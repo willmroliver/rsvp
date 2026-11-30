@@ -39,6 +39,8 @@ let passkey_verify = Static [ "passkey"; "verify" ]
 let auth =
   Param { before = [ "auth" ]; after = []; print = Fun.id; read = Option.some }
 
+let auth_email = Static [ "auth"; "email" ]
+
 let stylesheet =
   Param
     { before = [ "assets" ]; after = []; print = Fun.id; read = Option.some }
@@ -65,6 +67,7 @@ let admin_household_delete = household households [ "delete" ]
 let admin_household_users = household households [ "users" ]
 let admin_household_invitations = household households [ "invitations" ]
 let admin_household_links = household households [ "links" ]
+let admin_household_links_email = household households [ "links"; "email" ]
 let admin_link = auth_link [ "admin"; "links" ] []
 let admin_link_delete = auth_link [ "admin"; "links" ] [ "delete" ]
 let admin_user = user [ "admin"; "users" ] []

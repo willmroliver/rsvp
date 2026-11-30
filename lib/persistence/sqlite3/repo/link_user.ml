@@ -16,6 +16,11 @@ let users ~db links =
   |> collect db (fun (l, row) ->
       Result.map (fun u -> (D.Auth.Id l, u)) (User.decode row))
 
+let of_users ~db users =
+  Query.select Expr.[ link_id ] ~from:table
+  |> Query.where (one_of user_id (List.map D.User.id_to_int users))
+  |> collect db (fun (l, ()) -> Ok (D.Auth.Id l))
+
 let replace ~db l users =
   let* () =
     Query.delete ~from:table |> Query.where (of_links [ l ]) |> exec db

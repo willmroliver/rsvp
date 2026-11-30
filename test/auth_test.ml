@@ -182,6 +182,55 @@ let suite =
                    (List.map
                       (fun (r : D.Event.user) -> (r.user.id, r.response))
                       events))));
+      property ~count:20
+        "an address finds each linked person with it, whatever its case"
+        G.(pair Gen.email_string Gen.email_string)
+        (fun (shared, other) ->
+          QCheck2.assume (shared <> other);
+          let parse s = Result.get_ok (D.Contact.parse_email s) in
+          let found =
+            with_db (fun db ->
+                let* h = household db 3 in
+                let a, b, c =
+                  match Lists.to_list h.users with
+                  | [ a; b; c ] -> (a, b, c)
+                  | _ -> failwith "expected three users"
+                in
+                let* () =
+                  Sql.each
+                    (fun ((u : _ D.User.t), e) ->
+                      Repo.User.update ~db { u with email = Some (parse e) })
+                    [ (a, shared); (b, shared); (c, other) ]
+                in
+                let module C = (val db : Caqti_lwt.CONNECTION) in
+                let* () =
+                  C.exec
+                    Caqti_request.Infix.(
+                      (Caqti_type.int ->. Caqti_type.unit)
+                        "UPDATE user SET email = upper(email) WHERE id = ?")
+                    (D.User.id_to_int c.id)
+                  |> Lwt_result.map_error (fun e ->
+                      Error.Backend (Caqti_error.show e))
+                in
+                let* l =
+                  Repo.Links.insert ~db
+                    (Option.get (D.Auth.make h ~links:[] [ a.id; c.id ]))
+                in
+                let ids =
+                  List.map (fun ((u : _ D.User.t), (k : _ D.Auth.link)) ->
+                      (u.id, k.id))
+                in
+                let* shared =
+                  Repo.Links.of_email ~db
+                    (parse (String.uppercase_ascii shared))
+                in
+                let* other = Repo.Links.of_email ~db (parse other) in
+                Lwt_result.return
+                  ((ids shared, ids other), ([ (a.id, l) ], [ (c.id, l) ])))
+          in
+          match found with
+          | Ok (got, expected) -> got = expected
+          | Error e -> QCheck2.Test.fail_report (Error.to_string e));
       property "a user already on one link cannot join another" Gen.household
         (fun h ->
           let first = List.hd (ids h) in

@@ -48,3 +48,20 @@ let choose config =
       Lwt.return
         (Domain.Auth.user l user |> Option.to_result ~none:Core_error.Not_found))
   @@ fun (user : _ Domain.User.t) -> enter config ~user:(user, None) home l
+
+let email config =
+  In.form @@ fun fields req ->
+  let sent =
+    Out.to_route ~notice:(fun l -> l.notice.link_emailed) Path.home ()
+  in
+  match Wire.Auth.email fields with
+  | Error _ -> sent req
+  | Ok e -> (
+      match%lwt sql req (fun ctx -> Repo.Links.of_email ~db:ctx.db e) with
+      | Error err -> respond req (Failed err)
+      | Ok found ->
+          Lwt.async (fun () ->
+              Lwt_list.iter_s
+                (fun (u, l) -> Lwt.map ignore (email_link config u e l))
+                found);
+          sent req)

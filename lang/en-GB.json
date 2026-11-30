@@ -63,7 +63,13 @@
     "demoted": "No longer an admin",
     "passkey_registered": "Passkey registered",
     "passkey_verified": "Passkey verified",
-    "passkeys_deleted": "Passkeys reset"
+    "passkeys_deleted": "Passkeys reset",
+    "rsvp_unsent": "Your reply is saved, but we couldn't email you a copy of it.",
+    "links_emailed": "{count, plural, =0 {No sign-in links emailed} one {# sign-in link emailed} other {# sign-in links emailed}}",
+    "no_address": "Not emailed, with no address: {names}",
+    "no_link": "Not emailed, with no link: {names}",
+    "not_emailed": "Couldn’t email: {names}",
+    "link_emailed": "If that address is on our list, we've emailed it a link."
   },
   "home": {
     "prompt": "Please let us know if you can make it.",
@@ -165,7 +171,9 @@
     "conflict": "That clashes with something",
     "conflict_detail": "This change conflicts with existing data.",
     "server": "Something went wrong",
-    "server_detail": "Please try again in a moment."
+    "server_detail": "Please try again in a moment.",
+    "email_prompt": "Lost your link? Enter your email address and we'll send it to you.",
+    "email_link": "Email me my link"
   },
   "user": {
     "first_name": "First name",
@@ -284,7 +292,8 @@
     "guests": "Guests, {seats}",
     "promote": "Make admin",
     "demote": "Remove admin",
-    "reset_passkeys": "Reset passkeys"
+    "reset_passkeys": "Reset passkeys",
+    "email_links": "Email everyone their link"
   },
   "events": {
     "add": "Add event",
@@ -321,5 +330,17 @@
     "out_of_date": "out of date",
     "edit": "Translate",
     "stale": "{language}, out of date"
+  },
+  "mail": {
+    "sign_in_subject": "Your invitation to our wedding",
+    "sign_in": "We'd love you to celebrate with us. Your invitation has everything about the day, and it's where you can tell us whether you can come.",
+    "enter": "Open your invitation",
+    "shared": "This invitation is for {names}.",
+    "keep": "Keep this email: the link takes you back to your invitation at any time.",
+    "rsvp_subject": "Your RSVP",
+    "rsvp": "Thank you for replying! Here's what we have for your invitation. You can change it at any time.",
+    "calendar": "Your events are attached, to add to your calendar.",
+    "calendar_file": "wedding.ics",
+    "sign_off": "With love,"
   }
 }

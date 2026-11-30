@@ -21,14 +21,26 @@ let text (l : Lang.t) = function
 let view kind (ctx : Common.Context.t) =
   let title, explanation = text ctx.lang kind in
   Layout.page ~title ctx
-    [
-      Card.view
+    (Card.view
+       [
+         Stack.view
+           [
+             p [ txt explanation ];
+             Forms.button_link (Path.link Path.home ())
+               [ Icon.(view HomeOutline); txt ctx.lang.nav.home ];
+           ];
+       ]
+    ::
+    (match kind with
+    | Signed_out ->
         [
-          Stack.view
+          Card.view
             [
-              p [ txt explanation ];
-              Forms.button_link (Path.link Path.home ())
-                [ Icon.(view HomeOutline); txt ctx.lang.nav.home ];
+              p [ txt ctx.lang.error.email_prompt ];
+              Forms.form ~csrf:ctx.csrf
+                ~action:(Path.link Path.auth_email ())
+                ~submit:[ txt ctx.lang.error.email_link ]
+                [ Record.User.input ctx.lang Entry.blank Domain.User.Email ];
             ];
-        ];
-    ]
+        ]
+    | Bad_request | Forbidden | Not_found | Conflict | Server_error -> []))

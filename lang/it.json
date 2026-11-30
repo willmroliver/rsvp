@@ -63,7 +63,13 @@
     "demoted": "Non è più amministratore",
     "passkey_registered": "Passkey registrata",
     "passkey_verified": "Passkey verificata",
-    "passkeys_deleted": "Passkey reimpostate"
+    "passkeys_deleted": "Passkey reimpostate",
+    "rsvp_unsent": "La tua risposta è salvata, ma non siamo riusciti a inviartene una copia via email.",
+    "links_emailed": "{count, plural, =0 {Nessun link di accesso inviato} one {# link di accesso inviato} other {# link di accesso inviati}}",
+    "no_address": "Non inviato, senza indirizzo: {names}",
+    "no_link": "Non inviato, senza link: {names}",
+    "not_emailed": "Invio non riuscito: {names}",
+    "link_emailed": "Se l’indirizzo è nella nostra lista, gli abbiamo inviato un link."
   },
   "home": {
     "prompt": "Facci sapere se puoi venire.",
@@ -165,7 +171,9 @@
     "conflict": "C’è un conflitto",
     "conflict_detail": "Questa modifica è in conflitto con dati esistenti.",
     "server": "Qualcosa è andato storto",
-    "server_detail": "Riprova tra un momento."
+    "server_detail": "Riprova tra un momento.",
+    "email_prompt": "Hai perso il link? Inserisci il tuo indirizzo email e te lo invieremo.",
+    "email_link": "Inviami il mio link"
   },
   "user": {
     "first_name": "Nome",
@@ -284,7 +292,8 @@
     "guests": "Ospiti, {seats}",
     "promote": "Rendi amministratore",
     "demote": "Togli da amministratore",
-    "reset_passkeys": "Reimposta passkey"
+    "reset_passkeys": "Reimposta passkey",
+    "email_links": "Invia a tutti il proprio link"
   },
   "events": {
     "add": "Aggiungi evento",
@@ -321,5 +330,17 @@
     "out_of_date": "da aggiornare",
     "edit": "Traduci",
     "stale": "{language}, da aggiornare"
+  },
+  "mail": {
+    "sign_in_subject": "Il tuo invito al nostro matrimonio",
+    "sign_in": "Ci farebbe tanto piacere festeggiare con te. Nel tuo invito trovi tutto sulla giornata, ed è lì che puoi dirci se riesci a venire.",
+    "enter": "Apri il tuo invito",
+    "shared": "Questo invito è per {names}.",
+    "keep": "Conserva questa email: il link ti riporta al tuo invito in qualsiasi momento.",
+    "rsvp_subject": "La tua risposta",
+    "rsvp": "Grazie per aver risposto! Ecco cosa abbiamo ricevuto per il tuo invito. Puoi modificarlo in qualsiasi momento.",
+    "calendar": "In allegato trovi i tuoi eventi, da aggiungere al calendario.",
+    "calendar_file": "matrimonio.ics",
+    "sign_off": "Con affetto,"
   }
 }

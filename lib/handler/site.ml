@@ -62,7 +62,7 @@ let health req =
 
 let ics (config : Config.t) lang events =
   Dream.respond
-    ~headers:[ ("Content-Type", "text/calendar; charset=utf-8") ]
+    ~headers:[ ("Content-Type", Page.Calendar.media ^ "; charset=utf-8") ]
     (Page.Calendar.file lang Page.Calendar.london ~origin:config.origin
        ~now:(Unix.gettimeofday ()) events)
 

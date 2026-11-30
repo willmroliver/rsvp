@@ -14,6 +14,7 @@ val profile_user : Domain.User.id route
 val theme : unit route
 val language : unit route
 val auth : string route
+val auth_email : unit route
 val stylesheet : string route
 val health : unit route
 val calendar : string route
@@ -25,6 +26,7 @@ val admin_household_delete : Domain.Household.id route
 val admin_household_users : Domain.Household.id route
 val admin_household_invitations : Domain.Household.id route
 val admin_household_links : Domain.Household.id route
+val admin_household_links_email : Domain.Household.id route
 val admin_link : Domain.Auth.id route
 val admin_link_delete : Domain.Auth.id route
 val admin_user : Domain.User.id route

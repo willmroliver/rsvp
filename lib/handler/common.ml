@@ -54,6 +54,17 @@ let sign_in (config : Config.t) id =
     (Uri.with_path config.origin
        (Path.to_string (Path.link Path.auth (token config id))))
 
+let email_link (config : Config.t) (user : _ Domain.User.t) email (l : link) =
+  Lwt.map
+    (Result.map_error (fun reason ->
+         Dream.log "sign-in link for user %d not emailed: %s"
+           (Domain.User.id_to_int user.id)
+           reason;
+         user))
+    (Platform.Mail.send config.mail
+       (Page.Mail.sign_in (Lang.get user.language) ~url:(sign_in config l.id) l
+          user email))
+
 let calendar_purpose = "calendar-user"
 
 let calendar_token (config : Config.t) id =

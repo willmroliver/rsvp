@@ -1,6 +1,7 @@
 type zone
 
 val london : zone
+val media : string
 
 val file :
   Lang.t ->
