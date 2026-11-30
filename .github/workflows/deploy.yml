@@ -19,7 +19,7 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
-    environment: ${{ fromJSON('{"main":"production","dev":"development"}')[github.event.workflow_run.head_branch] }}
+    environment: ${{ fromJSON('{"main":"production","dev":"production"}')[github.event.workflow_run.head_branch] }}
     env:
       PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
       DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}

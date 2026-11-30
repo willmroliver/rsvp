@@ -68,7 +68,7 @@ To rehearse disaster recovery, stop it, delete `deploy/local/data` and start it 
 ## Pipeline
 
 - **ci**: build the image (its build stage runs `dune build`, the format check and `dune test`), with layers cached in GitHub Actions; run the local target and request `/health`. Infra gets `npm run check` (types, lint, format). Pull requests from this repository also get `pulumi preview` with read-only tokens.
-- **deploy**: after ci passes on `main` (stack `prod`, environment `production`) or `dev` (stack `dev`, environment `development`): `pulumi up`; build the image tagged with the commit; wait for cloud-init; `docker save | ssh docker load`, so no registry is needed; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte.
+- **deploy**: after ci passes on `main` (stack `prod`, environment `production`) or `dev` (stack `dev`, also environment `production`): `pulumi up`; build the image tagged with the commit; wait for cloud-init; `docker save | ssh docker load`, so no registry is needed; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte.
 
 To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run `docker compose -f compose.json up --detach`, or re-run that commit's deploy.
 
@@ -148,17 +148,7 @@ Stack `dev` serves `https://wedding-dev.willoliver.io` from the `dev` branch, on
 
    Save the printed secret in your password manager, then commit `Pulumi.dev.yaml`.
 
-2. **GitHub environment.** `development` takes write tokens like `production`'s (the same ones will do). It is restricted to `main`, not `dev`: deploy runs on `workflow_run`, whose ref is always the default branch, so a policy naming `dev` would refuse every run. The branch that ci ran on chooses the environment.
-
-   ```sh
-   gh api -X PUT repos/willmroliver/rsvp/environments/development \
-     -F 'deployment_branch_policy[protected_branches]=false' \
-     -F 'deployment_branch_policy[custom_branch_policies]=true'
-   gh api -X POST repos/willmroliver/rsvp/environments/development/deployment-branch-policies -f name=main
-   for name in PULUMI_ACCESS_TOKEN DIGITALOCEAN_TOKEN CLOUDFLARE_API_TOKEN; do
-     gh secret set "$name" --env development
-   done
-   ```
+2. **GitHub.** Nothing to set up: dev deploys use the `production` environment's tokens. Deploys run on `workflow_run`, whose ref is always the default branch, so the environment's `main`-only rule admits them; the branch that ci ran on chooses the stack.
 
 3. **Deploy.** Create and push the branch; each push to it deploys once ci passes:
 
