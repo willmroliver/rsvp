@@ -58,7 +58,9 @@
     "rsvp_outdated": "Qualcuno del tuo invito ha aggiornato la risposta mentre rispondevi, quindi non è stato salvato nulla. Ecco la versione più recente: controllala e inviala di nuovo.",
     "thanks_others": "Grazie! Non vediamo l’ora di festeggiare con te. Se qualcun altro del tuo invito non ha ancora risposto, puoi rispondere anche al suo posto.",
     "welcome_outdated": "Qualcuno ha risposto per te mentre compilavi, quindi non è stato salvato nulla. Ecco cosa ha inviato: modifica pure quello che serve.",
-    "expired": "La pagina era scaduta, quindi non è stato salvato nulla. Riprova."
+    "expired": "La pagina era scaduta, quindi non è stato salvato nulla. Riprova.",
+    "promoted": "Ora è amministratore",
+    "demoted": "Non è più amministratore"
   },
   "home": {
     "prompt": "Facci sapere se puoi venire.",
@@ -261,7 +263,9 @@
     "create_link": "Crea link",
     "join": "Aggiungi al nucleo familiare",
     "full": "Tutti i posti sono occupati. Aggiungi un posto qui sopra per invitare qualcun altro.",
-    "guests": "Ospiti, {seats}"
+    "guests": "Ospiti, {seats}",
+    "promote": "Rendi amministratore",
+    "demote": "Togli da amministratore"
   },
   "events": {
     "add": "Aggiungi evento",

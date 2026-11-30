@@ -126,6 +126,19 @@ struct
     let* () = S.Answers.save_profile ~db:ctx.db id answers in
     Lwt_result.return h.id
 
+  let promote ctx id =
+    let* h = S.Households.of_user ~db:ctx.db id in
+    let* () = S.Users.promote ~db:ctx.db id in
+    Lwt_result.return h.id
+
+  let demote ctx ~by id =
+    if by = id then
+      Lwt_result.fail (Error.Conflict "an admin cannot remove their own admin")
+    else
+      let* h = S.Households.of_user ~db:ctx.db id in
+      let* () = S.Users.demote ~db:ctx.db id in
+      Lwt_result.return h.id
+
   let delete ctx id =
     let* h = S.Households.of_user ~db:ctx.db id in
     match Household.remove h id with

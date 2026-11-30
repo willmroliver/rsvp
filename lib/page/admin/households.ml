@@ -182,8 +182,21 @@ let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
              ~csrf:ctx.csrf);
       ])
 
-let user focus ctx questions (((g : D.User.id D.User.t), _) as person) =
+let user focus (ctx : Common.Context.t) questions
+    (((g : D.User.id D.User.t), _) as person) =
+  let switch path label =
+    [
+      Forms.button_form ~csrf:ctx.csrf ~action:(Path.link path g.id)
+        ~a:[ a_class [ "quiet" ] ]
+        [ txt label ];
+    ]
+  in
   Part.User.card ctx questions person ~key:(User g.id) ~focus
+    ~controls:
+      (match (ctx.user, g.admin) with
+      | Some me, _ when me.id = g.id -> []
+      | _, true -> switch Path.admin_user_demote ctx.lang.households.demote
+      | _, false -> switch Path.admin_user_promote ctx.lang.households.promote)
     ~delete:
       (Platform.Ui.Delete.make ~id:(Part.User.anchor g)
          (Path.link Path.admin_user_delete g.id))

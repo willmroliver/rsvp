@@ -58,7 +58,9 @@
     "rsvp_outdated": "Someone in your household updated your RSVP while you were replying, so nothing was saved. Here's the latest; please check it and send again.",
     "thanks_others": "Thank you! We can't wait to celebrate with you. If someone else on your invitation hasn't replied yet, you can reply for them too.",
     "welcome_outdated": "Someone replied for you while you were going through this, so nothing was saved. Here's what they sent; change anything you need to.",
-    "expired": "That page had expired, so nothing was saved. Please try again."
+    "expired": "That page had expired, so nothing was saved. Please try again.",
+    "promoted": "Now an admin",
+    "demoted": "No longer an admin"
   },
   "home": {
     "prompt": "Please let us know if you can make it.",
@@ -261,7 +263,9 @@
     "create_link": "Create link",
     "join": "Add to household",
     "full": "Every seat is taken. Add a seat above to invite someone else.",
-    "guests": "Guests, {seats}"
+    "guests": "Guests, {seats}",
+    "promote": "Make admin",
+    "demote": "Remove admin"
   },
   "events": {
     "add": "Add event",

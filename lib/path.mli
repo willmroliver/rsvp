@@ -25,6 +25,8 @@ val admin_link : Domain.Auth.id route
 val admin_link_delete : Domain.Auth.id route
 val admin_user : Domain.User.id route
 val admin_user_delete : Domain.User.id route
+val admin_user_promote : Domain.User.id route
+val admin_user_demote : Domain.User.id route
 val admin_events : unit route
 val admin_event_new : unit route
 val admin_event : Domain.Event.id route

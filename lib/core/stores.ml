@@ -31,6 +31,7 @@ module type Users = sig
 
   val update : db:db -> User.id User.t -> unit io
   val promote : db:db -> User.id -> unit io
+  val demote : db:db -> User.id -> unit io
   val delete : db:db -> User.id -> unit io
 end
 

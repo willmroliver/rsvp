@@ -34,6 +34,8 @@ let pages config =
            post Path.admin_link_delete Handler.Admin.Links.delete;
            post Path.admin_user (Handler.Admin.Users.update config);
            post Path.admin_user_delete Handler.Admin.Users.delete;
+           post Path.admin_user_promote Handler.Admin.Users.promote;
+           post Path.admin_user_demote Handler.Admin.Users.demote;
            get Path.admin_events Handler.Admin.Events.list;
            post Path.admin_events Handler.Admin.Events.create;
            get Path.admin_event_new Handler.Admin.Events.new_;

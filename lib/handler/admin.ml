@@ -92,6 +92,19 @@ module Users = struct
       (fun ctx user -> Service.update ctx id user)
     @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_household
 
+  let promote =
+    In.param Path.admin_user_promote @@ fun id ->
+    In.form
+    @@ pipe (fun _ -> Ok id) Service.promote
+    @@ Out.to_route ~notice:(fun l -> l.notice.promoted) Path.admin_household
+
+  let demote =
+    In.session @@ fun s ->
+    In.param Path.admin_user_demote @@ fun id ->
+    In.form
+    @@ pipe (fun _ -> Ok id) (fun ctx id -> Service.demote ctx ~by:s.user.id id)
+    @@ Out.to_route ~notice:(fun l -> l.notice.demoted) Path.admin_household
+
   let delete =
     In.param Path.admin_user_delete @@ fun id ->
     In.form

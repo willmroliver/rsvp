@@ -88,4 +88,9 @@ let promote ~db u =
   |> Query.where (by_id u)
   |> exec db
 
+let demote ~db u =
+  Query.update ~table ~set:Expr.[ admin := false_ ]
+  |> Query.where (by_id u)
+  |> exec db
+
 let delete ~db u = Query.delete ~from:table |> Query.where (by_id u) |> exec db

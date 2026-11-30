@@ -8,6 +8,8 @@ module Error = Platform.Service.Error
 
 let ( let* ) = Lwt_result.bind
 
+module Users = Core.Admin.Users (Migrate.Context) (Stores)
+
 let ids (h : D.Household.t) =
   List.map (fun (u : _ D.User.t) -> u.id) (Lists.to_list h.users)
 
@@ -72,6 +74,30 @@ let suite =
           Handler.Common.link_of Config_test.config token = Some id
           && Handler.Common.link_of Config_test.config forged = None
           && Handler.Common.link_of Config_test.config (token ^ "0") = None);
+      case "an admin can make and unmake others but not unmake themselves"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let ctx = Migrate.context db in
+              let* h = household db 2 in
+              let a = List.hd (ids h) and b = List.nth (ids h) 1 in
+              let admin u (h : D.Household.t) =
+                List.exists
+                  (fun (x : _ D.User.t) -> x.id = u && x.admin)
+                  (Lists.to_list h.users)
+              in
+              let* _ = Users.promote ctx b in
+              let* promoted = Repo.Households.get ~db h.id in
+              let* self = Lwt.map Result.ok (Users.demote ctx ~by:b b) in
+              let* _ = Users.demote ctx ~by:a b in
+              let* demoted = Repo.Households.get ~db h.id in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "not promoted" (admin b promoted);
+                     Check.holds "demoted themselves" (Result.is_error self);
+                     Check.holds "not demoted" (not (admin b demoted));
+                   ])));
       case "a user can be on only one link" (fun () ->
           with_db (fun db ->
               let* h = household db 2 in
