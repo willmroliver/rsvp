@@ -67,10 +67,12 @@ To rehearse disaster recovery, stop it, delete `deploy/local/data` and start it 
 
 ## Pipeline
 
-- **ci**: build the image (its build stage runs `dune build`, the format check and `dune test`), with layers cached in GitHub Actions; run the local target and request `/health`. Infra gets `npm run check` (types, lint, format). Pull requests from this repository also get `pulumi preview` with read-only tokens.
-- **deploy**: after ci passes on `main` (stack `prod`, environment `production`) or `dev` (stack `dev`, also environment `production`): `pulumi up`; build the image tagged with the commit; wait for cloud-init; `docker save | ssh docker load`, so no registry is needed; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte.
+- **ci**: build the image (its build stage runs `dune build`, the format check and `dune test`), with layers cached in GitHub Actions; run the local target and request `/health`. On a push to `main` or `dev`, also save the tested image, tagged with the commit, as a gzipped `docker save` in a workflow artifact kept for three days. Infra gets `npm run check` (types, lint, format). Pull requests from this repository also get `pulumi preview` with read-only tokens.
+- **deploy**: after ci passes on `main` (stack `prod`, environment `production`) or `dev` (stack `dev`, also environment `production`): download the image from that ci run, so it is built once and no registry is needed; `pulumi up`; wait for cloud-init; stream the image to `docker load` on the host; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte. Every SSH call shares one connection (`ControlMaster`), pinned to the host key from the stack outputs.
 
-To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run `docker compose -f compose.json up --detach`, or re-run that commit's deploy.
+GitHub runs `deploy.yml` from `main` whichever branch ci ran on, so a push to `dev` cannot change what runs with the production tokens; a change to `deploy.yml` takes effect only once it reaches `main`, while `ci.yml` and the infra run from the pushed commit. A deploy needs the image its ci run uploaded, so a branch must carry a `ci.yml` that uploads it before it deploys with a `deploy.yml` that downloads it: push such a change to `dev` first, then merge it to `main`.
+
+To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run `docker compose -f compose.json up --detach`, or re-run that commit's ci run, which builds and deploys it again. Re-running a deploy alone works while its ci run's image is kept.
 
 ## One-time setup
 
