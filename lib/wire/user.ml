@@ -25,6 +25,7 @@ module Model =
     end)
 
 let encode = Model.encode
+let defaults = Model.encode_field Language Language.En_gb
 
 let parse fields =
   let open Decode in

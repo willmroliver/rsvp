@@ -6,7 +6,12 @@ module Admins = Core.Admin.Admins (Migrate.Context) (Stores)
 let ( let* ) = Lwt_result.bind
 
 let parse args =
-  Wire.User.decode (List.map Platform.Encoding.Field.pair args)
+  let fields = List.map Platform.Encoding.Field.pair args in
+  Wire.User.decode
+    (fields
+    @ List.filter
+        (fun (name, _) -> not (List.mem_assoc name fields))
+        Wire.User.defaults)
   |> Result.map_error (fun es ->
       Error.Conflict
         ("the first admin needs " ^ Platform.Encoding.Error.errors_to_string es))

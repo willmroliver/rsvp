@@ -16,7 +16,7 @@ module Households = struct
     @@ pipe Platform.Service.Listing.decode Service.list
     @@ Out.html Page.list
 
-  let new_ = Out.static (Page.create Entry.blank)
+  let new_ = Out.static (Page.create (Entry.of_values Wire.User.defaults))
 
   let create =
     In.form
