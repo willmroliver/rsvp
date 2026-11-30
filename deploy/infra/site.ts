@@ -8,6 +8,7 @@ export const uid = 10001;
 export const volume = "/mnt/data";
 export const admins: readonly string[] = [];
 export const local = { data: "data", backup: "backup" };
+export const authEmail = "/auth/email";
 
 export type Stack = keyof typeof hostnames;
 
@@ -18,6 +19,11 @@ export type Target =
       readonly hostname: string;
       readonly secret: string;
       readonly tunnel: string;
+      readonly mail: {
+        readonly account: string;
+        readonly token: string;
+        readonly replyTo: string;
+      };
       readonly bucket: {
         readonly endpoint: string;
         readonly region: string;
@@ -36,6 +42,7 @@ const database = `${data}/db.sqlite3`;
 const litestream = "litestream.yml";
 const config = `/etc/${litestream}`;
 const maps = "AIzaSyDarOOUTBkCbJuTTEi3xSI83_bQLlPh7-k";
+const sender = "Will & Ari";
 
 export const upstream = `http://${app}:${String(port)}`;
 
@@ -88,6 +95,10 @@ const vars = (target: Target): Readonly<Record<string, string>> => ({
         SECRET: target.secret,
         LITESTREAM_ACCESS_KEY_ID: target.bucket.id,
         LITESTREAM_SECRET_ACCESS_KEY: target.bucket.key,
+        MAIL_ACCOUNT: target.mail.account,
+        MAIL_TOKEN: target.mail.token,
+        MAIL_FROM: `${sender} <rsvp@${target.hostname}>`,
+        MAIL_REPLY_TO: target.mail.replyTo,
       }),
 });
 

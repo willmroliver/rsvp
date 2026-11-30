@@ -8,6 +8,10 @@ let household_id = G.map (fun i -> Domain.Household.Id i) Gen.id
 let suite =
   suite "Html and Path"
     [
+      case "the edge rate-limits /auth/email, as deploy/infra/site.ts says"
+        (fun () ->
+          Check.equal ~pp:Show.string ~expected:"/auth/email"
+            (Path.to_string (Path.link Path.auth_email ())));
       case "rendering is deterministic" (fun () ->
           let form () =
             String.concat ""

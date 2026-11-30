@@ -1,6 +1,6 @@
 import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
-import { upstream, zone, type Stack } from "./site.ts";
+import { authEmail, upstream, zone, type Stack } from "./site.ts";
 
 const settings = {
   http3: "on",
@@ -22,7 +22,7 @@ const settings = {
   },
 };
 
-export const edge = (stack: Stack, hostname: string): pulumi.Output<string> => {
+export const edge = (stack: Stack, hostname: string) => {
   const site = cloudflare.getZoneOutput({ filter: { name: zone } });
   const accountId = site.account.id;
   const tunnel = new cloudflare.ZeroTrustTunnelCloudflared("rsvp", {
@@ -48,6 +48,10 @@ export const edge = (stack: Stack, hostname: string): pulumi.Output<string> => {
     proxied: true,
     ttl: 1,
   });
+  new cloudflare.EmailSendingSubdomain("rsvp", {
+    zoneId: site.id,
+    name: hostname,
+  });
   if (stack === "prod") {
     Object.entries(settings).forEach(([id, value]) => {
       new cloudflare.ZoneSetting(id, { zoneId: site.id, settingId: id, value });
@@ -57,11 +61,33 @@ export const edge = (stack: Stack, hostname: string): pulumi.Output<string> => {
       enabled: true,
     });
     new cloudflare.TieredCache("rsvp", { zoneId: site.id, value: "on" });
+    new cloudflare.Ruleset("rsvp", {
+      zoneId: site.id,
+      name: "rsvp",
+      kind: "zone",
+      phase: "http_ratelimit",
+      rules: [
+        {
+          description: "email me my link",
+          expression: `(http.request.uri.path eq "${authEmail}")`,
+          action: "block",
+          ratelimit: {
+            characteristics: ["ip.src", "cf.colo.id"],
+            period: 10,
+            requestsPerPeriod: 3,
+            mitigationTimeout: 10,
+          },
+        },
+      ],
+    });
   }
-  return pulumi.secret(
-    cloudflare.getZeroTrustTunnelCloudflaredTokenOutput({
-      accountId,
-      tunnelId: tunnel.id,
-    }).token,
-  );
+  return {
+    account: accountId,
+    tunnel: pulumi.secret(
+      cloudflare.getZeroTrustTunnelCloudflaredTokenOutput({
+        accountId,
+        tunnelId: tunnel.id,
+      }).token,
+    ),
+  };
 };

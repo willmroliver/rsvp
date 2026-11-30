@@ -11,7 +11,9 @@ if (!isStack(stack)) {
   throw new Error(`stack ${stack} has no hostname in site.ts`);
 }
 const hostname = site.hostnames[stack];
-const secret = new pulumi.Config().requireSecret("secret");
+const config = new pulumi.Config();
+const secret = config.requireSecret("secret");
+const proxy = edge(stack, hostname);
 const server = host();
 const backup = store();
 project(stack, [...server.urns, backup.urn]);
@@ -30,7 +32,12 @@ export const files = pulumi
   .output({
     hostname,
     secret,
-    tunnel: edge(stack, hostname),
+    tunnel: proxy.tunnel,
+    mail: {
+      account: proxy.account,
+      token: config.requireSecret("emailToken"),
+      replyTo: config.requireSecret("replyTo"),
+    },
     bucket: backup.bucket,
   })
   .apply((values) => site.files({ kind: "cloud", ...values }));

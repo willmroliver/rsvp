@@ -23,12 +23,14 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
 - **Host.** Disposable. Cloud-init installs Docker, mounts the volume and creates a `deploy` user; the next deploy brings the services back. SSH is the only open port, key-only, no root login. Security updates install unattended, and when one needs a reboot, such as a new kernel, the droplet restarts at 04:00 UTC; Docker waits for the volume to be mounted and brings the services back.
 - **Containers.** Both services run with a read-only root filesystem, no Linux capabilities and `no-new-privileges`, locally too. The app writes only to the database at `/data` and to a `tmpfs` at `/tmp`, where SQLite keeps its temporary files; `sqlite3` and `rsvp-admin`, run through `docker compose exec`, work within the same limits.
 - **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt. The app sets its own `Content-Security-Policy`, `Referrer-Policy` and `Permissions-Policy` on every response, locally too; Cloudflare adds HSTS and `nosniff`.
+- **Email.** The app sends through Cloudflare Email Sending's REST API, over HTTPS from the droplet, with a send-only token. Each stack sends from `rsvp@` its own hostname. See [Email](#email).
 - **Certificates.** None to manage. Cloudflare's Universal SSL certificate covers `willoliver.io` and `*.willoliver.io` and is issued and renewed by Cloudflare; `infra/cloudflare.ts` pins it on, with SSL mode Full (strict), HTTPS only, HSTS and TLS 1.2 or later. Between Cloudflare and the droplet, the tunnel is encrypted by `cloudflared` itself, so the origin holds no certificate and opens no web port.
 
 ## Secrets
 
 - **Provider tokens** (DigitalOcean, Cloudflare, Pulumi): GitHub environments and your shell. Never in the repo.
 - **The app's `SECRET`**: a Pulumi config secret. It signs every sign-in link, including the ones printed as QR codes, so it must never change. Keep a copy in a password manager.
+- **`emailToken` and `replyTo`**: Pulumi config secrets for each stack. `emailToken` is a Cloudflare token that can only send email, separate from the deploy token; `replyTo` is the address guests' replies go to, kept secret because the repository is public. See [Email](#email).
 - **Everything else**: created by Pulumi and read by CI from stack outputs. This covers the deploy SSH key, the droplet's SSH host key (so CI pins it instead of trusting on first use), the tunnel token and the bucket key.
 
 ## Layout
@@ -40,7 +42,7 @@ deploy/
   infra/
     site.ts          the site in its own terms: stacks, Target and files; no Pulumi imports
     digitalocean.ts  droplet, volume, firewall, SSH keys, bucket, project
-    cloudflare.ts    zone settings, certificates, tiered cache, tunnel, DNS
+    cloudflare.ts    zone settings, certificates, tiered cache, tunnel, DNS, email sending, rate limit
     index.ts         cloud composition root: exports url, ssh and the host's files
     local.ts         local composition root: writes local/
   local/             generated and ignored: the local target's files, data and backups
@@ -86,7 +88,7 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
 1. **Tokens.**
    - DigitalOcean: a full-access token for `production` and a read-only token for `preview`.
-   - Cloudflare: for `production`, a token limited to the `willoliver.io` zone with Zone Read, DNS Edit, Zone Settings Edit, Cache Settings Edit and SSL and Certificates Edit, plus Account Cloudflare Tunnel Edit. For `preview`, the same permissions at Read. If a run reports a missing permission, add the one it names.
+   - Cloudflare: for `production`, a token limited to the `willoliver.io` zone with Zone Read, DNS Edit, Zone Settings Edit, Cache Settings Edit, SSL and Certificates Edit, Email Sending Edit and Zone WAF Edit (for the rate limiting rule), plus Account Cloudflare Tunnel Edit. For `preview`, the same permissions at Read. If a run reports a missing permission, add the one it names.
    - Pulumi: a personal access token from Pulumi Cloud.
 2. **Stack.** These commands need only the Pulumi CLI (`brew install pulumi/tap/pulumi`); the program itself runs in CI.
 
@@ -142,6 +144,47 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
    ```
 
    `rsvp-admin` takes the fields of the new-household form (every field must be present; leave optional ones empty) and prints your sign-in link. It refuses once an admin exists; run it with no arguments at any time to print the admins' links. Add the rest of your household from the admin pages.
+
+## Email
+
+The app sends three kinds of email, each in the guest's own language: a guest's sign-in link (an admin's **Email everyone their link** on a household's page, or the guest asking for it on the signed-out page), and a copy of an RSVP, with the guest's events attached as a calendar file. `Platform.Mail` posts each message to Cloudflare's `/accounts/{account}/email/sending/send`; without a token it writes the message to the log instead, which is how it runs locally.
+
+- **Environment.** `site.ts` gives the app `MAIL_ACCOUNT` (the account that owns the zone, read by `cloudflare.ts`), `MAIL_TOKEN` (`emailToken`), `MAIL_FROM` (`Will & Ari <rsvp@wedding.willoliver.io>` on `prod`, likewise on `dev`) and `MAIL_REPLY_TO` (`replyTo`). The local target sets none of them, so it logs. The app logs neither the token nor, when it has one, any message's content, since messages carry sign-in links.
+- **Sending domains.** `cloudflare.ts` onboards each stack's hostname as an Email Sending subdomain. Email Service then adds the records it needs and keeps them locked: MX, SPF and DKIM on `cf-bounce.` the hostname, and DMARC on `_dmarc.` the hostname when none exists. These sit on names below the hostname, so they don't clash with the hostname's proxied CNAME to the tunnel. They are not declared here: the provider exposes neither the DKIM key nor the records.
+- **Rate limit.** Asking for a link by email always answers the same, so it can't reveal who is on the list, but each request may send mail. The zone's one free rate limiting rule, declared by `prod` with the other zone-wide settings, blocks an IP for 10 seconds once it makes more than 3 requests to `/auth/email` in 10 seconds, on both hostnames, since the free plan matches on the path alone. `authEmail` in `site.ts` is the app's `Path.auth_email`; the app's tests pin that path, so a change to it fails there first. The limit is per IP, so it slows one sender rather than capping the total; past the 3,000 emails a month that Workers Paid includes, sending costs $0.35 per 1,000, and Cloudflare's daily quota for the account is the hard ceiling.
+- **No incoming mail.** Mail sent to `rsvp@` a hostname is not received: Email Routing would need MX and SPF records on the hostname itself, and Cloudflare serves no other records beside a proxied CNAME. Guests' replies reach you through `Reply-To`.
+
+### Setting up email
+
+1. **Workers Paid.** On the Workers Free plan, Email Sending sends only to verified destination addresses. Subscribe the account to Workers Paid in the Cloudflare dashboard (**Workers & Pages**, then **Plans**).
+2. **Send-only token.** In **My Profile** > **API Tokens**, create a custom token with Account > **Email Sending** > Edit, for this account only, and nothing else. It is what the app holds, so it can do nothing but send.
+3. **Secrets for both stacks.** From `deploy/infra`:
+
+   ```sh
+   for stack in prod dev; do
+     pulumi config set --secret -s "$stack" emailToken
+     pulumi config set --secret -s "$stack" replyTo
+   done
+   ```
+
+   Paste the send-only token at the first prompt and the address replies should reach at the second; given no value, `pulumi config set` prompts for it, so neither lands in your shell history. Commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml`; the values in them are encrypted. Every deploy fails until both are set, since the program requires them.
+4. **Deploy token.** Add Zone > **Email Sending** > Edit and Zone > **Zone WAF** > Edit to the `production` Cloudflare token, and the same at Read to the `preview` token (step 1 of [One-time setup](#one-time-setup) lists the rest). The `production` token never sends mail.
+5. **After the first deploy of each stack.** In **Compute** > **Email Service** > **Email Sending**, check that the hostname is listed and its **Settings** show the DNS records as Locked or Unlocked; both mean they are in place. If they are missing, the API lists what the subdomain expects, to add in **DNS** > **Records**:
+
+   ```sh
+   zone=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+     "https://api.cloudflare.com/client/v4/zones?name=willoliver.io" | jq -r '.result[0].id')
+   curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+     "https://api.cloudflare.com/client/v4/zones/$zone/email/sending/subdomains" | jq '.result[] | {name, tag}'
+   curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+     "https://api.cloudflare.com/client/v4/zones/$zone/email/sending/subdomains/<tag>/dns" | jq .result
+   ```
+
+   If the zone already has a rate limiting rule made in the dashboard, the first `prod` deploy cannot create its own; delete that rule first, as the free plan allows one.
+
+### Reading emails locally
+
+Without `MAIL_TOKEN`, every message is written to the app's log: its recipient, subject, plain text, HTML and attachments. Under `make dev` it appears in that terminal; under `make local`, run `docker compose -f deploy/local/compose.json logs app`.
 
 ## Admin passkeys
 
@@ -199,7 +242,10 @@ The stack and its secret remain, so the next push to `dev` rebuilds it with an e
 | Droplet `s-1vcpu-1gb` (includes 1 TB egress)          |    6 |
 | Volume, 1 GiB                                         | 0.10 |
 | Spaces (250 GiB, 1 TB egress, shared by every bucket) |    5 |
-| Cloudflare, Pulumi Cloud, GitHub Actions              |    0 |
-| **Total**                                             |  ~11 |
+| Cloudflare Workers Paid, for Email Sending (1)        |    5 |
+| Cloudflare otherwise, Pulumi Cloud, GitHub Actions    |    0 |
+| **Total**                                             |  ~16 |
 | Dev while it exists: its droplet and volume           | 6.10 |
-| **Total with dev**                                    |  ~17 |
+| **Total with dev**                                    |  ~22 |
+
+(1) It includes 3,000 emails a month across the account, then bills $0.35 per 1,000.

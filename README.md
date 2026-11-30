@@ -22,6 +22,8 @@ The `Makefile` holds the commands worth remembering:
 
 `dune test` and `dune fmt` work as usual; `SEED=n dune test` reproduces a test run.
 
+Locally there is no mail token, so every email the site sends (sign-in links, RSVP copies) is written to its log instead, subject, plain text, HTML and attachments: read them in the terminal running `make dev`, or with `docker compose -f deploy/local/compose.json logs app` for `make local`. `deploy/README.md` covers sending for real.
+
 ## Run the production image
 
 ```sh
