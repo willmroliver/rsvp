@@ -14,6 +14,10 @@ type t =
   | Download
   | AlertCircleOutline
   | HomeOutline
+  | Apple
+  | GoogleMaps
+  | Google
+  | CalendarPlusOutline
 
 let all =
   [
@@ -32,6 +36,10 @@ let all =
     Download;
     AlertCircleOutline;
     HomeOutline;
+    Apple;
+    GoogleMaps;
+    Google;
+    CalendarPlusOutline;
   ]
 
 let id = function
@@ -50,6 +58,10 @@ let id = function
   | Download -> "icon-download"
   | AlertCircleOutline -> "icon-alert-circle-outline"
   | HomeOutline -> "icon-home-outline"
+  | Apple -> "icon-apple"
+  | GoogleMaps -> "icon-google-maps"
+  | Google -> "icon-google"
+  | CalendarPlusOutline -> "icon-calendar-plus-outline"
 
 let style = Css.icon
 let sprite = Http.Route.link Http.Route.static "icons.svg"

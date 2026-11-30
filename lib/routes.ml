@@ -6,6 +6,7 @@ let pages (config : Config.t) =
     [ Dream.cookie_sessions; Dream.flash; Handler.Common.identify config ]
     ([
        get Path.home (Handler.Site.home config);
+       get Path.event_calendar (Handler.Site.event_calendar config);
        get Path.choose Handler.Auth.people;
        post Path.choose (Handler.Auth.choose config);
        get Path.auth (Handler.Auth.sign_in config);

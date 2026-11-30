@@ -214,9 +214,10 @@
     "venue_example": "es. Chiesa di Santa Maria",
     "description_example": "Tutto ciò che gli ospiti devono sapere",
     "map": "Mostra la mappa",
-    "apple_maps": "Apri in Mappe di Apple",
-    "google_maps": "Apri in Google Maps",
-    "google_calendar": "Aggiungi a Google Calendar"
+    "apple_maps": "Mappe di Apple",
+    "google_maps": "Google Maps",
+    "calendar": "Aggiungi al calendario",
+    "google_calendar": "Google Calendar"
   },
   "household": {
     "name": "Nome del nucleo familiare",

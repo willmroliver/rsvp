@@ -48,6 +48,12 @@ let health req =
           log ~request:req "health: %s" (Core_error.to_string e));
       Dream.empty `Service_Unavailable
 
+let ics (config : Config.t) lang events =
+  Dream.respond
+    ~headers:[ ("Content-Type", "text/calendar; charset=utf-8") ]
+    (Page.Calendar.file lang Page.Calendar.london ~origin:config.origin
+       ~now:(Unix.gettimeofday ()) events)
+
 let calendar (config : Config.t) req =
   let lang =
     Option.bind (Dream.query req Page.Layout.language) Language.of_tag
@@ -64,14 +70,21 @@ let calendar (config : Config.t) req =
               (Persistence.Sqlite3.Repo.User.get ~db:ctx.db id)
               (Responses.Service.of_user ctx))
       with
-      | Ok rows ->
-          Dream.respond
-            ~headers:[ ("Content-Type", "text/calendar; charset=utf-8") ]
-            (Page.Calendar.file lang Page.Calendar.london ~origin:config.origin
-               ~now:(Unix.gettimeofday ())
-               (Domain.Event.calendar rows))
+      | Ok rows -> ics config lang (Domain.Event.calendar rows)
       | Error Not_found -> Dream.empty `Not_Found
       | Error e ->
           Dream.error (fun log ->
               log ~request:req "calendar: %s" (Core_error.to_string e));
           Dream.empty `Internal_Server_Error)
+
+let event_calendar (config : Config.t) =
+  In.session @@ fun s ->
+  In.param Path.event_calendar
+  @@ pipe Result.ok (fun ctx id ->
+      Lwt_result.bind (Responses.Service.of_user ctx s.user) (fun rows ->
+          Lwt.return
+            (Option.to_result ~none:Core_error.Not_found
+               (List.find_opt
+                  (fun (r : Domain.Event.user) -> r.event.id = id)
+                  rows))))
+  @@ fun r req -> ics config (lang req) [ r.event ]

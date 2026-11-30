@@ -1,7 +1,7 @@
 .event {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--gap-sm) var(--gap-lg);
+  gap: var(--gap-sm);
 
   & details { flex-basis: 100%; }
 

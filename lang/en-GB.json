@@ -214,9 +214,10 @@
     "venue_example": "e.g. St Mary's Church",
     "description_example": "Anything guests should know",
     "map": "Show map",
-    "apple_maps": "Open in Apple Maps",
-    "google_maps": "Open in Google Maps",
-    "google_calendar": "Add to Google Calendar"
+    "apple_maps": "Apple Maps",
+    "google_maps": "Google Maps",
+    "calendar": "Add to calendar",
+    "google_calendar": "Google Calendar"
   },
   "household": {
     "name": "Household name",

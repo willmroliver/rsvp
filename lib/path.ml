@@ -55,6 +55,7 @@ let calendar =
       read = Filename.chop_suffix_opt ~suffix;
     }
 
+let event_calendar = event [ "events" ] [ "calendar.ics" ]
 let households = [ "admin"; "households" ]
 let events = [ "admin"; "events" ]
 let admin_households = Static households

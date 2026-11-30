@@ -1,15 +1,26 @@
 open Tyxml.Html
+open Platform.Ui
 module D = Domain
 
 let style = Css.event
 
-let view (l : Lang.t) maps (e : _ D.Event.t) =
+let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
   let venue = D.Text.to_string e.venue in
   let address = Record.Address.lines e.address in
   let location = Record.Event.location e in
+  let offsite icon text url =
+    a
+      ~a:
+        [
+          a_href (Uri.to_string url);
+          a_target "_blank";
+          a_class [ "button"; "quiet" ];
+        ]
+      [ Icon.view icon; txt text ]
+  in
   [
     h2 [ txt (D.Text.to_string (D.Localised.get l.language e.title)) ];
-    Platform.Ui.Stack.view ~gap:Small
+    Stack.view ~gap:Small
       [
         p [ txt (Record.Event.schedule l e.schedule) ];
         p [ txt venue ];
@@ -23,19 +34,22 @@ let view (l : Lang.t) maps (e : _ D.Event.t) =
   @ [
       div
         ~a:[ Css.cls style ]
-        (List.map
-           (fun (text, url) -> a ~a:[ a_href (Uri.to_string url) ] [ txt text ])
-           [
-             ( l.event.apple_maps,
-               Uri.with_query'
-                 (Uri.of_string "https://maps.apple.com/")
-                 [ ("q", venue); ("address", address) ] );
-             ( l.event.google_maps,
-               Uri.with_query'
-                 (Uri.of_string "https://www.google.com/maps/search/")
-                 [ ("api", "1"); ("query", location) ] );
-             (l.event.google_calendar, Calendar.google l Calendar.london e);
-           ]
+        ([
+           offsite Icon.Apple l.event.apple_maps
+             (Uri.with_query'
+                (Uri.of_string "https://maps.apple.com/")
+                [ ("q", venue); ("address", address) ]);
+           offsite Icon.GoogleMaps l.event.google_maps
+             (Uri.with_query'
+                (Uri.of_string "https://www.google.com/maps/search/")
+                [ ("api", "1"); ("query", location) ]);
+           Forms.link
+             ~a:[ a_class [ "button"; "quiet" ] ]
+             (Path.link Path.event_calendar e.id)
+             [ Icon.(view CalendarPlusOutline); txt l.event.calendar ];
+           offsite Icon.Google l.event.google_calendar
+             (Calendar.google l Calendar.london e);
+         ]
         @ Option.fold ~none:[]
             ~some:(fun key ->
               [
