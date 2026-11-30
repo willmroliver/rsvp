@@ -16,7 +16,7 @@ FROM litestream/litestream:0.5.18 AS litestream
 
 FROM debian:13-slim
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates libev4t64 libgmp10 libsqlite3-0 libssl3t64 \
+ && apt-get install -y --no-install-recommends ca-certificates libev4t64 libgmp10 libsqlite3-0 libssl3t64 sqlite3 \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home-dir /app rsvp
 WORKDIR /app

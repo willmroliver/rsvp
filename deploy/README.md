@@ -135,10 +135,11 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
 ## Admin passkeys
 
-On both sites, admin pages need a passkey as well as the sign-in link: an admin registers one on their first visit and verifies with it after that. If an admin loses theirs, another admin resets it with **Reset passkeys** on that admin's card, and their next visit registers a new one. If no admin can get in, open the Droplet Console as in step 4 and delete that admin's passkeys:
+On both sites, admin pages need a passkey as well as the sign-in link: an admin registers one on their first visit and verifies with it after that. If an admin loses theirs, another admin resets it with **Reset passkeys** on that admin's card, and their next visit registers a new one. If no admin can get in, open the Droplet Console as in step 4 and delete that admin's passkeys. `sqlite3` runs inside the app's container, as the user that owns the database:
 
 ```sh
-sqlite3 /mnt/data/db.sqlite3 "delete from passkey where user_id = (select id from user where first_name = 'Will' and last_name = 'Oliver')"
+cd /home/deploy/rsvp && docker compose -f compose.json exec app sqlite3 /data/db.sqlite3 \
+  "delete from passkey where user_id = (select id from user where first_name = 'Will' and last_name = 'Oliver')"
 ```
 
 ## Dev environment
