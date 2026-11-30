@@ -35,6 +35,15 @@ module type Users = sig
   val delete : db:db -> User.id -> unit io
 end
 
+module type Passkeys = sig
+  type db
+
+  val of_user : db:db -> User.id -> Passkey.id Passkey.t list io
+  val insert : db:db -> Passkey.draft Passkey.t -> Passkey.id io
+  val update : db:db -> Passkey.id Passkey.t -> unit io
+  val delete : db:db -> User.id -> unit io
+end
+
 module type Events = sig
   type db
 

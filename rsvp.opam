@@ -18,6 +18,7 @@ depends: [
   "lwt_ppx"
   "qrc" {>= "0.2"}
   "yojson" {>= "3.0"}
+  "webauthn" {>= "0.2"}
   "qcheck-core" {with-test & >= "0.91"}
   "odoc" {with-doc}
 ]

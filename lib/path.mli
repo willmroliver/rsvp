@@ -6,6 +6,8 @@ val home : unit route
 val responses : unit route
 val welcome : unit route
 val choose : unit route
+val passkey : unit route
+val passkey_verify : unit route
 val profile : unit route
 val profile_address : unit route
 val profile_user : Domain.User.id route
@@ -27,6 +29,7 @@ val admin_user : Domain.User.id route
 val admin_user_delete : Domain.User.id route
 val admin_user_promote : Domain.User.id route
 val admin_user_demote : Domain.User.id route
+val admin_user_passkeys_delete : Domain.User.id route
 val admin_events : unit route
 val admin_event_new : unit route
 val admin_event : Domain.Event.id route

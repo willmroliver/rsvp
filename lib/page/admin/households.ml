@@ -195,7 +195,10 @@ let user focus (ctx : Common.Context.t) questions
     ~controls:
       (match (ctx.user, g.admin) with
       | Some me, _ when me.id = g.id -> []
-      | _, true -> switch Path.admin_user_demote ctx.lang.households.demote
+      | _, true ->
+          switch Path.admin_user_demote ctx.lang.households.demote
+          @ switch Path.admin_user_passkeys_delete
+              ctx.lang.households.reset_passkeys
       | _, false -> switch Path.admin_user_promote ctx.lang.households.promote)
     ~delete:
       (Platform.Ui.Delete.make ~id:(Part.User.anchor g)

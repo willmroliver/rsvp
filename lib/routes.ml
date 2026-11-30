@@ -1,7 +1,7 @@
 let get route handler = Dream.get (Path.pattern route) handler
 let post route handler = Dream.post (Path.pattern route) handler
 
-let pages config =
+let pages (config : Config.t) =
   Dream.scope "/"
     [ Dream.cookie_sessions; Dream.flash; Handler.Common.identify config ]
     ([
@@ -19,6 +19,18 @@ let pages config =
        post Path.profile_address Handler.Profile.readdress;
        post Path.profile_user Handler.Profile.update;
        Dream.scope "/" [ Handler.Common.admin ]
+         (Option.fold ~none:[]
+            ~some:(fun webauthn ->
+              [
+                get Path.passkey (Handler.Admin.Passkeys.show webauthn);
+                post Path.passkey
+                  (Handler.Admin.Passkeys.create config webauthn);
+                post Path.passkey_verify
+                  (Handler.Admin.Passkeys.verify config webauthn);
+              ])
+            config.passkeys);
+       Dream.scope "/"
+         [ Handler.Common.admin ?passkeys:config.passkeys ]
          [
            get Path.admin_households Handler.Admin.Households.list;
            post Path.admin_households Handler.Admin.Households.create;
@@ -36,6 +48,7 @@ let pages config =
            post Path.admin_user_delete Handler.Admin.Users.delete;
            post Path.admin_user_promote Handler.Admin.Users.promote;
            post Path.admin_user_demote Handler.Admin.Users.demote;
+           post Path.admin_user_passkeys_delete Handler.Admin.Passkeys.delete;
            get Path.admin_events Handler.Admin.Events.list;
            post Path.admin_events Handler.Admin.Events.create;
            get Path.admin_event_new Handler.Admin.Events.new_;

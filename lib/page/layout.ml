@@ -25,7 +25,7 @@ let fonts =
       "cormorant-garamond-italic-latin.woff2";
     ]
 
-let scripts = List.map (Path.link Path.static) [ "copy.js" ]
+let scripts = List.map (Path.link Path.static) [ "copy.js"; "passkey.js" ]
 let back = "back"
 let theme = "theme"
 let language = "language"

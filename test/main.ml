@@ -15,6 +15,7 @@ let () =
       Config_test.suite;
       Static_test.suite;
       Auth_test.suite;
+      Passkey_test.suite;
       Lookup_test.suite;
       Welcome_test.suite;
     ]

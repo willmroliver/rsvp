@@ -133,6 +133,14 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
    `rsvp-admin` takes the fields of the new-household form (every field must be present; leave optional ones empty) and prints your sign-in link. It refuses once an admin exists; run it with no arguments at any time to print the admins' links. Add the rest of your household from the admin pages.
 
+## Admin passkeys
+
+On both sites, admin pages need a passkey as well as the sign-in link: an admin registers one on their first visit and verifies with it after that. If an admin loses theirs, another admin resets it with **Reset passkeys** on that admin's card, and their next visit registers a new one. If no admin can get in, open the Droplet Console as in step 4 and delete that admin's passkeys:
+
+```sh
+sqlite3 /mnt/data/db.sqlite3 "delete from passkey where user_id = (select id from user where first_name = 'Will' and last_name = 'Oliver')"
+```
+
 ## Dev environment
 
 Stack `dev` serves `https://wedding-dev.willoliver.io` from the `dev` branch, on its own droplet, volume, bucket and tunnel, with the same image and the same strict configuration but its own `SECRET`. It starts empty, like production. The hostname is a single label under the zone because Universal SSL covers only one level of subdomain. Zone-wide settings (TLS, HTTP/3, tiered cache) are managed by `prod` alone and apply to dev too.

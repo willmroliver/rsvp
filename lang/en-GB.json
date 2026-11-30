@@ -60,7 +60,10 @@
     "welcome_outdated": "Someone replied for you while you were going through this, so nothing was saved. Here's what they sent; change anything you need to.",
     "expired": "That page had expired, so nothing was saved. Please try again.",
     "promoted": "Now an admin",
-    "demoted": "No longer an admin"
+    "demoted": "No longer an admin",
+    "passkey_registered": "Passkey registered",
+    "passkey_verified": "Passkey verified",
+    "passkeys_deleted": "Passkeys reset"
   },
   "home": {
     "prompt": "Please let us know if you can make it.",
@@ -72,6 +75,14 @@
   "choose": {
     "title": "Who are you?",
     "prompt": "This invitation is for a few of you. Which one are you?"
+  },
+  "passkey": {
+    "title": "Passkey",
+    "register_prompt": "Admin pages need a passkey. Register one on this device to continue.",
+    "register": "Register a passkey",
+    "verify_prompt": "Confirm it's you with your passkey to open the admin pages.",
+    "verify": "Verify with your passkey",
+    "unsupported": "This browser can't use passkeys. Please try another browser or device."
   },
   "reply": {
     "waiting": "Not replied yet",
@@ -265,7 +276,8 @@
     "full": "Every seat is taken. Add a seat above to invite someone else.",
     "guests": "Guests, {seats}",
     "promote": "Make admin",
-    "demote": "Remove admin"
+    "demote": "Remove admin",
+    "reset_passkeys": "Reset passkeys"
   },
   "events": {
     "add": "Add event",

@@ -1,6 +1,13 @@
 (library
  (name rsvp)
- (libraries dream tyxml petrol caqti-lwt.unix caqti-driver-sqlite3 qrc)
+ (libraries
+  dream
+  tyxml
+  petrol
+  caqti-lwt.unix
+  caqti-driver-sqlite3
+  qrc
+  webauthn)
  (preprocess
   (pps lwt_ppx)))
 

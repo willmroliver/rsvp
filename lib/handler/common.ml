@@ -10,6 +10,7 @@ type error =
   | Stale
   | Signed_out
   | Unidentified
+  | Unverified
   | Forbidden
 
 module Context = struct
@@ -31,7 +32,11 @@ type link = Domain.Auth.id Domain.Auth.link
 
 let link : link Dream.field = Dream.new_field ~name:"link" ()
 
-type session = (link, Domain.User.id Domain.User.t) Platform.Auth.Session.t
+type session =
+  ( link,
+    Domain.User.id Domain.User.t,
+    Domain.Passkey.id )
+  Platform.Auth.Session.t
 
 let session : session Dream.field = Dream.new_field ~name:"session" ()
 let purpose = "auth-link"
@@ -108,6 +113,8 @@ let respond req = function
   | Signed_out -> render ~status:`Forbidden req (Page.Error.view Signed_out)
   | Unidentified ->
       Dream.redirect req (Path.to_string (Path.link Path.choose ()))
+  | Unverified ->
+      Dream.redirect req (Path.to_string (Path.link Path.passkey ()))
   | Forbidden -> render ~status:`Forbidden req (Page.Error.view Forbidden)
   | Failed Not_found ->
       render ~status:`Not_Found req (Page.Error.view Not_found)
@@ -132,21 +139,40 @@ let identify config inner req =
         sql req (fun ctx ->
             Persistence.Sqlite3.Repo.Links.get ~db:ctx.db (Domain.Auth.Id id))
       in
+      let%lwt verified =
+        match user with
+        | Some (u, Some k) ->
+            sql req (fun ctx ->
+                Persistence.Sqlite3.Repo.Passkey.get ~db:ctx.db
+                  (Domain.User.Id u) (Domain.Passkey.Id k))
+            |> Lwt.map Result.to_option
+        | Some (_, None) | None -> Lwt.return_none
+      in
       Result.iter
         (fun (l : link) ->
           Dream.set_field req link l;
           Option.iter
-            (fun user -> Dream.set_field req session { link = l; user })
-            (Option.bind user (fun u -> Domain.Auth.user l (Domain.User.Id u))))
+            (fun user ->
+              Dream.set_field req session
+                {
+                  link = l;
+                  user;
+                  key =
+                    Option.map (fun (p : _ Domain.Passkey.t) -> p.id) verified;
+                })
+            (Option.bind user (fun (u, _) ->
+                 Domain.Auth.user l (Domain.User.Id u))))
         found;
       inner req
 
-let admin inner req =
-  match (Dream.field req session, Dream.field req link) with
-  | Some { user = { admin = true; _ }; _ }, _ -> inner req
-  | Some _, _ -> respond req Forbidden
-  | None, Some _ -> respond req Unidentified
-  | None, None -> respond req Signed_out
+let admin ?(passkeys : Webauthn.t option) inner req =
+  match (Dream.field req session, Dream.field req link, passkeys) with
+  | Some { user = { admin = true; _ }; key = None; _ }, _, Some _ ->
+      respond req Unverified
+  | Some { user = { admin = true; _ }; _ }, _, _ -> inner req
+  | Some _, _, _ -> respond req Forbidden
+  | None, Some _, _ -> respond req Unidentified
+  | None, None, _ -> respond req Signed_out
 
 module In = struct
   let source get (pipeline : _ pipeline) req =

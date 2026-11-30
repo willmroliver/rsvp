@@ -29,6 +29,7 @@ let tables =
       Answer.table;
       Link.table;
       Link_user.table;
+      Passkey.table;
     ]
 
 let connect uri =

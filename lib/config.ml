@@ -1,6 +1,12 @@
 open Platform.Encoding
 
-type t = { port : int; db : Uri.t; secret : string; origin : Uri.t }
+type t = {
+  port : int;
+  db : Uri.t;
+  secret : string;
+  origin : Uri.t;
+  passkeys : Webauthn.t option;
+}
 
 let database =
   Codec.
@@ -26,12 +32,14 @@ let secret =
 let origin =
   Codec.
     {
-      encode = Uri.to_string;
+      encode = (fun (u, _) -> Uri.to_string u);
       decode =
         (fun v ->
           let u = Uri.of_string v in
           match (Uri.scheme u, Uri.host u, Uri.path u) with
-          | Some ("http" | "https"), Some _, "" -> Ok u
+          | Some "http", Some _, "" -> Ok (u, None)
+          | Some "https", Some _, "" ->
+              Result.map (fun w -> (u, Some w)) (Webauthn.create v)
           | _ -> Error ("not an origin such as https://example.com: " ^ v));
     }
 
@@ -41,8 +49,8 @@ let decode env =
   let+ port = one Field.int_codec "PORT"
   and+ db = one database "DB"
   and+ secret = one secret "SECRET"
-  and+ origin = one origin "ORIGIN" in
-  { port; db; secret; origin }
+  and+ origin, passkeys = one origin "ORIGIN" in
+  { port; db; secret; origin; passkeys }
 
 let environment () = List.map Field.pair (Array.to_list (Unix.environment ()))
 
@@ -61,6 +69,7 @@ let local () =
     db;
     secret = Platform.Auth.Secret.load db;
     origin = Uri.make ~scheme:"http" ~host:"localhost" ~port ();
+    passkeys = None;
   }
 
 let secure t = Uri.scheme t.origin = Some "https"

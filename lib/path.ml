@@ -33,6 +33,8 @@ let profile_user = user [ "details"; "users" ] []
 let theme = Static [ "theme" ]
 let language = Static [ "language" ]
 let choose = Static [ "auth" ]
+let passkey = Static [ "passkey" ]
+let passkey_verify = Static [ "passkey"; "verify" ]
 
 let auth =
   Param { before = [ "auth" ]; after = []; print = Fun.id; read = Option.some }
@@ -57,6 +59,10 @@ let admin_user = user [ "admin"; "users" ] []
 let admin_user_delete = user [ "admin"; "users" ] [ "delete" ]
 let admin_user_promote = user [ "admin"; "users" ] [ "promote" ]
 let admin_user_demote = user [ "admin"; "users" ] [ "demote" ]
+
+let admin_user_passkeys_delete =
+  user [ "admin"; "users" ] [ "passkeys"; "delete" ]
+
 let admin_events = Static events
 let admin_event_new = Static (events @ [ "new" ])
 let admin_event = event events []

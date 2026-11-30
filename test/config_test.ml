@@ -66,6 +66,14 @@ let suite =
                      origin = Uri.of_string "http://localhost:8080";
                    });
             ]);
+      case "passkeys are on exactly when the origin is https" (fun () ->
+          Check.equal ~expected:[ Ok true; Ok false ]
+            (List.map
+               (fun v ->
+                 Result.map
+                   (fun (_, p) -> Option.is_some p)
+                   (Config.origin.decode v))
+               [ "https://wedding.example"; "http://localhost:8080" ]));
       property "a sign-in URL is the origin followed by the token's path"
         G.(int_range 1 100_000)
         (fun n ->

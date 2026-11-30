@@ -60,7 +60,10 @@
     "welcome_outdated": "Qualcuno ha risposto per te mentre compilavi, quindi non è stato salvato nulla. Ecco cosa ha inviato: modifica pure quello che serve.",
     "expired": "La pagina era scaduta, quindi non è stato salvato nulla. Riprova.",
     "promoted": "Ora è amministratore",
-    "demoted": "Non è più amministratore"
+    "demoted": "Non è più amministratore",
+    "passkey_registered": "Passkey registrata",
+    "passkey_verified": "Passkey verificata",
+    "passkeys_deleted": "Passkey reimpostate"
   },
   "home": {
     "prompt": "Facci sapere se puoi venire.",
@@ -72,6 +75,14 @@
   "choose": {
     "title": "Chi sei?",
     "prompt": "Questo invito è per alcuni di voi. Tu chi sei?"
+  },
+  "passkey": {
+    "title": "Passkey",
+    "register_prompt": "Per le pagine di amministrazione serve una passkey. Registrane una su questo dispositivo per continuare.",
+    "register": "Registra una passkey",
+    "verify_prompt": "Conferma che sei tu con la tua passkey per aprire le pagine di amministrazione.",
+    "verify": "Verifica con la tua passkey",
+    "unsupported": "Questo browser non supporta le passkey. Prova con un altro browser o dispositivo."
   },
   "reply": {
     "waiting": "In attesa di risposta",
@@ -265,7 +276,8 @@
     "full": "Tutti i posti sono occupati. Aggiungi un posto qui sopra per invitare qualcun altro.",
     "guests": "Ospiti, {seats}",
     "promote": "Rendi amministratore",
-    "demote": "Togli da amministratore"
+    "demote": "Togli da amministratore",
+    "reset_passkeys": "Reimposta passkey"
   },
   "events": {
     "add": "Aggiungi evento",

@@ -3,12 +3,16 @@ module Repo = Persistence.Sqlite3.Repo
 module Session = Platform.Auth.Session
 module Responses = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
 
-let home = Path.to_string (Path.link Path.home ())
+let home = Path.link Path.home ()
 
-let enter config ?user (l : link) req =
-  let%lwt response = Dream.redirect req home in
+let enter config ?user path (l : link) req =
+  let%lwt response = Dream.redirect req (Path.to_string path) in
   Session.write ~secure:(Config.secure config)
-    ?user:(Option.map Domain.User.id_to_int user)
+    ?user:
+      (Option.map
+         (fun (u, key) ->
+           (Domain.User.id_to_int u, Option.map Domain.Passkey.id_to_int key))
+         user)
     response req
     (Domain.Auth.id_to_int l.id);
   Lwt.return response
@@ -20,14 +24,8 @@ let sign_in config =
   | Some id -> (
       match%lwt sql req (fun ctx -> Repo.Links.get ~db:ctx.db id) with
       | Ok ({ users = { head; tail = [] }; _ } as l) ->
-          enter config ~user:head.id l req
-      | Ok l ->
-          let%lwt response =
-            Dream.redirect req (Path.to_string (Path.link Path.choose ()))
-          in
-          Session.write ~secure:(Config.secure config) response req
-            (Domain.Auth.id_to_int l.id);
-          Lwt.return response
+          enter config ~user:(head.id, None) home l req
+      | Ok l -> enter config (Path.link Path.choose ()) l req
       | Error _ -> respond req Signed_out)
 
 let people =
@@ -42,4 +40,4 @@ let choose config =
   @@ pipe Wire.Auth.person (fun _ user ->
       Lwt.return
         (Domain.Auth.user l user |> Option.to_result ~none:Core_error.Not_found))
-  @@ fun (user : _ Domain.User.t) -> enter config ~user:user.id l
+  @@ fun (user : _ Domain.User.t) -> enter config ~user:(user.id, None) home l

@@ -26,4 +26,5 @@
   lwt_ppx
   (qrc (>= 0.2))
   (yojson (>= 3.0))
+  (webauthn (>= 0.2))
   (qcheck-core (and :with-test (>= 0.91)))))
