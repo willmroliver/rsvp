@@ -87,6 +87,33 @@ let preload =
           (link "as=font; type=\"font/woff2\"; crossorigin")
           Page.Layout.fonts) )
 
+let frames = [ "https://www.google.com" ]
+
+let policy =
+  String.concat "; "
+    (List.map
+       (fun (directive, sources) -> String.concat " " (directive :: sources))
+       [
+         ("default-src", [ "'self'" ]);
+         ("frame-src", frames);
+         ("object-src", [ "'none'" ]);
+         ("base-uri", [ "'none'" ]);
+         ("form-action", [ "'self'" ]);
+         ("frame-ancestors", [ "'none'" ]);
+       ])
+
+let protect inner req =
+  let%lwt res = inner req in
+  List.iter
+    (fun (name, value) -> Dream.set_header res name value)
+    [
+      ("Content-Security-Policy", policy);
+      ("Referrer-Policy", "strict-origin-when-cross-origin");
+      ( "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=()" );
+    ];
+  Lwt.return res
+
 let lang req =
   [
     Option.bind (Dream.session_field req Page.Layout.language) Language.of_tag;

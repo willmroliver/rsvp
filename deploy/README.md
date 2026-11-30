@@ -21,7 +21,7 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
 - **Region.** Frankfurt sits between the guests in the UK and in Italy.
 - **State.** The SQLite database sits on a block volume, so it survives the droplet being replaced. Litestream wraps the app: it restores the database when the volume is empty and streams every change to the bucket.
 - **Host.** Disposable. Cloud-init installs Docker, mounts the volume and creates a `deploy` user; the next deploy brings the services back. SSH is the only open port, key-only, no root login.
-- **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt.
+- **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt. The app sets its own `Content-Security-Policy`, `Referrer-Policy` and `Permissions-Policy` on every response, locally too; Cloudflare adds HSTS and `nosniff`.
 - **Certificates.** None to manage. Cloudflare's Universal SSL certificate covers `willoliver.io` and `*.willoliver.io` and is issued and renewed by Cloudflare; `infra/cloudflare.ts` pins it on, with SSL mode Full (strict), HTTPS only, HSTS and TLS 1.2 or later. Between Cloudflare and the droplet, the tunnel is encrypted by `cloudflared` itself, so the origin holds no certificate and opens no web port.
 
 ## Secrets

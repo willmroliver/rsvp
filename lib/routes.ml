@@ -89,7 +89,7 @@ let start (config : Config.t) =
   | Ok _ -> ()
   | Error e -> failwith e);
   Dream.run ~interface:"0.0.0.0" ~port:config.port
-  @@ Dream.logger
+  @@ Dream.logger @@ Handler.Common.protect
   @@ Dream.set_secret config.secret
   @@ Dream.sql_pool (Uri.to_string config.db)
   @@ router config
