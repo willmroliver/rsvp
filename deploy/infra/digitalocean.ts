@@ -33,7 +33,7 @@ const init = (keys: {
     disable_root: true,
     ssh_pwauth: false,
     ssh_deletekeys: true,
-    ssh_genkeytypes: [],
+    ssh_genkeytypes: ["rsa", "ecdsa"],
     ssh_keys: {
       ed25519_private: keys.hostPrivate,
       ed25519_public: keys.hostPublic,
