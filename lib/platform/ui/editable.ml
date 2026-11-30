@@ -13,10 +13,18 @@ let header_row ?title ?(controls = []) toggle =
   | [] -> []
   | row -> [ header row ]
 
+let frame ?title content =
+  div
+    ~a:
+      (Css.cls style
+      :: Option.fold
+           ~none:[ a_user_data "untitled" "" ]
+           ~some:(Fun.const []) title)
+    content
+
 let view ?title ?controls ~id ~editing ~values shown form =
   let toggle = "edit-" ^ id in
-  div
-    ~a:[ Css.cls style ]
+  frame ?title
     (Toggle.control ~id:toggle ~checked:(Option.is_some editing)
      :: header_row ?title ?controls
           [
@@ -31,4 +39,4 @@ let view ?title ?controls ~id ~editing ~values shown form =
       ])
 
 let locked ?title ?controls shown =
-  div ~a:[ Css.cls style ] (header_row ?title ?controls [] @ [ shown ])
+  frame ?title (header_row ?title ?controls [] @ [ shown ])

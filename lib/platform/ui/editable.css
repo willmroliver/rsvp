@@ -16,18 +16,18 @@
       display: flex;
       flex-wrap: wrap;
       gap: var(--gap-sm);
-
-      & button {
-        border-color: transparent;
-        background: transparent;
-        color: var(--text-muted);
-        &:hover { color: var(--text); }
-      }
     }
 
     @media (width < 40rem) {
       & > * + [data-controls] { order: 1; flex-basis: 100%; }
     }
+  }
+
+  &[data-untitled]:has(> header) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    & > header { grid-area: 1 / 2; }
+    & > :not(header) { grid-area: 1 / 1; }
   }
 
   & > input:checked ~ header > [data-controls],

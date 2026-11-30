@@ -24,4 +24,11 @@
   display: flex;
   gap: var(--gap-sm);
   & [disabled] { visibility: hidden; }
+
+  & button {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+    &:hover { color: var(--text); }
+  }
 }

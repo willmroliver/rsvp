@@ -31,7 +31,7 @@
   }
 
   & > .button:last-child {
-    margin-inline-start: calc(-1 * var(--bw));
+    border-inline-start: 0;
     padding-inline: var(--p-sm);
     border-start-start-radius: 0;
     border-end-start-radius: 0;
