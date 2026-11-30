@@ -172,6 +172,7 @@
     "last_name": "Cognome",
     "email": "Email",
     "mobile": "Cellulare",
+    "language": "Lingua",
     "email_example": "nome@esempio.it",
     "mobile_example": "+39 333 123 4567"
   },

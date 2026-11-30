@@ -17,6 +17,27 @@ let with_db f =
   let module C = (val db : Caqti_lwt.CONNECTION) in
   Lwt.finalize (fun () -> f db) C.disconnect
 
+let statement sql =
+  Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit) sql
+
+let with_file f =
+  let path = Filename.temp_file "rsvp" ".sqlite3" in
+  let connect () =
+    Migrate.connect (Uri.of_string ("sqlite3:" ^ path))
+    |> Lwt_result.map_error (fun e -> Error.Backend e)
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun suffix ->
+          if Sys.file_exists (path ^ suffix) then Sys.remove (path ^ suffix))
+        [ ""; "-wal"; "-shm" ])
+    (fun () -> Lwt_main.run (f connect))
+
+let disconnect db =
+  let module C = (val db : Caqti_lwt.CONNECTION) in
+  Lwt_result.ok (C.disconnect ())
+
 let holds = function
   | Ok b -> b
   | Error e -> QCheck2.Test.fail_report (Error.to_string e)
@@ -633,6 +654,56 @@ let suite =
                      Check.holds "still an admin" got.admin;
                      Check.equal ~expected:p h.id;
                    ])));
+      property ~count:10 "a 1.0.1 database keeps its users, now in English"
+        ~print:Show.(list user)
+        G.(list_size (int_range 1 4) Gen.user)
+        (fun users ->
+          holds
+          @@ with_file (fun connect ->
+              let* db = connect () in
+              let* p = found db (List.hd users) in
+              let* h = Repo.Households.get ~db p in
+              let* h =
+                lift
+                  (D.Household.update h
+                     { h.settings with seats = Gen.seats (List.length users) })
+              in
+              let* () = Repo.Households.update ~db h in
+              let* () =
+                Sql.each
+                  (fun u ->
+                    let* h = Repo.Households.get ~db p in
+                    let* j = lift (D.Household.join h u) in
+                    Lwt_result.map ignore (Repo.Households.join ~db j []))
+                  (List.tl users)
+              in
+              let module C = (val db : Caqti_lwt.CONNECTION) in
+              let* () =
+                Sql.each
+                  (fun sql ->
+                    C.exec (statement sql) ()
+                    |> Lwt_result.map_error (fun e ->
+                        Error.Backend (Caqti_error.show e)))
+                  [
+                    "ALTER TABLE user DROP COLUMN language";
+                    "UPDATE petrol_rsvp_version_db SET version = '1.0.1'";
+                  ]
+              in
+              let* () = disconnect db in
+              let* db = connect () in
+              let* got = Repo.User.list ~db in
+              let* version =
+                Sql.value db Caqti_type.string
+                  "SELECT version FROM petrol_rsvp_version_db"
+              in
+              let* () = disconnect db in
+              Lwt_result.return
+                (List.map data got
+                 = List.map
+                     (fun (u : _ D.User.t) ->
+                       { u with language = Language.En_gb })
+                     users
+                && version = "1.0.2")));
       case "new users are not admins" (fun () ->
           outcome
           @@ with_db (fun db ->

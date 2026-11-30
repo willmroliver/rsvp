@@ -34,6 +34,9 @@ struct
         S.Answers.save_profile ~db:ctx.db u.id answers
     | None -> Lwt_result.fail Error.Not_found
 
+  let update_language ctx (user : User.id User.t) language =
+    S.Users.update ~db:ctx.db { user with language }
+
   let update_address ctx (link : _ Auth.link) address =
     let* h = S.Households.get ~db:ctx.db link.household in
     match Household.update h { h.settings with address } with

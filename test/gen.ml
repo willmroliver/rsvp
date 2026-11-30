@@ -74,8 +74,9 @@ let user =
   let+ first_name = text
   and+ last_name = text
   and+ email = option email
-  and+ mobile = option mobile in
-  ({ id = (); first_name; last_name; email; mobile; admin = false }
+  and+ mobile = option mobile
+  and+ language = language in
+  ({ id = (); first_name; last_name; email; mobile; language; admin = false }
     : User.draft User.t)
 
 let partial =

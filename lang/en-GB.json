@@ -172,6 +172,7 @@
     "last_name": "Last name",
     "email": "Email",
     "mobile": "Mobile",
+    "language": "Language",
     "email_example": "name@example.com",
     "mobile_example": "+44 7700 900000"
   },

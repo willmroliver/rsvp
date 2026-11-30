@@ -26,7 +26,7 @@ The `Makefile` holds the commands worth remembering:
 
 ```sh
 make local
-make local-admin ARGS="first_name=Will last_name=Oliver email= mobile="
+make local-admin ARGS="first_name=Will last_name=Oliver email= mobile= language=en-GB"
 ```
 
 This builds the image that is deployed and runs it as it runs in production: strict configuration, Litestream backing up to `deploy/local/backup`, and a fresh database in `deploy/local/data`. `rsvp-admin` creates the first admin and prints a sign-in link. `deploy/node` runs node in a container; Docker is the only requirement.

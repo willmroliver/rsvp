@@ -9,16 +9,26 @@ type db = Caqti_lwt.connection
 
 let select () =
   Query.select
-    Expr.[ id; admin; first_name; last_name; nullable email; nullable mobile ]
+    Expr.
+      [
+        id;
+        admin;
+        first_name;
+        last_name;
+        nullable email;
+        nullable mobile;
+        language;
+      ]
     ~from:table
 
-let decode (key, (is_admin, (first, (last, (mail, (phone, ())))))) =
+let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, ()))))))) =
   Wire.User.decode
     [
       (W.name FirstName, first);
       (W.name LastName, last);
       (W.name Email, opt mail);
       (W.name Mobile, opt phone);
+      (W.name Language, tag);
     ]
   |> Result.map (fun (u : _ D.User.t) ->
       { u with id = D.User.Id key; admin = is_admin })
@@ -29,6 +39,7 @@ let values (u : _ D.User.t) =
     Expr.(last_name := s (D.Text.to_string u.last_name));
     maybe email (Option.map Wire.Contact.email_codec.encode u.email);
     maybe mobile (Option.map Wire.Contact.mobile_codec.encode u.mobile);
+    Expr.(language := s (Wire.Localised.language.encode u.language));
   ]
 
 let joined () =
@@ -38,9 +49,12 @@ let joined () =
   let last, last_ref = Expr.as_ last_name ~name:"last_name" in
   let mail, mail_ref = Expr.as_ (Expr.nullable email) ~name:"email" in
   let phone, phone_ref = Expr.as_ (Expr.nullable mobile) ~name:"mobile" in
-  ( Query.select Expr.[ key; flag; first; last; mail; phone ] ~from:table,
+  let tag, tag_ref = Expr.as_ language ~name:(W.name Language) in
+  ( Query.select Expr.[ key; flag; first; last; mail; phone; tag ] ~from:table,
     key_ref,
-    Expr.[ key_ref; flag_ref; first_ref; last_ref; mail_ref; phone_ref ] )
+    Expr.
+      [ key_ref; flag_ref; first_ref; last_ref; mail_ref; phone_ref; tag_ref ]
+  )
 
 let by_id u = Expr.(id = i (D.User.id_to_int u))
 let get ~db u = select () |> Query.where (by_id u) |> find db decode
@@ -60,6 +74,7 @@ let of_households ~db ids =
         last_name;
         nullable email;
         nullable mobile;
+        language;
       ]
     ~from:table
   |> Query.where (one_of household_id (List.map D.Household.id_to_int ids))

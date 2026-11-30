@@ -61,7 +61,7 @@ Node and npm only ever run in a container: `deploy/node <command>` runs the comm
 
 ```sh
 make local
-make local-admin ARGS="first_name=Will last_name=Oliver email= mobile="
+make local-admin ARGS="first_name=Will last_name=Oliver email= mobile= language=en-GB"
 ```
 
 `make local` runs `local.ts`, which writes `deploy/local/`, then compose builds the production image and starts it. The site answers at `http://localhost:8080`, and `rsvp-admin` prints a local sign-in link. `/health` reports whether the database answers. `make check` includes the infra's typecheck, lint and format check.
@@ -138,7 +138,7 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
    ```sh
    ssh rsvp
-   cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
+   cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile= language=en-GB
    ```
 
    `rsvp-admin` takes the fields of the new-household form (every field must be present; leave optional ones empty) and prints your sign-in link. It refuses once an admin exists; run it with no arguments at any time to print the admins' links. Add the rest of your household from the admin pages.
@@ -179,7 +179,7 @@ Stack `dev` serves `https://wedding-dev.willoliver.io` from the `dev` branch, on
 4. **First admin.** Open the Droplet Console of the droplet in project `rsvp-dev`, log in as `deploy`, and run:
 
    ```sh
-   cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
+   cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile= language=en-GB
    ```
 
 To stop paying while it is idle, destroy it. The volume and bucket are protected, and Spaces deletes a bucket only when it is empty, old versions included. First empty the bucket in the control panel (Spaces Object Storage, the bucket in project `rsvp-dev`); what you delete stays as old versions for 30 days, so destroy after that, or delete the old versions sooner with any S3 client and a key for the bucket. Then:

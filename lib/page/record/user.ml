@@ -7,6 +7,7 @@ let label : type a. Lang.t -> a field -> string =
   | LastName -> l.user.last_name
   | Email -> l.user.email
   | Mobile -> l.user.mobile
+  | Language -> l.user.language
 
 let widget : type a. Lang.t -> a field -> a Widget.t =
  fun l -> function
@@ -14,6 +15,11 @@ let widget : type a. Lang.t -> a field -> a Widget.t =
   | LastName -> Input { kind = Text; placeholder = "" }
   | Email -> Input { kind = Email; placeholder = l.user.email_example }
   | Mobile -> Input { kind = Tel; placeholder = l.user.mobile_example }
+  | Language ->
+      Choice
+        (List.map
+           (fun language -> (language, (Lang.get language).this_language))
+           Language.all)
 
 let show : type a. Lang.t -> a field -> a -> string =
  fun _ -> function
@@ -21,6 +27,7 @@ let show : type a. Lang.t -> a field -> a -> string =
   | LastName -> Domain.Text.to_string
   | Email -> Platform.Ui.Spec.optional Domain.Contact.email_to_string
   | Mobile -> Platform.Ui.Spec.optional Domain.Contact.mobile_to_string
+  | Language -> fun language -> (Lang.get language).this_language
 
 include Platform.Ui.Spec.Make (struct
   include Domain.User

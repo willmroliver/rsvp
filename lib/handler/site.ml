@@ -10,21 +10,33 @@ let home (config : Config.t) =
   | None ->
       Out.html (Page.Home.view config.maps (calendar config s.user.id)) rows
 
-let switch field parse =
+let switch field parse encode save =
   In.form @@ fun fields req ->
   let value name = Option.value ~default:"" (List.assoc_opt name fields) in
-  let%lwt () = Dream.set_session_field req field (parse (value field)) in
-  Out.to_path
-    (Option.value ~default:(Path.link Path.home ())
-       (Path.local (value Page.Layout.back)))
-    () req
+  let chosen = parse (value field) in
+  let%lwt () = Dream.set_session_field req field (encode chosen) in
+  save chosen
+    (Out.to_path
+       (Option.value ~default:(Path.link Path.home ())
+          (Path.local (value Page.Layout.back)))
+       ())
+    req
 
 let theme =
-  switch Page.Layout.theme (fun v -> Theme.to_string (Theme.of_string v))
+  switch Page.Layout.theme Theme.of_string Theme.to_string (fun _ back -> back)
 
 let language =
-  switch Page.Layout.language (fun v ->
-      Language.tag (Option.value ~default:Language.En_gb (Language.of_tag v)))
+  switch Page.Layout.language
+    (fun v -> Option.value ~default:Language.En_gb (Language.of_tag v))
+    Language.tag
+    (fun language back req ->
+      match Dream.field req session with
+      | Some s ->
+          pipe Result.ok
+            (fun ctx () -> Profile.Service.update_language ctx s.user language)
+            (fun () -> back)
+            () req
+      | None -> back req)
 
 let stylesheet =
   In.param Path.stylesheet @@ fun file _ ->

@@ -54,7 +54,7 @@ type person = {
   allergies : string list;
 }
 
-let user ?(diet = "none") ?(allergies = []) name =
+let user ?(diet = "none") ?(allergies = []) ?(language = Language.En_gb) name =
   let first, last = Scanf.sscanf name "%s %[^\n]" (fun f l -> (f, l)) in
   {
     fields =
@@ -63,6 +63,7 @@ let user ?(diet = "none") ?(allergies = []) name =
         (G.name LastName, last);
         (G.name Email, String.lowercase_ascii first ^ "@example.com");
         (G.name Mobile, "");
+        (G.name Language, W.Localised.language.encode language);
       ];
     diet;
     allergies;
@@ -113,7 +114,7 @@ let plans =
     household "The Lovelaces"
       [ user "Ada Lovelace" ~allergies:[ "peanuts" ]; user "William King" ]
       ~replies:false;
-    household "" [ user "Grace Hopper" ~diet:"vegetarian" ];
+    household "" [ user "Grace Hopper" ~diet:"vegetarian" ~language:It ];
     household "The Turings" ~seats:3
       [ user "Alan Turing"; user "Joan Clarke" ~diet:"pescatarian" ];
     household "" [ user "Barbara Liskov" ~allergies:[ "milk"; "eggs" ] ];

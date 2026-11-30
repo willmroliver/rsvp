@@ -4,8 +4,29 @@ open Sql
 module W = Wire.User.Model
 
 let ( table,
-      Expr.[ id; household_id; admin; first_name; last_name; email; mobile ] ) =
+      Expr.
+        [
+          id;
+          household_id;
+          admin;
+          first_name;
+          last_name;
+          email;
+          mobile;
+          language;
+        ] ) =
   VersionedSchema.declare_table Version.schema ~name:"user"
+    ~migrations:
+      [
+        ( VersionedSchema.version [ 1; 0; 2 ],
+          [
+            Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit)
+              (Printf.sprintf
+                 "ALTER TABLE user ADD COLUMN %s TEXT NOT NULL DEFAULT '%s'"
+                 (W.name Language)
+                 (Wire.Localised.language.encode Language.En_gb));
+          ] );
+      ]
     Schema.
       [
         field
@@ -19,4 +40,5 @@ let ( table,
         field (W.name LastName) ~constraints:[ not_null () ] ~ty:Type.text;
         field (W.name Email) ~ty:Type.text;
         field (W.name Mobile) ~ty:Type.text;
+        field (W.name Language) ~constraints:[ not_null () ] ~ty:Type.text;
       ]

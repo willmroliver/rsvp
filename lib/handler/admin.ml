@@ -191,7 +191,7 @@ module Passkeys = struct
 
   let enter config notice (s : session) id req =
     Out.notice req (Some notice);
-    Auth.enter config ~user:(s.user.id, Some id)
+    Auth.enter config ~user:(s.user, Some id)
       (Path.link Path.admin_households ())
       s.link req
 

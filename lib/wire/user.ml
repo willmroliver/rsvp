@@ -14,12 +14,14 @@ module Model =
         | LastName -> "last_name"
         | Email -> "email"
         | Mobile -> "mobile"
+        | Language -> "language"
 
       let wire : type a. a field -> a wire = function
         | FirstName -> One Domain.Text.codec
         | LastName -> One Domain.Text.codec
         | Email -> One (optional Contact.email_codec)
         | Mobile -> One (optional Contact.mobile_codec)
+        | Language -> One Localised.language
     end)
 
 let encode = Model.encode
@@ -29,7 +31,9 @@ let parse fields =
   let+ first_name = Model.field fields FirstName
   and+ last_name = Model.field fields LastName
   and+ email = Model.field fields Email
-  and+ mobile = Model.field fields Mobile in
-  ({ id = (); first_name; last_name; email; mobile; admin = false } : draft t)
+  and+ mobile = Model.field fields Mobile
+  and+ language = Model.field fields Language in
+  ({ id = (); first_name; last_name; email; mobile; language; admin = false }
+    : draft t)
 
 let decode = strict Model.names parse
