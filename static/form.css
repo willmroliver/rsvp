@@ -151,6 +151,10 @@ label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
         opacity: 0.4;
         cursor: not-allowed;
     }
+
+    & small {
+        color: inherit;
+    }
 }
 
 [data-primary]::after {
