@@ -6,11 +6,6 @@ module Entry = Platform.Ui.Entry
 type key = Editing | Adding
 type focus = key Platform.Ui.Panel.focus
 
-let event (l : Lang.t) =
-  Platform.Ui.Section.(
-    map (fun e -> (l.language, e)) (Record.Event.section l)
-    ++ map (fun (e : _ D.Event.t) -> e.address) (Record.Address.section l))
-
 let list events (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.events
     ~actions:
@@ -97,9 +92,18 @@ let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
     [
       Card.view
         [
-          Platform.Ui.Panel.view ~words:ctx.lang.words ~id:"event"
-            ~action:(Path.link Path.admin_event e.id)
-            ~key:Editing ~focus (event ctx.lang) e ~csrf:ctx.csrf;
+          Editable.view ~id:"event"
+            ~editing:(Panel.editing Editing focus)
+            ~values:(Wire.Event.encode ctx.lang.language e)
+            (Details.view
+               (Record.Event.display ctx.lang (ctx.lang.language, e)
+               @ [ Record.Address.summary ctx.lang (Some e.address) ]))
+            (fun entry ->
+              Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
+                ~action:(Path.link Path.admin_event e.id)
+                entry
+                (Record.Event.inputs ctx.lang ~scope:"event" entry
+                @ Record.Address.inputs ctx.lang ~scope:"event" entry));
         ];
       Card.view
         ([ h2 [ txt ctx.lang.nav.forms ] ]

@@ -64,7 +64,7 @@ let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
 
 let question focus (ctx : Common.Context.t) answers ~first ~last
     (D.Form.Question.Question q as question) =
-  let id = string_of_int (D.Form.Question.id_to_int q.id) in
+  let id = "question-" ^ string_of_int (D.Form.Question.id_to_int q.id) in
   let given = D.Form.Answer.to_question question answers in
   let shown =
     div
@@ -85,31 +85,34 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
           ];
       ]
   in
-  let arrows =
-    List.map (mover ctx q.id)
-      [
-        (D.Form.Up, Icon.ChevronUp, ctx.lang.forms.move_up, not first);
-        (Down, Icon.ChevronDown, ctx.lang.forms.move_down, not last);
-      ]
+  let controls =
+    [
+      div
+        ~a:[ Css.cls Css.forms_movers ]
+        (List.map (mover ctx q.id)
+           [
+             (D.Form.Up, Icon.ChevronUp, ctx.lang.forms.move_up, not first);
+             (Down, Icon.ChevronDown, ctx.lang.forms.move_down, not last);
+           ]);
+    ]
   in
-  Platform.Ui.Panel.view ~words:ctx.lang.words ~id:("question-" ^ id) ~shown
-    ~locked:(Option.is_some q.builtin)
-    ~controls:[ div ~a:[ Css.cls Css.forms_movers ] arrows ]
-    ~delete:
-      (Platform.Ui.Delete.make ?impact:(drops ctx.lang given)
-         ~id:("question-" ^ id)
-         (Path.link Path.admin_question_delete q.id))
-    ~a:[ Css.cls Css.forms_question ]
-    ~action:(Path.link Path.admin_question q.id)
-    ~key:(Revising q.id) ~focus
-    (Platform.Ui.Section.map
-       (Wire.Form.Question.draft ctx.lang.language)
-       (Record.Question.section ctx.lang))
-    question ~csrf:ctx.csrf
+  match q.builtin with
+  | Some _ -> Editable.locked ~controls shown
+  | None ->
+      Editable.view ~id ~controls ~editing:(Panel.editing (Revising q.id) focus)
+        ~values:(Wire.Form.Question.encode ctx.lang.language question) shown
+        (fun entry ->
+          Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
+            ~a:[ Css.cls Css.forms_question ]
+            ~action:(Path.link Path.admin_question q.id)
+            ~delete:
+              (Delete.make ?impact:(drops ctx.lang given) ~id
+                 (Path.link Path.admin_question_delete q.id))
+            entry
+            (Record.Question.inputs ctx.lang ~scope:id entry))
 
 let view focus ({ form = f; event; answers } : Core.Admin.form)
     (ctx : Common.Context.t) =
-  let locked = Option.is_some f.builtin in
   let title = D.Text.to_string (D.Localised.get ctx.lang.language f.title) in
   Layout.admin ~title
     ~actions:
@@ -134,18 +137,26 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
     [
       Card.view
         [
-          Platform.Ui.Panel.view ~words:ctx.lang.words ~id:"form" ~locked
-            ~shown:
-              (Details.rich
-                 [
-                   (ctx.lang.form.title, [ txt title ]);
-                   ( ctx.lang.forms.shown_on,
-                     [ Record.Form.shown_on ctx.lang event ] );
-                 ])
-            ~action:(Path.link Path.admin_form f.id)
-            ~key:Renaming ~focus
-            (Record.Form.section ctx.lang)
-            (ctx.lang.language, f) ~csrf:ctx.csrf;
+          (let shown =
+             Details.rich
+               [
+                 (ctx.lang.form.title, [ txt title ]);
+                 ( ctx.lang.forms.shown_on,
+                   [ Record.Form.shown_on ctx.lang event ] );
+               ]
+           in
+           match f.builtin with
+           | Some _ -> Editable.locked shown
+           | None ->
+               Editable.view ~id:"form"
+                 ~editing:(Panel.editing Renaming focus)
+                 ~values:(Wire.Form.Model.encode (ctx.lang.language, f))
+                 shown
+                 (fun entry ->
+                   Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
+                     ~action:(Path.link Path.admin_form f.id)
+                     entry
+                     (Record.Form.inputs ctx.lang ~scope:"form" entry)));
         ];
       Card.view
         ([ h2 [ txt ctx.lang.forms.questions ] ]

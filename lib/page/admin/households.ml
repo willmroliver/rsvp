@@ -58,24 +58,25 @@ let create state (ctx : Common.Context.t) =
         ];
     ]
 
-let settings l =
-  Platform.Ui.Section.(
-    Record.Household.section l
-    ++ map
-         (fun (s : D.Household.settings) -> s.address)
-         (Record.Address.optional l))
-
 let household focus (h : D.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
-      Platform.Ui.Panel.view ~words:ctx.lang.words ~id:"household" ~key:Settings
-        ~focus
+      Editable.view ~id:"household"
         ~title:(h2 [ txt ctx.lang.households.household ])
-        ~delete:
-          (Platform.Ui.Delete.make ~id:"household"
-             (Path.link Path.admin_household_delete h.id))
-        ~action:(Path.link Path.admin_household h.id)
-        (settings ctx.lang) h.settings ~csrf:ctx.csrf;
+        ~editing:(Panel.editing Settings focus)
+        ~values:(Wire.Household.encode h.settings)
+        (Details.view
+           (Record.Household.display ctx.lang h.settings
+           @ [ Record.Address.summary ctx.lang h.settings.address ]))
+        (fun entry ->
+          Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
+            ~action:(Path.link Path.admin_household h.id)
+            ~delete:
+              (Delete.make ~id:"household"
+                 (Path.link Path.admin_household_delete h.id))
+            entry
+            (Record.Household.inputs ctx.lang ~scope:"household" entry
+            @ Record.Address.inputs ctx.lang ~scope:"household" entry));
     ]
 
 let invitations (v : Core.Admin.household) (ctx : Common.Context.t) =
@@ -127,31 +128,26 @@ let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
 let link sign_in focus (ctx : Common.Context.t) h links
     (l : D.Auth.id D.Auth.link) =
   let id = "link-" ^ Wire.Auth.id_codec.encode l.id in
-  let section : D.Auth.id D.Auth.link Platform.Ui.Section.t =
-    {
-      display =
-        (fun l ->
-          [ (ctx.lang.households.users, Record.Household.names l.users) ]);
-      prefill = Wire.Auth.encode;
-      inputs = (fun _ -> scope_inputs ctx.lang h ~except:l links);
-    }
-  in
-  Platform.Ui.Panel.view ~words:ctx.lang.words ~id ~key:(Link l.id) ~focus
-    ~shown:
-      (let url = sign_in l.id in
-       div
-         ([
-            Details.view (section.display l);
-            Copy.view ~words:ctx.lang.words ~id:(id ^ "-url")
-              ~label:ctx.lang.households.sign_in_link url;
-          ]
-         @ Option.to_list
-             (Qr.view ~words:ctx.lang.words ~label:ctx.lang.households.qr
-                ~file:(id ^ ".svg") url)))
-    ~delete:
-      (Platform.Ui.Delete.make ~id (Path.link Path.admin_link_delete l.id))
-    ~action:(Path.link Path.admin_link l.id)
-    section l ~csrf:ctx.csrf
+  let url = sign_in l.id in
+  Editable.view ~id
+    ~editing:(Panel.editing (Link l.id) focus)
+    ~values:(Wire.Auth.encode l)
+    (div
+       ([
+          Details.view
+            [ (ctx.lang.households.users, Record.Household.names l.users) ];
+          Copy.view ~words:ctx.lang.words ~id:(id ^ "-url")
+            ~label:ctx.lang.households.sign_in_link url;
+        ]
+       @ Option.to_list
+           (Qr.view ~words:ctx.lang.words ~label:ctx.lang.households.qr
+              ~file:(id ^ ".svg") url)))
+    (fun entry ->
+      Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
+        ~action:(Path.link Path.admin_link l.id)
+        ~delete:(Delete.make ~id (Path.link Path.admin_link_delete l.id))
+        entry
+        (scope_inputs ctx.lang h ~except:l links ~scope:id entry))
 
 let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
   let h = v.profile.household in

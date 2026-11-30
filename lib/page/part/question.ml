@@ -60,10 +60,3 @@ let display (l : Lang.t) questions answers user =
       ( D.Text.to_string (D.Localised.get l.language q.prompt),
         answer l answers user q.id ))
     questions
-
-let section l questions answers : D.User.id D.User.t Platform.Ui.Section.t =
-  {
-    display = (fun g -> display l questions answers g.id);
-    prefill = (fun _ -> W.encode answers);
-    inputs = (fun g ~scope:_ entry -> List.map (input l entry g.id) questions);
-  }

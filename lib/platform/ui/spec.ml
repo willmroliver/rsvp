@@ -45,11 +45,4 @@ module Make (S : S) = struct
     List.map (fun (S.Any f) -> (S.label lang f, show lang r f)) fields
 
   let details lang ?fields r = Details.view (display lang ?fields r)
-
-  let section lang : _ S.t Section.t =
-    {
-      display = (fun r -> display lang r);
-      prefill = S.encode;
-      inputs = (fun _ ~scope entry -> inputs lang ~scope entry);
-    }
 end

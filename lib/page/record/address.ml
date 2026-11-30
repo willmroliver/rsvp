@@ -42,18 +42,5 @@ include Platform.Ui.Spec.Make (struct
   let show = show
 end)
 
-let section l : complete t Section.t =
-  {
-    display = (fun a -> [ (label l Line1, lines a) ]);
-    prefill = Wire.Address.Model.encode;
-    inputs = (fun _ ~scope entry -> inputs l ~scope entry);
-  }
-
-let optional (l : Lang.t) : complete t option Section.t =
-  {
-    display =
-      (fun a ->
-        [ (label l Line1, Option.fold ~none:l.address.none ~some:lines a) ]);
-    prefill = Wire.Address.encode_optional;
-    inputs = (fun _ ~scope entry -> inputs l ~scope entry);
-  }
+let summary (l : Lang.t) a =
+  (label l Line1, Option.fold ~none:l.address.none ~some:lines a)

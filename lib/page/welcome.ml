@@ -56,8 +56,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
            answers t.user.id)
   | Profile _ ->
       part l.welcome.about (Part.Question.display l v.profile profile t.user.id)
-  | Address _ ->
-      part l.address.postal ((Record.Address.optional l).display address)
+  | Address _ -> part l.address.postal [ Record.Address.summary l address ]
   | Confirm _ -> []
 
 let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
