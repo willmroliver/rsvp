@@ -17,6 +17,8 @@ const init = (keys: {
   readonly deploy: string;
   readonly hostPrivate: string;
   readonly hostPublic: string;
+  readonly consolePrivate: string;
+  readonly consolePublic: string;
   readonly disk: string;
 }): string =>
   `#cloud-config\n${JSON.stringify({
@@ -33,10 +35,11 @@ const init = (keys: {
     disable_root: true,
     ssh_pwauth: false,
     ssh_deletekeys: true,
-    ssh_genkeytypes: ["rsa", "ecdsa"],
     ssh_keys: {
       ed25519_private: keys.hostPrivate,
       ed25519_public: keys.hostPublic,
+      ecdsa_private: keys.consolePrivate,
+      ecdsa_public: keys.consolePublic,
     },
     write_files: [
       {
@@ -65,6 +68,10 @@ const init = (keys: {
 export const host = () => {
   const deploy = keypair("deploy");
   const identity = keypair("host");
+  const webConsole = new tls.PrivateKey("console", {
+    algorithm: "ECDSA",
+    ecdsaCurve: "P256",
+  });
   const disk = new digitalocean.Volume(
     "data",
     {
@@ -88,6 +95,8 @@ export const host = () => {
           deploy: deploy.publicKeyOpenssh,
           hostPrivate: identity.privateKeyOpenssh,
           hostPublic: identity.publicKeyOpenssh,
+          consolePrivate: webConsole.privateKeyOpenssh,
+          consolePublic: webConsole.publicKeyOpenssh,
           disk: disk.name,
         })
         .apply(init),
