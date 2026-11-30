@@ -41,9 +41,9 @@ Each layer may have its own `AGENTS.md` with rules that apply only there.
 - `wire/`: codecs between domain records and strings, shared by forms and the database; each record's `decode` stays an explicit `let+ … and+ …` chain.
 - `core/`: one service per resource, a functor over only the store signatures it uses.
 - `handler/`: errors become responses in one place, `respond`. A handler that needs the configuration takes it as an argument.
-- `path.ml`: every route, defined once; pages link only through `Path.link`.
+- `path.ml`: every route, defined once; the platform's own (the static route) in `Platform.Http.Route`, included here. Pages link only through `Path.link`.
 - `lang/`: one JSON file per language, named by its tag, holding ICU messages grouped one level deep by area. `tools/lang` generates `Language` and `Lang` from them, failing the build when the files disagree; `dune test` fails on an unused key. The visitor's language is their choice in the session, else `Accept-Language`, else English.
-- `static/`: tokens, reset, element defaults and scripts. Component CSS belongs with its component.
+- `static/`: tokens, reset, element defaults, scripts, fonts and images. Component CSS belongs with its component.
 
 ## Constraints
 
@@ -58,4 +58,4 @@ Each layer may have its own `AGENTS.md` with rules that apply only there.
 - `dune test` runs the hand-rolled harness in `test/` with QCheck2 properties. `SEED=n` reproduces a run; `VERBOSE=1` shows known-bug detail.
 - Prefer properties: round-trips, laws, invariants. Don't test what the types guarantee.
 - A known bug gets `xfail ~reason`; the run fails if it starts passing.
-- When `dune exec -w` is running, build elsewhere: `DUNE_BUILD_DIR=<dir> dune test`.
+- When `dune exec -w` is running, give every dune command its own build directory (`DUNE_BUILD_DIR=<dir> dune test`, likewise `dune fmt`), or it waits on the lock.

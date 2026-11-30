@@ -10,6 +10,7 @@ These rules apply to every page, component and stylesheet: `lib/page/`, `lib/pla
 
 - A styled module has one `name.css` beside it. Each top-level rule is a single class, `.name` or `.name-part`, with everything else nested inside it. OCaml refers to classes only through the generated `Css` module.
 - Components have variants through `data-` attributes, not extra classes.
+- An icon is a symbol in `static/icons.svg`, named by `Icon.t` and drawn in the text colour. An image with colours of its own is a file in `static/`, shown with `<img>`.
 
 ## Visual design
 

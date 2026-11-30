@@ -30,7 +30,8 @@
     "translations": "Translations",
     "admin": "Admin",
     "person": "Not you? Switch person",
-    "theme": "Switch theme"
+    "theme": "Switch theme",
+    "language": "Language"
   },
   "site": {
     "invitation": "We're getting married! And we want you to be there <3",

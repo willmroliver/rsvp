@@ -57,22 +57,38 @@ let theme_switch (ctx : Context.t) =
     ~a:[ a_aria "label" [ ctx.lang.nav.theme ] ]
     [ Icon.view icon ]
 
+let flag language =
+  Path.link Path.static
+    (match (language : Language.t) with En_gb -> "gb.svg" | It -> "it.svg")
+
+let flag_image language = img ~src:(Path.to_string (flag language)) ~alt:"" ()
+
 let language_switch (ctx : Context.t) =
-  List.filter_map
-    (fun other ->
-      if other = ctx.lang.language then None
-      else
-        let l = Lang.get other in
-        Some
-          (Forms.button_form ~csrf:ctx.csrf
+  [
+    button
+      ~a:
+        [
+          a_button_type `Button;
+          a_popovertarget language;
+          a_aria "label" [ ctx.lang.nav.language ];
+        ]
+      [ flag_image ctx.lang.language; Icon.view ChevronDown ];
+    div
+      ~a:[ a_id language; a_popover `Auto ]
+      (List.map
+         (fun l ->
+           Forms.button_form ~csrf:ctx.csrf
              ~action:(Path.link Path.language ())
              ~fields:
-               [
-                 (language, Language.tag other); (back, Path.to_string ctx.path);
-               ]
-             ~a:[ a_lang (Language.tag other); a_class [ "quiet" ] ]
-             [ txt l.this_language ]))
-    Language.all
+               [ (language, Language.tag l); (back, Path.to_string ctx.path) ]
+             ~a:
+               (a_lang (Language.tag l)
+               ::
+               (if l = ctx.lang.language then [ a_aria "current" [ "true" ] ]
+                else []))
+             [ flag_image l; txt (Lang.get l).this_language ])
+         Language.all);
+  ]
 
 let theme_marker = function
   | Theme.Default -> []
@@ -89,22 +105,34 @@ let theme_marker = function
           ();
       ]
 
-let links ?(a = []) (ctx : Context.t) items =
+let current (ctx : Context.t) path =
+  if Path.within path ctx.path then [ a_aria "current" [ "page" ] ] else []
+
+let links ?(a = []) ctx items =
   ul ~a
     (List.map
        (fun (text, path) ->
          li
            [
              Tyxml.Html.a
-               ~a:
-                 (a_href (Path.to_string path)
-                 ::
-                 (if Path.within path ctx.path then
-                    [ a_aria "current" [ "page" ] ]
-                  else []))
+               ~a:(a_href (Path.to_string path) :: current ctx path)
                [ txt text ];
            ])
        items)
+
+let account (ctx : Context.t) =
+  let path = Path.link Path.choose () in
+  Option.fold ~none:[]
+    ~some:(fun _ ->
+      [
+        a
+          ~a:
+            (a_href (Path.to_string path)
+            :: a_aria "label" [ ctx.lang.nav.person ]
+            :: current ctx path)
+          [ Icon.view Account ];
+      ])
+    ctx.user
 
 let nav (ctx : Context.t) =
   Tyxml.Html.nav
@@ -129,17 +157,11 @@ let nav (ctx : Context.t) =
               ctx (admin_links ctx.lang);
           ]
       | Some _ | None -> [])
-    @ Option.fold ~none:[]
-        ~some:(fun (u : _ Domain.User.t) ->
-          [
-            links
-              ~a:[ a_aria "label" [ ctx.lang.nav.person ] ]
-              ctx
-              [ (Domain.Text.to_string u.first_name, Path.link Path.choose ()) ];
-          ])
-        ctx.user
-    @ language_switch ctx
-    @ [ theme_switch ctx ])
+    @ [
+        div
+          ~a:[ a_user_data "controls" "" ]
+          (language_switch ctx @ [ theme_switch ctx ] @ account ctx);
+      ])
 
 let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
     (ctx : Context.t) content =

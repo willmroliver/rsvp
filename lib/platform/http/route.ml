@@ -61,3 +61,12 @@ let id_param ~to_int ~of_int before after =
     }
 
 let with_fragment f t = t ^ "#" ^ f
+
+let static =
+  Param
+    {
+      before = [ "static"; Static.digest ];
+      after = [];
+      print = Fun.id;
+      read = Option.some;
+    }

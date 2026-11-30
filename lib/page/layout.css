@@ -39,7 +39,9 @@
     border-inline-start: var(--bw) solid var(--border);
   }
 
-  & > header nav > form {
+  & [data-controls] {
+    display: flex;
+    align-items: center;
     margin-inline-start: auto;
 
     & button,
@@ -49,7 +51,51 @@
       color: var(--text-muted);
     }
 
-    & button:hover { color: var(--text); }
+    & button:hover,
+    & [aria-current] { color: var(--text); }
+
+    & img {
+      inline-size: 1.5em;
+      block-size: 1em;
+      border-radius: var(--r-sm);
+      outline: var(--bw) solid var(--border);
+      outline-offset: calc(-1 * var(--bw));
+      filter: saturate(0.4);
+    }
+
+    & > a {
+      display: inline-flex;
+      align-items: center;
+      padding-inline: var(--p-sm);
+    }
+
+    & [popovertarget] {
+      gap: var(--gap-xs);
+      padding-inline: var(--p-sm);
+      anchor-name: --language;
+    }
+  }
+
+  & [popover] {
+    position-anchor: --language;
+    position-area: block-end span-inline-start;
+    inset: auto;
+    margin: var(--gap-xs) 0 0;
+    padding: var(--p-xs);
+    border: var(--bw) solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+
+    & button {
+      justify-content: start;
+      inline-size: 100%;
+    }
+
+    @supports not (anchor-name: --language) {
+      inset-block-start: calc(var(--control-h) + 2 * var(--p-sm));
+      inset-inline-end: var(--p-lg);
+    }
   }
 
   & > main {

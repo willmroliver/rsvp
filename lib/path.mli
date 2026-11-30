@@ -13,7 +13,6 @@ val theme : unit route
 val language : unit route
 val auth : string route
 val stylesheet : string route
-val static : string route
 val health : unit route
 val admin_households : unit route
 val admin_household_new : unit route
