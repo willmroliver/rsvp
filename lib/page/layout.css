@@ -39,7 +39,7 @@
     border-inline-start: var(--bw) solid var(--border);
   }
 
-  & [data-controls] {
+  & > header [data-controls] {
     display: flex;
     align-items: center;
     margin-inline-start: auto;
