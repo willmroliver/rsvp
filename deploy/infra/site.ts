@@ -31,6 +31,7 @@ const app = "app";
 const tunnel = "tunnel";
 const data = "/data";
 const backup = "/backup";
+const tmp = "/tmp";
 const database = `${data}/db.sqlite3`;
 const litestream = "litestream.yml";
 const config = `/etc/${litestream}`;
@@ -46,6 +47,12 @@ const dotenv = (vars: Readonly<Record<string, string>>): string =>
   Object.entries(vars)
     .map(([name, value]) => `${name}=${value}\n`)
     .join("");
+
+const hardened = {
+  read_only: true,
+  cap_drop: ["ALL"],
+  security_opt: ["no-new-privileges:true"],
+};
 
 const run = [
   "sh",
@@ -97,7 +104,9 @@ const services = (target: Target) =>
             `./${local.backup}:${backup}`,
             `./${litestream}:${config}:ro`,
           ],
+          tmpfs: [tmp],
           command: run,
+          ...hardened,
         },
       }
     : {
@@ -106,7 +115,9 @@ const services = (target: Target) =>
           restart: "unless-stopped",
           env_file: [env(app)],
           volumes: [`${volume}:${data}`, `./${litestream}:${config}:ro`],
+          tmpfs: [tmp],
           command: run,
+          ...hardened,
         },
         [tunnel]: {
           image: "cloudflare/cloudflared:2026.11.2",
@@ -114,6 +125,7 @@ const services = (target: Target) =>
           command: ["tunnel", "--no-autoupdate", "run"],
           env_file: [env(tunnel)],
           depends_on: [app],
+          ...hardened,
         },
       };
 
