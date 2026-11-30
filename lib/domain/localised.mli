@@ -13,5 +13,8 @@ val make : Language.t -> 'a -> 'a t
 val get : Language.t -> 'a t -> 'a
 val update : Language.t -> 'a -> 'a t -> 'a t
 val translate : Language.t -> 'a -> 'a t -> 'a t
-val gaps : 'a t -> (Language.t * 'a option) list
+
+type status = Untranslated | Stale | Translated
+
+val status : 'a t -> status
 val stored : Language.t -> (Language.t * 'a translation) list -> 'a t option

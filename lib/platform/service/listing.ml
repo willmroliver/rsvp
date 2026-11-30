@@ -14,6 +14,17 @@ type 'a page = { args : args; total : int; items : 'a list }
 
 let default = { off = Offset.min; lim = Option.get @@ Limit.of_int 25 }
 
+let of_list args items =
+  let first = Offset.to_int args.off in
+  {
+    args;
+    total = List.length items;
+    items =
+      List.filteri
+        (fun n _ -> n >= first && n < first + Limit.to_int args.lim)
+        items;
+  }
+
 let param fields name of_int default =
   match Decode.values fields name with
   | [] -> Ok default

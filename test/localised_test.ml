@@ -19,11 +19,23 @@ let suite =
                   edited.translations);
       property "translating never changes the source" edit (fun (t, l, x) ->
           (Localised.translate l x t).source = t.source);
-      property "a translation fills its language" edit (fun (t, l, x) ->
+      property "a translation fills its language, current" edit
+        (fun (t, l, x) ->
           let translated = Localised.translate l x t in
           l = fst t.source
-          || Localised.get l translated = x
-             && not (List.mem_assoc l (Localised.gaps translated)));
+          || List.assoc_opt l translated.translations
+             = Some { Localised.text = x; stale = false });
+      property "a text is translated when every other language is current"
+        Gen.localised (fun t ->
+          Localised.status t = Translated
+          = List.for_all
+              (fun l ->
+                l = fst t.source
+                || List.exists
+                     (fun (l', (found : _ Localised.translation)) ->
+                       l' = l && not found.stale)
+                     t.translations)
+              Rsvp.Language.all);
       property "a stored text reads back unchanged" Gen.localised (fun t ->
           Localised.stored (fst t.source)
             ((fst t.source, { Localised.text = snd t.source; stale = false })

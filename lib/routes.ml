@@ -54,6 +54,7 @@ let pages config =
            get Path.admin_responses Handler.Admin.Responses.overview;
            get Path.admin_answers Handler.Admin.Responses.answers;
            get Path.admin_translations Handler.Admin.Translations.list;
+           get Path.admin_translation Handler.Admin.Translations.show;
            post Path.admin_translation Handler.Admin.Translations.update;
          ];
      ]

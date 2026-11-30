@@ -39,15 +39,17 @@ let translate language text t =
         :: List.remove_assoc language t.translations;
     }
 
-let gaps t =
-  List.filter_map
-    (fun language ->
-      match List.assoc_opt language t.translations with
-      | Some { stale = false; _ } -> None
-      | found when language <> fst t.source ->
-          Some (language, Option.map (fun found -> found.text) found)
-      | _ -> None)
-    Language.all
+type status = Untranslated | Stale | Translated
+
+let status t =
+  List.fold_left
+    (fun status language ->
+      match (status, List.assoc_opt language t.translations) with
+      | Untranslated, _ -> Untranslated
+      | _, Some { stale = true; _ } -> Stale
+      | _, None when language <> fst t.source -> Untranslated
+      | status, _ -> status)
+    Translated Language.all
 
 let stored language rows =
   Option.map

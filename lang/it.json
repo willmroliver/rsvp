@@ -293,8 +293,14 @@
     "all": "Mostra tutti gli eventi"
   },
   "translations": {
-    "intro": "Gli ospiti leggono ogni testo nella propria lingua. A questi manca una traduzione, oppure sono cambiati da quando sono stati tradotti.",
-    "empty": "Tutti i testi sono tradotti.",
+    "intro": "Gli ospiti leggono ogni testo nella propria lingua. Modifica l’originale dove si trova; traducilo qui.",
+    "untranslated": "Da tradurre",
+    "changed": "Modificati dopo la traduzione",
+    "translated": "Tradotti",
+    "nothing": "Ancora nessun testo tradotto.",
+    "source": "originale",
+    "out_of_date": "da aggiornare",
+    "edit": "Traduci",
     "stale": "{language}, da aggiornare"
   }
 }

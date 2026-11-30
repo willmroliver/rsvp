@@ -334,6 +334,12 @@ struct
     Lwt_result.return form
 end
 
+type translations = {
+  untranslated : (Localised.id * Text.t Localised.t) list;
+  stale : (Localised.id * Text.t Localised.t) list;
+  translated : (Localised.id * Text.t Localised.t) Listing.page;
+}
+
 module Translations
     (Context : Context)
     (S : sig
@@ -342,13 +348,22 @@ module Translations
 struct
   open Context
 
-  let list ctx () =
+  let list ctx args =
     Lwt_result.map
-      (List.filter_map (fun (id, text) ->
-           Option.map
-             (fun gaps -> (id, text, gaps))
-             (Lists.of_list (Localised.gaps text))))
+      (fun texts ->
+        let untranslated, stale, translated =
+          List.fold_right
+            (fun ((_, text) as entry) (untranslated, stale, translated) ->
+              match Localised.status text with
+              | Untranslated -> (entry :: untranslated, stale, translated)
+              | Stale -> (untranslated, entry :: stale, translated)
+              | Translated -> (untranslated, stale, entry :: translated))
+            texts ([], [], [])
+        in
+        { untranslated; stale; translated = Listing.of_list args translated })
       (S.Texts.list ~db:ctx.db)
+
+  let get ctx id = S.Texts.get ~db:ctx.db id
 
   let update ctx id translations =
     let* text = S.Texts.get ~db:ctx.db id in

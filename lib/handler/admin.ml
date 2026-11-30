@@ -289,9 +289,15 @@ module Translations = struct
   module Service = Core.Admin.Translations (Context) (Stores)
 
   let list =
-    In.unit
-    @@ pipe Result.ok Service.list
+    In.query
+    @@ pipe Platform.Service.Listing.decode Service.list
     @@ Out.html Page.Admin.Translations.view
+
+  let show =
+    In.param Path.admin_translation @@ fun id ->
+    In.unit
+    @@ pipe Result.ok (fun ctx () -> Service.get ctx id)
+    @@ Out.html (Page.Admin.Translations.edit id)
 
   let update =
     In.param Path.admin_translation @@ fun id ->

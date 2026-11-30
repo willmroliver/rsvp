@@ -293,8 +293,14 @@
     "all": "Show all events"
   },
   "translations": {
-    "intro": "Guests read each text in their own language. These are missing a translation, or have changed since they were translated.",
-    "empty": "Every text is translated.",
+    "intro": "Guests read each text in their own language. Change a text's source where it lives; translate it here.",
+    "untranslated": "Missing a translation",
+    "changed": "Changed since translated",
+    "translated": "Translated",
+    "nothing": "Nothing translated yet.",
+    "source": "source",
+    "out_of_date": "out of date",
+    "edit": "Translate",
     "stale": "{language}, out of date"
   }
 }
