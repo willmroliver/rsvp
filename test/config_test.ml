@@ -72,7 +72,7 @@ let suite =
           | Ok _ -> Fail "expected the other mail names to be required"
           | Error es ->
               Check.equal ~pp:(String.concat ", ")
-                ~expected:[ "MAIL_ACCOUNT"; "MAIL_FROM"; "MAIL_REPLY_TO" ]
+                ~expected:[ "CLOUDFLARE_ACCOUNT"; "MAIL_FROM"; "MAIL_REPLY_TO" ]
                 (List.sort compare (missing es)));
       case "a mail configuration names its sender and reply address" (fun () ->
           Check.equal
@@ -95,11 +95,39 @@ let suite =
                (Config.decode
                   ([
                      ("MAIL_TOKEN", "t");
-                     ("MAIL_ACCOUNT", "a");
+                     ("CLOUDFLARE_ACCOUNT", "a");
                      ("MAIL_FROM", "Will & Ari <rsvp@wedding.example>");
                      ("MAIL_REPLY_TO", "Us@Example.com");
                    ]
                   @ env))));
+      case "suggestions are off without a token and need the account with one"
+        (fun () ->
+          let ai extra =
+            Result.map
+              (fun (c : Config.t) -> c.ai)
+              (Config.decode (extra @ env))
+          in
+          Check.all
+            [
+              Check.equal
+                ~expected:
+                  [
+                    Ok None;
+                    Ok None;
+                    Ok (Some Platform.Ai.{ account = "a"; token = "t" });
+                  ]
+                (List.map ai
+                   [
+                     [];
+                     [ ("AI_TOKEN", "") ];
+                     [ ("AI_TOKEN", "t"); ("CLOUDFLARE_ACCOUNT", "a") ];
+                   ]);
+              (match ai [ ("AI_TOKEN", "t") ] with
+              | Ok _ -> Fail "expected the account to be required"
+              | Error es ->
+                  Check.equal ~pp:(String.concat ", ")
+                    ~expected:[ "CLOUDFLARE_ACCOUNT" ] (missing es));
+            ]);
       case "a database is a sqlite3 URI" (fun () ->
           Check.error (Config.database.decode "postgresql://localhost/rsvp"));
       case "a secret shorter than 32 characters is rejected" (fun () ->

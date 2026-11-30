@@ -14,6 +14,7 @@ let () =
       Persistence_test.suite;
       Config_test.suite;
       Mail_test.suite;
+      Ai_test.suite;
       Static_test.suite;
       Auth_test.suite;
       Passkey_test.suite;

@@ -8,6 +8,7 @@ type t = {
   passkeys : Webauthn.t option;
   maps : string option;
   mail : Platform.Mail.config option;
+  ai : Platform.Ai.config option;
 }
 
 let database =
@@ -45,25 +46,34 @@ let origin =
           | _ -> Error ("not an origin such as https://example.com: " ^ v));
     }
 
+let account = "CLOUDFLARE_ACCOUNT"
+
+let with_token name env decode =
+  Result.bind
+    (Field.one ~missing:"" (Field.optional Codec.identity) env name)
+    (function
+      | None -> Ok None | Some token -> Result.map Option.some (decode token))
+
 let mail env =
   let open Decode in
   let one c name = Field.one c env name in
-  Result.bind
-    (Field.one ~missing:"" (Field.optional Codec.identity) env "MAIL_TOKEN")
-    (function
-      | None -> Ok None
-      | Some token ->
-          let+ account = one Codec.identity "MAIL_ACCOUNT"
-          and+ from = one Platform.Mail.sender "MAIL_FROM"
-          and+ reply_to = one Wire.Contact.email_codec "MAIL_REPLY_TO" in
-          Some
-            Platform.Mail.
-              {
-                account;
-                token;
-                from;
-                reply_to = Domain.Contact.email_to_string reply_to;
-              })
+  with_token "MAIL_TOKEN" env (fun token ->
+      let+ account = one Codec.identity account
+      and+ from = one Platform.Mail.sender "MAIL_FROM"
+      and+ reply_to = one Wire.Contact.email_codec "MAIL_REPLY_TO" in
+      Platform.Mail.
+        {
+          account;
+          token;
+          from;
+          reply_to = Domain.Contact.email_to_string reply_to;
+        })
+
+let ai env =
+  with_token "AI_TOKEN" env (fun token ->
+      Result.map
+        (fun account -> Platform.Ai.{ account; token })
+        (Field.one Codec.identity env account))
 
 let decode env =
   let open Decode in
@@ -73,8 +83,9 @@ let decode env =
   and+ secret = one secret "SECRET"
   and+ origin, passkeys = one origin "ORIGIN"
   and+ maps = one ~missing:"" (Field.optional Codec.identity) "MAPS_KEY"
-  and+ mail = mail env in
-  { port; db; secret; origin; passkeys; maps; mail }
+  and+ mail = mail env
+  and+ ai = ai env in
+  { port; db; secret; origin; passkeys; maps; mail; ai }
 
 let environment () = List.map Field.pair (Array.to_list (Unix.environment ()))
 
@@ -96,6 +107,7 @@ let local () =
     passkeys = None;
     maps = None;
     mail = None;
+    ai = None;
   }
 
 let secure t = Uri.scheme t.origin = Some "https"

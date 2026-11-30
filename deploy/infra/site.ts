@@ -19,8 +19,8 @@ export type Target =
       readonly hostname: string;
       readonly secret: string;
       readonly tunnel: string;
+      readonly account: string;
       readonly mail: {
-        readonly account: string;
         readonly token: string;
         readonly replyTo: string;
       };
@@ -95,7 +95,7 @@ const vars = (target: Target): Readonly<Record<string, string>> => ({
         SECRET: target.secret,
         LITESTREAM_ACCESS_KEY_ID: target.bucket.id,
         LITESTREAM_SECRET_ACCESS_KEY: target.bucket.key,
-        MAIL_ACCOUNT: target.mail.account,
+        CLOUDFLARE_ACCOUNT: target.account,
         MAIL_TOKEN: target.mail.token,
         MAIL_FROM: `${sender} <rsvp@${target.hostname}>`,
         MAIL_REPLY_TO: target.mail.replyTo,

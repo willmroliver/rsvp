@@ -33,8 +33,8 @@ export const files = pulumi
     hostname,
     secret,
     tunnel: proxy.tunnel,
+    account: proxy.account,
     mail: {
-      account: proxy.account,
       token: config.requireSecret("emailToken"),
       replyTo: config.requireSecret("replyTo"),
     },

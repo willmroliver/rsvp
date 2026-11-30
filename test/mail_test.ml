@@ -30,10 +30,15 @@ let message content : Mail.t =
   }
 
 let attached body =
-  match Mail.member "attachments" (Yojson.Safe.from_string body) with
+  match
+    Platform.Cloudflare.member "attachments" (Yojson.Safe.from_string body)
+  with
   | `List [ a ] ->
       Option.map Base64.decode_exn
-        (List.nth_opt (Mail.strings (Mail.member "content" a)) 0)
+        (List.nth_opt
+           (Platform.Cloudflare.strings
+              (Platform.Cloudflare.member "content" a))
+           0)
   | _ -> None
 
 let contains s part =
