@@ -24,6 +24,7 @@ export type Target =
         readonly token: string;
         readonly replyTo: string;
       };
+      readonly ai: string;
       readonly bucket: {
         readonly endpoint: string;
         readonly region: string;
@@ -99,6 +100,7 @@ const vars = (target: Target): Readonly<Record<string, string>> => ({
         MAIL_TOKEN: target.mail.token,
         MAIL_FROM: `${sender} <rsvp@${target.hostname}>`,
         MAIL_REPLY_TO: target.mail.replyTo,
+        AI_TOKEN: target.ai,
       }),
 });
 

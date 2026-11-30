@@ -24,6 +24,8 @@ The `Makefile` holds the commands worth remembering:
 
 Locally there is no mail token, so every email the site sends (sign-in links, RSVP copies) is written to its log instead, subject, plain text, HTML and attachments: read them in the terminal running `make dev`, or with `docker compose -f deploy/local/compose.json logs app` for `make local`. `deploy/README.md` covers sending for real.
 
+Nor is there an AI token, so a text's page under Translations offers no translation suggestions; `deploy/README.md` covers turning them on.
+
 ## Run the production image
 
 ```sh

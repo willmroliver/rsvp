@@ -24,6 +24,7 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
 - **Containers.** Both services run with a read-only root filesystem, no Linux capabilities and `no-new-privileges`, locally too. The app writes only to the database at `/data` and to a `tmpfs` at `/tmp`, where SQLite keeps its temporary files; `sqlite3` and `rsvp-admin`, run through `docker compose exec`, work within the same limits.
 - **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt. The app sets its own `Content-Security-Policy`, `Referrer-Policy` and `Permissions-Policy` on every response, locally too; Cloudflare adds HSTS and `nosniff`.
 - **Email.** The app sends through Cloudflare Email Sending's REST API, over HTTPS from the droplet, with a send-only token. Each stack sends from `rsvp@` its own hostname. See [Email](#email).
+- **Translation suggestions.** An admin translating a text can ask Cloudflare Workers AI for a suggestion, over its REST API with a token that can only run models. See [Translation suggestions](#translation-suggestions).
 - **Certificates.** None to manage. Cloudflare's Universal SSL certificate covers `willoliver.io` and `*.willoliver.io` and is issued and renewed by Cloudflare; `infra/cloudflare.ts` pins it on, with SSL mode Full (strict), HTTPS only, HSTS and TLS 1.2 or later. Between Cloudflare and the droplet, the tunnel is encrypted by `cloudflared` itself, so the origin holds no certificate and opens no web port.
 
 ## Secrets
@@ -31,6 +32,7 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
 - **Provider tokens** (DigitalOcean, Cloudflare, Pulumi): GitHub environments and your shell. Never in the repo.
 - **The app's `SECRET`**: a Pulumi config secret. It signs every sign-in link, including the ones printed as QR codes, so it must never change. Keep a copy in a password manager.
 - **`emailToken` and `replyTo`**: Pulumi config secrets for each stack. `emailToken` is a Cloudflare token that can only send email, separate from the deploy token; `replyTo` is the address guests' replies go to, kept secret because the repository is public. See [Email](#email).
+- **`aiToken`**: a Pulumi config secret for each stack, a Cloudflare token that can only run Workers AI models, separate from the other two. See [Translation suggestions](#translation-suggestions).
 - **Everything else**: created by Pulumi and read by CI from stack outputs. This covers the deploy SSH key, the droplet's SSH host key (so CI pins it instead of trusting on first use), the tunnel token and the bucket key.
 
 ## Layout
@@ -149,7 +151,7 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
 The app sends three kinds of email, each in the guest's own language: a guest's sign-in link (an admin's **Email everyone their link** on a household's page, or the guest asking for it on the signed-out page), and a copy of an RSVP, with the guest's events attached as a calendar file. `Platform.Mail` posts each message to Cloudflare's `/accounts/{account}/email/sending/send`; without a token it writes the message to the log instead, which is how it runs locally.
 
-- **Environment.** `site.ts` gives the app `CLOUDFLARE_ACCOUNT` (the account that owns the zone, read by `cloudflare.ts`), `MAIL_TOKEN` (`emailToken`), `MAIL_FROM` (`Ari & Will <rsvp@wedding.willoliver.io>` on `prod`, likewise on `dev`) and `MAIL_REPLY_TO` (`replyTo`). The local target sets none of them, so it logs. The app logs neither the token nor, when it has one, any message's content, since messages carry sign-in links.
+- **Environment.** `site.ts` gives the app `CLOUDFLARE_ACCOUNT` (the account that owns the zone, read by `cloudflare.ts`, which translation suggestions use too), `MAIL_TOKEN` (`emailToken`), `MAIL_FROM` (`Ari & Will <rsvp@wedding.willoliver.io>` on `prod`, likewise on `dev`) and `MAIL_REPLY_TO` (`replyTo`). The local target sets none of them, so it logs. The app logs neither the token nor, when it has one, any message's content, since messages carry sign-in links.
 - **Sending domains.** `cloudflare.ts` onboards each stack's hostname as an Email Sending subdomain. Email Service then adds the records it needs and keeps them locked: MX, SPF and DKIM on `cf-bounce.` the hostname, and DMARC on `_dmarc.` the hostname when none exists. These sit on names below the hostname, so they don't clash with the hostname's proxied CNAME to the tunnel. They are not declared here: the provider exposes neither the DKIM key nor the records.
 - **Rate limit.** Asking for a link by email always answers the same, so it can't reveal who is on the list, but each request may send mail. The zone's one free rate limiting rule, declared by `prod` with the other zone-wide settings, blocks an IP for 10 seconds once it makes more than 3 requests to `/auth/email` in 10 seconds, on both hostnames, since the free plan matches on the path alone. `authEmail` in `site.ts` is the app's `Path.auth_email`; the app's tests pin that path, so a change to it fails there first. The limit is per IP, so it slows one sender rather than capping the total; past the 3,000 emails a month that Workers Paid includes, sending costs $0.35 per 1,000, and Cloudflare's daily quota for the account is the hard ceiling.
 - **No incoming mail.** Mail sent to `rsvp@` a hostname is not received: Email Routing would need MX and SPF records on the hostname itself, and Cloudflare serves no other records beside a proxied CNAME. Guests' replies reach you through `Reply-To`.
@@ -185,6 +187,28 @@ The app sends three kinds of email, each in the guest's own language: a guest's 
 ### Reading emails locally
 
 Without `MAIL_TOKEN`, every message is written to the app's log: its recipient, subject, plain text, HTML and attachments. Under `make dev` it appears in that terminal; under `make local`, run `docker compose -f deploy/local/compose.json logs app`.
+
+## Translation suggestions
+
+On a text's page under **Translations**, **Suggest a translation** asks Workers AI to translate the source into each language that is missing or out of date. The page comes back with the suggestions in its fields, labelled as suggestions, and nothing is saved until you check them and save. If Workers AI can't be reached or refuses, the page says so and the fields stay as they were. The button appears only when the app has a token and the text needs translating.
+
+- **Environment.** `site.ts` gives the app `AI_TOKEN` (`aiToken`) and `CLOUDFLARE_ACCOUNT`, the account that also sends email. `Platform.Ai` posts to `/accounts/{account}/ai/run/{model}`. The local target sets no token, so it offers no suggestions.
+- **Model.** `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, named once as `Core.Suggestion.model`. It follows instructions, which the dedicated translation model `@cf/meta/m2m100-1.2b` cannot: they carry the site's tone, say what kind of text it is and who reads it (an event's title and description speak to the household invited, so Italian uses _voi_; a form's title, a question and its answers speak to one guest, so _tu_), and ask it to keep names, times and punctuation and reply with the translation alone. Another model that answers in the same shape (`result.response`), such as `@cf/mistralai/mistral-small-3.1-24b-instruct`, is a one-line change.
+- **Cost.** Workers AI gives every account 10,000 neurons a day; beyond that, Workers Paid bills $0.011 per 1,000. A suggestion for a title or an answer costs about 7 neurons, a paragraph of description about 30, so the free allowance covers hundreds of suggestions a day, and only admins can ask for one.
+
+### Setting up suggestions
+
+1. **Run-only token.** In **My Profile** > **API Tokens**, create a custom token with Account > **Workers AI** > Read, for this account only, and nothing else. The API reference for running a model accepts Workers AI Read. Cloudflare's getting-started guide also adds Edit; if a suggestion fails with `Authentication error` in the app's log, add it.
+2. **Secrets for both stacks.** From `deploy/infra`:
+
+   ```sh
+   for stack in prod dev; do
+     pulumi config set --secret -s "$stack" aiToken
+   done
+   ```
+
+   Paste the token at each prompt. Commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml`; the values in them are encrypted. A stack fails to deploy until it has one, since the program requires it.
+3. **Deploy token.** Nothing to add: the program declares no Workers AI resource.
 
 ## Admin passkeys
 
@@ -243,9 +267,12 @@ The stack and its secret remain, so the next push to `dev` rebuilds it with an e
 | Volume, 1 GiB                                         | 0.10 |
 | Spaces (250 GiB, 1 TB egress, shared by every bucket) |    5 |
 | Cloudflare Workers Paid, for Email Sending (1)        |    5 |
+| Workers AI, within 10,000 free neurons a day (2)      |    0 |
 | Cloudflare otherwise, Pulumi Cloud, GitHub Actions    |    0 |
 | **Total**                                             |  ~16 |
 | Dev while it exists: its droplet and volume           | 6.10 |
 | **Total with dev**                                    |  ~22 |
 
 (1) It includes 3,000 emails a month across the account, then bills $0.35 per 1,000.
+
+(2) Beyond that, $0.011 per 1,000 neurons; see [Translation suggestions](#translation-suggestions).

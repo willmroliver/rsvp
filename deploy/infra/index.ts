@@ -38,6 +38,7 @@ export const files = pulumi
       token: config.requireSecret("emailToken"),
       replyTo: config.requireSecret("replyTo"),
     },
+    ai: config.requireSecret("aiToken"),
     bucket: backup.bucket,
   })
   .apply((values) => site.files({ kind: "cloud", ...values }));
