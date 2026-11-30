@@ -216,8 +216,8 @@
     "map": "Show map",
     "apple_maps": "Apple Maps",
     "google_maps": "Google Maps",
-    "calendar": "Calendar",
-    "google_calendar": "Google"
+    "calendar": "Add to calendar",
+    "google_calendar": "Add to Google Calendar"
   },
   "household": {
     "name": "Household name",

@@ -8,26 +8,29 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
   let venue = D.Text.to_string e.venue in
   let address = Record.Address.lines e.address in
   let location = Record.Event.location e in
-  let offsite icon text url =
-    a
+  let offsite ?(a = []) url content =
+    Tyxml.Html.a
       ~a:
-        [
-          a_href (Uri.to_string url);
-          a_target "_blank";
-          a_class [ "button"; "quiet" ];
-        ]
-      [ Icon.view icon; txt text ]
+        ([
+           a_href (Uri.to_string url);
+           a_target "_blank";
+           a_class [ "button"; "quiet" ];
+         ]
+        @ a)
+      content
   in
   let directions =
     [
-      offsite Icon.Apple l.event.apple_maps
+      offsite
         (Uri.with_query'
            (Uri.of_string "https://maps.apple.com/")
-           [ ("q", venue); ("address", address) ]);
-      offsite Icon.GoogleMaps l.event.google_maps
+           [ ("q", venue); ("address", address) ])
+        [ Icon.(view Apple); txt l.event.apple_maps ];
+      offsite
         (Uri.with_query'
            (Uri.of_string "https://www.google.com/maps/search/")
-           [ ("api", "1"); ("query", location) ]);
+           [ ("api", "1"); ("query", location) ])
+        [ Icon.(view GoogleMaps); txt l.event.google_maps ];
     ]
   in
   [
@@ -46,16 +49,24 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
   @ [
       div
         ~a:[ Css.cls style ]
-        ([
-           Forms.link
-             ~a:[ a_class [ "button"; "quiet" ] ]
-             (Path.link Path.event_calendar e.id)
-             [ Icon.(view CalendarPlusOutline); txt l.event.calendar ];
-           offsite Icon.Google l.event.google_calendar
-             (Calendar.google l Calendar.london e);
-         ]
-        @
-        match maps with
+        (div
+           ~a:[ Css.cls Css.event_calendar ]
+           [
+             Forms.link
+               ~a:[ a_class [ "button"; "quiet" ] ]
+               (Path.link Path.event_calendar e.id)
+               [ Icon.(view CalendarPlusOutline); txt l.event.calendar ];
+             offsite
+               ~a:
+                 [
+                   a_aria "label" [ l.event.google_calendar ];
+                   a_title l.event.google_calendar;
+                 ]
+               (Calendar.google l Calendar.london e)
+               [ Icon.(view Google) ];
+           ]
+        ::
+        (match maps with
         | None -> directions
         | Some key ->
             [
@@ -80,5 +91,5 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
                       Stack.view ~dir:Row ~gap:Small directions;
                     ];
                 ];
-            ]);
+            ]));
     ]
