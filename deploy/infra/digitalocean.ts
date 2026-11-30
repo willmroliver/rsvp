@@ -32,6 +32,7 @@ const init = (keys: {
         ssh_authorized_keys: [keys.deploy, ...admins],
       },
     ],
+    timezone: "Etc/UTC",
     disable_root: true,
     ssh_pwauth: false,
     ssh_deletekeys: true,
@@ -46,9 +47,26 @@ const init = (keys: {
         path: "/etc/docker/daemon.json",
         content: JSON.stringify({ "log-driver": "local" }),
       },
+      {
+        path: "/etc/systemd/system/docker.service.d/volume.conf",
+        content: `[Unit]\nRequiresMountsFor=${volume}\n`,
+      },
+      {
+        path: "/etc/apt/apt.conf.d/52unattended-upgrades-local",
+        content: [
+          'APT::Periodic::Update-Package-Lists "1";',
+          'APT::Periodic::Unattended-Upgrade "1";',
+          "#clear Unattended-Upgrade::Allowed-Origins;",
+          'Unattended-Upgrade::Allowed-Origins { "${distro_id}:${distro_codename}"; "${distro_id}:${distro_codename}-security"; };',
+          'Unattended-Upgrade::Automatic-Reboot "true";',
+          'Unattended-Upgrade::Automatic-Reboot-Time "04:00";',
+        ]
+          .map((line) => `${line}\n`)
+          .join(""),
+      },
     ],
     package_update: true,
-    packages: ["docker.io", "docker-compose-v2"],
+    packages: ["docker.io", "docker-compose-v2", "unattended-upgrades"],
     mounts: [
       [
         `/dev/disk/by-id/scsi-0DO_Volume_${keys.disk}`,

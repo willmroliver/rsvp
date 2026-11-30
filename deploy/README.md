@@ -20,7 +20,7 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
 
 - **Region.** Frankfurt sits between the guests in the UK and in Italy.
 - **State.** The SQLite database sits on a block volume, so it survives the droplet being replaced. Litestream wraps the app: it restores the database when the volume is empty and streams every change to the bucket.
-- **Host.** Disposable. Cloud-init installs Docker, mounts the volume and creates a `deploy` user; the next deploy brings the services back. SSH is the only open port, key-only, no root login.
+- **Host.** Disposable. Cloud-init installs Docker, mounts the volume and creates a `deploy` user; the next deploy brings the services back. SSH is the only open port, key-only, no root login. Security updates install unattended, and when one needs a reboot, such as a new kernel, the droplet restarts at 04:00 UTC; Docker waits for the volume to be mounted and brings the services back.
 - **Containers.** Both services run with a read-only root filesystem, no Linux capabilities and `no-new-privileges`, locally too. The app writes only to the database at `/data` and to a `tmpfs` at `/tmp`, where SQLite keeps its temporary files; `sqlite3` and `rsvp-admin`, run through `docker compose exec`, work within the same limits.
 - **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt. The app sets its own `Content-Security-Policy`, `Referrer-Policy` and `Permissions-Policy` on every response, locally too; Cloudflare adds HSTS and `nosniff`.
 - **Certificates.** None to manage. Cloudflare's Universal SSL certificate covers `willoliver.io` and `*.willoliver.io` and is issued and renewed by Cloudflare; `infra/cloudflare.ts` pins it on, with SSL mode Full (strict), HTTPS only, HSTS and TLS 1.2 or later. Between Cloudflare and the droplet, the tunnel is encrypted by `cloudflared` itself, so the origin holds no certificate and opens no web port.
@@ -44,9 +44,11 @@ deploy/
     index.ts         cloud composition root: exports url, ssh and the host's files
     local.ts         local composition root: writes local/
   local/             generated and ignored: the local target's files, data and backups
-.github/workflows/
-  ci.yml             every push and pull request
-  deploy.yml         after ci passes on main or dev, one run at a time per branch
+.github/
+  dependabot.yml     weekly grouped updates of the actions, infra packages and base images
+  workflows/
+    ci.yml           every push and pull request
+    deploy.yml       after ci passes on main or dev, one run at a time per branch
 ```
 
 The host's files (`compose.json`, `app.env`, `tunnel.env`, `litestream.yml`) come from one pure function, `files`, so ports, paths and service names are defined once.
@@ -68,12 +70,17 @@ To rehearse disaster recovery, stop it, delete `deploy/local/data` and start it 
 
 ## Pipeline
 
-- **ci**: build the image (its build stage runs `dune build`, the format check and `dune test`), with layers cached in GitHub Actions; run the local target and request `/health`. On a push to `main` or `dev`, also save the tested image, tagged with the commit, as a gzipped `docker save` in a workflow artifact kept for three days. Infra gets `npm run check` (types, lint, format). Pull requests from this repository also get `pulumi preview` with read-only tokens.
+- **ci**: build the image (its build stage runs `dune build`, the format check and `dune test`), with layers cached in GitHub Actions; run the local target and request `/health`. On a push to `main` or `dev`, also save the tested image, tagged with the commit, as a gzipped `docker save` in a workflow artifact kept for three days. Infra gets `npm run check` (types, lint, format). Pull requests from this repository also get `pulumi preview` with read-only tokens, except Dependabot's, whose runs get no secrets.
 - **deploy**: after ci passes on `main` (stack `prod`, environment `production`) or `dev` (stack `dev`, also environment `production`): download the image from that ci run, so it is built once and no registry is needed; `pulumi up`; wait for cloud-init; stream the image to `docker load` on the host; write the host's files from stack outputs and the tag to `.env`; `docker compose up`; prune images older than a week; request `/health` through Cloudflare and report the time to first byte. Every SSH call shares one connection (`ControlMaster`), pinned to the host key from the stack outputs.
 
 GitHub runs `deploy.yml` from `main` whichever branch ci ran on, so a push to `dev` cannot change what runs with the production tokens; a change to `deploy.yml` takes effect only once it reaches `main`, while `ci.yml` and the infra run from the pushed commit. A deploy needs the image its ci run uploaded, so a branch must carry a `ci.yml` that uploads it before it deploys with a `deploy.yml` that downloads it: push such a change to `dev` first, then merge it to `main`.
 
 To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run `docker compose -f compose.json up --detach`, or re-run that commit's ci run, which builds and deploys it again. Re-running a deploy alone works while its ci run's image is kept.
+
+## Updates
+
+- **Cloud-init.** It runs only when a droplet is created, so a change to it in `infra/digitalocean.ts`, or to `admins`, replaces the droplet on the next deploy: the site is down for a few minutes while the new one boots and installs Docker, and its IP address changes (CI reads it from the stack outputs; update your own `known_hosts` and `~/.ssh/config` as in step 4 of the setup). The data stays on the volume, and the host keys stay the ones Pulumi generated.
+- **Dependencies.** Dependabot opens one pull request a week per ecosystem for the workflows' actions, the infra's npm packages and the base images in `Dockerfile`. It cannot see the `cloudflared` image tag in `infra/site.ts`; bump that by hand from its [releases](https://github.com/cloudflare/cloudflared/releases).
 
 ## One-time setup
 

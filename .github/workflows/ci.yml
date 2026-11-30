@@ -69,7 +69,8 @@ jobs:
   preview:
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     needs: infra
     runs-on: ubuntu-24.04
     environment: preview
