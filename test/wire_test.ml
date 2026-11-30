@@ -36,6 +36,15 @@ let user_fields = User.encode (QCheck2.Gen.generate1 Gen.user)
 let suite =
   suite "Wire"
     [
+      property "a pinned language wins over the request's, and leaves the form"
+        G.(pair Gen.language Gen.language)
+        (fun (pinned, current) ->
+          let fields =
+            [ (Localised.pin, Localised.language.encode pinned); ("x", "y") ]
+          in
+          Localised.pinned current fields = Ok (pinned, [ ("x", "y") ])
+          && Localised.pinned current [ ("x", "y") ]
+             = Ok (current, [ ("x", "y") ]));
       property "int round-trips" G.int
         (round_trips Platform.Encoding.Field.int_codec);
       property "int rejects non-numerals" ~print:Show.string

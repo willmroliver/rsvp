@@ -171,7 +171,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
           ]);
     ]
 
-let lossy form (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
+let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
     (D.Form.Question.Question q as question) (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.forms.confirm ctx
     [
@@ -201,6 +201,7 @@ let lossy form (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
             ~submit:[ txt ctx.lang.forms.save_dropping ]
             (List.map Forms.hidden
                ((Wire.Form.Question.confirm, "yes")
-               :: Wire.Form.Question.encode ctx.lang.language question));
+               :: (Wire.Localised.pin, Wire.Localised.language.encode language)
+               :: Wire.Form.Question.encode language question));
         ];
     ]

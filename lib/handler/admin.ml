@@ -264,13 +264,18 @@ module Questions = struct
         (Invalid.load
            (fun ctx -> Forms.Service.get ctx owner)
            (fun v s -> Page.view (Open (Revising id, s)) v))
-      (W.Form.Question.revision language)
-      (fun ctx revision -> Service.update ctx language id revision)
+      (fun fields ->
+        Result.bind (W.Localised.pinned language fields)
+          (fun (pinned, fields) ->
+            Result.map
+              (fun revision -> (pinned, revision))
+              (W.Form.Question.revision pinned fields)))
+      (fun ctx (pinned, revision) -> Service.update ctx pinned id revision)
     @@ fun revision req ->
     match revision with
     | Saved f -> Out.to_path ~notice:(fun l -> l.notice.saved) (form f) () req
-    | Lossy { form; question; lost } ->
-        Out.html (Page.lossy form lost) question req
+    | Lossy { form; language; question; lost } ->
+        Out.html (Page.lossy form language lost) question req
 
   let move =
     In.param Path.admin_question_move @@ fun id ->

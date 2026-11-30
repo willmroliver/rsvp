@@ -270,6 +270,7 @@ type revision =
   | Saved of Form.id
   | Lossy of {
       form : Form.id;
+      language : Language.t;
       question : (Form.Question.id, Form.Choice.id option) Form.Question.t;
       lost : (User.id User.t * Form.Answer.t) list;
     }
@@ -306,6 +307,7 @@ struct
           (Lossy
              {
                form;
+               language;
                question = revised;
                lost =
                  List.filter_map

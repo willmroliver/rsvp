@@ -1,6 +1,12 @@
 open Platform.Encoding
 
 let language = Codec.enum ~all:Language.all Language.tag
+let pin = "language"
+
+let pinned current fields =
+  Result.map
+    (fun l -> (l, List.remove_assoc pin fields))
+    (Field.one ~missing:(language.encode current) language fields pin)
 
 let decode =
   Field.strict (List.map language.encode Language.all) (fun fields ->
