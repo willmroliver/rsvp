@@ -3,6 +3,8 @@
   flex-wrap: wrap;
   gap: var(--gap-sm);
 
+  & .button { padding-inline: var(--p-md); }
+
   & details { flex-basis: 100%; }
 
   & summary {
