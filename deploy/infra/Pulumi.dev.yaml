@@ -1,3 +1,7 @@
 config:
   rsvp:secret:
     secure: AAABAOoRpwsiDEOqCWmCvwmvZJQPajL/mPQRTPVCjGiw/xrMps6tOMCfvSsa3XykRO6x6B2Tb6WNHObpZcsSYJ+T4XjZLDB3mkqE
+  rsvp:emailToken:
+    secure: AAABALPRktkBGSAm9F6EJwnhgflUcebeXj1c3p3COLbd/zYm+58XN4VLD4YPhXE/Ajkypg1wlKLMe2GswD8i1q6+JVNVltzEBQecPvzaArlIJCEkIw==
+  rsvp:replyTo:
+    secure: AAABALvfUfFNYl3XwDyloTwpLHWu2eqNI6xekzNkfmGJ+eKj/6Zqft6+WTZCnusdh7Mhk78SKL3Q
