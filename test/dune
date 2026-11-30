@@ -10,6 +10,8 @@
   caqti-lwt.unix
   petrol
   uri
-  tyxml)
+  tyxml
+  yojson
+  base64)
  (action
   (run %{test})))

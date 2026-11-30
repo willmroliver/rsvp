@@ -59,6 +59,47 @@ let suite =
                    (fun (c : Config.t) -> c.maps)
                    (Config.decode (extra @ env)))
                [ []; [ ("MAPS_KEY", "") ]; [ ("MAPS_KEY", "key") ] ]));
+      case "mail is off without a token" (fun () ->
+          Check.equal ~expected:[ Ok true; Ok true ]
+            (List.map
+               (fun extra ->
+                 Result.map
+                   (fun (c : Config.t) -> Option.is_none c.mail)
+                   (Config.decode (extra @ env)))
+               [ []; [ ("MAIL_TOKEN", "") ] ]));
+      case "with a token, every other mail name is required at once" (fun () ->
+          match Config.decode (("MAIL_TOKEN", "t") :: env) with
+          | Ok _ -> Fail "expected the other mail names to be required"
+          | Error es ->
+              Check.equal ~pp:(String.concat ", ")
+                ~expected:[ "MAIL_ACCOUNT"; "MAIL_FROM"; "MAIL_REPLY_TO" ]
+                (List.sort compare (missing es)));
+      case "a mail configuration names its sender and reply address" (fun () ->
+          Check.equal
+            ~expected:
+              (Ok
+                 (Some
+                    Platform.Mail.
+                      {
+                        account = "a";
+                        token = "t";
+                        from =
+                          {
+                            name = "Will & Ari";
+                            address = "rsvp@wedding.example";
+                          };
+                        reply_to = "us@example.com";
+                      }))
+            (Result.map
+               (fun (c : Config.t) -> c.mail)
+               (Config.decode
+                  ([
+                     ("MAIL_TOKEN", "t");
+                     ("MAIL_ACCOUNT", "a");
+                     ("MAIL_FROM", "Will & Ari <rsvp@wedding.example>");
+                     ("MAIL_REPLY_TO", "Us@Example.com");
+                   ]
+                  @ env))));
       case "a database is a sqlite3 URI" (fun () ->
           Check.error (Config.database.decode "postgresql://localhost/rsvp"));
       case "a secret shorter than 32 characters is rejected" (fun () ->

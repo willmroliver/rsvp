@@ -7,6 +7,7 @@ type t = {
   origin : Uri.t;
   passkeys : Webauthn.t option;
   maps : string option;
+  mail : Platform.Mail.config option;
 }
 
 let database =
@@ -44,6 +45,26 @@ let origin =
           | _ -> Error ("not an origin such as https://example.com: " ^ v));
     }
 
+let mail env =
+  let open Decode in
+  let one c name = Field.one c env name in
+  Result.bind
+    (Field.one ~missing:"" (Field.optional Codec.identity) env "MAIL_TOKEN")
+    (function
+      | None -> Ok None
+      | Some token ->
+          let+ account = one Codec.identity "MAIL_ACCOUNT"
+          and+ from = one Platform.Mail.sender "MAIL_FROM"
+          and+ reply_to = one Wire.Contact.email_codec "MAIL_REPLY_TO" in
+          Some
+            Platform.Mail.
+              {
+                account;
+                token;
+                from;
+                reply_to = Domain.Contact.email_to_string reply_to;
+              })
+
 let decode env =
   let open Decode in
   let one ?missing c name = Field.one ?missing c env name in
@@ -51,8 +72,9 @@ let decode env =
   and+ db = one database "DB"
   and+ secret = one secret "SECRET"
   and+ origin, passkeys = one origin "ORIGIN"
-  and+ maps = one ~missing:"" (Field.optional Codec.identity) "MAPS_KEY" in
-  { port; db; secret; origin; passkeys; maps }
+  and+ maps = one ~missing:"" (Field.optional Codec.identity) "MAPS_KEY"
+  and+ mail = mail env in
+  { port; db; secret; origin; passkeys; maps; mail }
 
 let environment () = List.map Field.pair (Array.to_list (Unix.environment ()))
 
@@ -73,6 +95,7 @@ let local () =
     origin = Uri.make ~scheme:"http" ~host:"localhost" ~port ();
     passkeys = None;
     maps = None;
+    mail = None;
   }
 
 let secure t = Uri.scheme t.origin = Some "https"
