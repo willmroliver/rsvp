@@ -19,7 +19,7 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
 ```
 
 - **Region.** Frankfurt sits between the guests in the UK and in Italy.
-- **State.** The SQLite database sits on a block volume, so it survives the droplet being replaced. Litestream wraps the app: it restores the database when the volume is empty and streams every change to the bucket.
+- **State.** The SQLite database sits on a block volume, so it survives the droplet being replaced. Litestream wraps the app: it restores the database when the volume is empty and streams every change to the bucket. The droplet's key can write and delete in the bucket, so the bucket is versioned: an overwrite or a delete keeps the previous version for 30 days, then a lifecycle rule removes it.
 - **Host.** Disposable. Cloud-init installs Docker, mounts the volume and creates a `deploy` user; the next deploy brings the services back. SSH is the only open port, key-only, no root login. Security updates install unattended, and when one needs a reboot, such as a new kernel, the droplet restarts at 04:00 UTC; Docker waits for the volume to be mounted and brings the services back.
 - **Containers.** Both services run with a read-only root filesystem, no Linux capabilities and `no-new-privileges`, locally too. The app writes only to the database at `/data` and to a `tmpfs` at `/tmp`, where SQLite keeps its temporary files; `sqlite3` and `rsvp-admin`, run through `docker compose exec`, work within the same limits.
 - **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt. The app sets its own `Content-Security-Policy`, `Referrer-Policy` and `Permissions-Policy` on every response, locally too; Cloudflare adds HSTS and `nosniff`.
@@ -182,7 +182,7 @@ Stack `dev` serves `https://wedding-dev.willoliver.io` from the `dev` branch, on
    cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
    ```
 
-To stop paying while it is idle, destroy it. The volume and bucket are protected, and Spaces deletes a bucket only when it is empty, so first empty the bucket in the control panel (Spaces Object Storage, the bucket in project `rsvp-dev`), then:
+To stop paying while it is idle, destroy it. The volume and bucket are protected, and Spaces deletes a bucket only when it is empty, old versions included. First empty the bucket in the control panel (Spaces Object Storage, the bucket in project `rsvp-dev`); what you delete stays as old versions for 30 days, so destroy after that, or delete the old versions sooner with any S3 client and a key for the bucket. Then:
 
 ```sh
 cd deploy/infra

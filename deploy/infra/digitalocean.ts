@@ -155,7 +155,14 @@ export const store = () => {
   });
   const bucket = new digitalocean.SpacesBucket(
     "backup",
-    { region, acl: "private" },
+    {
+      region,
+      acl: "private",
+      versioning: { enabled: true },
+      lifecycleRules: [
+        { enabled: true, noncurrentVersionExpiration: { days: 30 } },
+      ],
+    },
     { provider, protect: true },
   );
   const writer = new digitalocean.SpacesKey("backup", {
