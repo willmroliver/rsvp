@@ -29,7 +29,6 @@ let tables =
       Answer.table;
       Link.table;
       Link_user.table;
-      Session.table;
     ]
 
 let connect uri =
