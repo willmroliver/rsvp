@@ -1,6 +1,8 @@
 import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
-import { authEmail, upstream, zone, type Stack } from "./site.ts";
+import { authEmail, snapshots, upstream, zone, type Stack } from "./site.ts";
+
+const jurisdiction = "eu";
 
 const settings = {
   http3: "on",
@@ -89,5 +91,31 @@ export const edge = (stack: Stack, hostname: string) => {
         tunnelId: tunnel.id,
       }).token,
     ),
+  };
+};
+
+export const store = (stack: Stack, account: pulumi.Input<string>) => {
+  const bucket = new cloudflare.R2Bucket(
+    "backup",
+    { accountId: account, name: `rsvp-${stack}-backup`, jurisdiction },
+    { protect: true },
+  );
+  new cloudflare.R2BucketLock("backup", {
+    accountId: account,
+    bucketName: bucket.name,
+    jurisdiction,
+    rules: [
+      {
+        id: "snapshots",
+        enabled: true,
+        prefix: snapshots.prefix,
+        condition: { type: "Age", maxAgeSeconds: snapshots.lock },
+      },
+    ],
+  });
+  return {
+    endpoint: pulumi.interpolate`https://${account}.${jurisdiction}.r2.cloudflarestorage.com`,
+    region: "auto",
+    name: bucket.name,
   };
 };

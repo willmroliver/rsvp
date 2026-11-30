@@ -43,8 +43,8 @@ deploy/
   node               runs node or npm in a container: deploy/node npm run check
   infra/
     site.ts          the site in its own terms: stacks, Target and files; no Pulumi imports
-    digitalocean.ts  droplet, volume, firewall, SSH keys, bucket, project
-    cloudflare.ts    zone settings, certificates, tiered cache, tunnel, DNS, email sending, rate limit
+    digitalocean.ts  droplet, volume, firewall, SSH keys, Spaces bucket, project
+    cloudflare.ts    zone settings, certificates, tiered cache, tunnel, DNS, email sending, rate limit, backup bucket
     index.ts         cloud composition root: exports url, ssh and the host's files
     local.ts         local composition root: writes local/
   local/             generated and ignored: the local target's files, data and backups
@@ -90,7 +90,7 @@ To roll back, write an earlier commit's tag to `~/rsvp/.env` on the host and run
 
 1. **Tokens.**
    - DigitalOcean: a full-access token for `production` and a read-only token for `preview`.
-   - Cloudflare: for `production`, a token limited to the `willoliver.io` zone with Zone Read, DNS Edit, Zone Settings Edit, Cache Settings Edit, SSL and Certificates Edit, Email Sending Edit and Zone WAF Edit (for the rate limiting rule), plus Account Cloudflare Tunnel Edit. For `preview`, the same permissions at Read. If a run reports a missing permission, add the one it names.
+   - Cloudflare: for `production`, a token limited to the `willoliver.io` zone with Zone Read, DNS Edit, Zone Settings Edit, Cache Settings Edit, SSL and Certificates Edit, Email Sending Edit and Zone WAF Edit (for the rate limiting rule), plus Account Cloudflare Tunnel Edit and Account Workers R2 Storage Edit. For `preview`, the same permissions at Read. If a run reports a missing permission, add the one it names.
    - Pulumi: a personal access token from Pulumi Cloud.
 2. **Stack.** These commands need only the Pulumi CLI (`brew install pulumi/tap/pulumi`); the program itself runs in CI.
 
@@ -259,20 +259,52 @@ pulumi destroy -s dev
 
 The stack and its secret remain, so the next push to `dev` rebuilds it with an empty database; bootstrap its admin again.
 
+## Moving backups to R2
+
+Backups are moving from DigitalOcean Spaces to Cloudflare R2. R2's free tier covers them, so the $5 Spaces subscription can go, and an R2 bucket lock keeps a week of snapshots that not even the droplet's own key can delete or overwrite; on Spaces, that key can delete old versions too. The move takes four releases with steps by hand between them. Release each to `dev` first, then to `main`, and push each on its own, waiting for its deploy: a push that carries two releases deploys only the last. Leave dev in place until the move is done.
+
+1. **Bucket.** Before releasing it, add Account > **Workers R2 Storage** > Edit to the `production` Cloudflare token, and the same at Read to the `preview` token; the API calls these Workers R2 Storage Write and Read, and bucket locks need nothing more. The release creates `rsvp-<stack>-backup` for each stack in R2's EU jurisdiction, protected, with a lock rule that refuses deletes and overwrites under `db/0009/` for 7 days. Litestream keeps replicating to Spaces.
+2. **Keys.** Once a stack's bucket exists, give its host a key that can only read, write and list objects in that bucket. In the Cloudflare dashboard, open **R2 Object Storage**, then **Manage API tokens**, and create an **Account API token** with **Object Read & Write**, applied to that stack's bucket only (`rsvp-prod-backup` or `rsvp-dev-backup`), with no expiry. Pulumi does not create it, so the deploy token needs no right to create tokens. Keep the page open, and from `deploy/infra`:
+
+   ```sh
+   pulumi config set --secret -s prod backupKeyId
+   pulumi config set --secret -s prod backupKey
+   ```
+
+   Paste the token's **Access Key ID** at the first prompt and its **Secret Access Key** at the second. Do the same for `dev` with a token for `rsvp-dev-backup`. Commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml`; every deploy of the next release fails until both are set.
+3. **Switch.** The release points Litestream at R2 and keeps its local state in a new directory named after the bucket, so it starts afresh: a snapshot of the whole database first, then every change. Then check a restore, from the Droplet Console as `deploy` (or `ssh rsvp`):
+
+   ```sh
+   cd rsvp
+   docker compose -f compose.json logs app | grep -i -E 'error|warn'
+   docker compose -f compose.json exec app litestream ltx -config /etc/litestream.yml -level 9 /data/db.sqlite3
+   docker compose -f compose.json exec app sh -c '
+     litestream restore -config /etc/litestream.yml -o /tmp/check.sqlite3 -integrity-check full /data/db.sqlite3 &&
+     sqlite3 /tmp/check.sqlite3 "select count(*) from user" &&
+     sqlite3 /data/db.sqlite3 "select count(*) from user"
+     rm -f /tmp/check.sqlite3*'
+   ```
+
+   The first command prints nothing. The second lists at least one snapshot. The third restores R2's copy into the container's `/tmp`, checks it, and prints the same count twice. A wrong key does not stop the site, only replication, so this check is what proves the switch. In the dashboard, the bucket also shows objects under `db/` and its lock rule under **Settings**. To go back to Spaces, revert the release.
+4. **Unprotect Spaces.** Once the restore checks out on both stacks, this release unprotects the Spaces bucket and sets `forceDestroy`, so that Pulumi may delete it with every object and old version in it.
+5. **Remove Spaces.** The last release deletes the Spaces bucket, both Spaces keys and the Spaces provider. Pulumi deletes the bucket through the S3 API, which DigitalOcean does at once (the control panel would schedule it at least two weeks out). The $5 subscription ends, prorated hourly, when the account's last bucket is gone, so check the control panel's **Spaces Object Storage** page lists none, other projects' included. Litestream's old local state can go too: `docker compose -f compose.json exec app rm -rf /data/.db.sqlite3-litestream`.
+
 ## Cost (USD per month, approximate)
 
-| Item                                                  | Cost |
-| ----------------------------------------------------- | ---: |
-| Droplet `s-1vcpu-1gb` (includes 1 TB egress)          |    6 |
-| Volume, 1 GiB                                         | 0.10 |
-| Spaces (250 GiB, 1 TB egress, shared by every bucket) |    5 |
-| Cloudflare Workers Paid, for Email Sending (1)        |    5 |
-| Workers AI, within 10,000 free neurons a day (2)      |    0 |
-| Cloudflare otherwise, Pulumi Cloud, GitHub Actions    |    0 |
-| **Total**                                             |  ~16 |
-| Dev while it exists: its droplet and volume           | 6.10 |
-| **Total with dev**                                    |  ~22 |
+| Item                                                                | Cost |
+| ------------------------------------------------------------------- | ---: |
+| Droplet `s-1vcpu-1gb` (includes 1 TB egress)                        |    6 |
+| Volume, 1 GiB                                                       | 0.10 |
+| Spaces (250 GiB, 1 TB egress, shared by every bucket)               |    5 |
+| Cloudflare Workers Paid, for Email Sending (1)                      |    5 |
+| Workers AI, within 10,000 free neurons a day (2)                    |    0 |
+| Cloudflare otherwise, R2 included (3), Pulumi Cloud, GitHub Actions |    0 |
+| **Total**                                                           |  ~16 |
+| Dev while it exists: its droplet and volume                         | 6.10 |
+| **Total with dev**                                                  |  ~22 |
 
 (1) It includes 3,000 emails a month across the account, then bills $0.35 per 1,000.
 
 (2) Beyond that, $0.011 per 1,000 neurons; see [Translation suggestions](#translation-suggestions).
+
+(3) R2's free tier, for the whole account, covers 10 GB-month of storage, 1 million Class A operations (writes and lists) and 10 million Class B operations (reads) a month. Past it, R2 bills $0.015 per GB-month and $4.50 per million Class A operations.

@@ -1,6 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
-import { edge } from "./cloudflare.ts";
-import { host, project, store } from "./digitalocean.ts";
+import { edge, store } from "./cloudflare.ts";
+import { host, project, spaces } from "./digitalocean.ts";
 import * as site from "./site.ts";
 
 const isStack = (name: string): name is site.Stack =>
@@ -15,7 +15,8 @@ const config = new pulumi.Config();
 const secret = config.requireSecret("secret");
 const proxy = edge(stack, hostname);
 const server = host();
-const backup = store();
+const backup = spaces();
+store(stack, proxy.account);
 project(stack, [...server.urns, backup.urn]);
 
 export const url = `https://${hostname}`;

@@ -10,6 +10,10 @@ export const admins: readonly string[] = [];
 export const local = { data: "data", backup: "backup" };
 export const authEmail = "/auth/email";
 
+const day = 24 * 60 * 60;
+const prefix = "db";
+export const snapshots = { prefix: `${prefix}/0009/`, lock: 7 * day };
+
 export type Stack = keyof typeof hostnames;
 
 export type Target =
@@ -77,7 +81,7 @@ const replica = (target: Target) =>
     : {
         type: "s3",
         bucket: target.bucket.name,
-        path: "db",
+        path: prefix,
         endpoint: target.bucket.endpoint,
         region: target.bucket.region,
       };

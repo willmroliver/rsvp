@@ -145,7 +145,7 @@ export const host = () => {
   };
 };
 
-export const store = () => {
+export const spaces = () => {
   const admin = new digitalocean.SpacesKey("admin", {
     grants: [{ bucket: "", permission: "fullaccess" }],
   });
