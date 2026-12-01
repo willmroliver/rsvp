@@ -15,11 +15,11 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
               app      rsvp under litestream, port 8080
               tunnel   cloudflared
                      |
-            Volume at /mnt/data: db.sqlite3  --litestream-->  Spaces bucket
+            Volume at /mnt/data: db.sqlite3  --litestream-->  R2 bucket (Cloudflare, EU)
 ```
 
 - **Region.** Frankfurt sits between the guests in the UK and in Italy.
-- **State.** The SQLite database sits on a block volume, so it survives the droplet being replaced. Litestream wraps the app: it restores the database when the volume is empty and streams every change to the bucket. The droplet's key can write and delete in the bucket, so the bucket is versioned: an overwrite or a delete keeps the previous version for 30 days, then a lifecycle rule removes it.
+- **State.** The SQLite database sits on a block volume, so it survives the droplet being replaced. Litestream wraps the app: it restores the database when the volume is empty and streams every change to the stack's R2 bucket. The droplet's key can write and delete there, so a bucket lock keeps the last week's daily snapshots out of its reach. See [Backups](#backups).
 - **Host.** Disposable. Cloud-init installs Docker, mounts the volume and creates a `deploy` user; the next deploy brings the services back. SSH is the only open port, key-only, no root login. Security updates install unattended, and when one needs a reboot, such as a new kernel, the droplet restarts at 04:00 UTC; Docker waits for the volume to be mounted and brings the services back.
 - **Containers.** Both services run with a read-only root filesystem, no Linux capabilities and `no-new-privileges`, locally too. The app writes only to the database at `/data` and to a `tmpfs` at `/tmp`, where SQLite keeps its temporary files; `sqlite3` and `rsvp-admin`, run through `docker compose exec`, work within the same limits.
 - **Edge.** Cloudflare terminates TLS close to each guest over HTTP/3, sends 103 Early Hints, and serves static assets from its cache according to the app's `Cache-Control` headers. Pages are personal, so HTML is never cached; it travels the tunnel to Frankfurt. The app sets its own `Content-Security-Policy`, `Referrer-Policy` and `Permissions-Policy` on every response, locally too; Cloudflare adds HSTS and `nosniff`.
@@ -33,7 +33,8 @@ guest --https--> Cloudflare: DNS, TLS, edge cache, tunnel
 - **The app's `SECRET`**: a Pulumi config secret. It signs every sign-in link, including the ones printed as QR codes, so it must never change. Keep a copy in a password manager.
 - **`emailToken` and `replyTo`**: Pulumi config secrets for each stack. `emailToken` is a Cloudflare token that can only send email, separate from the deploy token; `replyTo` is the address guests' replies go to, kept secret because the repository is public. See [Email](#email).
 - **`aiToken`**: a Pulumi config secret for each stack, a Cloudflare token that can only run Workers AI models, separate from the other two. See [Translation suggestions](#translation-suggestions).
-- **Everything else**: created by Pulumi and read by CI from stack outputs. This covers the deploy SSH key, the droplet's SSH host key (so CI pins it instead of trusting on first use), the tunnel token and the bucket key.
+- **`backupKeyId` and `backupKey`**: Pulumi config secrets for each stack, an R2 token that can read, write and list objects in that stack's bucket alone. You make it by hand once the bucket exists, so the deploy token needs no right to create tokens. See [Keys](#keys).
+- **Everything else**: created by Pulumi and read by CI from stack outputs. This covers the deploy SSH key, the droplet's SSH host key (so CI pins it instead of trusting on first use) and the tunnel token.
 
 ## Layout
 
@@ -219,6 +220,57 @@ cd /home/deploy/rsvp && docker compose -f compose.json exec app sqlite3 /data/db
   "delete from passkey where user_id = (select id from user where first_name = 'Will' and last_name = 'Oliver')"
 ```
 
+## Backups
+
+Litestream streams the database to the stack's R2 bucket, `rsvp-<stack>-backup`, under `db/`: each change within a second, compacted into larger files every 30 seconds, 5 minutes and hour, and a snapshot of the whole database each day it changes. Its configuration, `litestream.yml`, comes from `files` in `infra/site.ts`.
+
+- **Location.** The bucket is in R2's EU jurisdiction, so its data stays in the EU, like the droplet's. Its S3 endpoint is `https://<account>.eu.r2.cloudflarestorage.com`, with region `auto`.
+- **Key.** The host's key is an R2 token with Object Read & Write on its own bucket alone: it can read, write, list and delete objects there, but can neither change the bucket's settings nor reach another bucket.
+- **Lock.** A bucket lock rule refuses deletes and overwrites under `db/0009/`, where Litestream keeps its snapshots, until they are 7 days old. A host whose key is stolen can delete the recent changes but not the last week's snapshots, which leaves at least six days to notice and restore one from before. Only a token that can edit the bucket's settings, such as the deploy token, can remove the rule. Litestream takes a snapshot only on a day the database changed, so after a week without changes even the newest one is past its lock; the volume still holds the database.
+- **Retention.** Litestream deletes a snapshot once it is 8 days old, a day after its lock ends, so it never asks R2 for a delete the lock refuses; it keeps every change since the oldest snapshot it still has. `snapshots` in `infra/site.ts` sets the lock, and the retention follows from it. A refused delete would not stop replication: Litestream would log `retention enforcement failed` and try again the next day. `db/0009/` is where Litestream's S3 client puts snapshots (level 9, as four hex digits); after a Litestream upgrade, check they still land there.
+- **Cost.** Litestream looks for small files to delete every 5 minutes instead of every 15 seconds, listing two prefixes each time, so both stacks together use about 35,000 of R2's free million Class A operations a month when idle, plus one for each file uploaded. Eight daily snapshots of a database of a few megabytes stay far inside the free 10 GB.
+
+### Keys
+
+Each stack's host needs a key for its bucket, which must exist first. In the Cloudflare dashboard, open **R2 Object Storage**, then **Manage API tokens**, and create an **Account API token** with **Object Read & Write**, applied to that stack's bucket only, with no expiry. Keep the page open, and from `deploy/infra`:
+
+```sh
+pulumi config set --secret -s prod backupKeyId
+pulumi config set --secret -s prod backupKey
+```
+
+Paste the token's **Access Key ID** at the first prompt and its **Secret Access Key** at the second, then commit `Pulumi.prod.yaml`; likewise with `-s dev` and a token for `rsvp-dev-backup`. Every deploy fails until both are set. A new stack must create its bucket before its key can exist: set both to a placeholder and deploy, which creates the bucket but fails its health check, since the app cannot restore with a placeholder key; then make the key and deploy again.
+
+### Checking a restore
+
+From the Droplet Console as `deploy`, or `ssh rsvp`:
+
+```sh
+cd rsvp
+docker compose -f compose.json logs app | grep -i -E 'error|warn'
+docker compose -f compose.json exec app litestream ltx -config /etc/litestream.yml -level 9 /data/db.sqlite3
+docker compose -f compose.json exec app sh -c '
+  litestream restore -config /etc/litestream.yml -o /tmp/check.sqlite3 -integrity-check full /data/db.sqlite3 &&
+  sqlite3 /tmp/check.sqlite3 "select count(*) from user" &&
+  sqlite3 /data/db.sqlite3 "select count(*) from user"
+  rm -f /tmp/check.sqlite3*'
+```
+
+The first command prints nothing. The second lists the snapshots, at least one. The third restores the bucket's copy into the container's `/tmp`, checks its integrity and prints the same count twice. A wrong key does not stop the site, only replication, so check a restore whenever the key changes.
+
+### After a compromise
+
+Revoke the stack's token in the dashboard, so the host can no longer touch the bucket, and replace the droplet. Then make a new key, deploy, and restore a snapshot from before the compromise; `litestream ltx -level 9`, as above, lists them with their times:
+
+```sh
+cd rsvp
+docker compose -f compose.json stop app
+docker compose -f compose.json run --rm app sh -c '
+  rm -rf /data/db.sqlite3* /data/.*-litestream &&
+  litestream restore -config /etc/litestream.yml -timestamp 2026-12-24T00:00:00Z /data/db.sqlite3'
+docker compose -f compose.json up --detach
+```
+
 ## Dev environment
 
 Stack `dev` serves `https://wedding-dev.willoliver.io` from the `dev` branch, on its own droplet, volume, bucket and tunnel, with the same image and the same strict configuration but its own `SECRET`. It starts empty, like production. The hostname is a single label under the zone because Universal SSL covers only one level of subdomain. Zone-wide settings (TLS, HTTP/3, tiered cache) are managed by `prod` alone and apply to dev too.
@@ -264,28 +316,8 @@ The stack and its secret remain, so the next push to `dev` rebuilds it with an e
 Backups are moving from DigitalOcean Spaces to Cloudflare R2. R2's free tier covers them, so the $5 Spaces subscription can go, and an R2 bucket lock keeps a week of snapshots that not even the droplet's own key can delete or overwrite; on Spaces, that key can delete old versions too. The move takes four releases with steps by hand between them. Release each to `dev` first, then to `main`, and push each on its own, waiting for its deploy: a push that carries two releases deploys only the last. Leave dev in place until the move is done.
 
 1. **Bucket.** Before releasing it, add Account > **Workers R2 Storage** > Edit to the `production` Cloudflare token, and the same at Read to the `preview` token; the API calls these Workers R2 Storage Write and Read, and bucket locks need nothing more. The release creates `rsvp-<stack>-backup` for each stack in R2's EU jurisdiction, protected, with a lock rule that refuses deletes and overwrites under `db/0009/` for 7 days. Litestream keeps replicating to Spaces.
-2. **Keys.** Once a stack's bucket exists, give its host a key that can only read, write and list objects in that bucket. In the Cloudflare dashboard, open **R2 Object Storage**, then **Manage API tokens**, and create an **Account API token** with **Object Read & Write**, applied to that stack's bucket only (`rsvp-prod-backup` or `rsvp-dev-backup`), with no expiry. Pulumi does not create it, so the deploy token needs no right to create tokens. Keep the page open, and from `deploy/infra`:
-
-   ```sh
-   pulumi config set --secret -s prod backupKeyId
-   pulumi config set --secret -s prod backupKey
-   ```
-
-   Paste the token's **Access Key ID** at the first prompt and its **Secret Access Key** at the second. Do the same for `dev` with a token for `rsvp-dev-backup`. Commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml`; every deploy of the next release fails until both are set.
-3. **Switch.** The release points Litestream at R2 and keeps its local state in a new directory named after the bucket, so it starts afresh: a snapshot of the whole database first, then every change. Then check a restore, from the Droplet Console as `deploy` (or `ssh rsvp`):
-
-   ```sh
-   cd rsvp
-   docker compose -f compose.json logs app | grep -i -E 'error|warn'
-   docker compose -f compose.json exec app litestream ltx -config /etc/litestream.yml -level 9 /data/db.sqlite3
-   docker compose -f compose.json exec app sh -c '
-     litestream restore -config /etc/litestream.yml -o /tmp/check.sqlite3 -integrity-check full /data/db.sqlite3 &&
-     sqlite3 /tmp/check.sqlite3 "select count(*) from user" &&
-     sqlite3 /data/db.sqlite3 "select count(*) from user"
-     rm -f /tmp/check.sqlite3*'
-   ```
-
-   The first command prints nothing. The second lists at least one snapshot. The third restores R2's copy into the container's `/tmp`, checks it, and prints the same count twice. A wrong key does not stop the site, only replication, so this check is what proves the switch. In the dashboard, the bucket also shows objects under `db/` and its lock rule under **Settings**. To go back to Spaces, revert the release.
+2. **Keys.** Once both stacks' buckets exist, make each host's key as in [Keys](#keys), and commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml` before the next release, whose deploys fail without them.
+3. **Switch.** The release points Litestream at R2 and keeps its local state in a new directory named after the bucket, so it starts afresh, with a snapshot of the whole database and then every change; with its old state, it would look for changes it pruned long ago and replicate nothing but the daily snapshot. Then check a restore as in [Checking a restore](#checking-a-restore), and that the dashboard shows objects under `db/` in the bucket and its lock rule under **Settings**. To go back to Spaces, revert the release: Litestream picks up its old state there and writes a fresh snapshot.
 4. **Unprotect Spaces.** Once the restore checks out on both stacks, this release unprotects the Spaces bucket and sets `forceDestroy`, so that Pulumi may delete it with every object and old version in it.
 5. **Remove Spaces.** The last release deletes the Spaces bucket, both Spaces keys and the Spaces provider. Pulumi deletes the bucket through the S3 API, which DigitalOcean does at once (the control panel would schedule it at least two weeks out). The $5 subscription ends, prorated hourly, when the account's last bucket is gone, so check the control panel's **Spaces Object Storage** page lists none, other projects' included. Litestream's old local state can go too: `docker compose -f compose.json exec app rm -rf /data/.db.sqlite3-litestream`.
 

@@ -15,9 +15,8 @@ const config = new pulumi.Config();
 const secret = config.requireSecret("secret");
 const proxy = edge(stack, hostname);
 const server = host();
-const backup = spaces();
-store(stack, proxy.account);
-project(stack, [...server.urns, backup.urn]);
+const backup = store(stack, proxy.account);
+project(stack, [...server.urns, spaces().urn]);
 
 export const url = `https://${hostname}`;
 
@@ -40,6 +39,10 @@ export const files = pulumi
       replyTo: config.requireSecret("replyTo"),
     },
     ai: config.requireSecret("aiToken"),
-    bucket: backup.bucket,
+    bucket: {
+      ...backup,
+      id: config.requireSecret("backupKeyId"),
+      key: config.requireSecret("backupKey"),
+    },
   })
   .apply((values) => site.files({ kind: "cloud", ...values }));

@@ -86,6 +86,9 @@ const replica = (target: Target) =>
         region: target.bucket.region,
       };
 
+const state = (target: Target): string =>
+  `${data}/.${target.kind === "local" ? local.backup : target.bucket.name}-litestream`;
+
 const vars = (target: Target): Readonly<Record<string, string>> => ({
   PORT: String(port),
   DB: `sqlite3:${database}?busy_timeout=5000`,
@@ -151,7 +154,16 @@ export const files = (target: Target): Readonly<Record<string, string>> => ({
     name: `rsvp-${target.kind}`,
     services: services(target),
   }),
-  [litestream]: json({ dbs: [{ path: database, replica: replica(target) }] }),
+  [litestream]: json({
+    snapshot: {
+      interval: `${String(day)}s`,
+      retention: `${String(snapshots.lock + day)}s`,
+    },
+    "l0-retention-check-interval": "5m",
+    dbs: [
+      { path: database, "meta-path": state(target), replica: replica(target) },
+    ],
+  }),
   [env(app)]: dotenv(vars(target)),
   ...(target.kind === "cloud"
     ? { [env(tunnel)]: dotenv({ TUNNEL_TOKEN: target.tunnel }) }
