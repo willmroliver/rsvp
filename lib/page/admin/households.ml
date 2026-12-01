@@ -113,10 +113,9 @@ let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
       ~label:lang.households.users
       ~encode:(List.map Wire.User.id_codec.encode)
       (Checks
-         ( List.map
-             (fun (u : _ D.User.t) -> (u.id, D.User.full_name u))
-             (D.Auth.unlinked h ?except links),
-           Fun.id ))
+         (List.map
+            (fun (u : _ D.User.t) -> (u.id, D.User.full_name u))
+            (D.Auth.unlinked h ?except links)))
       entry;
   ]
 

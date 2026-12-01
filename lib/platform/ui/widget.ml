@@ -8,9 +8,8 @@ type _ t =
   | Input : { kind : input; placeholder : string } -> 'a t
   | Area : { placeholder : string } -> 'a t
   | Choice : ('a * string) list -> 'a t
-  | Checks : ('e * string) list * ('e list -> 'a) -> 'a t
+  | Checks : ('e * string) list -> 'e list t
   | Span : { from : string; until : string } -> 'a t
-  | Hidden : 'a t
 
 let message : type a. Words.t -> a t -> Error.reason -> string =
  fun words widget reason ->
@@ -67,9 +66,8 @@ let render : type a.
         (textarea ~a:(attrs placeholder) (txt value))
   | Choice options ->
       choices `Radio (List.map (fun (v, t) -> (wire v, t)) options)
-  | Checks (options, collect) ->
-      choices `Checkbox
-        (List.map (fun (e, t) -> (wire (collect [ e ]), t)) options)
+  | Checks options ->
+      choices `Checkbox (List.map (fun (e, t) -> (wire [ e ], t)) options)
   | Span { from; until } ->
       let nth n = Option.value ~default:"" (List.nth_opt current n) in
       let part n text =
@@ -90,4 +88,3 @@ let render : type a.
           ]
       in
       Field.fieldset ~legend:label ~id ?error [ part 0 from; part 1 until ]
-  | Hidden -> Forms.hidden (name, value)

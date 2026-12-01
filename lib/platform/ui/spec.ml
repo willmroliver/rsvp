@@ -1,7 +1,3 @@
-open Tyxml.Html
-module Error = Encoding.Error
-open Entry
-
 module type S = sig
   type 'k t
   type _ field
@@ -11,7 +7,6 @@ module type S = sig
   val get : 'k t -> 'a field -> 'a
   val name : 'a field -> string
   val encode_field : 'a field -> 'a -> (string * string) list
-  val encode : _ t -> (string * string) list
 
   type lang
 
@@ -24,8 +19,6 @@ end
 let optional show = Option.fold ~none:"" ~some:show
 
 module Make (S : S) = struct
-  let prefill r = of_values (S.encode r)
-
   let input lang ?scope entry f =
     Widget.render ~words:(S.words lang) ?scope ~name:(S.name f)
       ~label:(S.label lang f)
@@ -35,14 +28,8 @@ module Make (S : S) = struct
   let inputs lang ?scope entry =
     List.map (fun (S.Any f) -> input lang ?scope entry f) S.all
 
-  let show lang r f = S.show lang f (S.get r f)
-  let headers lang = List.map (fun (S.Any f) -> S.label lang f)
-
-  let cells lang fields r =
-    List.map (fun (S.Any f) -> [ txt (show lang r f) ]) fields
-
-  let display lang ?(fields = S.all) r =
-    List.map (fun (S.Any f) -> (S.label lang f, show lang r f)) fields
-
-  let details lang ?fields r = Details.view (display lang ?fields r)
+  let display lang r =
+    List.map
+      (fun (S.Any f) -> (S.label lang f, S.show lang f (S.get r f)))
+      S.all
 end

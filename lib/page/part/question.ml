@@ -12,7 +12,7 @@ let widget : type a.
   in
   match kind with
   | One _ -> Choice choices
-  | Many _ -> Checks (choices, Fun.id)
+  | Many _ -> Checks choices
   | Free -> Area { placeholder = "" }
 
 let input (l : Lang.t) entry user (D.Form.Question.Question q) =

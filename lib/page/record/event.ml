@@ -50,27 +50,6 @@ let schedule (l : Lang.t) ({ from; until } : Calendar.span) =
 let location (e : _ t) =
   Domain.Text.to_string e.venue ^ ", " ^ Address.lines e.address
 
-let label : type a. Lang.t -> a field -> string =
- fun l -> function
-  | Title -> l.event.title
-  | Schedule -> l.event.schedule
-  | Venue -> l.event.venue
-  | Description -> l.event.description
-
-let widget : type a. Lang.t -> a field -> a Widget.t =
- fun l -> function
-  | Title -> Input { kind = Text; placeholder = l.event.title_example }
-  | Schedule -> Span { from = l.event.starts; until = l.event.ends }
-  | Venue -> Input { kind = Text; placeholder = l.event.venue_example }
-  | Description -> Area { placeholder = l.event.description_example }
-
-let show : type a. Lang.t -> a field -> a -> string =
- fun l -> function
-  | Title -> Domain.Text.to_string
-  | Schedule -> schedule l
-  | Venue -> Domain.Text.to_string
-  | Description -> Spec.optional Domain.Text.to_string
-
 include Spec.Make (struct
   include Domain.Event
   include Wire.Event.Model
@@ -79,7 +58,25 @@ include Spec.Make (struct
   type lang = Lang.t
 
   let words (l : Lang.t) = l.words
-  let label = label
-  let widget = widget
-  let show = show
+
+  let label : type a. Lang.t -> a field -> string =
+   fun l -> function
+    | Title -> l.event.title
+    | Schedule -> l.event.schedule
+    | Venue -> l.event.venue
+    | Description -> l.event.description
+
+  let widget : type a. Lang.t -> a field -> a Widget.t =
+   fun l -> function
+    | Title -> Input { kind = Text; placeholder = l.event.title_example }
+    | Schedule -> Span { from = l.event.starts; until = l.event.ends }
+    | Venue -> Input { kind = Text; placeholder = l.event.venue_example }
+    | Description -> Area { placeholder = l.event.description_example }
+
+  let show : type a. Lang.t -> a field -> a -> string =
+   fun l -> function
+    | Title -> Domain.Text.to_string
+    | Schedule -> schedule l
+    | Venue -> Domain.Text.to_string
+    | Description -> Spec.optional Domain.Text.to_string
 end)

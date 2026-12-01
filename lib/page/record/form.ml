@@ -1,15 +1,4 @@
 open Platform.Ui
-open Domain.Form
-
-let label : type a. Lang.t -> a field -> string =
- fun l -> function Title -> l.form.title
-
-let widget : type a. Lang.t -> a field -> a Widget.t =
- fun l -> function
-  | Title -> Input { kind = Text; placeholder = l.form.title_example }
-
-let show : type a. Lang.t -> a field -> a -> string =
- fun _ -> function Title -> Domain.Text.to_string
 
 include Spec.Make (struct
   include Domain.Form
@@ -19,9 +8,16 @@ include Spec.Make (struct
   type lang = Lang.t
 
   let words (l : Lang.t) = l.words
-  let label = label
-  let widget = widget
-  let show = show
+
+  let label : type a. Lang.t -> a field -> string =
+   fun l -> function Title -> l.form.title
+
+  let widget : type a. Lang.t -> a field -> a Widget.t =
+   fun l -> function
+    | Title -> Input { kind = Text; placeholder = l.form.title_example }
+
+  let show : type a. Lang.t -> a field -> a -> string =
+   fun _ -> function Title -> Domain.Text.to_string
 end)
 
 let questions (l : Lang.t) qs = l.form.questions ~count:(List.length qs)

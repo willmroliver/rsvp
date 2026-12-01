@@ -2,19 +2,6 @@ open Platform.Ui
 module H = Domain.Household
 open H
 
-let label : type a. Lang.t -> a field -> string =
- fun l -> function Name -> l.household.name | Seats -> l.household.seats
-
-let widget : type a. Lang.t -> a field -> a Widget.t =
- fun l -> function
-  | Name -> Input { kind = Text; placeholder = l.household.name_example }
-  | Seats -> Input { kind = Number; placeholder = "" }
-
-let show : type a. Lang.t -> a field -> a -> string =
- fun _ -> function
-  | Name -> Spec.optional Domain.Text.to_string
-  | Seats -> fun s -> string_of_int (Seats.to_int s)
-
 include Spec.Make (struct
   type 'k t = settings
   type 'a field = 'a H.field
@@ -28,9 +15,19 @@ include Spec.Make (struct
   type lang = Lang.t
 
   let words (l : Lang.t) = l.words
-  let label = label
-  let widget = widget
-  let show = show
+
+  let label : type a. Lang.t -> a field -> string =
+   fun l -> function Name -> l.household.name | Seats -> l.household.seats
+
+  let widget : type a. Lang.t -> a field -> a Widget.t =
+   fun l -> function
+    | Name -> Input { kind = Text; placeholder = l.household.name_example }
+    | Seats -> Input { kind = Number; placeholder = "" }
+
+  let show : type a. Lang.t -> a field -> a -> string =
+   fun _ -> function
+    | Name -> Spec.optional Domain.Text.to_string
+    | Seats -> fun s -> string_of_int (Seats.to_int s)
 end)
 
 let names users =
