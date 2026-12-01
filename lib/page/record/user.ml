@@ -25,11 +25,11 @@ let show : type a. Lang.t -> a field -> a -> string =
  fun _ -> function
   | FirstName -> Domain.Text.to_string
   | LastName -> Domain.Text.to_string
-  | Email -> Platform.Ui.Spec.optional Domain.Contact.email_to_string
-  | Mobile -> Platform.Ui.Spec.optional Domain.Contact.mobile_to_string
+  | Email -> Spec.optional Domain.Contact.email_to_string
+  | Mobile -> Spec.optional Domain.Contact.mobile_to_string
   | Language -> fun language -> (Lang.get language).this_language
 
-include Platform.Ui.Spec.Make (struct
+include Spec.Make (struct
   include Domain.User
   include Wire.User.Model
 

@@ -10,7 +10,7 @@ let label : type a. Lang.t -> a field -> string =
   | PostCode -> l.address.post_code
 
 let text = Widget.Input { kind = Text; placeholder = "" }
-let line = Platform.Ui.Spec.optional Domain.Text.to_string
+let line = Spec.optional Domain.Text.to_string
 
 let widget : type a. Lang.t -> a field -> a Widget.t =
  fun _ -> function
@@ -30,7 +30,7 @@ let show : type a. Lang.t -> a field -> a -> string =
 
 let lines a = String.concat ", " (List.map Domain.Text.to_string (lines a))
 
-include Platform.Ui.Spec.Make (struct
+include Spec.Make (struct
   include Domain.Address
   include Wire.Address.Model
 

@@ -69,9 +69,9 @@ let show : type a. Lang.t -> a field -> a -> string =
   | Title -> Domain.Text.to_string
   | Schedule -> schedule l
   | Venue -> Domain.Text.to_string
-  | Description -> Platform.Ui.Spec.optional Domain.Text.to_string
+  | Description -> Spec.optional Domain.Text.to_string
 
-include Platform.Ui.Spec.Make (struct
+include Spec.Make (struct
   include Domain.Event
   include Wire.Event.Model
 

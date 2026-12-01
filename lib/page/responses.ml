@@ -1,10 +1,7 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module Entry = Platform.Ui.Entry
-module W = Wire.Event
 module Lists = Platform.Proof.Lists
-module Error = Platform.Encoding.Error
 
 let style = Css.responses
 
@@ -48,7 +45,8 @@ let view maps (v : Core.Responses.view) state (ctx : Common.Context.t) =
                   (Entry.problems ctx.lang.words state
                   @ [
                       Forms.hidden
-                        (W.version_name, Entry.value state W.version_name);
+                        ( Wire.Event.version_name,
+                          Entry.value state Wire.Event.version_name );
                       div
                         ~a:[ Css.cls style ]
                         (List.concat_map

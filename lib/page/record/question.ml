@@ -25,7 +25,7 @@ let show : type a. Lang.t -> a field -> a -> string =
   | Kind -> kind l
   | Options -> Fun.id
 
-include Platform.Ui.Spec.Make (struct
+include Spec.Make (struct
   include Wire.Form.Question.Draft
   include Wire.Form.Question.Model
 

@@ -11,3 +11,5 @@ let codec =
       encode = to_string;
       decode = (fun v -> parse v |> Option.to_result ~none:"empty");
     }
+
+let show language t = to_string (Localised.get language t)

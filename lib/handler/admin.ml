@@ -1,6 +1,5 @@
 open Persistence.Sqlite3
 open Common
-module W = Wire
 
 let household id = Path.link Path.admin_household id
 let event id = Path.link Path.admin_event id
@@ -9,18 +8,21 @@ let view config = Page.Admin.Households.view (sign_in config)
 
 module Households = struct
   module Service = Core.Admin.Households (Context) (Stores)
-  module Page = Page.Admin.Households
 
   let list =
     In.query
     @@ pipe Platform.Service.Listing.decode Service.list
-    @@ Out.html Page.list
+    @@ Out.html Page.Admin.Households.list
 
-  let new_ = Out.static (Page.create (Entry.of_values Wire.User.defaults))
+  let new_ =
+    Out.static
+      (Page.Admin.Households.create (Entry.of_values Wire.User.defaults))
 
   let create =
     In.form
-    @@ pipe ~invalid:(Invalid.page Page.create) W.User.decode Service.create
+    @@ pipe
+         ~invalid:(Invalid.page Page.Admin.Households.create)
+         Wire.User.decode Service.create
     @@ Out.to_route ~notice:(fun l -> l.notice.guest_added) Path.admin_household
 
   let show config =
@@ -36,7 +38,7 @@ module Households = struct
            (Invalid.load
               (fun ctx -> Service.get ctx id)
               (fun v s -> view config (Open (Settings, s)) v))
-         W.Household.decode
+         Wire.Household.decode
          (fun ctx settings -> Service.update ctx id settings)
     @@ Out.to_path ~notice:(fun l -> l.notice.saved) (household id)
 
@@ -55,7 +57,7 @@ module Invitations = struct
   let update =
     In.param Path.admin_household_invitations @@ fun id ->
     In.form
-    @@ pipe W.Household.decode_invited (fun ctx events ->
+    @@ pipe Wire.Household.decode_invited (fun ctx events ->
         Service.update ctx id events)
     @@ Out.to_path ~notice:(fun l -> l.notice.invitations_saved) (household id)
 end
@@ -77,7 +79,7 @@ module Users = struct
            (Invalid.load
               (fun ctx -> Households.Service.get ctx id)
               (fun v s -> view config (Open (Joining, s)) v))
-         W.User.decode
+         Wire.User.decode
          (fun ctx user -> Service.create ctx id user)
     @@ Out.to_path ~notice:(fun l -> l.notice.household_joined) (household id)
 
@@ -88,7 +90,7 @@ module Users = struct
     pipe
       ~invalid:(fun fields errors ctx ->
         user config id (Entry.invalid fields errors) ctx)
-      (W.Form.Answer.profile id questions)
+      (Wire.Form.Answer.profile id questions)
       (fun ctx user -> Service.update ctx id user)
     @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_household
 
@@ -126,7 +128,7 @@ module Links = struct
            (Invalid.load
               (fun ctx -> Households.Service.get ctx id)
               (fun v s -> view config (Open (New_link, s)) v))
-         W.Auth.decode
+         Wire.Auth.decode
          (fun ctx users -> Service.create ctx id users)
     @@ Out.to_path ~notice:(fun l -> l.notice.link_created) (household id)
 
@@ -140,7 +142,7 @@ module Links = struct
         (Invalid.load
            (fun ctx -> Households.Service.get ctx link.household)
            (fun v s -> view config (Open (Link id, s)) v))
-      W.Auth.decode
+      Wire.Auth.decode
       (fun ctx users -> Service.update ctx id users)
     @@ Out.redirect ~notice:(fun l -> l.notice.saved) household
 
@@ -275,21 +277,24 @@ end
 
 module Events = struct
   module Service = Core.Admin.Events (Context) (Stores)
-  module Page = Page.Admin.Events
 
-  let list = In.unit @@ pipe Result.ok Service.list @@ Out.html Page.list
-  let new_ = Out.static (Page.create Entry.blank)
+  let list =
+    In.unit @@ pipe Result.ok Service.list @@ Out.html Page.Admin.Events.list
+
+  let new_ = Out.static (Page.Admin.Events.create Entry.blank)
 
   let create =
     In.language @@ fun language ->
     In.form
-    @@ pipe ~invalid:(Invalid.page Page.create) (W.Event.decode language)
+    @@ pipe
+         ~invalid:(Invalid.page Page.Admin.Events.create)
+         (Wire.Event.decode language)
          Service.create
     @@ Out.to_route ~notice:(fun l -> l.notice.event_added) Path.admin_event
 
   let show =
     In.param Path.admin_event @@ pipe Result.ok Service.get
-    @@ Out.html (Page.view Viewing)
+    @@ Out.html (Page.Admin.Events.view Viewing)
 
   let update =
     In.param Path.admin_event @@ fun id ->
@@ -299,8 +304,8 @@ module Events = struct
          ~invalid:
            (Invalid.load
               (fun ctx -> Service.get ctx id)
-              (fun v s -> Page.view (Open (Editing, s)) v))
-         (W.Event.decode language)
+              (fun v s -> Page.Admin.Events.view (Open (Editing, s)) v))
+         (Wire.Event.decode language)
          (fun ctx e -> Service.update ctx language id e)
     @@ Out.to_path ~notice:(fun l -> l.notice.saved) (event id)
 
@@ -315,13 +320,13 @@ end
 
 module Forms = struct
   module Service = Core.Admin.Forms (Context) (Stores)
-  module Page = Page.Admin.Forms
 
-  let list = In.unit @@ pipe Result.ok Service.list @@ Out.html Page.list
+  let list =
+    In.unit @@ pipe Result.ok Service.list @@ Out.html Page.Admin.Forms.list
 
   let show =
     In.param Path.admin_form @@ pipe Result.ok Service.get
-    @@ Out.html (Page.view Viewing)
+    @@ Out.html (Page.Admin.Forms.view Viewing)
 
   let create =
     In.param Path.admin_event_forms @@ fun id ->
@@ -331,8 +336,8 @@ module Forms = struct
          ~invalid:
            (Invalid.load
               (fun ctx -> Events.Service.get ctx id)
-              (fun v s -> Events.Page.view (Open (Adding, s)) v))
-         (W.Form.decode language)
+              (fun v s -> Page.Admin.Events.view (Open (Adding, s)) v))
+         (Wire.Form.decode language)
          (fun ctx f -> Service.create ctx id f)
     @@ Out.redirect ~notice:(fun l -> l.notice.form_added) form
 
@@ -344,8 +349,8 @@ module Forms = struct
          ~invalid:
            (Invalid.load
               (fun ctx -> Service.get ctx id)
-              (fun v s -> Page.view (Open (Renaming, s)) v))
-         W.Form.title
+              (fun v s -> Page.Admin.Forms.view (Open (Renaming, s)) v))
+         Wire.Form.title
          (fun ctx title -> Service.update ctx language id title)
     @@ Out.to_path ~notice:(fun l -> l.notice.saved) (form id)
 
@@ -360,7 +365,6 @@ end
 
 module Questions = struct
   module Service = Core.Admin.Questions (Context) (Stores)
-  module Page = Page.Admin.Forms
 
   let create =
     In.param Path.admin_form_questions @@ fun id ->
@@ -370,8 +374,8 @@ module Questions = struct
          ~invalid:
            (Invalid.load
               (fun ctx -> Forms.Service.get ctx id)
-              (fun v s -> Page.view (Open (Asking, s)) v))
-         (W.Form.Question.decode language)
+              (fun v s -> Page.Admin.Forms.view (Open (Asking, s)) v))
+         (Wire.Form.Question.decode language)
          (fun ctx question -> Service.create ctx id question)
     @@ Out.to_path ~notice:(fun l -> l.notice.question_added) (form id)
 
@@ -385,24 +389,24 @@ module Questions = struct
       ~invalid:
         (Invalid.load
            (fun ctx -> Forms.Service.get ctx owner)
-           (fun v s -> Page.view (Open (Revising id, s)) v))
+           (fun v s -> Page.Admin.Forms.view (Open (Revising id, s)) v))
       (fun fields ->
-        Result.bind (W.Localised.pinned language fields)
+        Result.bind (Wire.Localised.pinned language fields)
           (fun (pinned, fields) ->
             Result.map
               (fun revision -> (pinned, revision))
-              (W.Form.Question.revision pinned fields)))
+              (Wire.Form.Question.revision pinned fields)))
       (fun ctx (pinned, revision) -> Service.update ctx pinned id revision)
     @@ fun revision req ->
     match revision with
     | Saved f -> Out.to_path ~notice:(fun l -> l.notice.saved) (form f) () req
     | Lossy { form; language; question; lost } ->
-        Out.html (Page.lossy form language lost) question req
+        Out.html (Page.Admin.Forms.lossy form language lost) question req
 
   let move =
     In.param Path.admin_question_move @@ fun id ->
     In.form
-    @@ pipe W.Form.move (fun ctx direction -> Service.move ctx id direction)
+    @@ pipe Wire.Form.move (fun ctx direction -> Service.move ctx id direction)
     @@ Out.redirect ~notice:(fun l -> l.notice.question_moved) form
 
   let delete =
@@ -414,26 +418,27 @@ end
 
 module Translations = struct
   module Service = Core.Admin.Translations (Context) (Stores)
-  module Page = Page.Admin.Translations
 
   let list =
     In.query
     @@ pipe Platform.Service.Listing.decode Service.list
-    @@ Out.html Page.view
+    @@ Out.html Page.Admin.Translations.view
 
   let show (config : Config.t) =
     In.param Path.admin_translation @@ fun id ->
     In.unit
     @@ pipe Result.ok (fun ctx () -> Service.get ctx id)
     @@ Out.html
-         (Page.edit
-            (Option.fold ~none:Page.Off ~some:(fun _ -> Page.On []) config.ai)
+         (Page.Admin.Translations.edit
+            (Option.fold ~none:Page.Admin.Translations.Off
+               ~some:(fun _ -> Page.Admin.Translations.On [])
+               config.ai)
             id)
 
   let update =
     In.param Path.admin_translation @@ fun id ->
     In.form
-    @@ pipe W.Localised.decode (fun ctx translations ->
+    @@ pipe Wire.Localised.decode (fun ctx translations ->
         Service.update ctx id translations)
     @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_translations
 
@@ -452,7 +457,8 @@ module Translations = struct
                (use, t))
         @@ fun (use, t) req ->
         match%lwt Core.Suggestion.suggest ai use t with
-        | Ok suggested -> Out.html (Page.edit (On suggested) id) t req
+        | Ok suggested ->
+            Out.html (Page.Admin.Translations.edit (On suggested) id) t req
         | Error reason ->
             Dream.log "text %d not suggested: %s"
               (Domain.Localised.id_to_int id)
@@ -468,14 +474,14 @@ module Responses = struct
 
   let overview =
     In.query
-    @@ pipe W.Selection.by_event (fun ctx filter ->
+    @@ pipe Wire.Selection.by_event (fun ctx filter ->
         Service.overview ctx () |> Lwt_result.map (fun s -> (s, filter)))
     @@ Out.html Page.Admin.Responses.view
 
   let answers =
     In.query
-    @@ pipe W.Selection.decode (fun ctx -> function
-      | Some (selection : W.Selection.t) ->
+    @@ pipe Wire.Selection.decode (fun ctx -> function
+      | Some (selection : Wire.Selection.t) ->
           Service.answers ctx selection.scope
           |> Lwt_result.map (fun x -> Some (x, selection))
       | None -> Lwt_result.return None)

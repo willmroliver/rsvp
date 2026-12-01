@@ -1,12 +1,9 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module Entry = Platform.Ui.Entry
-module Name = Wire.Form.Question.Name
-module Kind = Wire.Form.Question.Kind
 
 type key = Renaming | Asking | Revising of D.Form.Question.id
-type focus = key Platform.Ui.Panel.focus
+type focus = key Panel.focus
 
 let list (forms : Core.Admin.forms) (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.forms ctx
@@ -24,11 +21,7 @@ let list (forms : Core.Admin.forms) (ctx : Common.Context.t) =
             [
               Forms.link
                 (Path.link Path.admin_form f.id)
-                [
-                  txt
-                    (D.Text.to_string
-                       (D.Localised.get ctx.lang.language f.title));
-                ];
+                [ txt (D.Text.show ctx.lang.language f.title) ];
             ];
             [ Record.Form.shown_on ctx.lang event ];
             [ txt (string_of_int (List.length f.questions)) ];
@@ -39,11 +32,10 @@ let list (forms : Core.Admin.forms) (ctx : Common.Context.t) =
 let describe (l : Lang.t) (D.Form.Question.Question q) =
   let labels =
     List.map
-      (fun (c : _ D.Form.Choice.t) ->
-        D.Text.to_string (D.Localised.get l.language c.label))
+      (fun (c : _ D.Form.Choice.t) -> D.Text.show l.language c.label)
       (D.Form.Question.choices q.kind)
   in
-  Record.Question.kind l (Kind.tag q.kind)
+  Record.Question.kind l (Wire.Form.Question.Kind.tag q.kind)
   ^ match labels with [] -> "" | ls -> ": " ^ String.concat " · " ls
 
 let drops (l : Lang.t) = function
@@ -69,10 +61,7 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
   let shown =
     div
       [
-        strong
-          [
-            txt (D.Text.to_string (D.Localised.get ctx.lang.language q.prompt));
-          ];
+        strong [ txt (D.Text.show ctx.lang.language q.prompt) ];
         br ();
         small
           ~a:[ Css.cls Css.forms_description ]
@@ -113,7 +102,7 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
 
 let view focus ({ form = f; event; answers } : Core.Admin.form)
     (ctx : Common.Context.t) =
-  let title = D.Text.to_string (D.Localised.get ctx.lang.language f.title) in
+  let title = D.Text.show ctx.lang.language f.title in
   Layout.admin ~title
     ~actions:
       (Forms.button_link
@@ -126,9 +115,8 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
       (match f.builtin with
       | None ->
           [
-            Platform.Ui.Delete.standalone ~label:ctx.lang.forms.delete
-              (Platform.Ui.Delete.make ?impact:(drops ctx.lang answers)
-                 ~id:"form"
+            Delete.standalone ~label:ctx.lang.forms.delete
+              (Delete.make ?impact:(drops ctx.lang answers) ~id:"form"
                  (Path.link Path.admin_form_delete f.id))
               ~csrf:ctx.csrf;
           ]
@@ -171,8 +159,8 @@ let view focus ({ form = f; event; answers } : Core.Admin.form)
         @ [
             hr ();
             h3 [ txt ctx.lang.forms.ask ];
-            (let entry = Platform.Ui.Panel.entry Asking focus in
-             Platform.Ui.Editor.view ~words:ctx.lang.words
+            (let entry = Panel.entry Asking focus in
+             Editor.view ~words:ctx.lang.words
                ~submit:ctx.lang.forms.add_question
                ~a:[ Css.cls Css.forms_question ]
                ~action:(Path.link Path.admin_form_questions f.id)
@@ -190,8 +178,7 @@ let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
         [
           Notice.view Warning
             (ctx.lang.forms.lossy
-               ~prompt:
-                 (D.Text.to_string (D.Localised.get ctx.lang.language q.prompt))
+               ~prompt:(D.Text.show ctx.lang.language q.prompt)
                ~answers:(Record.Question.answers ctx.lang (List.length lost)));
           Table.view ~empty:""
             ~headers:[ ctx.lang.table.guest; ctx.lang.forms.dropped ]

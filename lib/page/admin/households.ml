@@ -1,7 +1,6 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module Entry = Platform.Ui.Entry
 
 type key =
   | Settings
@@ -10,7 +9,7 @@ type key =
   | New_link
   | Link of D.Auth.id
 
-type focus = key Platform.Ui.Panel.focus
+type focus = key Panel.focus
 
 let list page (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.guests
@@ -40,9 +39,7 @@ let list page (ctx : Common.Context.t) =
             [ txt (Record.Household.seats ctx.lang h) ];
           ])
         page.Platform.Service.Listing.items;
-      Platform.Ui.Pager.view ~words:ctx.lang.words
-        (Path.link Path.admin_households ())
-        page;
+      Pager.view ~words:ctx.lang.words (Path.link Path.admin_households ()) page;
     ]
 
 let create state (ctx : Common.Context.t) =
@@ -50,7 +47,7 @@ let create state (ctx : Common.Context.t) =
     [
       Card.view
         [
-          Platform.Ui.Editor.view ~words:ctx.lang.words
+          Editor.view ~words:ctx.lang.words
             ~action:(Path.link Path.admin_households ())
             state
             (Record.User.inputs ctx.lang state)
@@ -105,16 +102,14 @@ let invitations (v : Core.Admin.household) (ctx : Common.Context.t) =
                  ~chosen:(List.map value v.invited)
                  (List.map
                     (fun (e : _ D.Event.t) ->
-                      ( value e.id,
-                        D.Text.to_string
-                          (D.Localised.get ctx.lang.language e.title) ))
+                      (value e.id, D.Text.show ctx.lang.language e.title))
                     events));
             ]);
     ]
 
 let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
   [
-    Platform.Ui.Widget.render ~words:lang.words ~scope ~name:Wire.Auth.users
+    Widget.render ~words:lang.words ~scope ~name:Wire.Auth.users
       ~label:lang.households.users
       ~encode:(List.map Wire.User.id_codec.encode)
       (Checks
@@ -154,7 +149,7 @@ let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
   let free = D.Auth.unlinked h v.links in
   let entry =
     Option.value
-      (Platform.Ui.Panel.editing New_link focus)
+      (Panel.editing New_link focus)
       ~default:
         (Entry.of_values
            (List.map
@@ -179,7 +174,7 @@ let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
         h3 [ txt ctx.lang.households.new_link ];
         (if free = [] then p [ txt ctx.lang.households.all_linked ]
          else
-           Platform.Ui.Editor.view ~words:ctx.lang.words
+           Editor.view ~words:ctx.lang.words
              ~submit:ctx.lang.households.create_link
              ~action:(Path.link Path.admin_household_links h.id)
              entry
@@ -206,7 +201,7 @@ let user focus (ctx : Common.Context.t) questions
               ctx.lang.households.reset_passkeys
       | _, false -> switch Path.admin_user_promote ctx.lang.households.promote)
     ~delete:
-      (Platform.Ui.Delete.make ~id:(Part.User.anchor g)
+      (Delete.make ~id:(Part.User.anchor g)
          (Path.link Path.admin_user_delete g.id))
     ~action:(Path.link Path.admin_user g.id)
 
@@ -221,7 +216,7 @@ let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
              (Panel.editing Joining focus)
              ~default:(Entry.of_values Wire.User.defaults)
          in
-         Platform.Ui.Editor.view ~words:ctx.lang.words
+         Editor.view ~words:ctx.lang.words
            ~action:(Path.link Path.admin_household_users h.id)
            entry
            (Record.User.inputs ctx.lang ~scope:"joining" entry)

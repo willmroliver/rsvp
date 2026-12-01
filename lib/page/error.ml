@@ -1,6 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-open Platform.Ui
 
 type kind =
   | Bad_request

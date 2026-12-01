@@ -46,7 +46,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
       part l.welcome.replies
         (List.map
            (fun (r : D.Event.user) ->
-             ( D.Text.to_string (D.Localised.get l.language r.event.title),
+             ( D.Text.show l.language r.event.title,
                Part.Response.label l r.response ))
            t.event_users)
   | Event_forms { forms } ->

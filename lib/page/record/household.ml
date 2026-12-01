@@ -12,10 +12,10 @@ let widget : type a. Lang.t -> a field -> a Widget.t =
 
 let show : type a. Lang.t -> a field -> a -> string =
  fun _ -> function
-  | Name -> Platform.Ui.Spec.optional Domain.Text.to_string
+  | Name -> Spec.optional Domain.Text.to_string
   | Seats -> fun s -> string_of_int (Seats.to_int s)
 
-include Platform.Ui.Spec.Make (struct
+include Spec.Make (struct
   type 'k t = settings
   type 'a field = 'a H.field
   type any = H.any = Any : _ field -> any

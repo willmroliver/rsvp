@@ -1,22 +1,20 @@
 open Common
-module Stores = Persistence.Sqlite3.Stores
-module Service = Core.Responses.Make (Context) (Stores)
-module W = Wire
+module Service = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
 
 let load link ctx = Service.get ctx link
 
 let rows (v : Core.Responses.view) =
   List.concat_map Platform.Proof.Lists.to_list v.events
 
-let version (v : Core.Responses.view) = W.Event.version (rows v) v.answers
+let version (v : Core.Responses.view) = Wire.Event.version (rows v) v.answers
 
 let prefill (v : Core.Responses.view) =
   Entry.of_values
-    ((W.Event.version_name, version v)
-    :: W.Event.encode_responses (rows v) v.answers)
+    ((Wire.Event.version_name, version v)
+    :: Wire.Event.encode_responses (rows v) v.answers)
 
 let decode (v : Core.Responses.view) =
-  W.Event.posted (rows v) ~current:(version v)
+  Wire.Event.posted (rows v) ~current:(version v)
 
 let get (config : Config.t) =
   In.session @@ fun { link; _ } ->

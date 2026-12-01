@@ -61,9 +61,7 @@ let utc now =
   Printf.sprintf "%04d%02d%02dT%02d%02d%02dZ" (t.tm_year + 1900) (t.tm_mon + 1)
     t.tm_mday t.tm_hour t.tm_min t.tm_sec
 
-let text (l : Lang.t) t = D.Text.to_string (D.Localised.get l.language t)
-
-let event l zone ~origin ~stamp (e : D.Event.id D.Event.t) =
+let event (l : Lang.t) zone ~origin ~stamp (e : D.Event.id D.Event.t) =
   let at name dt = Printf.sprintf "%s;TZID=%s:%s" name zone.name (local dt) in
   block "VEVENT"
     ([
@@ -72,12 +70,12 @@ let event l zone ~origin ~stamp (e : D.Event.id D.Event.t) =
        "DTSTAMP:" ^ stamp;
        at "DTSTART" e.schedule.from;
        at "DTEND" e.schedule.until;
-       "SUMMARY:" ^ escape (text l e.title);
+       "SUMMARY:" ^ escape (D.Text.show l.language e.title);
        "LOCATION:" ^ escape (Record.Event.location e);
        "URL:" ^ Uri.to_string origin;
      ]
     @ Option.fold ~none:[]
-        ~some:(fun d -> [ "DESCRIPTION:" ^ escape (text l d) ])
+        ~some:(fun d -> [ "DESCRIPTION:" ^ escape (D.Text.show l.language d) ])
         e.description)
 
 let file l zone ~origin ~now events =
@@ -96,16 +94,16 @@ let file l zone ~origin ~now events =
   |> List.map (fun line -> String.concat "\r\n " (fold 75 line) ^ "\r\n")
   |> String.concat ""
 
-let google l zone (e : _ D.Event.t) =
+let google (l : Lang.t) zone (e : _ D.Event.t) =
   Uri.with_query'
     (Uri.of_string "https://calendar.google.com/calendar/render")
     ([
        ("action", "TEMPLATE");
-       ("text", text l e.title);
+       ("text", D.Text.show l.language e.title);
        ("dates", local e.schedule.from ^ "/" ^ local e.schedule.until);
        ("ctz", zone.name);
        ("location", Record.Event.location e);
      ]
     @ Option.fold ~none:[]
-        ~some:(fun d -> [ ("details", text l d) ])
+        ~some:(fun d -> [ ("details", D.Text.show l.language d) ])
         e.description)

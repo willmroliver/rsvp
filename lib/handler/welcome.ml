@@ -1,7 +1,5 @@
 open Common
-module Stores = Persistence.Sqlite3.Stores
-module Service = Core.Welcome.Make (Context) (Stores)
-module W = Wire
+module Service = Core.Welcome.Make (Context) (Persistence.Sqlite3.Stores)
 
 let load (s : session) ctx = Service.get ctx s.link s.user
 
@@ -10,7 +8,7 @@ let start (s : session) (v : Core.Welcome.view) =
 
 let prefill (v : Core.Welcome.view) =
   Entry.of_values
-    (W.Form.Answer.encode v.answers @ W.Address.encode_optional v.address)
+    (Wire.Form.Answer.encode v.answers @ Wire.Address.encode_optional v.address)
 
 let get (config : Config.t) =
   In.session @@ fun s ->
@@ -50,11 +48,11 @@ let post (config : Config.t) =
         ~invalid:
           (Invalid.page (fun entry ->
                Page.Welcome.view config.maps v
-                 (W.Welcome.at v.profile entry.values first)
+                 (Wire.Welcome.at v.profile entry.values first)
                  entry))
-        (fun fields -> W.Welcome.move v.profile fields first)
+        (fun fields -> Wire.Welcome.move v.profile fields first)
         (fun ctx -> function
-          | W.Welcome.Send, t ->
+          | Wire.Welcome.Send, t ->
               Service.update ctx s.link t |> Lwt_result.map Either.right
           | (Next | Back | Change _), t -> Lwt_result.return (Either.Left t))
         (out config s v fields) fields

@@ -63,10 +63,7 @@ let prompt s = Gen.english (text s)
 let options l =
   Platform.Proof.Lists.map
     (fun (c : _ D.Form.Choice.t) ->
-      {
-        c with
-        key = Some (D.Text.to_string (D.Localised.get Language.En_gb c.label));
-      })
+      { c with key = Some (D.Text.show Language.En_gb c.label) })
     (Gen.choices (fun _ -> ()) (List.map text l))
 
 let form db e =
@@ -218,9 +215,7 @@ let suite =
                 Sql.map
                   (fun (t, l) ->
                     Lwt_result.map
-                      (fun use ->
-                        ( D.Text.to_string (D.Localised.get Language.En_gb l),
-                          use ))
+                      (fun use -> (D.Text.show Language.En_gb l, use))
                       (Repo.Texts.use ~db t))
                   texts
               in

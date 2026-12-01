@@ -2,7 +2,7 @@
 
 How the rsvp site runs in production at `https://wedding.willoliver.io`, with a copy for trying changes at `https://wedding-dev.willoliver.io`: a Pulumi program in TypeScript for DigitalOcean and Cloudflare, the production image, and the GitHub Actions pipeline that ships it. Workflows live in `.github/workflows`, where GitHub requires them. Conventions are in `AGENTS.md`.
 
-Status: the image and the local target run; nothing is provisioned yet.
+Status: both stacks are provisioned, and production is live.
 
 ## Architecture
 

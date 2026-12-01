@@ -1,14 +1,13 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module A = Core.Admin
 module Selection = Wire.Selection
 module Ordinal = Selection.Ordinal
 
 let link (selection : Selection.t) =
   Path.with_query (Selection.encode selection) (Path.link Path.admin_answers ())
 
-let actions (l : Lang.t) (x : A.answers) =
+let actions (l : Lang.t) (x : Core.Admin.answers) =
   Option.fold ~none:[]
     ~some:(fun (f : _ D.Form.t) ->
       [
@@ -30,13 +29,14 @@ let actions (l : Lang.t) (x : A.answers) =
         ])
       x.event
 
-let title (l : Lang.t) (x : A.answers) =
+let title (l : Lang.t) (x : Core.Admin.answers) =
   match (x.form, x.event) with
-  | Some f, _ -> D.Text.to_string (D.Localised.get l.language f.title)
-  | None, Some e -> D.Text.to_string (D.Localised.get l.language e.title)
+  | Some f, _ -> D.Text.show l.language f.title
+  | None, Some e -> D.Text.show l.language e.title
   | None, None -> ""
 
-let view (x : A.answers) (selection : Selection.t) (ctx : Common.Context.t) =
+let view (x : Core.Admin.answers) (selection : Selection.t)
+    (ctx : Common.Context.t) =
   let answers = x.answers in
   let at ?option q =
     link { selection with question = Some (D.Form.Question.id q); option }
@@ -53,7 +53,7 @@ let view (x : A.answers) (selection : Selection.t) (ctx : Common.Context.t) =
           (List.mapi
              (fun n ((c : _ D.Form.Choice.t), users) ->
                let nth = Ordinal.of_int (n + 1) in
-               ( D.Text.to_string (D.Localised.get ctx.lang.language c.label),
+               ( D.Text.show ctx.lang.language c.label,
                  List.length users,
                  at ?option:nth question,
                  chosen = nth ))
@@ -98,12 +98,7 @@ let view (x : A.answers) (selection : Selection.t) (ctx : Common.Context.t) =
           [
             Stack.view ~dir:Row ~spread:true
               [
-                h3
-                  [
-                    txt
-                      (D.Text.to_string
-                         (D.Localised.get ctx.lang.language c.label));
-                  ];
+                h3 [ txt (D.Text.show ctx.lang.language c.label) ];
                 Forms.link (at question) [ txt ctx.lang.answers.everyone ];
               ];
             roster question users;
@@ -127,9 +122,8 @@ let view (x : A.answers) (selection : Selection.t) (ctx : Common.Context.t) =
           Tabs.view ~label:ctx.lang.forms.questions
             (List.map
                (fun question ->
-                 ( D.Text.to_string
-                     (D.Localised.get ctx.lang.language
-                        (D.Form.Question.prompt question)),
+                 ( D.Text.show ctx.lang.language
+                     (D.Form.Question.prompt question),
                    at question,
                    D.Form.Question.id question = D.Form.Question.id current ))
                asked);

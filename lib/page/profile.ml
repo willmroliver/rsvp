@@ -1,10 +1,9 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module Entry = Platform.Ui.Entry
 
 type key = Address | User of D.User.id
-type focus = key Platform.Ui.Panel.focus
+type focus = key Panel.focus
 
 let user focus ctx questions (((g : D.User.id D.User.t), _) as person) =
   Part.User.card ctx questions person ~key:(User g.id) ~focus

@@ -1,10 +1,9 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module Entry = Platform.Ui.Entry
 
 type key = Editing | Adding
-type focus = key Platform.Ui.Panel.focus
+type focus = key Panel.focus
 
 let list events (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.events
@@ -26,11 +25,7 @@ let list events (ctx : Common.Context.t) =
             [
               Forms.link
                 (Path.link Path.admin_event e.id)
-                [
-                  txt
-                    (D.Text.to_string
-                       (D.Localised.get ctx.lang.language e.title));
-                ];
+                [ txt (D.Text.show ctx.lang.language e.title) ];
             ];
             [ txt (Record.Event.schedule ctx.lang e.schedule) ];
             [ txt (D.Text.to_string e.venue) ];
@@ -43,7 +38,7 @@ let create state (ctx : Common.Context.t) =
     [
       Card.view
         [
-          Platform.Ui.Editor.view ~words:ctx.lang.words
+          Editor.view ~words:ctx.lang.words
             ~action:(Path.link Path.admin_events ())
             state
             (Record.Event.inputs ctx.lang state
@@ -57,12 +52,12 @@ let form (l : Lang.t) (f : _ D.Form.t) =
     [
       Forms.link
         (Path.link Path.admin_form f.id)
-        [ txt (D.Text.to_string (D.Localised.get l.language f.title)) ];
+        [ txt (D.Text.show l.language f.title) ];
       small [ txt (Record.Form.questions l f.questions) ];
     ]
 
 let add (ctx : Common.Context.t) event entry =
-  Platform.Ui.Editor.view ~words:ctx.lang.words ~submit:ctx.lang.events.add_form
+  Editor.view ~words:ctx.lang.words ~submit:ctx.lang.events.add_form
     ~action:(Path.link Path.admin_event_forms event)
     entry
     (Record.Form.inputs ctx.lang ~scope:"add" entry)
@@ -70,7 +65,7 @@ let add (ctx : Common.Context.t) event entry =
 
 let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
   Layout.admin
-    ~title:(D.Text.to_string (D.Localised.get ctx.lang.language e.title))
+    ~title:(D.Text.show ctx.lang.language e.title)
     ~actions:
       [
         Forms.button_link
@@ -83,9 +78,8 @@ let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
              (Wire.Selection.for_event e.id)
              (Path.link Path.admin_answers ()))
           [ txt ctx.lang.forms.answers ];
-        Platform.Ui.Delete.standalone ~label:ctx.lang.events.delete
-          (Platform.Ui.Delete.make ~id:"event"
-             (Path.link Path.admin_event_delete e.id))
+        Delete.standalone ~label:ctx.lang.events.delete
+          (Delete.make ~id:"event" (Path.link Path.admin_event_delete e.id))
           ~csrf:ctx.csrf;
       ]
     ctx
@@ -113,6 +107,6 @@ let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
         @ [
             hr ();
             h3 [ txt ctx.lang.events.add_form ];
-            add ctx e.id (Platform.Ui.Panel.entry Adding focus);
+            add ctx e.id (Panel.entry Adding focus);
           ]);
     ]

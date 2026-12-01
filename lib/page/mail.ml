@@ -352,7 +352,7 @@ let sign_in (l : Lang.t) ~url (link : _ D.Auth.link) user email =
 let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
   let e = rows.head.event in
   Heading
-    ( D.Text.to_string (D.Localised.get l.language e.title),
+    ( D.Text.show l.language e.title,
       [
         Record.Event.schedule l e.schedule;
         D.Text.to_string e.venue;

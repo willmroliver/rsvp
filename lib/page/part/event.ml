@@ -34,7 +34,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
     ]
   in
   [
-    h2 [ txt (D.Text.to_string (D.Localised.get l.language e.title)) ];
+    h2 [ txt (D.Text.show l.language e.title) ];
     Stack.view ~gap:Small
       [
         p [ txt (Record.Event.schedule l e.schedule) ];
@@ -43,8 +43,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
       ];
   ]
   @ Option.fold ~none:[]
-      ~some:(fun d ->
-        [ p [ txt (D.Text.to_string (D.Localised.get l.language d)) ] ])
+      ~some:(fun d -> [ p [ txt (D.Text.show l.language d) ] ])
       e.description
   @ [
       div

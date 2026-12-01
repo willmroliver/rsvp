@@ -1,6 +1,5 @@
 open Common
 module Repo = Persistence.Sqlite3.Repo
-module Session = Platform.Auth.Session
 module Responses = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
 
 let home = Path.link Path.home ()
@@ -14,7 +13,7 @@ let enter config ?user path (l : link) req =
     | Some _, Some _ | None, _ -> Lwt.return_unit
   in
   let%lwt response = Dream.redirect req (Path.to_string path) in
-  Session.write ~secure:(Config.secure config)
+  Platform.Auth.Session.write ~secure:(Config.secure config)
     ?user:
       (Option.map
          (fun ((u : _ Domain.User.t), key) ->

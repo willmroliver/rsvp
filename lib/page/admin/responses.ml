@@ -23,7 +23,7 @@ let event (l : Lang.t) (s : Core.Admin.overview)
             [
               Forms.link
                 (filtered e.id (Path.link Path.admin_responses ()))
-                [ txt (D.Text.to_string (D.Localised.get l.language e.title)) ];
+                [ txt (D.Text.show l.language e.title) ];
             ];
           Forms.button_link
             (Path.with_query
