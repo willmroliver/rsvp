@@ -7,3 +7,7 @@ config:
     secure: AAABAOgPQ6IGAhrNO2vIj2CI42JKEEJYJi6E1pTHHGJnHjmltDYAW9MQY+83yR/0/4zsrwV3VPHd
   rsvp:aiToken:
     secure: AAABAINGXf8KCGkzhh3OUca4np9/5GPJcUPkVtA02Nkf6RLfujUsxYt6tGun4qG/Neo9Adq9DLMGV7gHW0DaV9jmG3J5qajBI1Wku0lSJZHg587j8w==
+  rsvp:backupKeyId:
+    secure: AAABAMf6G43h+ijd614JqEcQmg/xdn/7bFneG3u8cuCjsJ1h1qDvHmZW+wvB5Y4UrM+eyZEgqgaQRF9+bof8yA==
+  rsvp:backupKey:
+    secure: AAABANGgWBqiE1MKXRLnczdpv/ByeGuXjj22NLGbo4iFlT29xXdKviWk3WrqssnzteqyEaKaaH8VHv5tJbUS0z6MMfKR+gChqrbipwJAGqGKBvHUprOwpiFDzthddveP
