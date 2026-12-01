@@ -5,3 +5,5 @@ config:
     secure: AAABAHIxgUcNbikPxmI4j5RIUOyy8y8lc+RYH8/LkBtqdsDMTWSsCOor99lw4jFHP92YifCcPzDXxhO7LJtwuL/9XZTPw0HwVwPyw2VEVSSc8Hjtdw==
   rsvp:replyTo:
     secure: AAABAOgPQ6IGAhrNO2vIj2CI42JKEEJYJi6E1pTHHGJnHjmltDYAW9MQY+83yR/0/4zsrwV3VPHd
+  rsvp:aiToken:
+    secure: AAABAINGXf8KCGkzhh3OUca4np9/5GPJcUPkVtA02Nkf6RLfujUsxYt6tGun4qG/Neo9Adq9DLMGV7gHW0DaV9jmG3J5qajBI1Wku0lSJZHg587j8w==
