@@ -28,7 +28,7 @@ let event l maps (v : Core.Responses.view) state
         (fun (r : D.Event.user) -> user l v state r.event r.user)
         (Lists.to_list rows))
 
-let view maps (v : Core.Responses.view) state (ctx : Common.Context.t) =
+let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
   Layout.page ~title:ctx.lang.nav.rsvp ctx
     [
       Card.view
@@ -52,7 +52,7 @@ let view maps (v : Core.Responses.view) state (ctx : Common.Context.t) =
                         (List.concat_map
                            (fun rows ->
                              [
-                               event ctx.lang maps v state rows;
+                               event ctx.lang ctx.maps v state rows;
                                Ornament.view ();
                              ])
                            events);

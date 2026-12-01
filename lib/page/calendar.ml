@@ -1,4 +1,5 @@
 module D = Domain
+module Icalendar = Platform.Encoding.Icalendar
 
 type zone = { name : string; rules : string list }
 
@@ -28,26 +29,6 @@ let london =
 
 let media = "text/calendar"
 
-let escape s =
-  String.concat ""
-    (List.map
-       (function
-         | ('\\' | ';' | ',') as c -> "\\" ^ String.make 1 c
-         | '\n' -> "\\n"
-         | '\r' -> ""
-         | c -> String.make 1 c)
-       (List.of_seq (String.to_seq s)))
-
-let rec fold limit line =
-  let rec cut i =
-    let next = i + Uchar.utf_decode_length (String.get_utf_8_uchar line i) in
-    if next > limit then i else cut next
-  in
-  if String.length line <= limit then [ line ]
-  else
-    let i = cut 0 in
-    String.sub line 0 i :: fold 74 (String.sub line i (String.length line - i))
-
 let local ({ date; time } : D.Calendar.datetime) =
   Printf.sprintf "%04d%02d%02dT%02d%02d00"
     (D.Calendar.Year.to_int date.year)
@@ -70,12 +51,13 @@ let event (l : Lang.t) zone ~origin ~stamp (e : D.Event.id D.Event.t) =
        "DTSTAMP:" ^ stamp;
        at "DTSTART" e.schedule.from;
        at "DTEND" e.schedule.until;
-       "SUMMARY:" ^ escape (D.Text.show l.language e.title);
-       "LOCATION:" ^ escape (Record.Event.location e);
+       "SUMMARY:" ^ Icalendar.escape (D.Text.show l.language e.title);
+       "LOCATION:" ^ Icalendar.escape (Record.Event.location e);
        "URL:" ^ Uri.to_string origin;
      ]
     @ Option.fold ~none:[]
-        ~some:(fun d -> [ "DESCRIPTION:" ^ escape (D.Text.show l.language d) ])
+        ~some:(fun d ->
+          [ "DESCRIPTION:" ^ Icalendar.escape (D.Text.show l.language d) ])
         e.description)
 
 let file l zone ~origin ~now events =
@@ -85,14 +67,13 @@ let file l zone ~origin ~now events =
        "PRODID:-//rsvp//EN";
        "CALSCALE:GREGORIAN";
        "METHOD:PUBLISH";
-       "X-WR-CALNAME:" ^ escape Common.Site.title;
+       "X-WR-CALNAME:" ^ Icalendar.escape Common.Site.title;
        "REFRESH-INTERVAL;VALUE=DURATION:PT6H";
        "X-PUBLISHED-TTL:PT6H";
      ]
     @ block "VTIMEZONE" (("TZID:" ^ zone.name) :: zone.rules)
     @ List.concat_map (event l zone ~origin ~stamp:(utc now)) events)
-  |> List.map (fun line -> String.concat "\r\n " (fold 75 line) ^ "\r\n")
-  |> String.concat ""
+  |> Icalendar.fold
 
 let google (l : Lang.t) zone (e : _ D.Event.t) =
   Uri.with_query'

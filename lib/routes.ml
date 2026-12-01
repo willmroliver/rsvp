@@ -13,9 +13,9 @@ let pages (config : Config.t) =
        post Path.auth_email (Handler.Auth.email config);
        post Path.theme Handler.Site.theme;
        post Path.language Handler.Site.language;
-       get Path.responses (Handler.Responses.get config);
+       get Path.responses Handler.Responses.get;
        post Path.responses (Handler.Responses.post config);
-       get Path.welcome (Handler.Welcome.get config);
+       get Path.welcome Handler.Welcome.get;
        post Path.welcome (Handler.Welcome.post config);
        get Path.profile Handler.Profile.show;
        post Path.profile_address Handler.Profile.readdress;

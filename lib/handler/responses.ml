@@ -14,11 +14,11 @@ let prefill (v : Core.Responses.view) =
 let decode (v : Core.Responses.view) =
   Wire.Event.posted v.event_users ~current:(version v)
 
-let get (config : Config.t) =
+let get =
   In.session @@ fun { link; _ } ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load link ctx)
-  @@ Out.html (fun v -> Page.Responses.view config.maps v (prefill v))
+  @@ Out.html (fun v -> Page.Responses.view v (prefill v))
 
 let confirm (config : Config.t) (s : session) ~notice route req =
   Out.notice req (Some notice);
@@ -59,9 +59,7 @@ let post (config : Config.t) =
   In.form
   @@ In.load (load s.link)
   @@ fun v ->
-  pipe
-    ~invalid:(Invalid.page (Page.Responses.view config.maps v))
-    (decode v) Service.update
+  pipe ~invalid:(Invalid.page (Page.Responses.view v)) (decode v) Service.update
   @@ function
   | Sent ->
       confirm config s ~notice:(fun l -> l.notice.rsvp_sent) Path.responses

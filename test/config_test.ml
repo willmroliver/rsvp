@@ -159,5 +159,6 @@ let suite =
           Handler.Common.sign_in config id
           = Uri.to_string config.origin
             ^ Path.to_string
-                (Path.link Path.auth (Handler.Common.token config id)));
+                (Path.link Path.auth
+                   (Handler.Common.token config Handler.Common.auth_link id)));
     ]

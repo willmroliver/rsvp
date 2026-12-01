@@ -10,19 +10,18 @@ let prefill (v : Core.Welcome.view) =
   Entry.of_values
     (Wire.Form.Answer.encode v.answers @ Wire.Address.encode_optional v.address)
 
-let get (config : Config.t) =
+let get =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load s ctx)
   @@ fun v ->
   match start s v with
-  | Some t -> Out.html (Page.Welcome.view config.maps v t) (prefill v)
+  | Some t -> Out.html (Page.Welcome.view v t) (prefill v)
   | None -> Out.to_route Path.responses ()
 
 let out (config : Config.t) (s : session) (v : Core.Welcome.view) fields =
   function
-  | Either.Left t ->
-      Out.html (Page.Welcome.view config.maps v t) (Entry.of_values fields)
+  | Either.Left t -> Out.html (Page.Welcome.view v t) (Entry.of_values fields)
   | Right Core.Responses.Sent -> (
       match s.link.users with
       | { tail = []; _ } ->
@@ -47,7 +46,7 @@ let post (config : Config.t) =
       pipe
         ~invalid:
           (Invalid.page (fun entry ->
-               Page.Welcome.view config.maps v
+               Page.Welcome.view v
                  (Wire.Welcome.at v.profile entry.values first)
                  entry))
         (fun fields -> Wire.Welcome.move v.profile fields first)

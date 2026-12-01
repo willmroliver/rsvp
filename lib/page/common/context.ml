@@ -6,4 +6,5 @@ type t = {
   notices : string list;
   user : Domain.User.id Domain.User.t option;
   lang : Lang.t;
+  maps : string option;
 }

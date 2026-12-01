@@ -7,8 +7,7 @@ let home (config : Config.t) =
   @@ fun rows ->
   match Domain.Welcome.start s.user rows with
   | Some _ -> Out.to_route Path.welcome ()
-  | None ->
-      Out.html (Page.Home.view config.maps (calendar config s.user.id)) rows
+  | None -> Out.html (Page.Home.view (calendar config s.user.id)) rows
 
 let switch field parse encode save =
   In.form @@ fun fields req ->
@@ -76,7 +75,9 @@ let calendar (config : Config.t) req =
     |> Option.fold ~none:Lang.en_gb ~some:Lang.get
   in
   match
-    Option.bind (Path.parse Path.calendar (Dream.param req)) (user_of config)
+    Option.bind
+      (Path.parse Path.calendar (Dream.param req))
+      (of_token config calendar_user)
   with
   | None -> Dream.empty `Not_Found
   | Some id -> (

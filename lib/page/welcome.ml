@@ -94,10 +94,10 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
           (D.Welcome.earlier t),
         [ send l; back l ] )
 
-let view maps (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
+let view (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
   let shown = W.stage_name :: W.action_name :: W.names v.profile t in
   let n, total = D.Welcome.progress t in
-  let title, body, actions = stage ctx.lang maps v entry t in
+  let title, body, actions = stage ctx.lang ctx.maps v entry t in
   Layout.page ~title ctx
     [
       Card.view

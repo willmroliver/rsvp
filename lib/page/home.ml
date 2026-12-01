@@ -26,7 +26,7 @@ let reply (l : Lang.t) calendar (rows : D.Event.user list) =
         ];
     ]
 
-let view maps calendar (rows : D.Event.user list) (ctx : Common.Context.t) =
+let view calendar (rows : D.Event.user list) (ctx : Common.Context.t) =
   Layout.page ~title:Common.Site.title ctx
     ([ p [ txt ctx.lang.site.invitation ] ]
     @
@@ -35,6 +35,6 @@ let view maps calendar (rows : D.Event.user list) (ctx : Common.Context.t) =
     | _ :: _ ->
         List.map
           (fun (r : D.Event.user) ->
-            Card.view (Part.Event.view ctx.lang maps r.event))
+            Card.view (Part.Event.view ctx.lang ctx.maps r.event))
           rows
         @ [ reply ctx.lang calendar rows ])

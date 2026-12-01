@@ -25,7 +25,7 @@ let enter config ?user path (l : link) req =
 
 let sign_in config =
   In.param Path.auth @@ fun token req ->
-  match link_of config token with
+  match of_token config auth_link token with
   | None -> respond req Signed_out
   | Some id -> (
       match%lwt sql req (fun ctx -> Repo.Links.get ~db:ctx.db id) with

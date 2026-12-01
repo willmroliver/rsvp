@@ -56,23 +56,25 @@ let suite =
         G.(int_range 1 100_000)
         (fun n ->
           let id = D.Auth.Id n in
-          let token = Handler.Common.token Config_test.config id in
-          let other =
-            Handler.Common.token Config_test.config (D.Auth.Id (n + 1))
-          in
+          let config = Config_test.config in
+          let link = Handler.Common.auth_link in
+          let token = Handler.Common.token config link id in
+          let other = Handler.Common.token config link (D.Auth.Id (n + 1)) in
           let forged =
             Wire.Auth.id_codec.encode id
             ^ "-"
             ^ List.nth (String.split_on_char '-' other) 1
           in
-          Handler.Common.link_of Config_test.config token = Some id
-          && Handler.Common.link_of Config_test.config forged = None
-          && Handler.Common.link_of Config_test.config (token ^ "0") = None);
+          Handler.Common.of_token config link token = Some id
+          && Handler.Common.of_token config link forged = None
+          && Handler.Common.of_token config link (token ^ "0") = None);
       property "a calendar token names its user, through its route, and no link"
         G.(int_range 1 100_000)
         (fun n ->
           let config = Config_test.config in
-          let token = Handler.Common.calendar_token config (D.User.Id n) in
+          let calendar = Handler.Common.calendar_user in
+          let link = Handler.Common.auth_link in
+          let token = Handler.Common.token config calendar (D.User.Id n) in
           let segment =
             List.nth
               (String.split_on_char '/'
@@ -81,11 +83,11 @@ let suite =
           in
           Option.bind
             (Path.parse Path.calendar (Fun.const segment))
-            (Handler.Common.user_of config)
+            (Handler.Common.of_token config calendar)
           = Some (D.User.Id n)
-          && Handler.Common.link_of config token = None
-          && Handler.Common.user_of config
-               (Handler.Common.token config (D.Auth.Id n))
+          && Handler.Common.of_token config link token = None
+          && Handler.Common.of_token config calendar
+               (Handler.Common.token config link (D.Auth.Id n))
              = None);
       case "an admin can make and unmake others but not unmake themselves"
         (fun () ->

@@ -35,20 +35,29 @@ type session =
   Platform.Auth.Session.t
 
 let session : session Dream.field = Dream.new_field ~name:"session" ()
-let purpose = "auth-link"
+let maps : string Dream.field = Dream.new_field ~name:"maps" ()
 
-let token (config : Config.t) id =
-  Platform.Auth.Signed.encode ~secret:config.secret ~purpose
-    (Domain.Auth.id_to_int id)
+type 'id purpose = { name : string; to_int : 'id -> int; of_int : int -> 'id }
 
-let link_of (config : Config.t) token =
-  Platform.Auth.Signed.decode ~secret:config.secret ~purpose token
-  |> Option.map (fun n -> Domain.Auth.Id n)
+let token (config : Config.t) purpose id =
+  Platform.Auth.Signed.encode ~secret:config.secret ~purpose:purpose.name
+    (purpose.to_int id)
+
+let of_token (config : Config.t) purpose token =
+  Platform.Auth.Signed.decode ~secret:config.secret ~purpose:purpose.name token
+  |> Option.map purpose.of_int
+
+let auth_link =
+  {
+    name = "auth-link";
+    to_int = Domain.Auth.id_to_int;
+    of_int = (fun n -> Domain.Auth.Id n);
+  }
 
 let sign_in (config : Config.t) id =
   Uri.to_string
     (Uri.with_path config.origin
-       (Path.to_string (Path.link Path.auth (token config id))))
+       (Path.to_string (Path.link Path.auth (token config auth_link id))))
 
 let email_link (config : Config.t) (user : _ Domain.User.t) email (l : link) =
   Lwt.map
@@ -61,16 +70,12 @@ let email_link (config : Config.t) (user : _ Domain.User.t) email (l : link) =
        (Page.Mail.sign_in (Lang.get user.language) ~url:(sign_in config l.id) l
           user email))
 
-let calendar_purpose = "calendar-user"
-
-let calendar_token (config : Config.t) id =
-  Platform.Auth.Signed.encode ~secret:config.secret ~purpose:calendar_purpose
-    (Domain.User.id_to_int id)
-
-let user_of (config : Config.t) token =
-  Platform.Auth.Signed.decode ~secret:config.secret ~purpose:calendar_purpose
-    token
-  |> Option.map (fun n -> Domain.User.Id n)
+let calendar_user =
+  {
+    name = "calendar-user";
+    to_int = Domain.User.id_to_int;
+    of_int = (fun n -> Domain.User.Id n);
+  }
 
 let calendar (config : Config.t) id language =
   Uri.to_string
@@ -78,7 +83,7 @@ let calendar (config : Config.t) id language =
        (Uri.with_scheme
           (Uri.with_path config.origin
              (Path.to_string
-                (Path.link Path.calendar (calendar_token config id))))
+                (Path.link Path.calendar (token config calendar_user id))))
           (Some "webcal"))
        [ (Page.Layout.language, Language.tag language) ])
 
@@ -143,6 +148,7 @@ let context req : Page.Common.Context.t =
         (fun (s : _ Platform.Auth.Session.t) -> s.user)
         (Dream.field req session);
     lang = lang req;
+    maps = Dream.field req maps;
   }
 
 let render ?status req page =
@@ -186,7 +192,8 @@ type 'i pipeline = 'i -> Dream.handler
 
 let sql req f = Dream.sql req (fun db -> f (Context.make db))
 
-let identify config inner req =
+let identify (config : Config.t) inner req =
+  Option.iter (Dream.set_field req maps) config.maps;
   match Platform.Auth.Session.read ~secure:(Config.secure config) req with
   | None -> inner req
   | Some (id, user) ->
