@@ -2,11 +2,11 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let anchor (g : _ D.User.t) = "user-" ^ string_of_int (D.User.id_to_int g.id)
+let anchor id = "user-" ^ string_of_int (D.User.id_to_int id)
 
 let card ?delete ?controls ~key ~focus ~action (ctx : Common.Context.t)
     questions ((g : _ D.User.t), answers) =
-  let id = anchor g in
+  let id = anchor g.id in
   Card.view
     ~a:[ a_id id ]
     [

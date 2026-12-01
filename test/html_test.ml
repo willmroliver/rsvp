@@ -5,6 +5,9 @@ module G = QCheck2.Gen
 let render el = Format.asprintf "%a" (Tyxml.Html.pp_elt ()) el
 let household_id = G.map (fun i -> Domain.Household.Id i) Gen.id
 
+let mentions css parts =
+  Check.all (List.map (fun part -> Check.holds part (contains css part)) parts)
+
 let suite =
   suite "Html and Path"
     [
@@ -14,24 +17,29 @@ let suite =
             (Path.to_string (Path.link Path.auth_email ())));
       case "the question form's styles name what the form renders" (fun () ->
           let module Q = Wire.Form.Question in
-          let css = Css.sheet [ Css.forms_question ] in
-          let contains part =
-            let n = String.length part in
-            let rec at i =
-              i + n <= String.length css
-              && (String.sub css i n = part || at (i + 1))
-            in
-            Check.holds part (at 0)
-          in
-          Check.all
-            (List.map contains
-               [
-                 Printf.sprintf "[name=%S]" Q.Name.kind;
-                 Printf.sprintf "[value=%S]" (Q.Kind.codec.encode One);
-                 Printf.sprintf "[value=%S]" (Q.Kind.codec.encode Many);
-                 "." ^ Css.name Platform.Ui.Field.style;
-                 Printf.sprintf "[name=%S]" Q.Name.options;
-               ]));
+          mentions
+            (Css.sheet [ Css.forms_question ])
+            [
+              Printf.sprintf "[name=%S]" Q.Name.kind;
+              Printf.sprintf "[value=%S]" (Q.Kind.codec.encode One);
+              Printf.sprintf "[value=%S]" (Q.Kind.codec.encode Many);
+              "." ^ Css.name Platform.Ui.Field.style;
+              Printf.sprintf "[name=%S]" Q.Name.options;
+            ]);
+      case "the rsvp page's styles name the reply that shows its questions"
+        (fun () ->
+          mentions
+            (Css.sheet [ Css.responses ])
+            [
+              Printf.sprintf "[value=%S]"
+                (Wire.Event.response_codec.encode Domain.Event.Accepted);
+            ]);
+      case "the form styles define every class Forms names" (fun () ->
+          mentions
+            (List.assoc "form.css" Static.files)
+            (List.map
+               (fun c -> "." ^ c)
+               Platform.Ui.Forms.Class.[ button; quiet; danger ]));
       case "a sign-in link encodes to a QR code with a download" (fun () ->
           match
             Platform.Ui.Qr.view ~words:Lang.en_gb.words ~label:"QR"
@@ -40,21 +48,8 @@ let suite =
           with
           | None -> Fail "not encoded"
           | Some qr ->
-              let html = render qr in
-              let has part =
-                let n = String.length part in
-                let rec at i =
-                  i + n <= String.length html
-                  && (String.sub html i n = part || at (i + 1))
-                in
-                Check.holds part (at 0)
-              in
-              Check.all
-                [
-                  has "<svg";
-                  has "download=\"link.svg\"";
-                  has "data:image/svg+xml";
-                ]);
+              mentions (render qr)
+                [ "<svg"; "download=\"link.svg\""; "data:image/svg+xml" ]);
       case "query parameters are joined with & and encoded" (fun () ->
           Check.equal ~pp:Show.string
             ~expected:"/admin/households?from=25&q=a%20b%26c"

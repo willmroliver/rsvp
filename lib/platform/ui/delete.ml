@@ -9,7 +9,9 @@ let confirm t button =
   Stack.view ~dir:Row ~gap:Small ~end_:true
     [
       Toggle.control ~id ~checked:false;
-      Toggle.button ~classes:[ "danger"; "quiet" ] ~id
+      Toggle.button
+        ~classes:[ Forms.Class.danger; Forms.Class.quiet ]
+        ~id
         [ Icon.(view TrashCanOutline) ]
         [ Icon.(view Close) ];
       Toggle.on
@@ -25,11 +27,13 @@ let confirm t button =
 let standalone ~label ~csrf t =
   confirm t
     (Forms.button_form ~csrf ~action:t.action
-       ~a:[ a_class [ "danger" ] ]
+       ~a:[ a_class [ Forms.Class.danger ] ]
        [ txt label ])
 
 let detached ~(words : Words.t) ~csrf t =
   let target = "remove-" ^ t.id in
   ( confirm t
-      (Forms.submit_for target ~a:[ a_class [ "danger" ] ] [ txt words.delete ]),
+      (Forms.submit_for target
+         ~a:[ a_class [ Forms.Class.danger ] ]
+         [ txt words.delete ]),
     Forms.post ~a:[ a_id target ] ~csrf ~action:t.action [] )

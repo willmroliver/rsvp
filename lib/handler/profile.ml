@@ -24,9 +24,7 @@ let update =
     (fun ctx user -> Service.update ctx link id user)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
-       (Path.with_fragment
-          ("user-" ^ string_of_int (Domain.User.id_to_int id))
-          page)
+       (Path.with_fragment (Page.Part.User.anchor id) page)
 
 let readdress =
   In.session @@ fun { link; _ } ->

@@ -90,7 +90,7 @@ let edit suggestions id (t : D.Text.t D.Localised.t) (ctx : Common.Context.t) =
           [
             Forms.button_form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_translation_suggest id)
-              ~a:[ a_class [ "quiet" ] ]
+              ~a:[ a_class [ Forms.Class.quiet ] ]
               [ txt ctx.lang.translations.suggest ];
           ]
       | Off, _ | On _, Translated -> [])

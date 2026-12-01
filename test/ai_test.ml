@@ -28,13 +28,6 @@ let readers =
       (Choice_label, Suggestion.guest);
     ]
 
-let contains s part =
-  let n = String.length part in
-  let rec at i =
-    i + n <= String.length s && (String.sub s i n = part || at (i + 1))
-  in
-  at 0
-
 let suite =
   suite "Platform.Ai"
     [

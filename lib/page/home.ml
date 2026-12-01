@@ -17,7 +17,11 @@ let reply (l : Lang.t) calendar (rows : D.Event.user list) =
             (Path.link Path.responses ())
             [ txt action; Icon.(view ArrowRight) ];
           a
-            ~a:[ a_href (calendar l.language); a_class [ "button"; "quiet" ] ]
+            ~a:
+              [
+                a_href (calendar l.language);
+                a_class [ Forms.Class.button; Forms.Class.quiet ];
+              ]
             [ Icon.(view CalendarPlusOutline); txt l.home.calendar ];
         ];
     ]

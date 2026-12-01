@@ -14,7 +14,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
         ([
            a_href (Uri.to_string url);
            a_target "_blank";
-           a_class [ "button"; "quiet" ];
+           a_class [ Forms.Class.button; Forms.Class.quiet ];
          ]
         @ a)
       content
@@ -52,7 +52,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
            ~a:[ Css.cls Css.event_calendar ]
            [
              Forms.link
-               ~a:[ a_class [ "button"; "quiet" ] ]
+               ~a:[ a_class [ Forms.Class.button; Forms.Class.quiet ] ]
                (Path.link Path.event_calendar e.id)
                [ Icon.(view CalendarPlusOutline); txt l.event.calendar ];
              offsite

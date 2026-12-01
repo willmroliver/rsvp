@@ -1,5 +1,11 @@
 open Tyxml.Html
 
+module Class = struct
+  let button = "button"
+  let quiet = "quiet"
+  let danger = "danger"
+end
+
 let field_id name = "f-" ^ name
 let hidden (k, v) = input ~a:[ a_input_type `Hidden; a_name k; a_value v ] ()
 
@@ -27,4 +33,4 @@ let button_form ?(a = []) ?(fields = []) ~csrf ~action content =
 let link ?(a = []) path content =
   Tyxml.Html.a ~a:(a_href (Http.Route.to_string path) :: a) content
 
-let button_link ?(a = []) path = link ~a:(a_class [ "button" ] :: a) path
+let button_link ?(a = []) path = link ~a:(a_class [ Class.button ] :: a) path

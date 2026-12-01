@@ -165,20 +165,21 @@ let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
           [
             Forms.button_form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_household_links_email h.id)
-              ~a:[ a_class [ "quiet" ] ]
+              ~a:[ a_class [ Forms.Class.quiet ] ]
               [ txt ctx.lang.households.email_links ];
           ])
     @ [
         hr ();
         h3 [ txt ctx.lang.households.new_link ];
-        (if free = [] then p [ txt ctx.lang.households.all_linked ]
-         else
-           Editor.view ~words:ctx.lang.words
-             ~submit:ctx.lang.households.create_link
-             ~action:(Path.link Path.admin_household_links h.id)
-             entry
-             (scope_inputs ctx.lang h v.links ~scope:"new-link" entry)
-             ~csrf:ctx.csrf);
+        (match free with
+        | [] -> p [ txt ctx.lang.households.all_linked ]
+        | _ :: _ ->
+            Editor.view ~words:ctx.lang.words
+              ~submit:ctx.lang.households.create_link
+              ~action:(Path.link Path.admin_household_links h.id)
+              entry
+              (scope_inputs ctx.lang h v.links ~scope:"new-link" entry)
+              ~csrf:ctx.csrf);
       ])
 
 let user focus (ctx : Common.Context.t) questions
@@ -186,7 +187,7 @@ let user focus (ctx : Common.Context.t) questions
   let switch path label =
     [
       Forms.button_form ~csrf:ctx.csrf ~action:(Path.link path g.id)
-        ~a:[ a_class [ "quiet" ] ]
+        ~a:[ a_class [ Forms.Class.quiet ] ]
         [ txt label ];
     ]
   in
@@ -200,7 +201,7 @@ let user focus (ctx : Common.Context.t) questions
               ctx.lang.households.reset_passkeys
       | _, false -> switch Path.admin_user_promote ctx.lang.households.promote)
     ~delete:
-      (Delete.make ~id:(Part.User.anchor g)
+      (Delete.make ~id:(Part.User.anchor g.id)
          (Path.link Path.admin_user_delete g.id))
     ~action:(Path.link Path.admin_user g.id)
 

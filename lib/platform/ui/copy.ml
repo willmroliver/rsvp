@@ -20,7 +20,7 @@ let view ~(words : Words.t) ~id ~label value =
         ~a:
           [
             a_button_type `Button;
-            a_class [ "quiet" ];
+            a_class [ Forms.Class.quiet ];
             a_user_data "copy-from" id;
             a_user_data "copied" words.copied;
           ]

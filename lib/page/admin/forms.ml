@@ -50,7 +50,7 @@ let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
     ~fields:
       [ (Wire.Form.direction, Wire.Form.direction_codec.encode direction) ]
     ~a:
-      ([ a_class [ "quiet" ]; a_aria "label" [ label ] ]
+      ([ a_class [ Forms.Class.quiet ]; a_aria "label" [ label ] ]
       @ if available then [] else [ a_disabled () ])
     [ Icon.view icon ]
 

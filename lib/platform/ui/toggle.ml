@@ -11,7 +11,7 @@ let control ~id ~checked =
 
 let button ?(classes = []) ~id off on =
   label
-    ~a:[ a_label_for id; a_class ("button" :: classes) ]
+    ~a:[ a_label_for id; a_class (Forms.Class.button :: classes) ]
     [
       span ~a:[ a_user_data "toggle" "off" ] off;
       span ~a:[ a_user_data "toggle" "on" ] on;

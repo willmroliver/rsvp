@@ -18,7 +18,7 @@ let next (l : Lang.t) =
   submit ~a:[ a_user_data "primary" "" ] Next [ txt l.welcome.next ]
 
 let back (l : Lang.t) =
-  submit ~a:[ a_class [ "quiet" ] ] Back [ txt l.welcome.back ]
+  submit ~a:[ a_class [ Forms.Class.quiet ] ] Back [ txt l.welcome.back ]
 
 let send (l : Lang.t) =
   submit ~a:[ a_user_data "primary" "" ] Send [ txt l.welcome.send ]
@@ -33,7 +33,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
             [
               h3 [ txt title ];
               submit
-                ~a:[ a_class [ "quiet" ] ]
+                ~a:[ a_class [ Forms.Class.quiet ] ]
                 (Change (W.name earlier))
                 [ txt l.welcome.change ];
             ];

@@ -41,13 +41,6 @@ let attached body =
            0)
   | _ -> None
 
-let contains s part =
-  let n = String.length part in
-  let rec at i =
-    i + n <= String.length s && (String.sub s i n = part || at (i + 1))
-  in
-  at 0
-
 let url = "https://wedding.example/auth/1-0123456789abcdef0123456789abcdef"
 
 let link (h : Domain.Household.t) =

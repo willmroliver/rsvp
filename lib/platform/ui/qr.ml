@@ -17,7 +17,7 @@ let view ~(words : Words.t) ~label ~file text =
               [
                 a_href ("data:image/svg+xml;charset=utf-8," ^ Uri.pct_encode svg);
                 a_download (Some file);
-                a_class [ "button"; "quiet" ];
+                a_class [ Forms.Class.button; Forms.Class.quiet ];
               ]
             [ Icon.view Download; txt words.download ];
         ])
