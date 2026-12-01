@@ -129,13 +129,25 @@ small {
     color: var(--text-muted);
 }
 
+legend,
+label,
+dt,
+th,
+nav a:not([data-brand]) {
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-strong);
+    letter-spacing: var(--eyebrow);
+    text-transform: uppercase;
+}
+
 hr {
     border: 0;
     block-size: var(--bw);
     background: var(--rule);
 }
 
-main a:not(.button) {
+:where(main) a:not(.button) {
     color: var(--accent-strong);
     text-decoration: underline;
     text-decoration-color: var(--rule);
@@ -144,33 +156,6 @@ main a:not(.button) {
 
     &:hover {
         text-decoration-color: currentColor;
-    }
-}
-
-/* ---------- Nav ---------- */
-
-nav ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--gap-lg);
-}
-
-nav a:not([data-brand]) {
-    padding-block: var(--p-xs);
-    border-block-end: var(--bw) solid transparent;
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-strong);
-    letter-spacing: var(--eyebrow);
-    text-transform: uppercase;
-
-    &:hover {
-        color: var(--text);
-    }
-
-    &[aria-current="page"] {
-        border-color: var(--ornament);
-        color: var(--text);
     }
 }
 

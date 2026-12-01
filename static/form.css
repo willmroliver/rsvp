@@ -20,11 +20,6 @@ fieldset:has([type="radio"], [type="checkbox"]) {
 legend,
 label {
     display: block;
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-strong);
-    letter-spacing: var(--eyebrow);
-    text-transform: uppercase;
 }
 
 legend {

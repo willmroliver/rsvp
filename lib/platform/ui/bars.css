@@ -2,7 +2,7 @@
   display: grid;
   gap: var(--gap-xs);
 
-  & a:not(.button) {
+  & a {
     display: grid;
     grid-template-columns: minmax(6rem, 14rem) 1fr 3ch;
     align-items: center;

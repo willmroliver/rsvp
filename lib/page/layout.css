@@ -24,6 +24,24 @@
     align-items: center;
     gap: var(--gap-sm) var(--gap-lg);
     min-block-size: var(--control-h);
+
+    & ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-lg);
+    }
+
+    & a:not([data-brand]) {
+      padding-block: var(--p-xs);
+      border-block-end: var(--bw) solid transparent;
+
+      &:hover { color: var(--text); }
+
+      &[aria-current="page"] {
+        border-color: var(--ornament);
+        color: var(--text);
+      }
+    }
   }
 
   & [data-brand] {

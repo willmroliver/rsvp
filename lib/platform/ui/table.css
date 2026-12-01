@@ -21,14 +21,6 @@
     white-space: nowrap;
   }
 
-  & th {
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-strong);
-    letter-spacing: var(--eyebrow);
-    text-transform: uppercase;
-  }
-
   & tr:not(:last-child) > td,
   & thead th {
     border-block-end: var(--bw) solid var(--border);

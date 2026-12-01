@@ -2,7 +2,6 @@
   display: grid;
   gap: var(--gap-lg);
 
-  & form { display: grid; gap: var(--gap-xl); }
   & section { display: grid; gap: var(--gap-md); }
   & h2 { text-align: center; }
 
