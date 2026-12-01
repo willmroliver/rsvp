@@ -4,12 +4,12 @@ let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 let max_tokens = 1024
 
 let guest =
-  "Its reader is one guest: wherever it speaks to them, use the informal \
-   singular (in Italian, tu)."
+  "Its reader is one guest: wherever it speaks to them, address them as one \
+   person."
 
 let household =
   "Its readers are everyone in the household invited: wherever it speaks to \
-   them, use the informal plural (in Italian, voi)."
+   them, address them together, as a group."
 
 let instructions (use : Localised.use) ~source ~target =
   let named language =
@@ -34,12 +34,12 @@ let instructions (use : Localised.use) ~source ~target =
     [
       Printf.sprintf "Translate a text from a wedding website from %s into %s."
         (named source) (named target);
-      "The couple wrote it for their guests, warmly and simply: translate it \
-       as they would say it, not word for word, and keep it about as long.";
+      "The couple wrote it for their guests: translate it as they would say \
+       it, in warm, friendly language, neither too formal nor too casual, not \
+       word for word, and keep it about as long.";
       "The text is " ^ text ^ ". " ^ readers;
       "Keep names, places, dates, times, numbers and emoji exactly as they \
        are, and keep the punctuation and line breaks of the original.";
-      "In Italian, write apostrophes as ’.";
       "Reply with the translation alone, without quotation marks, notes or \
        alternatives.";
     ]
