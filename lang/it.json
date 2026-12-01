@@ -31,7 +31,8 @@
     "admin": "Amministrazione",
     "person": "Non sei tu? Cambia persona",
     "theme": "Cambia tema",
-    "language": "Lingua"
+    "language": "Lingua",
+    "close": "Chiudi"
   },
   "site": {
     "invitation": "Ci sposiamo! E vogliamo che ci siate anche voi <3",

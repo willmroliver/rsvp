@@ -29,6 +29,7 @@ let scripts = List.map (Path.link Path.static) [ "copy.js"; "passkey.js" ]
 let back = "back"
 let theme = "theme"
 let language = "language"
+let sidebar = "sidebar"
 
 let guest_links (l : Lang.t) =
   [
@@ -108,13 +109,13 @@ let theme_marker = function
 let current (ctx : Context.t) path =
   if Path.within path ctx.path then [ a_aria "current" [ "page" ] ] else []
 
-let links ?(a = []) ctx items =
-  ul ~a
+let links ctx items =
+  ul
     (List.map
        (fun (text, path) ->
          li
            [
-             Tyxml.Html.a
+             a
                ~a:(a_href (Path.to_string path) :: current ctx path)
                [ txt text ];
            ])
@@ -134,30 +135,51 @@ let account (ctx : Context.t) =
       ])
     ctx.user
 
+let admin_sidebar (ctx : Context.t) =
+  let toggle action icon label =
+    button
+      ~a:
+        [
+          a_button_type `Button;
+          a_popovertarget sidebar;
+          a_popovertargetaction action;
+          a_aria "label" [ label ];
+        ]
+      [ Icon.view icon ]
+  in
+  match ctx.user with
+  | Some { admin = true; _ } ->
+      [
+        div
+          ~a:[ a_user_data "admin" "" ]
+          [
+            toggle `Toggle Menu ctx.lang.nav.admin;
+            div
+              ~a:[ a_id sidebar; a_popover `Auto ]
+              [
+                div
+                  [
+                    toggle `Hide Close ctx.lang.nav.close;
+                    span [ txt ctx.lang.nav.admin ];
+                  ];
+                links ctx (admin_links ctx.lang);
+              ];
+          ];
+      ]
+  | Some _ | None -> []
+
 let nav (ctx : Context.t) =
   Tyxml.Html.nav
-    ([
-       a
-         ~a:
-           [
-             a_href (Path.to_string (Path.link Path.home ()));
-             a_user_data "brand" "";
-           ]
-         [ txt Site.title ];
-       links ctx (guest_links ctx.lang);
-     ]
-    @ (match ctx.user with
-      | Some { admin = true; _ } ->
-          [
-            links
-              ~a:
-                [
-                  a_user_data "admin" ""; a_aria "label" [ ctx.lang.nav.admin ];
-                ]
-              ctx (admin_links ctx.lang);
-          ]
-      | Some _ | None -> [])
+    (admin_sidebar ctx
     @ [
+        a
+          ~a:
+            [
+              a_href (Path.to_string (Path.link Path.home ()));
+              a_user_data "brand" "";
+            ]
+          [ txt Site.title ];
+        links ctx (guest_links ctx.lang);
         div
           ~a:[ a_user_data "controls" "" ]
           (language_switch ctx @ [ theme_switch ctx ] @ account ctx);

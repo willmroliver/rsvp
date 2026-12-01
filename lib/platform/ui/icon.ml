@@ -19,6 +19,7 @@ type t =
   | Google
   | CalendarPlusOutline
   | MapOutline
+  | Menu
 
 let all =
   [
@@ -42,6 +43,7 @@ let all =
     Google;
     CalendarPlusOutline;
     MapOutline;
+    Menu;
   ]
 
 let id = function
@@ -65,6 +67,7 @@ let id = function
   | Google -> "icon-google"
   | CalendarPlusOutline -> "icon-calendar-plus-outline"
   | MapOutline -> "icon-map-outline"
+  | Menu -> "icon-menu"
 
 let style = Css.icon
 let sprite = Http.Route.link Http.Route.static "icons.svg"

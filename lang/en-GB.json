@@ -31,7 +31,8 @@
     "admin": "Admin",
     "person": "Not you? Switch person",
     "theme": "Switch theme",
-    "language": "Language"
+    "language": "Language",
+    "close": "Close"
   },
   "site": {
     "invitation": "We're getting married! And we want you to be there <3",
