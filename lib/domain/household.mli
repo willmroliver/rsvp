@@ -25,10 +25,8 @@ type t = private {
 
 val make : id -> settings -> User.id User.t list -> t option
 val size : t -> int
-val solo : t -> bool
 val full : t -> bool
 val update : t -> settings -> t option
-val only : t -> User.id list -> t option
 
 type removal = Emptied | Remains of t
 

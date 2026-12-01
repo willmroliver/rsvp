@@ -1,6 +1,5 @@
 /*
   Every design knob lives here (colours live in colour.css).
-  From OCaml: Css.var "p-sm" -> var(--p-sm)
 */
 :root {
     /* Space: one scale; padding, margin and gap alias it so call sites read
@@ -16,15 +15,11 @@
     --p-sm: var(--space-sm);
     --p-md: var(--space-md);
     --p-lg: var(--space-lg);
-    --p-xl: var(--space-xl);
     --p-2xl: var(--space-2xl);
 
-    --m-xs: var(--space-xs);
     --m-sm: var(--space-sm);
     --m-md: var(--space-md);
     --m-lg: var(--space-lg);
-    --m-xl: var(--space-xl);
-    --m-2xl: var(--space-2xl);
 
     --gap-xs: var(--space-xs);
     --gap-sm: var(--space-sm);
@@ -52,7 +47,6 @@
     /* Shape */
     --r-sm: 2px;
     --r-md: 4px;
-    --r-lg: 6px;
     --field-r: var(--r-sm);
     --bw: 1px;
     --outline-w: 2px;

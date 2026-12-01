@@ -52,12 +52,6 @@ let suite =
           Option.is_some (D.Auth.make h ~links:[] (ids h))
           && Option.is_none (D.Auth.make h ~links:[] (D.User.Id 999 :: ids h))
           && Option.is_none (D.Auth.make h ~links:[] []));
-      property "a household narrowed to some users holds exactly them"
-        Gen.household (fun h ->
-          let some = [ List.hd (ids h) ] in
-          match D.Household.only h some with
-          | Some only -> ids only = some && only.id = h.id
-          | None -> false);
       property "a token signs in as its link and nothing else"
         G.(int_range 1 100_000)
         (fun n ->

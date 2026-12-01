@@ -196,8 +196,8 @@ let nav (ctx : Context.t) =
           (language_switch ctx @ [ theme_switch ctx ] @ account ctx);
       ])
 
-let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
-    (ctx : Context.t) content =
+let page ?(area = Guest) ?(actions = []) ~title:heading (ctx : Context.t)
+    content =
   html
     ~a:[ a_lang (Language.tag ctx.lang.language) ]
     (head
@@ -223,10 +223,11 @@ let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
            scripts))
     (body
        ~a:
-         (Css.cls style
-         :: a_user_data "area"
-              (match area with Guest -> "guest" | Admin -> "admin")
-         :: (if wide then [ a_user_data "wide" "" ] else []))
+         [
+           Css.cls style;
+           a_user_data "area"
+             (match area with Guest -> "guest" | Admin -> "admin");
+         ]
        (theme_marker ctx.theme
        @ [
            header [ nav ctx ];
@@ -237,4 +238,4 @@ let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
              @ content);
          ]))
 
-let admin ?wide ?actions = page ?wide ?actions ~area:Admin
+let admin ?actions = page ?actions ~area:Admin

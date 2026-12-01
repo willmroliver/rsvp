@@ -15,13 +15,9 @@ type error =
 
 module Context = struct
   type db = Caqti_lwt.connection
+  type t = { db : db }
 
-  type t = {
-    db : db;
-    log : 'a. ('a, Format.formatter, unit, unit) format4 -> 'a;
-  }
-
-  let make db = { db; log = Dream.log }
+  let make db = { db }
 end
 
 let theme req =

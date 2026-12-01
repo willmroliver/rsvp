@@ -41,17 +41,7 @@ let make id settings users =
       else None)
 
 let size h = Lists.length h.users
-let solo h = size h = 1
 let full h = size h >= Seats.to_int h.settings.seats
-
-let only h ids =
-  Option.map
-    (fun users -> { h with users })
-    (Lists.of_list
-       (List.filter
-          (fun (u : _ User.t) -> List.mem u.id ids)
-          (Lists.to_list h.users)))
-
 let update h settings = make h.id settings (Lists.to_list h.users)
 
 let user h id =

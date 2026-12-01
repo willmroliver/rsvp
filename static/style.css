@@ -87,8 +87,8 @@ body {
     min-height: 100vh;
 }
 
-:where(section, article, .flow)>*+* {
-    margin-block-start: var(--flow, var(--m-lg));
+:where(section)>*+* {
+    margin-block-start: var(--m-lg);
 }
 
 :focus-visible {
@@ -125,8 +125,7 @@ h6 {
     font-size: var(--fs-md);
 }
 
-small,
-figcaption {
+small {
     color: var(--text-muted);
 }
 
@@ -173,15 +172,6 @@ nav a:not([data-brand]) {
         border-color: var(--ornament);
         color: var(--text);
     }
-}
-
-/* ---------- Surfaces ---------- */
-
-article {
-    padding: var(--p-2xl);
-    border: var(--bw) solid var(--border);
-    border-radius: var(--r-md);
-    background: var(--surface);
 }
 
 /* ---------- Disclosure ---------- */

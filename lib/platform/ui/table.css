@@ -46,7 +46,7 @@
     gap: var(--gap-xs);
   }
 
-  & :is(button, .button):not(.accent, .success, .danger, .info, .quiet) {
+  & :is(button, .button):not(.danger, .quiet) {
     border-color: var(--field-border);
     background: transparent;
     color: var(--text-muted);

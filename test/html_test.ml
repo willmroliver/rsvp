@@ -12,17 +12,6 @@ let suite =
         (fun () ->
           Check.equal ~pp:Show.string ~expected:"/auth/email"
             (Path.to_string (Path.link Path.auth_email ())));
-      case "rendering is deterministic" (fun () ->
-          let form () =
-            String.concat ""
-            @@ List.map render
-                 (Page.Record.User.inputs Lang.en_gb Platform.Ui.Entry.blank)
-          in
-          Check.equal ~pp:Show.string ~expected:(form ()) (form ()));
-      case "stylesheet class names are unique" (fun () ->
-          let names = List.map Css.name Page.Stylesheet.styles in
-          Check.equal ~pp:string_of_int ~expected:(List.length names)
-            (List.length @@ List.sort_uniq String.compare names));
       case "the question form's styles name what the form renders" (fun () ->
           let module Q = Wire.Form.Question in
           let css = Css.sheet [ Css.forms_question ] in

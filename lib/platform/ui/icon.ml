@@ -72,12 +72,10 @@ let id = function
 let style = Css.icon
 let sprite = Http.Route.link Http.Route.static "icons.svg"
 
-let view ?(large = false) t =
+let view t =
   let class_name = Css.name style
   and href = Http.Route.(to_string (with_fragment (id t) sprite)) in
   let open Tyxml.Svg in
   Tyxml.Html.svg
-    ~a:
-      ([ a_class [ class_name ]; Unsafe.string_attrib "aria-hidden" "true" ]
-      @ if large then [ Unsafe.string_attrib "data-size" "lg" ] else [])
+    ~a:[ a_class [ class_name ]; Unsafe.string_attrib "aria-hidden" "true" ]
     [ use ~a:[ a_href href ] [] ]

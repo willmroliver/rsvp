@@ -19,7 +19,6 @@ type _ field =
 type any = Any : _ field -> any
 
 let all = [ Any Line1; Any Line2; Any City; Any Country; Any PostCode ]
-let required = [ Any Line1; Any PostCode ]
 
 let get : type a. _ t -> a field -> a =
  fun address -> function

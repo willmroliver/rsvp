@@ -19,7 +19,6 @@ type _ field =
 type any = Any : _ field -> any
 
 val all : any list
-val required : any list
 val get : _ t -> 'a field -> 'a
 
 val partial :

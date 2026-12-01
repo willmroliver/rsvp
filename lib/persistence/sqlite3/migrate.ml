@@ -2,35 +2,12 @@ open Petrol
 
 module Context = struct
   type db = Caqti_lwt.connection
-
-  type t = {
-    db : db;
-    log : 'a. ('a, Format.formatter, unit, unit) format4 -> 'a;
-  }
+  type t = { db : db }
 end
 
 module Builtin = Core.Builtin.Make (Context) (Stores)
 
-let context db : Context.t =
-  { db; log = (fun fmt -> Format.ifprintf Format.std_formatter fmt) }
-
-let tables =
-  Table.
-    [
-      Text.table;
-      Translation.table;
-      Household.table;
-      User.table;
-      Event.table;
-      Form.table;
-      Question.table;
-      Choice.table;
-      Event_user.table;
-      Answer.table;
-      Link.table;
-      Link_user.table;
-      Passkey.table;
-    ]
+let context db : Context.t = { db }
 
 let connect uri =
   let open Lwt_result.Syntax in

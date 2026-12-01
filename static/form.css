@@ -74,15 +74,6 @@ textarea {
     field-sizing: content;
 }
 
-select {
-    appearance: none;
-    padding-inline-end: 2.75em;
-    background:
-        linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.5em center / 0.3em 0.3em no-repeat,
-        linear-gradient(135deg, currentColor 50%, transparent 50%) right 1.2em center / 0.3em 0.3em no-repeat,
-        var(--field-bg);
-}
-
 label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
     display: flex;
     align-items: center;
@@ -174,18 +165,6 @@ label:has(> :is([type="radio"], [type="checkbox"]):not([hidden])) {
     }
 }
 
-.accent {
-    --tone: var(--accent);
-}
-
-.success {
-    --tone: var(--success);
-}
-
 .danger {
     --tone: var(--danger);
-}
-
-.info {
-    --tone: var(--info);
 }

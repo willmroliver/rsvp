@@ -240,6 +240,4 @@
     inline-size: min(100%, var(--admin-w));
     & h1 { font-size: var(--fs-xl); }
   }
-
-  &[data-wide] > main { inline-size: 100%; }
 }
