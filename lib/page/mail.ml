@@ -3,68 +3,250 @@ module D = Domain
 module Lists = Platform.Proof.Lists
 
 type block =
-  | Heading of string
+  | Heading of string * string list
   | Paragraph of string list
-  | Rows of (string * string) list
+  | Rows of (string * string) Lists.non_empty
   | Button of string * string
 
+module Colour = struct
+  let bg = "#f1f5fe"
+  let surface = "#fcfdff"
+  let border = "#e1dfe3"
+  let text = "#2a1924"
+  let text_muted = "#64525d"
+  let accent = "#3e64b9"
+  let on_accent = "#fafcff"
+  let ornament = "#bd6700"
+  let rule = "#daab73"
+end
+
+module Space = struct
+  let xs = 4
+  let sm = 8
+  let md = 12
+  let lg = 16
+  let xl = 24
+  let xxl = 40
+end
+
+let column = 560
+
+let px sizes =
+  String.concat " " (List.map (fun n -> string_of_int n ^ "px") sizes)
+
+module Font = struct
+  let family = "font-family:Lora,Georgia,serif"
+
+  let display size =
+    [
+      "font-family:'Cormorant Garamond',Lora,Georgia,serif";
+      "font-size:" ^ px [ size ];
+      "font-style:italic";
+      "font-weight:500";
+      "line-height:1.2";
+      "color:" ^ Colour.text;
+    ]
+
+  let title = display 40
+  let heading = display 26
+
+  let body =
+    [ family; "font-size:16px"; "line-height:1.6"; "color:" ^ Colour.text ]
+
+  let small =
+    [
+      family; "font-size:14px"; "line-height:1.5"; "color:" ^ Colour.text_muted;
+    ]
+end
+
 let style declarations = a_style (String.concat ";" declarations)
-let ink = "color:#2a1924"
+let margin sides = "margin:" ^ px sides
+let padding sides = "padding:" ^ px sides
+let hairline colour = "1px solid " ^ colour
+let outlook html = tot (Tyxml.Xml.comment ("[if mso]>" ^ html ^ "<![endif]"))
+
+let cell ?(a = []) declarations content =
+  td ~a:(style declarations :: a) content
+
+let presentation ?(a = []) declarations rows =
+  table
+    ~a:
+      (a_role [ "presentation" ]
+      :: style ("border-collapse:collapse" :: declarations)
+      :: a)
+    rows
+
+let lines = function
+  | [] -> []
+  | first :: rest ->
+      txt first :: List.concat_map (fun line -> [ br (); txt line ]) rest
+
+let ornament =
+  let rule =
+    cell
+      [ "width:50%"; "vertical-align:middle" ]
+      [ div ~a:[ style [ "border-top:" ^ hairline Colour.rule ] ] [] ]
+  in
+  presentation
+    ~a:[ Unsafe.string_attrib "align" "center"; a_aria "hidden" [ "true" ] ]
+    [ "width:288px"; "max-width:100%"; "margin:0 auto" ]
+    [
+      tr
+        [
+          rule;
+          cell
+            [
+              padding Space.[ 0; md ];
+              "font-size:24px";
+              "line-height:1";
+              "color:" ^ Colour.ornament;
+            ]
+            [ txt Platform.Ui.Ornament.glyph ];
+          rule;
+        ];
+    ]
 
 let block = function
-  | Heading s ->
-      h2 ~a:[ style [ "font-size:20px"; "margin:24px 0 4px" ] ] [ txt s ]
-  | Paragraph [] -> p []
-  | Paragraph (first :: rest) ->
-      p (txt first :: List.concat_map (fun line -> [ br (); txt line ]) rest)
-  | Rows rows ->
-      table
-        ~a:[ style [ "border-collapse:collapse"; "margin:8px 0" ] ]
-        (List.map
-           (fun (label, value) ->
-             tr
-               [
-                 td
-                   ~a:
-                     [
-                       style [ "padding:2px 16px 2px 0"; "vertical-align:top" ];
-                     ]
-                   [ txt label ];
-                 td
-                   ~a:[ style [ "padding:2px 0"; "vertical-align:top" ] ]
-                   [ txt value ];
-               ])
-           rows)
+  | Heading (title, details) ->
+      [
+        h2
+          ~a:
+            [
+              style
+                (margin Space.[ lg; 0; xs ]
+                :: padding Space.[ xl; 0; 0 ]
+                :: ("border-top:" ^ hairline Colour.rule)
+                :: "text-align:center" :: Font.heading);
+            ]
+          [ txt title ];
+        p
+          ~a:
+            [
+              style
+                (margin Space.[ 0; 0; lg ] :: "text-align:center" :: Font.small);
+            ]
+          (lines details);
+      ]
+  | Paragraph content ->
+      [ p ~a:[ style (margin Space.[ lg; 0 ] :: Font.body) ] (lines content) ]
+  | Rows { head = name, response; tail } ->
+      let top declarations =
+        cell
+          (padding Space.[ md; 0 ]
+          :: ("border-top:" ^ hairline Colour.border)
+          :: (declarations @ Font.body))
+      in
+      [
+        presentation [ "width:100%" ]
+          (tr
+             [
+               top [ "font-weight:600" ] [ txt name ];
+               top
+                 [
+                   "padding-left:" ^ px [ Space.lg ];
+                   "text-align:right";
+                   "font-style:italic";
+                 ]
+                 [ txt response ];
+             ]
+          :: List.map
+               (fun (prompt, answer) ->
+                 tr
+                   [
+                     cell
+                       ~a:[ a_colspan 2 ]
+                       [
+                         padding Space.[ 0; 0; sm; lg ];
+                         "border-left:" ^ hairline Colour.rule;
+                       ]
+                       [
+                         p
+                           ~a:[ style ("margin:0" :: Font.small) ]
+                           [ txt prompt ];
+                         p ~a:[ style ("margin:0" :: Font.body) ] [ txt answer ];
+                       ];
+                   ])
+               tail);
+      ]
   | Button (label, url) ->
-      div
+      [
+        presentation
+          [ margin Space.[ lg; 0; sm ] ]
+          [
+            tr
+              [
+                cell
+                  [
+                    "background-color:" ^ Colour.accent;
+                    "border-radius:2px";
+                    "mso-padding-alt:" ^ px Space.[ md; xl ];
+                  ]
+                  [
+                    a
+                      ~a:
+                        [
+                          a_href url;
+                          style
+                            [
+                              "display:inline-block";
+                              padding Space.[ md; xl ];
+                              "color:" ^ Colour.on_accent;
+                              Font.family;
+                              "font-size:13px";
+                              "font-weight:600";
+                              "letter-spacing:0.12em";
+                              "text-transform:uppercase";
+                              "text-decoration:none";
+                            ];
+                        ]
+                      [ txt label ];
+                  ];
+              ];
+          ];
+        p
+          ~a:
+            [
+              style
+                (margin Space.[ 0; 0; lg ]
+                :: "word-break:break-all" :: Font.small);
+            ]
+          [
+            a ~a:[ a_href url; style [ "color:" ^ Colour.accent ] ] [ txt url ];
+          ];
+      ]
+
+let html (l : Lang.t) ~subject ~preview blocks =
+  let language = [ a_lang (Language.tag l.language); a_dir `Ltr ] in
+  let rows =
+    [
+      cell
+        [ padding Space.[ 0; 0; md ] ]
+        [
+          h1
+            ~a:[ style ("margin:0" :: "text-align:center" :: Font.title) ]
+            [ txt Common.Site.title ];
+        ];
+      cell [ padding Space.[ 0; 0; xl ] ] [ ornament ];
+      cell
+        [
+          padding [ Space.xl ];
+          "border:" ^ hairline Colour.border;
+          "border-radius:4px";
+          "background-color:" ^ Colour.surface;
+        ]
+        (List.concat_map block blocks);
+      cell
+        [ padding Space.[ xl; 0; 0 ]; "text-align:center" ]
         [
           p
-            [
-              a
-                ~a:
-                  [
-                    a_href url;
-                    style
-                      [
-                        "display:inline-block";
-                        "padding:12px 20px";
-                        "background:#3e64b9";
-                        "color:#fafcff";
-                        "text-decoration:none";
-                        "border-radius:4px";
-                      ];
-                  ]
-                [ txt label ];
-            ];
-          p
-            ~a:[ style [ "font-size:13px"; "word-break:break-all" ] ]
-            [ a ~a:[ a_href url; style [ ink ] ] [ txt url ] ];
-        ]
-
-let html (l : Lang.t) subject blocks =
+            ~a:[ style ("margin:0" :: "font-style:italic" :: Font.small) ]
+            [ txt l.mail.sign_off ];
+          p ~a:[ style ("margin:0" :: Font.heading) ] [ txt Common.Site.title ];
+        ];
+    ]
+  in
   Format.asprintf "%a" (pp ())
-    (html
-       ~a:[ a_lang (Language.tag l.language) ]
+    (html ~a:language
        (head
           (title (txt subject))
           [
@@ -76,80 +258,114 @@ let html (l : Lang.t) subject blocks =
                   a_content "width=device-width, initial-scale=1";
                 ]
               ();
+            meta ~a:[ a_name "color-scheme"; a_content "light only" ] ();
+            meta
+              ~a:[ a_name "supported-color-schemes"; a_content "light only" ]
+              ();
+            meta ~a:[ a_name "x-apple-disable-message-reformatting" ] ();
           ])
        (body
-          ~a:[ style [ "margin:0"; "padding:24px 16px"; "background:#f1f5fe" ] ]
+          ~a:[ style [ "margin:0"; "background-color:" ^ Colour.bg ] ]
           [
             div
               ~a:
                 [
                   style
                     [
-                      "max-width:560px";
-                      "margin:0 auto";
-                      "font-family:Georgia,serif";
-                      "font-size:16px";
-                      "line-height:1.5";
-                      ink;
+                      "display:none";
+                      "max-height:0";
+                      "overflow:hidden";
+                      "mso-hide:all";
                     ];
                 ]
-              (p
-                 ~a:
-                   [
-                     style [ "font-size:26px"; "font-style:italic"; "margin:0" ];
-                   ]
-                 [ txt Common.Site.title ]
-              :: List.map block blocks);
+              [
+                txt
+                  (preview
+                  ^ String.concat ""
+                      (List.init 64 (Fun.const "\u{200C}\u{00A0}")));
+              ];
+            presentation ~a:language
+              [ "width:100%"; "background-color:" ^ Colour.bg ]
+              [
+                tr
+                  [
+                    cell
+                      [ padding Space.[ xxl; lg ] ]
+                      [
+                        outlook
+                          (Printf.sprintf
+                             {|<table role="presentation" align="center" width="%d"><tr><td>|}
+                             column);
+                        presentation
+                          [
+                            "width:100%";
+                            "max-width:" ^ px [ column ];
+                            "margin:0 auto";
+                          ]
+                          (List.map (fun row -> tr [ row ]) rows);
+                        outlook "</td></tr></table>";
+                      ];
+                  ];
+              ];
           ]))
 
-let text blocks =
+let text (l : Lang.t) blocks =
   String.concat "\n\n"
     (List.map
        (function
-         | Heading s -> s
+         | Heading (title, details) -> String.concat "\n" (title :: details)
          | Paragraph lines -> String.concat "\n" lines
-         | Rows rows ->
+         | Rows { head; tail } ->
+             let row (label, value) = label ^ ": " ^ value in
              String.concat "\n"
-               (List.map (fun (label, value) -> label ^ ": " ^ value) rows)
+               (row head :: List.map (fun r -> "  " ^ row r) tail)
          | Button (label, url) -> label ^ ":\n" ^ url)
-       blocks)
+       blocks
+    @ [ Platform.Ui.Ornament.glyph; l.mail.sign_off ^ "\n" ^ Common.Site.title ]
+    )
   ^ "\n"
 
-let message (l : Lang.t) ~subject ?(attachments = []) email (user : _ D.User.t)
-    blocks : Platform.Mail.t =
+let message (l : Lang.t) ~subject ~preview ?(attachments = []) email
+    (user : _ D.User.t) blocks : Platform.Mail.t =
   let blocks =
     Paragraph [ l.welcome.hello ~name:(D.Text.to_string user.first_name) ]
-    :: blocks
-    @ [ Paragraph [ l.mail.sign_off; Common.Site.title ] ]
+    :: Paragraph [ preview ] :: blocks
   in
   {
     to_ = D.Contact.email_to_string email;
     subject;
-    html = html l subject blocks;
-    text = text blocks;
+    html = html l ~subject ~preview blocks;
+    text = text l blocks;
     attachments;
   }
 
 let sign_in (l : Lang.t) ~url (link : _ D.Auth.link) user email =
-  message l ~subject:l.mail.sign_in_subject email user
-    ([ Paragraph [ l.mail.sign_in ]; Button (l.mail.enter, url) ]
-    @ (match link.users with
-      | { tail = []; _ } -> []
-      | users ->
-          [ Paragraph [ l.mail.shared ~names:(Record.Household.names users) ] ])
+  message l ~subject:l.mail.sign_in_subject ~preview:l.mail.sign_in email user
+    (Button (l.mail.enter, url)
+     ::
+     (match link.users with
+     | { tail = []; _ } -> []
+     | users ->
+         [ Paragraph [ l.mail.shared ~names:(Record.Household.names users) ] ])
     @ [ Paragraph [ l.mail.keep ] ])
 
 let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
   let e = rows.head.event in
-  Heading (D.Text.to_string (D.Localised.get l.language e.title))
-  :: Paragraph [ Record.Event.schedule l e.schedule; Record.Event.location e ]
+  Heading
+    ( D.Text.to_string (D.Localised.get l.language e.title),
+      [
+        Record.Event.schedule l e.schedule;
+        D.Text.to_string e.venue;
+        Record.Address.lines e.address;
+      ] )
   :: List.map
        (fun (r : D.Event.user) ->
          Rows
-           ((D.User.full_name r.user, Part.Response.label l r.response)
-           :: Part.Question.display l
-                (D.Form.questions (D.Event.forms [ r ]))
-                answers r.user.id))
+           (Lists.make
+              (D.User.full_name r.user, Part.Response.label l r.response)
+              (Part.Question.display l
+                 (D.Form.questions (D.Event.forms [ r ]))
+                 answers r.user.id)))
        (Lists.to_list rows)
 
 let rsvp (l : Lang.t) ~url ~origin ~now user email (v : Core.Responses.view)
@@ -168,7 +384,8 @@ let rsvp (l : Lang.t) ~url ~origin ~now user email (v : Core.Responses.view)
           ],
           [ Paragraph [ l.mail.calendar ] ] )
   in
-  message l ~subject:l.mail.rsvp_subject ~attachments email user
-    ((Paragraph [ l.mail.rsvp ] :: List.concat_map (event l v.answers) v.events)
+  message l ~subject:l.mail.rsvp_subject ~preview:l.mail.rsvp ~attachments email
+    user
+    (List.concat_map (event l v.answers) v.events
     @ attached
     @ [ Button (l.mail.enter, url) ])
