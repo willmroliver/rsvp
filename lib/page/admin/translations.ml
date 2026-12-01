@@ -99,7 +99,7 @@ let edit suggestions id (t : D.Text.t D.Localised.t) (ctx : Common.Context.t) =
       Card.view
         ((match suggested with
            | [] -> []
-           | _ :: _ -> [ Notice.view Warning ctx.lang.translations.review ])
+           | _ :: _ -> [ Notice.view Success ctx.lang.translations.review ])
         @ [
             Forms.form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_translation id)

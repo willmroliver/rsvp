@@ -333,7 +333,7 @@
     "stale": "{language}, da aggiornare",
     "suggest": "Suggerisci una traduzione",
     "suggested": "{language}, suggerimento",
-    "review": "Questi sono suggerimenti automatici. Controllali uno per uno e modifica quello che serve: non viene salvato nulla finché non salvi."
+    "review": "Abbiamo compilato i suggerimenti qui sotto. Controllali, modifica quello che serve, poi salva."
   },
   "mail": {
     "sign_in_subject": "Il tuo invito al nostro matrimonio",

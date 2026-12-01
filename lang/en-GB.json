@@ -333,7 +333,7 @@
     "stale": "{language}, out of date",
     "suggest": "Suggest a translation",
     "suggested": "{language}, suggested",
-    "review": "These are machine suggestions. Check each one and change what you need; nothing is saved until you save."
+    "review": "Suggestions are filled in below. Check them, change what you need, then save."
   },
   "mail": {
     "sign_in_subject": "Your invitation to our wedding",
