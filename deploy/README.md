@@ -44,7 +44,7 @@ deploy/
   node               runs node or npm in a container: deploy/node npm run check
   infra/
     site.ts          the site in its own terms: stacks, Target and files; no Pulumi imports
-    digitalocean.ts  droplet, volume, firewall, SSH keys, Spaces bucket, project
+    digitalocean.ts  droplet, volume, firewall, SSH keys, project
     cloudflare.ts    zone settings, certificates, tiered cache, tunnel, DNS, email sending, rate limit, backup bucket
     index.ts         cloud composition root: exports url, ssh and the host's files
     local.ts         local composition root: writes local/
@@ -301,25 +301,14 @@ Stack `dev` serves `https://wedding-dev.willoliver.io` from the `dev` branch, on
    cd rsvp && docker compose -f compose.json exec app rsvp-admin first_name=Will last_name=Oliver email= mobile=
    ```
 
-To stop paying while it is idle, destroy it. The volume and bucket are protected, and Spaces deletes a bucket only when it is empty, old versions included. First empty the bucket in the control panel (Spaces Object Storage, the bucket in project `rsvp-dev`); what you delete stays as old versions for 30 days, so destroy after that, or delete the old versions sooner with any S3 client and a key for the bucket. Then:
+To stop paying while it is idle, destroy everything but its data:
 
 ```sh
 cd deploy/infra
-pulumi state unprotect --all -s dev
-pulumi destroy -s dev
+pulumi destroy -s dev --exclude-protected
 ```
 
-The stack and its secret remain, so the next push to `dev` rebuilds it with an empty database; bootstrap its admin again.
-
-## Moving backups to R2
-
-Backups are moving from DigitalOcean Spaces to Cloudflare R2. R2's free tier covers them, so the $5 Spaces subscription can go, and an R2 bucket lock keeps a week of snapshots that not even the droplet's own key can delete or overwrite; on Spaces, that key can delete old versions too. The move takes four releases with steps by hand between them. Release each to `dev` first, then to `main`, and push each on its own, waiting for its deploy: a push that carries two releases deploys only the last. Leave dev in place until the move is done.
-
-1. **Bucket.** Before releasing it, add Account > **Workers R2 Storage** > Edit to the `production` Cloudflare token, and the same at Read to the `preview` token; the API calls these Workers R2 Storage Write and Read, and bucket locks need nothing more. The release creates `rsvp-<stack>-backup` for each stack in R2's EU jurisdiction, protected, with a lock rule that refuses deletes and overwrites under `db/0009/` for 7 days. Litestream keeps replicating to Spaces.
-2. **Keys.** Once both stacks' buckets exist, make each host's key as in [Keys](#keys), and commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml` before the next release, whose deploys fail without them.
-3. **Switch.** The release points Litestream at R2 and keeps its local state in a new directory named after the bucket, so it starts afresh, with a snapshot of the whole database and then every change; with its old state, it would look for changes it pruned long ago and replicate nothing but the daily snapshot. Then check a restore as in [Checking a restore](#checking-a-restore), and that the dashboard shows objects under `db/` in the bucket and its lock rule under **Settings**. To go back to Spaces, revert the release: Litestream picks up its old state there and writes a fresh snapshot.
-4. **Unprotect Spaces.** Once the restore checks out on both stacks, this release unprotects the Spaces bucket and sets `forceDestroy`, so that Pulumi may delete it with every object and old version in it.
-5. **Remove Spaces.** The last release deletes the Spaces bucket, both Spaces keys and the Spaces provider. Pulumi deletes the bucket through the S3 API, which DigitalOcean does at once (the control panel would schedule it at least two weeks out). The $5 subscription ends, prorated hourly, when the account's last bucket is gone, so check the control panel's **Spaces Object Storage** page lists none, other projects' included. Litestream's old local state can go too: `docker compose -f compose.json exec app rm -rf /data/.db.sqlite3-litestream`.
+The volume ($0.10 a month) and the bucket (free) are protected, so they stay, and the next push to `dev` brings it back with its database and the same key. To delete them too, first remove the bucket's lock rule in the Cloudflare dashboard (**R2 Object Storage**, the bucket, **Settings**) and empty the bucket, then run `pulumi state unprotect --all -s dev` and `pulumi destroy -s dev`. The stack and its secrets remain, so the next push rebuilds it with an empty database and a new bucket; if that deploy fails its health check, the old key does not reach the new bucket, so make a new one as in [Keys](#keys) and push again. Then bootstrap its admin again.
 
 ## Cost (USD per month, approximate)
 
@@ -327,16 +316,15 @@ Backups are moving from DigitalOcean Spaces to Cloudflare R2. R2's free tier cov
 | ------------------------------------------------------------------- | ---: |
 | Droplet `s-1vcpu-1gb` (includes 1 TB egress)                        |    6 |
 | Volume, 1 GiB                                                       | 0.10 |
-| Spaces (250 GiB, 1 TB egress, shared by every bucket)               |    5 |
 | Cloudflare Workers Paid, for Email Sending (1)                      |    5 |
 | Workers AI, within 10,000 free neurons a day (2)                    |    0 |
 | Cloudflare otherwise, R2 included (3), Pulumi Cloud, GitHub Actions |    0 |
-| **Total**                                                           |  ~16 |
+| **Total**                                                           |  ~11 |
 | Dev while it exists: its droplet and volume                         | 6.10 |
-| **Total with dev**                                                  |  ~22 |
+| **Total with dev**                                                  |  ~17 |
 
 (1) It includes 3,000 emails a month across the account, then bills $0.35 per 1,000.
 
 (2) Beyond that, $0.011 per 1,000 neurons; see [Translation suggestions](#translation-suggestions).
 
-(3) R2's free tier, for the whole account, covers 10 GB-month of storage, 1 million Class A operations (writes and lists) and 10 million Class B operations (reads) a month. Past it, R2 bills $0.015 per GB-month and $4.50 per million Class A operations.
+(3) R2's free tier, for the whole account, covers 10 GB-month of storage, 1 million Class A operations (writes and lists) and 10 million Class B operations (reads) a month. Past it, R2 bills $0.015 per GB-month and $4.50 per million Class A operations. Both stacks' backups use a small part of it; see [Backups](#backups).

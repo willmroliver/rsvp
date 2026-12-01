@@ -1,9 +1,7 @@
 import * as digitalocean from "@pulumi/digitalocean";
 import * as pulumi from "@pulumi/pulumi";
 import * as tls from "@pulumi/tls";
-import { admins, uid, volume, type Stack, type Target } from "./site.ts";
-
-type Bucket = Extract<Target, { kind: "cloud" }>["bucket"];
+import { admins, uid, volume, type Stack } from "./site.ts";
 
 const region = digitalocean.Region.FRA1;
 const user = "deploy";
@@ -143,40 +141,6 @@ export const host = () => {
     known: pulumi.interpolate`${droplet.ipv4Address} ${identity.publicKeyOpenssh.apply((key) => key.trim())}`,
     urns: [droplet.dropletUrn, disk.volumeUrn],
   };
-};
-
-export const spaces = () => {
-  const admin = new digitalocean.SpacesKey("admin", {
-    grants: [{ bucket: "", permission: "fullaccess" }],
-  });
-  const provider = new digitalocean.Provider("spaces", {
-    spacesAccessId: admin.accessKey,
-    spacesSecretKey: admin.secretKey,
-  });
-  const bucket = new digitalocean.SpacesBucket(
-    "backup",
-    {
-      region,
-      acl: "private",
-      versioning: { enabled: true },
-      lifecycleRules: [
-        { enabled: true, noncurrentVersionExpiration: { days: 30 } },
-      ],
-      forceDestroy: true,
-    },
-    { provider },
-  );
-  const writer = new digitalocean.SpacesKey("backup", {
-    grants: [{ bucket: bucket.name, permission: "readwrite" }],
-  });
-  const contents: pulumi.Output<Bucket> = pulumi.output({
-    endpoint: pulumi.interpolate`https://${bucket.endpoint}`,
-    region,
-    name: bucket.name,
-    id: writer.accessKey,
-    key: writer.secretKey,
-  });
-  return { bucket: contents, urn: bucket.bucketUrn };
 };
 
 export const project = (
