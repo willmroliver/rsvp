@@ -162,8 +162,9 @@ export const spaces = () => {
       lifecycleRules: [
         { enabled: true, noncurrentVersionExpiration: { days: 30 } },
       ],
+      forceDestroy: true,
     },
-    { provider, protect: true },
+    { provider },
   );
   const writer = new digitalocean.SpacesKey("backup", {
     grants: [{ bucket: bucket.name, permission: "readwrite" }],
