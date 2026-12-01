@@ -422,6 +422,10 @@ type answers = {
   form : Form.id Form.t option;
   forms : Form.id Form.t list;
   audience : User.id User.t list;
+  question :
+    ((Form.Question.id, Form.Choice.id) Form.Question.t
+    * (Form.Choice.id Form.Choice.t * User.id User.t list) list)
+    option;
 }
 
 module Responses
@@ -436,8 +440,12 @@ module Responses
 struct
   open Context
 
-  let overview ctx () =
-    let* event_users = S.Event_users.list ~db:ctx.db in
+  let overview ctx event =
+    let* event_users =
+      match event with
+      | Some id -> S.Event_users.of_event ~db:ctx.db id
+      | None -> S.Event_users.list ~db:ctx.db
+    in
     let* households = S.Households.list ~db:ctx.db in
     Lwt_result.return
       {
@@ -460,7 +468,7 @@ struct
             let* f = S.Forms.get ~db id in
             Lwt_result.return (None, Some f, [ f ]))
 
-  let answers ctx selected =
+  let answers ctx selected question =
     let db = ctx.db in
     let* households = S.Households.list ~db in
     let* event, form, forms = scope ctx selected in
@@ -470,11 +478,23 @@ struct
           Lwt_result.map Event.accepted (S.Event_users.of_event ~db e.id)
       | None -> Lwt_result.return (Household.users households)
     in
+    let asked = Form.questions forms in
     let* answers =
-      S.Answers.of_users ~db (Form.questions forms)
+      S.Answers.of_users ~db asked
         (List.map (fun (u : _ User.t) -> u.id) audience)
     in
-    Lwt_result.return { households; answers; event; form; forms; audience }
+    let question =
+      Option.map
+        (fun q -> (q, Form.Answer.by_choice q audience answers))
+        (match
+           Option.bind question (fun id ->
+               List.find_opt (fun q -> Form.Question.id q = id) asked)
+         with
+        | Some q -> Some q
+        | None -> List.nth_opt asked 0)
+    in
+    Lwt_result.return
+      { households; answers; event; form; forms; audience; question }
 end
 
 module Admins

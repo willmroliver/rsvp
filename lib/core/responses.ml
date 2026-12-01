@@ -7,6 +7,7 @@ type outcome = Sent | Outdated
 
 type view = {
   users : User.id User.t Lists.non_empty;
+  event_users : Event.user list;
   events : Event.user Lists.non_empty list;
   answers : Form.Answer.t list;
 }
@@ -22,11 +23,12 @@ module Make
 struct
   open Context
 
+  let ids (link : _ Auth.link) =
+    List.map (fun (u : _ User.t) -> u.id) (Lists.to_list link.users)
+
   let get ctx (link : _ Auth.link) =
     let db = ctx.db in
-    let ids =
-      List.map (fun (u : _ User.t) -> u.id) (Lists.to_list link.users)
-    in
+    let ids = ids link in
     let* event_users = S.Event_users.of_users ~db ids in
     let* answers =
       S.Answers.of_users ~db
@@ -37,9 +39,22 @@ struct
     Lwt_result.return
       {
         users = link.users;
+        event_users;
         events = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
         answers;
       }
+
+  let people ctx (link : _ Auth.link) =
+    let* event_users = S.Event_users.of_users ~db:ctx.db (ids link) in
+    Lwt_result.return
+      (Lists.map
+         (fun (u : _ User.t) ->
+           ( u,
+             Event.replied
+               (List.filter
+                  (fun (r : Event.user) -> r.user.id = u.id)
+                  event_users) ))
+         link.users)
 
   let of_user ctx (user : _ User.t) =
     S.Event_users.of_users ~db:ctx.db [ user.id ]

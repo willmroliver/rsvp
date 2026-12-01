@@ -37,7 +37,7 @@ let sign_in config =
 let people =
   In.link @@ fun l ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Responses.get ctx l)
+  @@ pipe Result.ok (fun ctx () -> Responses.people ctx l)
   @@ Out.html Page.Choose.view
 
 let choose config =

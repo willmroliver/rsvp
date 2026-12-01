@@ -54,14 +54,6 @@ let event (l : Lang.t) (s : Core.Admin.overview)
     ]
 
 let view ((s : Core.Admin.overview), filter) (ctx : Common.Context.t) =
-  let shown =
-    Option.fold ~none:s.events
-      ~some:(fun id ->
-        List.filter
-          (fun (rows : D.Event.user Lists.non_empty) -> rows.head.event.id = id)
-          s.events)
-      filter
-  in
   Layout.admin ~title:ctx.lang.nav.responses
     ~actions:
       (Option.fold ~none:[]
@@ -73,6 +65,6 @@ let view ((s : Core.Admin.overview), filter) (ctx : Common.Context.t) =
            ])
          filter)
     ctx
-    (match shown with
+    (match s.events with
     | [] -> [ p [ txt ctx.lang.events.empty ] ]
     | events -> List.map (event ctx.lang s) events)

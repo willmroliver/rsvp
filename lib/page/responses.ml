@@ -35,7 +35,7 @@ let view maps (v : Core.Responses.view) state (ctx : Common.Context.t) =
         (match v.events with
         | [] -> [ p [ txt ctx.lang.rsvp.pending ] ]
         | events ->
-            (match D.Event.replied (List.concat_map Lists.to_list events) with
+            (match D.Event.replied v.event_users with
               | [] -> []
               | _ :: _ -> [ p [ small [ txt ctx.lang.rsvp.replied ] ] ])
             @ [

@@ -81,7 +81,12 @@ let suite =
               (Page.Mail.rsvp Lang.en_gb ~url
                  ~origin:(Uri.of_string "https://wedding.example")
                  ~now:0. h.users.head email
-                 { users = h.users; events = []; answers = [] }
+                 {
+                   users = h.users;
+                   event_users = [];
+                   events = [];
+                   answers = [];
+                 }
                  events)
                 .attachments
           in
@@ -94,24 +99,25 @@ let suite =
         G.(triple Gen.household Gen.email Gen.event)
         (fun (h, email, e) ->
           let l = Lang.en_gb in
+          let rows =
+            Platform.Proof.Lists.map
+              (fun user ->
+                Domain.Event.
+                  {
+                    user;
+                    event = { e with id = Id 1 };
+                    response = Some Accepted;
+                  })
+              h.users
+          in
           let m =
             Page.Mail.rsvp l ~url
               ~origin:(Uri.of_string "https://wedding.example")
               ~now:0. h.users.head email
               {
                 users = h.users;
-                events =
-                  [
-                    Platform.Proof.Lists.map
-                      (fun user ->
-                        Domain.Event.
-                          {
-                            user;
-                            event = { e with id = Id 1 };
-                            response = Some Accepted;
-                          })
-                      h.users;
-                  ];
+                event_users = Platform.Proof.Lists.to_list rows;
+                events = [ rows ];
                 answers = [];
               }
               []

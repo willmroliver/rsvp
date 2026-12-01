@@ -41,7 +41,7 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
   let at ?option q =
     link { selection with question = Some (D.Form.Question.id q); option }
   in
-  let chart ?chosen (D.Form.Question.Question q as question) =
+  let chart ?chosen (D.Form.Question.Question q as question) groups =
     match q.kind with
     | Free ->
         Quotes.view ~empty:ctx.lang.answers.none_written
@@ -57,7 +57,7 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
                  List.length users,
                  at ?option:nth question,
                  chosen = nth ))
-             (D.Form.Answer.by_choice question x.audience answers))
+             groups)
   in
   let roster question users =
     Table.view ~empty:ctx.lang.answers.nobody
@@ -83,14 +83,13 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
         ])
       (D.Household.within x.households (fun (u : _ D.User.t) -> u.id) users)
   in
-  let detail (D.Form.Question.Question q as question) =
-    let groups = D.Form.Answer.by_choice question x.audience answers in
+  let detail ((D.Form.Question.Question q as question), groups) =
     let chosen =
       Option.bind selection.option (fun o ->
           List.nth_opt groups (Ordinal.to_int o - 1))
     in
     Card.view
-      (chart ?chosen:selection.option question
+      (chart ?chosen:selection.option question groups
       ::
       (match (q.kind, chosen) with
       | Free, _ -> []
@@ -105,19 +104,10 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
           ]
       | _, None -> [ roster question x.audience ]))
   in
-  let asked = D.Form.questions x.forms in
-  let current =
-    match
-      Option.bind selection.question (fun id ->
-          List.find_opt (fun q -> D.Form.Question.id q = id) asked)
-    with
-    | Some q -> Some q
-    | None -> List.nth_opt asked 0
-  in
   Layout.admin ~title:(title ctx.lang x) ~actions:(actions ctx.lang x) ctx
-    (match current with
+    (match x.question with
     | None -> [ p [ txt ctx.lang.answers.no_questions ] ]
-    | Some current ->
+    | Some ((current, _) as shown) ->
         [
           Tabs.view ~label:ctx.lang.forms.questions
             (List.map
@@ -126,6 +116,6 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
                      (D.Form.Question.prompt question),
                    at question,
                    D.Form.Question.id question = D.Form.Question.id current ))
-               asked);
-          detail current;
+               (D.Form.questions x.forms));
+          detail shown;
         ])
