@@ -17,6 +17,7 @@ val auth : string route
 val auth_email : unit route
 val stylesheet : string route
 val health : unit route
+val favicon : unit route
 val calendar : string route
 val event_calendar : Domain.Event.id route
 val admin_households : unit route

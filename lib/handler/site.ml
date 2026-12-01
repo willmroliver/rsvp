@@ -52,6 +52,10 @@ let static =
     ~some:(Dream.respond ~headers:(immutable :: Dream.mime_lookup file))
     (List.assoc_opt file Static.files)
 
+let favicon req =
+  Dream.redirect req
+    (Path.to_string (Path.link Path.static Page.Layout.favicon))
+
 let health req =
   match%lwt sql req (fun ctx -> Persistence.Sqlite3.Sql.ping ctx.db) with
   | Ok () -> Dream.respond "ok"

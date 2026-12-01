@@ -85,6 +85,7 @@ let router config =
       get Path.health Handler.Site.health;
       get Path.calendar (Handler.Site.calendar config);
       get Path.static Handler.Site.static;
+      get Path.favicon Handler.Site.favicon;
       get Path.stylesheet Handler.Site.stylesheet;
       pages config;
     ]

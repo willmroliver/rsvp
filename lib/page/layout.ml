@@ -26,6 +26,17 @@ let fonts =
     ]
 
 let scripts = List.map (Path.link Path.static) [ "copy.js"; "passkey.js" ]
+let favicon = "favicon.ico"
+
+let favicons =
+  List.map
+    (fun (rel, file, a) -> (rel, Path.link Path.static file, a))
+    [
+      (`Icon, favicon, [ a_sizes (Some [ (32, 32) ]) ]);
+      (`Icon, "favicon.svg", [ a_mime_type "image/svg+xml" ]);
+      (`Other "apple-touch-icon", "apple-touch-icon.png", []);
+    ]
+
 let back = "back"
 let theme = "theme"
 let language = "language"
@@ -203,6 +214,9 @@ let page ?(area = Guest) ?(wide = false) ?(actions = []) ~title:heading
         :: List.map
              (fun p -> link ~rel:[ `Stylesheet ] ~href:(Path.to_string p) ())
              (stylesheets @ [ ctx.stylesheet ])
+       @ List.map
+           (fun (rel, p, a) -> link ~rel:[ rel ] ~href:(Path.to_string p) ~a ())
+           favicons
        @ List.map
            (fun p ->
              script ~a:[ a_src (Path.to_string p); a_defer () ] (txt ""))

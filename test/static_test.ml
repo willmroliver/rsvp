@@ -15,6 +15,7 @@ let suite =
                    (Path.to_string p ^ " is not embedded")
                    (embedded p))
                (Page.Layout.(stylesheets @ fonts @ scripts)
+               @ List.map (fun (_, p, _) -> p) Page.Layout.favicons
                @ List.map Page.Layout.flag Language.all)));
       case "every font fonts.css names is embedded" (fun () ->
           Check.all

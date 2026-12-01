@@ -46,6 +46,7 @@ let stylesheet =
     { before = [ "assets" ]; after = []; print = Fun.id; read = Option.some }
 
 let health = Static [ "health" ]
+let favicon = Static [ "favicon.ico" ]
 
 let calendar =
   let suffix = ".ics" in
