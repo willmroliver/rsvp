@@ -88,6 +88,40 @@ let suite =
           attached [] = []
           && attached [ { e with id = Domain.Event.Id 1 } ]
              = [ Page.Calendar.media ]);
+      property
+        "an rsvp email shows each guest's reply, and carries its link in both \
+         parts"
+        G.(triple Gen.household Gen.email Gen.event)
+        (fun (h, email, e) ->
+          let l = Lang.en_gb in
+          let m =
+            Page.Mail.rsvp l ~url
+              ~origin:(Uri.of_string "https://wedding.example")
+              ~now:0. h.users.head email
+              {
+                users = h.users;
+                events =
+                  [
+                    Platform.Proof.Lists.map
+                      (fun user ->
+                        Domain.Event.
+                          {
+                            user;
+                            event = { e with id = Id 1 };
+                            response = Some Accepted;
+                          })
+                      h.users;
+                  ];
+                answers = [];
+              }
+              []
+          in
+          contains m.text url && contains m.html url
+          && List.for_all
+               (fun u ->
+                 contains m.text (Domain.User.full_name u)
+                 && contains m.text l.reply.accepted)
+               (Platform.Proof.Lists.to_list h.users));
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)
         (fun (name, address) ->
