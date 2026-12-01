@@ -31,8 +31,8 @@ let actions (l : Lang.t) (x : Core.Admin.answers) =
 
 let title (l : Lang.t) (x : Core.Admin.answers) =
   match (x.form, x.event) with
-  | Some f, _ -> D.Text.show l.language f.title
-  | None, Some e -> D.Text.show l.language e.title
+  | Some f, _ -> D.Text.local l.language f.title
+  | None, Some e -> D.Text.local l.language e.title
   | None, None -> ""
 
 let view (x : Core.Admin.answers) (selection : Selection.t)
@@ -53,7 +53,7 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
           (List.mapi
              (fun n ((c : _ D.Form.Choice.t), users) ->
                let nth = Ordinal.of_int (n + 1) in
-               ( D.Text.show ctx.lang.language c.label,
+               ( D.Text.local ctx.lang.language c.label,
                  List.length users,
                  at ?option:nth question,
                  chosen = nth ))
@@ -97,7 +97,7 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
           [
             Stack.view ~dir:Row ~spread:true
               [
-                h3 [ txt (D.Text.show ctx.lang.language c.label) ];
+                h3 [ txt (D.Text.local ctx.lang.language c.label) ];
                 Forms.link (at question) [ txt ctx.lang.answers.everyone ];
               ];
             roster question users;
@@ -112,7 +112,7 @@ let view (x : Core.Admin.answers) (selection : Selection.t)
           Tabs.view ~label:ctx.lang.forms.questions
             (List.map
                (fun question ->
-                 ( D.Text.show ctx.lang.language
+                 ( D.Text.local ctx.lang.language
                      (D.Form.Question.prompt question),
                    at question,
                    D.Form.Question.id question = D.Form.Question.id current ))

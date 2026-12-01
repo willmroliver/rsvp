@@ -63,7 +63,7 @@ let prompt s = Gen.english (text s)
 let options l =
   Platform.Proof.Lists.map
     (fun (c : _ D.Form.Choice.t) ->
-      { c with key = Some (D.Text.show Language.En_gb c.label) })
+      { c with key = Some (D.Text.local Language.En_gb c.label) })
     (Gen.choices (fun _ -> ()) (List.map text l))
 
 let form db e =
@@ -171,7 +171,8 @@ let suite =
                    [
                      Check.equal ~pp:string_of_int ~expected:3
                        (D.Household.size h);
-                     Check.holds "every seat is taken" (D.Household.full h);
+                     Check.holds "every seat is taken"
+                       (Option.is_none (D.Household.join h (one Gen.user)));
                    ])));
       property ~count "guest update round-trips"
         ~print:Show.(pair user user)
@@ -215,7 +216,7 @@ let suite =
                 Sql.map
                   (fun (t, l) ->
                     Lwt_result.map
-                      (fun use -> (D.Text.show Language.En_gb l, use))
+                      (fun use -> (D.Text.local Language.En_gb l, use))
                       (Repo.Texts.use ~db t))
                   texts
               in
@@ -352,7 +353,13 @@ let suite =
               let* () = Repo.Households.update ~db h in
               let* e = event db in
               let* () = Invitations.update ctx p [ e ] in
-              let* joined = Users.create ctx p (data (one Gen.user)) in
+              let* joining = Users.create ctx p (data (one Gen.user)) in
+              let* joined =
+                lift
+                  (match joining with
+                  | Core.Admin.Joined id -> Some id
+                  | Full -> None)
+              in
               let* events = Repo.Event_users.of_users ~db [ joined ] in
               Lwt_result.return
                 (Check.equal ~expected:[ e ]

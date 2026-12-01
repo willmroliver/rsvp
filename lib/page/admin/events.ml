@@ -25,7 +25,7 @@ let list events (ctx : Common.Context.t) =
             [
               Forms.link
                 (Path.link Path.admin_event e.id)
-                [ txt (D.Text.show ctx.lang.language e.title) ];
+                [ txt (D.Text.local ctx.lang.language e.title) ];
             ];
             [ txt (Record.Event.schedule ctx.lang e.schedule) ];
             [ txt (D.Text.to_string e.venue) ];
@@ -52,7 +52,7 @@ let form (l : Lang.t) (f : _ D.Form.t) =
     [
       Forms.link
         (Path.link Path.admin_form f.id)
-        [ txt (D.Text.show l.language f.title) ];
+        [ txt (D.Text.local l.language f.title) ];
       small [ txt (Record.Form.questions l f.questions) ];
     ]
 
@@ -65,7 +65,7 @@ let add (ctx : Common.Context.t) event entry =
 
 let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
   Layout.admin
-    ~title:(D.Text.show ctx.lang.language e.title)
+    ~title:(D.Text.local ctx.lang.language e.title)
     ~actions:
       [
         Forms.button_link

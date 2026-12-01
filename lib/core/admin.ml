@@ -5,6 +5,8 @@ module Lists = Platform.Proof.Lists
 
 let ( let* ) = Lwt_result.bind
 
+type joining = Joined of User.id | Full
+
 type profile = {
   household : Household.t;
   questions : (Form.Question.id, Form.Choice.id) Form.Question.t list;
@@ -118,7 +120,8 @@ struct
             (List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users))
         in
         S.Households.join ~db:ctx.db joining (invited event_users)
-    | None -> Lwt_result.fail (Error.Conflict "every seat is taken")
+        |> Lwt_result.map (fun id -> Joined id)
+    | None -> Lwt_result.return Full
 
   let update ctx id ((user : User.draft User.t), answers) =
     let* h = S.Households.of_user ~db:ctx.db id in

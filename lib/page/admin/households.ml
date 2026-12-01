@@ -102,7 +102,7 @@ let invitations (v : Core.Admin.household) (ctx : Common.Context.t) =
                  ~chosen:(List.map value v.invited)
                  (List.map
                     (fun (e : _ D.Event.t) ->
-                      (value e.id, D.Text.show ctx.lang.language e.title))
+                      (value e.id, D.Text.local ctx.lang.language e.title))
                     events));
             ]);
     ]
@@ -209,18 +209,16 @@ let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
       h3 [ txt ctx.lang.households.join ];
-      (if D.Household.full h then p [ txt ctx.lang.households.full ]
-       else
-         let entry =
-           Option.value
-             (Panel.editing Joining focus)
-             ~default:(Entry.of_values Wire.User.defaults)
-         in
-         Editor.view ~words:ctx.lang.words
-           ~action:(Path.link Path.admin_household_users h.id)
-           entry
-           (Record.User.inputs ctx.lang ~scope:"joining" entry)
-           ~csrf:ctx.csrf);
+      (let entry =
+         Option.value
+           (Panel.editing Joining focus)
+           ~default:(Entry.of_values Wire.User.defaults)
+       in
+       Editor.view ~words:ctx.lang.words
+         ~action:(Path.link Path.admin_household_users h.id)
+         entry
+         (Record.User.inputs ctx.lang ~scope:"joining" entry)
+         ~csrf:ctx.csrf);
     ]
 
 let view sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =

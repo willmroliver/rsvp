@@ -41,7 +41,6 @@ let make id settings users =
       else None)
 
 let size h = Lists.length h.users
-let full h = size h >= Seats.to_int h.settings.seats
 let update h settings = make h.id settings (Lists.to_list h.users)
 
 let user h id =
@@ -49,7 +48,9 @@ let user h id =
 
 type joining = { household : id; user : User.draft User.t }
 
-let join h user = if full h then None else Some { household = h.id; user }
+let join h user =
+  if size h >= Seats.to_int h.settings.seats then None
+  else Some { household = h.id; user }
 
 type removal = Emptied | Remains of t
 

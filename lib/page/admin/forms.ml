@@ -21,7 +21,7 @@ let list (forms : Core.Admin.forms) (ctx : Common.Context.t) =
             [
               Forms.link
                 (Path.link Path.admin_form f.id)
-                [ txt (D.Text.show ctx.lang.language f.title) ];
+                [ txt (D.Text.local ctx.lang.language f.title) ];
             ];
             [ Record.Form.shown_on ctx.lang event ];
             [ txt (string_of_int (List.length f.questions)) ];
@@ -32,7 +32,7 @@ let list (forms : Core.Admin.forms) (ctx : Common.Context.t) =
 let describe (l : Lang.t) (D.Form.Question.Question q) =
   let labels =
     List.map
-      (fun (c : _ D.Form.Choice.t) -> D.Text.show l.language c.label)
+      (fun (c : _ D.Form.Choice.t) -> D.Text.local l.language c.label)
       (D.Form.Question.choices q.kind)
   in
   Record.Question.kind l (Wire.Form.Question.Kind.tag q.kind)
@@ -61,7 +61,7 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
   let shown =
     div
       [
-        strong [ txt (D.Text.show ctx.lang.language q.prompt) ];
+        strong [ txt (D.Text.local ctx.lang.language q.prompt) ];
         br ();
         small
           ~a:[ Css.cls Css.forms_description ]
@@ -102,7 +102,7 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
 
 let view focus ({ form = f; event; answers } : Core.Admin.form)
     (ctx : Common.Context.t) =
-  let title = D.Text.show ctx.lang.language f.title in
+  let title = D.Text.local ctx.lang.language f.title in
   Layout.admin ~title
     ~actions:
       (Forms.button_link
@@ -178,7 +178,7 @@ let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
         [
           Notice.view Warning
             (ctx.lang.forms.lossy
-               ~prompt:(D.Text.show ctx.lang.language q.prompt)
+               ~prompt:(D.Text.local ctx.lang.language q.prompt)
                ~answers:(Record.Question.answers ctx.lang (List.length lost)));
           Table.view ~empty:""
             ~headers:[ ctx.lang.table.guest; ctx.lang.forms.dropped ]

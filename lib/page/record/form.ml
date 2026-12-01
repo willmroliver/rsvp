@@ -27,6 +27,6 @@ let shown_on (l : Lang.t) (event : _ Domain.Event.t option) =
   | Some e ->
       Forms.link
         (Path.link Path.admin_event e.id)
-        [ Tyxml.Html.txt (Domain.Text.show l.language e.title) ]
+        [ Tyxml.Html.txt (Domain.Text.local l.language e.title) ]
   | None ->
       Forms.link (Path.link Path.profile ()) [ Tyxml.Html.txt l.nav.details ]

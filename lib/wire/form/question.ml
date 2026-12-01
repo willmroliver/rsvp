@@ -80,7 +80,7 @@ let draft language (Question q) : _ Draft.t =
     options =
       String.concat "\n"
         (List.map
-           (fun (c : _ Choice.t) -> Text.show language c.label)
+           (fun (c : _ Choice.t) -> Text.local language c.label)
            (choices q.kind));
   }
 

@@ -51,13 +51,13 @@ let event (l : Lang.t) zone ~origin ~stamp (e : D.Event.id D.Event.t) =
        "DTSTAMP:" ^ stamp;
        at "DTSTART" e.schedule.from;
        at "DTEND" e.schedule.until;
-       "SUMMARY:" ^ Icalendar.escape (D.Text.show l.language e.title);
+       "SUMMARY:" ^ Icalendar.escape (D.Text.local l.language e.title);
        "LOCATION:" ^ Icalendar.escape (Record.Event.location e);
        "URL:" ^ Uri.to_string origin;
      ]
     @ Option.fold ~none:[]
         ~some:(fun d ->
-          [ "DESCRIPTION:" ^ Icalendar.escape (D.Text.show l.language d) ])
+          [ "DESCRIPTION:" ^ Icalendar.escape (D.Text.local l.language d) ])
         e.description)
 
 let file l zone ~origin ~now events =
@@ -80,11 +80,11 @@ let google (l : Lang.t) zone (e : _ D.Event.t) =
     (Uri.of_string "https://calendar.google.com/calendar/render")
     ([
        ("action", "TEMPLATE");
-       ("text", D.Text.show l.language e.title);
+       ("text", D.Text.local l.language e.title);
        ("dates", local e.schedule.from ^ "/" ^ local e.schedule.until);
        ("ctz", zone.name);
        ("location", Record.Event.location e);
      ]
     @ Option.fold ~none:[]
-        ~some:(fun d -> [ ("details", D.Text.show l.language d) ])
+        ~some:(fun d -> [ ("details", D.Text.local l.language d) ])
         e.description)

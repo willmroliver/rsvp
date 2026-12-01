@@ -4,7 +4,7 @@ These rules apply to every page, component and stylesheet: `lib/page/`, `lib/pla
 
 ## Text
 
-- Every user-facing string is a key in `lang/`, read from `ctx.lang` in pages and from `Words.t` in `platform/ui`; a page never holds literal text. Localised text is shown with `Text.show ctx.lang.language`.
+- Every user-facing string is a key in `lang/`, read from `ctx.lang` in pages and from `Words.t` in `platform/ui`; a page never holds literal text. Localised text is shown with `Text.local ctx.lang.language`.
 
 ## Styles
 

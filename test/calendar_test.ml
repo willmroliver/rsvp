@@ -59,7 +59,7 @@ let wedding title =
     schedule = make_span (at 14 30) (at 23 0);
   }
 
-let text t = Rsvp.Domain.Text.show En_gb t
+let text t = Rsvp.Domain.Text.local En_gb t
 
 let ics =
   Rsvp.Page.Calendar.file Rsvp.Lang.en_gb Rsvp.Page.Calendar.london
