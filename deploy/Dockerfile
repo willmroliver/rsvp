@@ -1,4 +1,4 @@
-FROM ocaml/opam:debian-13-ocaml-5.5 AS deps
+FROM ocaml/opam:debian-13-ocaml-5.6 AS deps
 RUN sudo apt-get update \
  && sudo apt-get install -y --no-install-recommends \
       libev-dev libgmp-dev libsqlite3-dev libssl-dev pkg-config
@@ -12,7 +12,7 @@ COPY --chown=opam . .
 RUN opam exec -- dune build @install @fmt \
  && opam exec -- dune test
 
-FROM litestream/litestream:0.5.18 AS litestream
+FROM litestream/litestream:0.5.19 AS litestream
 
 FROM debian:13-slim
 RUN apt-get update \
