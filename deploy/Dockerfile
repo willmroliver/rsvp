@@ -12,7 +12,7 @@ COPY --chown=opam . .
 RUN opam exec -- dune build @install @fmt \
  && opam exec -- dune test
 
-FROM litestream/litestream:0.5.18 AS litestream
+FROM litestream/litestream:0.5.20 AS litestream
 
 FROM debian:13-slim
 RUN apt-get update \
