@@ -56,8 +56,8 @@ let auth_link =
 
 let sign_in (config : Config.t) id =
   Uri.to_string
-    (Uri.with_path config.origin
-       (Path.to_string (Path.link Path.auth (token config auth_link id))))
+    (Path.absolute config.origin
+       (Path.link Path.auth (token config auth_link id)))
 
 let email_link (config : Config.t) (user : _ Domain.User.t) email (l : link) =
   Lwt.map
@@ -67,8 +67,8 @@ let email_link (config : Config.t) (user : _ Domain.User.t) email (l : link) =
            reason;
          user))
     (Platform.Mail.send config.mail
-       (Page.Mail.sign_in (Lang.get user.language) ~url:(sign_in config l.id) l
-          user email))
+       (Page.Mail.sign_in (Lang.get user.language) ~origin:config.origin
+          ~url:(sign_in config l.id) l user email))
 
 let calendar_user =
   {
@@ -81,13 +81,14 @@ let calendar (config : Config.t) id language =
   Uri.to_string
     (Uri.with_query'
        (Uri.with_scheme
-          (Uri.with_path config.origin
-             (Path.to_string
-                (Path.link Path.calendar (token config calendar_user id))))
+          (Path.absolute config.origin
+             (Path.link Path.calendar (token config calendar_user id)))
           (Some "webcal"))
        [ (Page.Layout.language, Language.tag language) ])
 
-let immutable = ("Cache-Control", "public, max-age=31536000, immutable")
+let cache value = ("Cache-Control", value)
+let immutable = cache "public, max-age=31536000, immutable"
+let daily = cache "public, max-age=86400"
 let stylesheet = Path.link Path.stylesheet Page.Stylesheet.file
 
 let preload =
@@ -101,25 +102,30 @@ let preload =
 
 let frames = [ "https://www.google.com" ]
 
-let policy =
-  String.concat "; "
-    (List.map
-       (fun (directive, sources) -> String.concat " " (directive :: sources))
-       [
-         ("default-src", [ "'self'" ]);
-         ("frame-src", frames);
-         ("object-src", [ "'none'" ]);
-         ("base-uri", [ "'none'" ]);
-         ("form-action", [ "'self'" ]);
-         ("frame-ancestors", [ "'none'" ]);
-       ])
+let security extra =
+  ( "Content-Security-Policy",
+    String.concat "; "
+      (List.map
+         (fun (directive, sources) -> String.concat " " (directive :: sources))
+         ([
+            ("default-src", [ "'self'" ]);
+            ("frame-src", frames);
+            ("object-src", [ "'none'" ]);
+            ("base-uri", [ "'none'" ]);
+            ("form-action", [ "'self'" ]);
+            ("frame-ancestors", [ "'none'" ]);
+          ]
+         @ extra)) )
 
 let protect inner req =
   let%lwt res = inner req in
   List.iter
-    (fun (name, value) -> Dream.set_header res name value)
+    (fun (name, value) ->
+      match Dream.header res name with
+      | Some _ -> ()
+      | None -> Dream.set_header res name value)
     [
-      ("Content-Security-Policy", policy);
+      security [];
       ("Referrer-Policy", "strict-origin-when-cross-origin");
       ( "Permissions-Policy",
         "camera=(), microphone=(), geolocation=(), payment=()" );

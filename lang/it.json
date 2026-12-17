@@ -32,7 +32,9 @@
     "person": "Non sei tu? Cambia persona",
     "theme": "Cambia tema",
     "language": "Lingua",
-    "close": "Chiudi"
+    "close": "Chiudi",
+    "emails": "Email",
+    "preview": "Anteprima dell’invito"
   },
   "site": {
     "invitation": "Ci sposiamo! E vogliamo che ci siate anche voi <3",
@@ -80,7 +82,8 @@
     "change": "Modifica la tua risposta",
     "pending": "I dettagli del tuo invito appariranno qui a breve.",
     "calendar": "Aggiungi tutto al mio calendario",
-    "house": "Noi due sulla porta di casa nostra, incorniciati dal glicine"
+    "house": "Noi due sulla porta di casa nostra, incorniciati dal glicine",
+    "signature": "Will ♡ Ari"
   },
   "choose": {
     "title": "Chi sei?",
@@ -105,16 +108,21 @@
     "back": "Indietro",
     "send": "Invia la risposta",
     "change": "Modifica",
-    "replies": "La tua partecipazione",
     "answers": "Le tue risposte",
     "about": "Su di te",
     "hello": "Ciao {name}",
+    "after": "E poi…",
     "join": "Ci sarai?",
-    "questions": "Qualche domanda",
-    "about_prompt": "C’è qualcosa che dovremmo sapere per prenderci cura di te durante la giornata?",
-    "address": "Il tuo indirizzo",
+    "questions": "Possiamo chiederti un paio di cose?",
+    "look_after": "Come possiamo prenderci cura di te?",
+    "about_prompt": "Tutto quello che dovremmo sapere per la giornata.",
+    "address": "Dove possiamo spedirti qualcosa?",
     "address_prompt": "Facoltativo, e condiviso con tutte le persone del tuo invito. Ci è utile se vogliamo spedirti qualcosa; lascialo vuoto per saltare.",
     "confirm": "Tutto a posto?",
+    "open_invitation": "Apri il tuo invito",
+    "see_you": "Ci vediamo lì!",
+    "calendar": "Aggiungi al tuo calendario i giorni in cui sarai con noi.",
+    "continue": "Continua",
     "step": "Passo {step, number} di {steps, number}"
   },
   "address": {
@@ -344,5 +352,20 @@
     "calendar": "In allegato trovi i tuoi eventi, da aggiungere al calendario.",
     "calendar_file": "matrimonio.ics",
     "sign_off": "Con affetto,"
+  },
+  "emails": {
+    "prompt": "Ogni email che il sito invia, creata dal tuo invito, nella lingua di questa pagina. Ogni programma di posta mostra l’HTML a modo suo, quindi inviane una a te stesso prima di fidarti.",
+    "sign_in": "Link dell’invito",
+    "rsvp": "Copia della risposta",
+    "subject": "Oggetto",
+    "recipient": "A",
+    "attachments": "Allegati",
+    "text": "Testo semplice",
+    "no_email": "Aggiungi un indirizzo email alla tua scheda ospite per vedere l’anteprima delle email."
+  },
+  "preview": {
+    "banner": "Anteprima: niente di quello che fai qui viene salvato o inviato.",
+    "empty": "Non sei ancora invitato a nessun evento, quindi non c’è niente da vedere in anteprima.",
+    "finished": "Fine dell’anteprima. Non è stato salvato niente."
   }
 }

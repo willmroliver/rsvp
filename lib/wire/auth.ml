@@ -5,7 +5,8 @@ open Field
 let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 let users = "users"
 let user = "user"
-let person = strict [ user ] (fun fields -> one User.id_codec fields user)
+let chosen fields = one User.id_codec fields user
+let person = strict [ user ] chosen
 
 let email =
   let name = User.Model.name Domain.User.Email in

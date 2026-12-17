@@ -27,6 +27,7 @@ let auth_link =
 let home = Static []
 let responses = Static [ "rsvp" ]
 let welcome = Static [ "welcome" ]
+let welcome_calendar = Static [ "welcome"; "calendar" ]
 let profile = Static [ "details" ]
 let profile_address = Static [ "details"; "address" ]
 let profile_user = user [ "details"; "users" ] []
@@ -47,6 +48,7 @@ let stylesheet =
 
 let health = Static [ "health" ]
 let favicon = Static [ "favicon.ico" ]
+let mail_signature = Static [ "mail"; "signature.png" ]
 
 let calendar =
   let suffix = ".ics" in
@@ -79,6 +81,9 @@ let admin_user_demote = user [ "admin"; "users" ] [ "demote" ]
 let admin_user_passkeys_delete =
   user [ "admin"; "users" ] [ "passkeys"; "delete" ]
 
+let admin_emails = Static [ "admin"; "emails" ]
+let admin_preview = Static [ "admin"; "preview" ]
+let admin_preview_person = Static [ "admin"; "preview"; "person" ]
 let admin_events = Static events
 let admin_event_new = Static (events @ [ "new" ])
 let admin_event = event events []

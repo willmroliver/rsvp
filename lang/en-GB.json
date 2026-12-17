@@ -32,7 +32,9 @@
     "person": "Not you? Switch person",
     "theme": "Switch theme",
     "language": "Language",
-    "close": "Close"
+    "close": "Close",
+    "emails": "Emails",
+    "preview": "Preview invitation"
   },
   "site": {
     "invitation": "We're getting married! And we want you to be there <3",
@@ -80,7 +82,8 @@
     "change": "Change your RSVP",
     "pending": "Your invitation details will appear here soon.",
     "calendar": "Add all to my calendar",
-    "house": "The two of us in the doorway of our house, framed in wisteria"
+    "house": "The two of us in the doorway of our house, framed in wisteria",
+    "signature": "Will ♡ Ari"
   },
   "choose": {
     "title": "Who are you?",
@@ -105,16 +108,21 @@
     "back": "Back",
     "send": "Send RSVP",
     "change": "Change",
-    "replies": "Your replies",
     "answers": "Your answers",
     "about": "About you",
     "hello": "Hello {name}",
+    "after": "And then…",
     "join": "Will you join us?",
-    "questions": "A few questions",
-    "about_prompt": "Anything we should know so we can look after you on the day?",
-    "address": "Your address",
+    "questions": "Can we ask a few things?",
+    "look_after": "How can we look after you?",
+    "about_prompt": "Anything we should know for the day.",
+    "address": "Where can we post things?",
     "address_prompt": "Optional, and shared with everyone on your invitation. It helps if we want to post you anything; leave it blank to skip.",
     "confirm": "All looking good?",
+    "open_invitation": "Open your invitation",
+    "see_you": "See you there!",
+    "calendar": "Add the days you're joining us to your calendar.",
+    "continue": "Continue",
     "step": "Step {step, number} of {steps, number}"
   },
   "address": {
@@ -344,5 +352,20 @@
     "calendar": "Your events are attached, to add to your calendar.",
     "calendar_file": "wedding.ics",
     "sign_off": "With love,"
+  },
+  "emails": {
+    "prompt": "Every email the site sends, built from your own invitation, in this page's language. Email apps all draw HTML differently, so send yourself one before relying on it.",
+    "sign_in": "Invitation link",
+    "rsvp": "RSVP copy",
+    "subject": "Subject",
+    "recipient": "To",
+    "attachments": "Attachments",
+    "text": "Plain text",
+    "no_email": "Add an email address to your guest card to preview the emails."
+  },
+  "preview": {
+    "banner": "Preview: nothing you do here is saved or sent.",
+    "empty": "You aren't invited to any events yet, so there's nothing to preview.",
+    "finished": "That's the end of the preview. Nothing was saved."
   }
 }

@@ -45,11 +45,13 @@ let stylesheet =
       Page.Stylesheet.css
   else Dream.empty `Not_Found
 
-let static =
-  In.param Path.static @@ fun file _ ->
+let serve cache file =
   Option.fold ~none:(Dream.empty `Not_Found)
-    ~some:(Dream.respond ~headers:(immutable :: Dream.mime_lookup file))
+    ~some:(Dream.respond ~headers:(cache :: Dream.mime_lookup file))
     (List.assoc_opt file Static.files)
+
+let static = In.param Path.static @@ fun file _ -> serve immutable file
+let mail_signature _ = serve daily Page.Mail.signature
 
 let favicon req =
   Dream.redirect req

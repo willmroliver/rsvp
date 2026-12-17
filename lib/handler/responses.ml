@@ -20,6 +20,15 @@ let get =
   @@ pipe Result.ok (fun ctx () -> load link ctx)
   @@ Out.html (fun v -> Page.Responses.view v (prefill v))
 
+let rsvp (config : Config.t) (s : session) ctx =
+  let open Lwt_result.Syntax in
+  let* v = load s.link ctx in
+  let+ rows = Service.of_user ctx s.user in
+  fun l email ->
+    Page.Mail.rsvp l ~url:(sign_in config s.link.id) ~origin:config.origin
+      ~now:(Unix.gettimeofday ()) s.user email v
+      (Domain.Event.calendar rows)
+
 let confirm (config : Config.t) (s : session) ~notice route req =
   Out.notice req (Some notice);
   let unsent reason =
@@ -33,21 +42,12 @@ let confirm (config : Config.t) (s : session) ~notice route req =
     match s.user.email with
     | None -> Lwt.return_unit
     | Some email -> (
-        match%lwt
-          sql req (fun ctx ->
-              let open Lwt_result.Syntax in
-              let* v = load s.link ctx in
-              let+ rows = Service.of_user ctx s.user in
-              (v, rows))
-        with
+        match%lwt sql req (rsvp config s) with
         | Error e -> unsent (Core_error.to_string e)
-        | Ok (v, rows) -> (
+        | Ok mail -> (
             match%lwt
               Platform.Mail.send config.mail
-                (Page.Mail.rsvp (Lang.get s.user.language)
-                   ~url:(sign_in config s.link.id) ~origin:config.origin
-                   ~now:(Unix.gettimeofday ()) s.user email v
-                   (Domain.Event.calendar rows))
+                (mail (Lang.get s.user.language) email)
             with
             | Ok () -> Lwt.return_unit
             | Error reason -> unsent reason))

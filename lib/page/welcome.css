@@ -2,16 +2,52 @@
   display: grid;
   gap: var(--gap-lg);
 
+  & [data-step],
+  & [data-questions] { display: grid; gap: var(--gap-xl); }
+
   & section { display: grid; gap: var(--gap-md); }
   & h2 { text-align: center; }
 
   & [data-progress] {
-    margin: 0;
-    text-align: center;
-    font-size: var(--fs-xs);
-    letter-spacing: var(--tracking);
-    text-transform: uppercase;
-    color: var(--text-muted);
+    display: flex;
+    gap: var(--gap-xs);
+
+    & span {
+      flex: 1;
+      block-size: calc(2 * var(--bw));
+      border-radius: var(--r-sm);
+      background: var(--border);
+    }
+
+    & [data-filled] {
+      background: linear-gradient(var(--ornament) 0 0) left / 100% 100% no-repeat var(--border);
+    }
+  }
+
+  & [data-people] {
+    display: grid;
+    gap: var(--gap-sm);
+
+    & button {
+      justify-content: space-between;
+      inline-size: 100%;
+      min-block-size: var(--field-h);
+      padding: var(--p-sm) var(--p-md);
+      border-color: var(--field-border);
+      background: var(--field-bg);
+      color: var(--text);
+      font-size: var(--fs-md);
+      font-weight: 400;
+      letter-spacing: var(--tracking);
+      text-transform: none;
+
+      &:hover {
+        border-color: var(--field-border-hover);
+        background: var(--field-bg);
+      }
+    }
+
+    & small { color: var(--text-muted); }
   }
 
   & [data-actions] {
@@ -19,5 +55,113 @@
     flex-direction: row-reverse;
     justify-content: space-between;
     gap: var(--gap-sm);
+  }
+
+  & form:has(:invalid) [data-primary] {
+    border-color: color-mix(in oklch, var(--tone) 40%, transparent);
+    background: transparent;
+    color: var(--tone);
+  }
+
+  & [data-questions] > :has(:invalid) ~ * { display: none; }
+
+  & :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+    padding-inline: 0;
+    border-width: 0 0 var(--bw);
+    border-radius: 0;
+    background-color: transparent;
+
+    &:focus { box-shadow: 0 var(--bw) 0 var(--accent); }
+  }
+
+  &[data-cover] {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--gap-xl);
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100dvh;
+    max-block-size: none;
+    margin: 0;
+    padding: var(--p-xl);
+    border: 0;
+    background: var(--print);
+    color: var(--print-ink);
+    animation: none;
+
+    &:not([open]) { display: none; }
+
+    & button {
+      --tone: var(--print-ink);
+
+      font-family: var(--font-display);
+      font-size: var(--fs-lg);
+      font-style: italic;
+      font-weight: var(--fw-display);
+      letter-spacing: normal;
+      text-transform: none;
+    }
+  }
+
+  :root:has(&[data-cover][open]) {
+    overflow: hidden;
+
+    & :is(body > header, main > :not([data-cover])) { visibility: hidden; }
+    & main > * { animation-play-state: paused; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-cover] {
+      transition:
+        translate var(--dur-slow) var(--ease-in-out),
+        display var(--dur-slow) allow-discrete;
+
+      &:not([open]) { translate: 0 -100%; }
+    }
+
+    &[data-moved="next"] [data-filled]:not(:has(+ [data-filled])) {
+      animation: fill var(--dur-slow) var(--ease-out) var(--dur-fast) backwards;
+    }
+
+    & [data-questions] > * {
+      transition:
+        opacity var(--dur-med) var(--ease-out),
+        translate var(--dur-med) var(--ease-out),
+        display var(--dur-med) allow-discrete;
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 var(--space-sm);
+      }
+    }
+
+    :root:has(&) { view-transition-name: root; }
+    :root:has(&[data-moved]) main > * { animation: none; }
+    :has(> &:not([data-cover])) { view-transition-name: card; }
+    & [data-progress] { view-transition-name: progress; }
+    & [data-step] { view-transition-name: step; }
+    & [data-actions] { view-transition-name: actions; }
+
+    :root:has(&[data-moved]) {
+      &::view-transition-old(step) { animation: slide-out var(--dur-step) var(--ease-out) both; }
+      &::view-transition-new(step) { animation: slide-in var(--dur-step) var(--ease-out) both; }
+    }
+
+    :root:has(&[data-moved="next"]) { --slide: 2rem; }
+    :root:has(&[data-moved="back"]) { --slide: -2rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &[data-cover] {
+      transition:
+        opacity var(--dur-med) ease,
+        display var(--dur-med) allow-discrete;
+
+      &:not([open]) { opacity: 0; }
+    }
   }
 }

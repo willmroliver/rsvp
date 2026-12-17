@@ -1,6 +1,7 @@
 type t = string
 
 let to_string t = t
+let absolute origin t = Uri.with_path origin t
 
 let with_query q t =
   match q with

@@ -38,7 +38,11 @@ let people =
   In.link @@ fun l ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> Responses.people ctx l)
-  @@ Out.html Page.Choose.view
+  @@ fun people req ->
+  Out.html
+    (Page.Choose.view Live
+       (match Dream.field req session with Some _ -> Stayed | None -> Opened))
+    people req
 
 let choose config =
   In.link @@ fun l ->

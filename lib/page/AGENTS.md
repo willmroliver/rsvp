@@ -17,11 +17,11 @@ These rules apply to every page, component and stylesheet: `lib/page/`, `lib/pla
 Letterpress: ink on paper. Traditional through type and ornament, modern through restraint.
 
 - **Type.** Lora for body text; Cormorant Garamond for headings and the brand (italic). Small, letter-spaced capitals for navigation, labels, table headers and buttons. No script fonts.
-- **Colour.** The forget-me-not palette, used flat through the roles in `colour.css`. Blue is ink and action; gold is only for hairline rules, ornaments and the current-page underline. The `--petal` gradient appears only on selected choice tiles. No gradient text or buttons.
+- **Colour.** The forget-me-not palette, used flat through the roles in `colour.css`. Blue is ink and action; gold is only for hairline rules, ornaments and the current-page underline. The `--petal` gradient appears only on selected choice tiles. No gradient text or buttons. Art keeps its own colours, and where it fills the screen, its own paper and ink (`--print`, `--print-ink`).
 - **Shape.** Corners of 2–6px, no pills. Hairline borders rather than shadows.
-- **Guest pages.** Centred titles over the ❦ ornament, the faint static `--wash`, a frosted sticky header.
+- **Guest pages.** Centred titles over the ❦ ornament, the faint static `--wash`, art fixed behind the content, a frosted sticky header.
 - **Admin pages.** Plain paper, compact titles with actions on the same row, dense hairline tables with actions right-aligned.
 - **Links.** A thing's name is the link to it; no separate icon-only "view" buttons.
 - **Buttons.** Tones via `--tone` (`.danger`); `.quiet` for secondary actions. Destructive actions are quiet until confirmed through a CSS toggle (`Delete`).
-- **Feedback.** A notice after each action; on invalid input, a summary above the form and a message on each field, worded per widget.
-- **Motion.** A short fade-up on load and a spring pop on ticking a choice. Nothing loops.
+- **Feedback.** A notice after each action; on invalid input, a summary above the form and a message on each field, worded per widget. The server validates every form (`novalidate`); `required` marks only what a widget's type requires, so CSS can follow progress.
+- **Motion.** A short fade-up on load and a spring pop on ticking a choice. A journey of steps slides between its pages, forwards or back, through view transitions; other pages change instantly. Art moves only to arrive or to leave. Nothing loops, and every motion has a reduced-motion form.

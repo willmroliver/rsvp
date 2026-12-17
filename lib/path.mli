@@ -5,6 +5,7 @@ end
 val home : unit route
 val responses : unit route
 val welcome : unit route
+val welcome_calendar : unit route
 val choose : unit route
 val passkey : unit route
 val passkey_verify : unit route
@@ -18,6 +19,7 @@ val auth_email : unit route
 val stylesheet : string route
 val health : unit route
 val favicon : unit route
+val mail_signature : unit route
 val calendar : string route
 val event_calendar : Domain.Event.id route
 val admin_households : unit route
@@ -35,6 +37,9 @@ val admin_user_delete : Domain.User.id route
 val admin_user_promote : Domain.User.id route
 val admin_user_demote : Domain.User.id route
 val admin_user_passkeys_delete : Domain.User.id route
+val admin_emails : unit route
+val admin_preview : unit route
+val admin_preview_person : unit route
 val admin_events : unit route
 val admin_event_new : unit route
 val admin_event : Domain.Event.id route

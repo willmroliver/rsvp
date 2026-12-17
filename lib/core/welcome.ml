@@ -32,14 +32,22 @@ struct
       { event_users; profile; answers; address = household.settings.address }
 
   let update ctx (link : _ Auth.link) = function
-    | ({ user; event_users; stage = Confirm { answers; profile; address } } :
+    | ({
+         user;
+         stage =
+           Replied { event_users; step = Confirm { answers; profile; address } };
+       } :
         Welcome.t) -> (
         let db = ctx.db in
         let* current = S.Event_users.of_users ~db [ user.id ] in
         match Welcome.start user current with
         | None -> Lwt_result.return Responses.Outdated
         | Some _ ->
-            let* () = S.Event_users.update ~db event_users answers in
+            let* () =
+              S.Event_users.update ~db
+                (Platform.Proof.Lists.to_list event_users)
+                answers
+            in
             let* () = S.Answers.save_profile ~db user.id profile in
             let* h = S.Households.get ~db link.household in
             let* () =

@@ -4,6 +4,9 @@ module D = Domain
 module W = Wire.Welcome
 module Lists = Platform.Proof.Lists
 
+type mode = Live | Preview
+type arrival = Opened | Moved of W.action | Stayed
+
 let style = Css.welcome
 
 let submit ?(a = []) action content =
@@ -22,6 +25,8 @@ let back (l : Lang.t) =
 
 let send (l : Lang.t) =
   submit ~a:[ a_user_data "primary" "" ] Send [ txt l.welcome.send ]
+
+let questions inputs = div ~a:[ a_user_data "questions" "" ] inputs
 
 let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
     profile address (earlier : D.Welcome.t) =
@@ -42,82 +47,169 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
     ]
   in
   match earlier.stage with
-  | Attending ->
-      part l.welcome.replies
-        (List.map
-           (fun (r : D.Event.user) ->
-             ( D.Text.local l.language r.event.title,
-               Part.Response.label l r.response ))
-           t.event_users)
-  | Event_forms { forms } ->
+  | Attending focus ->
+      let r = Lists.here focus in
+      part
+        (D.Text.local l.language r.event.title)
+        [ (l.welcome.join, Part.Response.label l r.response) ]
+  | Replied { step = Event_forms { forms }; _ } ->
       part l.welcome.answers
         (Part.Question.display l
            (D.Form.questions (Lists.to_list forms))
            answers t.user.id)
-  | Profile _ ->
+  | Replied { step = Profile _; _ } ->
       part l.welcome.about (Part.Question.display l v.profile profile t.user.id)
-  | Address _ -> part l.address.postal [ Record.Address.summary l address ]
-  | Confirm _ -> []
+  | Replied { step = Address _; _ } ->
+      part l.address.postal [ Record.Address.summary l address ]
+  | Replied { step = Confirm _; _ } -> []
 
 let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
   match t.stage with
-  | Attending ->
-      ( l.welcome.hello ~name:(D.Text.to_string t.user.first_name),
-        p [ txt l.site.welcome ]
-        :: List.map
-             (fun (r : D.Event.user) ->
-               section
-                 (Part.Event.view l maps r.event
-                 @ [
-                     Part.Response.choice l ~label:l.welcome.join entry
-                       t.user.id r.event;
-                   ]))
-             t.event_users,
-        [ next l ] )
-  | Event_forms { forms } ->
+  | Attending focus ->
+      let r = Lists.here focus in
+      let title, intro, actions =
+        match Lists.previous focus with
+        | None ->
+            ( l.welcome.hello ~name:(D.Text.to_string t.user.first_name),
+              [ p [ txt l.site.welcome ] ],
+              [ next l ] )
+        | Some _ -> (l.welcome.after, [], [ next l; back l ])
+      in
+      ( title,
+        intro
+        @ [
+            section
+              (Part.Event.view l maps r.event
+              @ [
+                  Part.Response.choice l ~label:l.welcome.join entry t.user.id
+                    r.event;
+                ]);
+          ],
+        actions )
+  | Replied { step = Event_forms { forms }; _ } ->
       ( l.welcome.questions,
-        Part.Question.inputs l entry t.user.id (Lists.to_list forms),
+        [
+          questions
+            (Part.Question.inputs l entry t.user.id (Lists.to_list forms));
+        ],
         [ next l; back l ] )
-  | Profile _ ->
-      ( l.welcome.about,
-        p [ txt l.welcome.about_prompt ]
-        :: List.map (Part.Question.input l entry t.user.id) v.profile,
+  | Replied { step = Profile _; _ } ->
+      ( l.welcome.look_after,
+        [
+          p [ txt l.welcome.about_prompt ];
+          questions (List.map (Part.Question.input l entry t.user.id) v.profile);
+        ],
         [ next l; back l ] )
-  | Address _ ->
+  | Replied { step = Address _; _ } ->
       ( l.welcome.address,
         p [ txt l.welcome.address_prompt ] :: Record.Address.inputs l entry,
         [ next l; back l ] )
-  | Confirm { answers; profile; address } ->
+  | Replied { step = Confirm { answers; profile; address }; _ } ->
       ( l.welcome.confirm,
         List.concat_map
           (review l v t answers profile address)
           (D.Welcome.earlier t),
         [ send l; back l ] )
 
-let view (v : Core.Welcome.view) t entry (ctx : Common.Context.t) =
-  let shown = W.stage_name :: W.action_name :: W.names v.profile t in
+let progress (l : Lang.t) t =
   let n, total = D.Welcome.progress t in
-  let title, body, actions = stage ctx.lang ctx.maps v entry t in
-  Layout.page ~title ctx
+  div
+    ~a:
+      [
+        a_user_data "progress" "";
+        a_role [ "img" ];
+        a_aria "label" [ l.welcome.step ~step:n ~steps:total ];
+      ]
+    (List.init n (fun _ -> span ~a:[ a_user_data "filled" "" ] [])
+    @ List.init (total - n) (fun _ -> span []))
+
+let moved = function
+  | Opened | Stayed -> []
+  | Moved (Next | Send) -> [ a_user_data "moved" "next" ]
+  | Moved (Back | Change _) -> [ a_user_data "moved" "back" ]
+
+let cover (l : Lang.t) =
+  dialog
+    ~a:[ Css.cls style; a_user_data "cover" ""; a_open () ]
     [
-      Card.view
+      Part.Art.view ~alt:l.home.house Poster;
+      form
+        ~a:[ a_method `Dialog ]
         [
-          div
-            ~a:[ Css.cls style ]
-            [
-              p
-                ~a:[ a_user_data "progress" "" ]
-                [ txt (ctx.lang.welcome.step ~step:n ~steps:total) ];
-              Forms.post ~csrf:ctx.csrf
-                ~action:(Path.link Path.welcome ())
-                (Entry.problems ctx.lang.words entry
-                @ List.map Forms.hidden
-                    (List.filter
-                       (fun (k, _) -> not (List.mem k shown))
-                       entry.values)
-                @ [ Forms.hidden (W.stage_name, W.name t) ]
-                @ body
-                @ [ div ~a:[ a_user_data "actions" "" ] actions ]);
-            ];
+          button
+            ~a:
+              [
+                a_button_type `Submit;
+                a_autofocus ();
+                a_class [ Forms.Class.quiet ];
+              ]
+            [ txt l.welcome.open_invitation ];
         ];
     ]
+
+let page ~title ?(progress = []) mode arrival (ctx : Common.Context.t) content =
+  Layout.page ~title ctx
+    ((match arrival with
+       | Opened -> [ cover ctx.lang ]
+       | Moved _ | Stayed -> [])
+    @ (match mode with
+      | Live -> []
+      | Preview -> [ Notice.view Warning ctx.lang.preview.banner ])
+    @ [
+        Card.view
+          [
+            div
+              ~a:(Css.cls style :: moved arrival)
+              (progress @ [ div ~a:[ a_user_data "step" "" ] content ]);
+          ];
+      ])
+
+let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
+  let shown = W.stage_name :: W.action_name :: W.names v.profile t in
+  let title, body, actions = stage ctx.lang ctx.maps v entry t in
+  page ~title
+    ~progress:[ progress ctx.lang t ]
+    mode arrival ctx
+    [
+      Forms.post ~csrf:ctx.csrf
+        ~action:
+          (match mode with
+          | Live -> Path.link Path.welcome ()
+          | Preview -> Path.link Path.admin_preview ())
+        (Entry.problems ctx.lang.words entry
+        @ List.map Forms.hidden
+            (List.filter (fun (k, _) -> not (List.mem k shown)) entry.values)
+        @ [ Forms.hidden (W.stage_name, W.name t) ]
+        @ body
+        @ [ div ~a:[ a_user_data "actions" "" ] actions ]);
+    ]
+
+let calendar mode ~onward feed events (ctx : Common.Context.t) =
+  let l = ctx.lang in
+  page ~title:l.welcome.see_you mode (Moved Send) ctx
+    ([
+       p [ txt l.welcome.calendar ];
+       a
+         ~a:[ a_href (feed l.language); a_class [ Forms.Class.button ] ]
+         [ Icon.(view CalendarPlusOutline); txt l.home.calendar ];
+     ]
+    @ List.map
+        (fun (e : D.Event.id D.Event.t) ->
+          section
+            [
+              h3 [ txt (D.Text.local l.language e.title) ];
+              p [ txt (Record.Event.schedule l e.schedule) ];
+              Part.Event.calendar l e;
+            ])
+        (Lists.to_list events)
+    @ [
+        Part.Art.view ~alt:l.home.signature Signature;
+        div
+          ~a:[ a_user_data "actions" "" ]
+          [
+            Forms.button_link
+              ~a:[ a_user_data "primary" "" ]
+              (Path.link onward ())
+              [ txt l.welcome.continue ];
+          ];
+      ])

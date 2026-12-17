@@ -1,6 +1,7 @@
 type t = private string
 
 val to_string : t -> string
+val absolute : Uri.t -> t -> Uri.t
 val with_query : (string * string) list -> t -> t
 val with_fragment : string -> t -> t
 

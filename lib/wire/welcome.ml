@@ -9,11 +9,13 @@ let action_name = "action"
 
 let name (t : Welcome.t) =
   match t.stage with
-  | Attending -> "attending"
-  | Event_forms _ -> "event-forms"
-  | Profile _ -> "profile"
-  | Address _ -> "address"
-  | Confirm _ -> "confirm"
+  | Attending focus ->
+      "attending-"
+      ^ Events.id_codec.encode (Platform.Proof.Lists.here focus).event.id
+  | Replied { step = Event_forms _; _ } -> "event-forms"
+  | Replied { step = Profile _; _ } -> "profile"
+  | Replied { step = Address _; _ } -> "address"
+  | Replied { step = Confirm _; _ } -> "confirm"
 
 type action = Next | Back | Change of string | Send
 
@@ -40,15 +42,13 @@ let action_codec =
 let names profile (t : Welcome.t) =
   let user = t.user.id in
   match t.stage with
-  | Attending ->
-      List.map
-        (fun (r : Event.user) -> Events.response_name user r.event.id)
-        t.event_users
-  | Event_forms { forms } ->
+  | Attending focus ->
+      [ Events.response_name user (Platform.Proof.Lists.here focus).event.id ]
+  | Replied { step = Event_forms { forms }; _ } ->
       Answers.names user (Form.questions (Platform.Proof.Lists.to_list forms))
-  | Profile _ -> Answers.names user profile
-  | Address _ -> Addresses.Model.names
-  | Confirm _ -> []
+  | Replied { step = Profile _; _ } -> Answers.names user profile
+  | Replied { step = Address _; _ } -> Addresses.Model.names
+  | Replied { step = Confirm _; _ } -> []
 
 let next profile fields (t : Welcome.t) =
   Welcome.next t
@@ -63,7 +63,7 @@ let rec path profile fields (t : Welcome.t) =
   t
   ::
   (match t.stage with
-  | Confirm _ -> []
+  | Replied { step = Confirm _; _ } -> []
   | _ ->
       Result.fold
         ~error:(fun _ -> [])
@@ -88,5 +88,5 @@ let move profile fields (t : Welcome.t) =
             named stage (Welcome.earlier here) |> Option.value ~default:here )
     | Send -> (
         match here.stage with
-        | Confirm _ -> Ok (Send, here)
+        | Replied { step = Confirm _; _ } -> Ok (Send, here)
         | _ -> Error (Error.one action_name (Invalid "not ready to send"))))

@@ -1,6 +1,15 @@
 @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    ::view-transition {
+        pointer-events: none;
+    }
+
     html {
         scroll-behavior: smooth;
+        view-transition-name: none;
     }
 
     main > * {
@@ -55,8 +64,28 @@
     }
 }
 
+@keyframes fill {
+    from {
+        background-size: 0% 100%;
+    }
+}
+
 @keyframes write {
     from {
         mask-position: 100% 0;
+    }
+}
+
+@keyframes slide-out {
+    to {
+        opacity: 0;
+        translate: calc(-1 * var(--slide)) 0;
+    }
+}
+
+@keyframes slide-in {
+    from {
+        opacity: 0;
+        translate: var(--slide) 0;
     }
 }

@@ -4,30 +4,37 @@ open Rsvp.Domain
 module Wire_name = Rsvp.Wire.Welcome
 module G = QCheck2.Gen
 
-let form questions : Form.id Form.t =
+let form id questions : Form.id Form.t =
   {
-    id = Form.Id 1;
+    id = Form.Id id;
     builtin = None;
     title = Gen.english (Option.get (Text.parse "Dinner"));
     questions;
   }
 
+let invitation i =
+  let open G in
+  let* event = Gen.event in
+  let* asks = bool in
+  let+ q = Gen.question (Form.Question.Id i) in
+  {
+    event with
+    id = Event.Id i;
+    forms = [ form i (if asks then [ q ] else []) ];
+  }
+
 let person =
   let open G in
   let* user = Gen.user in
-  let* asks = bool in
-  let* q = Gen.question (Form.Question.Id 1) in
-  let* event = Gen.event in
+  let* count = int_range 1 3 in
+  let* events = flatten_list (List.init count (fun i -> invitation (i + 1))) in
   let+ response = oneof_list Event.responses in
   let user = Gen.with_id 1 user in
-  let event =
-    {
-      event with
-      id = Event.Id 1;
-      forms = [ form (if asks then [ q ] else []) ];
-    }
-  in
-  (user, [ ({ user; event; response = None } : Event.user) ], response)
+  ( user,
+    List.map
+      (fun event -> ({ user; event; response = None } : Event.user))
+      events,
+    response )
 
 let blank user (Form.Question.Question q) =
   let value : type a. (Form.Choice.id, a) Form.Question.kind -> a = function
@@ -48,8 +55,27 @@ let rec through response (t : Welcome.t) =
   t
   ::
   (match t.stage with
-  | Confirm _ -> []
+  | Replied { step = Confirm _; _ } -> []
   | _ -> through response (Result.get_ok (next response t)))
+
+let journey (user, events, response) =
+  through response (Option.get (Welcome.start user events))
+
+let replied stages =
+  List.find_map
+    (fun (t : Welcome.t) ->
+      match t.stage with
+      | Replied { event_users; step } -> Some (event_users, step)
+      | Attending _ -> None)
+    stages
+
+let asked stages =
+  List.filter_map
+    (fun (t : Welcome.t) ->
+      match t.stage with
+      | Attending focus -> Some (Lists.here focus).event.id
+      | Replied _ -> None)
+    stages
 
 let suite =
   suite "Domain.Welcome"
@@ -64,42 +90,50 @@ let suite =
           Option.is_some (Welcome.start user events)
           && Option.is_none (Welcome.start user [])
           && Option.is_none (Welcome.start user replied));
+      property "each invitation is asked on its own step, in order" person
+        (fun ((_, events, _) as p) ->
+          asked (journey p)
+          = List.map (fun (r : Event.user) -> r.event.id) events);
       property "attending records the response given for every invitation"
-        person (fun (user, events, response) ->
-          let t =
-            Result.get_ok
-              (next response (Option.get (Welcome.start user events)))
-          in
-          List.for_all
-            (fun (r : Event.user) -> r.response = Some response)
-            t.event_users);
+        person (fun ((_, events, response) as p) ->
+          match replied (journey p) with
+          | Some (event_users, _) ->
+              List.map
+                (fun (r : Event.user) -> (r.event.id, r.response))
+                (Lists.to_list event_users)
+              = List.map
+                  (fun (r : Event.user) -> (r.event.id, Some response))
+                  events
+          | None -> false);
       property "event questions are asked exactly of someone coming to them"
-        person (fun (user, events, response) ->
-          let t =
-            Result.get_ok
-              (next response (Option.get (Welcome.start user events)))
-          in
-          (match t.stage with Event_forms _ -> true | _ -> false)
-          = (response = Accepted
-            && Form.questions (List.hd events).event.forms <> []));
+        person (fun ((_, events, response) as p) ->
+          match replied (journey p) with
+          | Some (_, step) ->
+              (match step with Event_forms _ -> true | _ -> false)
+              = (response = Accepted
+                && List.exists
+                     (fun (r : Event.user) ->
+                       Form.questions r.event.forms <> [])
+                     events)
+          | None -> false);
       property
-        "each stage is numbered one after the last, out of the same total"
-        person (fun (user, events, response) ->
-          let stages =
-            List.map Welcome.progress
-              (List.tl
-                 (through response (Option.get (Welcome.start user events))))
-          in
-          let total = snd (List.hd stages) in
-          List.for_all (fun (_, t) -> t = total) stages
-          && List.map fst stages
-             = List.init (List.length stages) (fun i -> i + 2)
-          && fst (List.hd (List.rev stages)) = total);
+        "each stage is numbered one after the last, out of a total that \
+         settles once every invitation is answered"
+        person (fun p ->
+          let stages = journey p in
+          let numbers = List.map Welcome.progress stages in
+          let last = fst (List.hd (List.rev numbers)) in
+          List.map fst numbers
+          = List.init (List.length numbers) (fun i -> i + 1)
+          && List.for_all2
+               (fun (t : Welcome.t) (_, total) ->
+                 match t.stage with
+                 | Replied _ -> total = last
+                 | Attending _ -> total >= last)
+               stages numbers);
       property "going back from a stage returns the stage before it" person
-        (fun (user, events, response) ->
-          let stages =
-            through response (Option.get (Welcome.start user events))
-          in
+        (fun p ->
+          let stages = journey p in
           List.for_all2
             (fun (earlier : Welcome.t) later ->
               Option.map Wire_name.name (Welcome.back later)

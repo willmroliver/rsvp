@@ -17,7 +17,8 @@ let suite =
                (Page.Layout.(stylesheets @ fonts @ scripts)
                @ List.map (fun (_, p, _) -> p) Page.Layout.favicons
                @ List.map Page.Layout.flag Language.all
-               @ List.map Page.Part.Art.path Page.Part.Art.all)));
+               @ List.map Page.Part.Art.path Page.Part.Art.all
+               @ [ Path.link Path.static Page.Mail.signature ])));
       case "every font fonts.css names is embedded" (fun () ->
           Check.all
             (List.map

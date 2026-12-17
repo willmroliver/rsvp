@@ -2,8 +2,12 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let person (ctx : Common.Context.t) ((u : _ D.User.t), replied) =
-  Forms.button_form ~csrf:ctx.csrf ~action:(Path.link Path.choose ())
+let person mode (ctx : Common.Context.t) ((u : _ D.User.t), replied) =
+  Forms.button_form ~csrf:ctx.csrf
+    ~action:
+      (match (mode : Welcome.mode) with
+      | Live -> Path.link Path.choose ()
+      | Preview -> Path.link Path.admin_preview_person ())
     ~fields:[ (Wire.Auth.user, Wire.User.id_codec.encode u.id) ]
     [
       txt (D.User.full_name u);
@@ -16,13 +20,11 @@ let person (ctx : Common.Context.t) ((u : _ D.User.t), replied) =
         ];
     ]
 
-let view people (ctx : Common.Context.t) =
-  Layout.page ~title:ctx.lang.choose.title ctx
+let view mode arrival people (ctx : Common.Context.t) =
+  Welcome.page ~title:ctx.lang.choose.title mode arrival ctx
     [
-      Card.view
-        [
-          Stack.view
-            (p [ txt ctx.lang.choose.prompt ]
-            :: List.map (person ctx) (Platform.Proof.Lists.to_list people));
-        ];
+      p [ txt ctx.lang.choose.prompt ];
+      div
+        ~a:[ a_user_data "people" "" ]
+        (List.map (person mode ctx) (Platform.Proof.Lists.to_list people));
     ]

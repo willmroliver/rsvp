@@ -17,6 +17,7 @@ let pages (config : Config.t) =
        post Path.responses (Handler.Responses.post config);
        get Path.welcome Handler.Welcome.get;
        post Path.welcome (Handler.Welcome.post config);
+       get Path.welcome_calendar (Handler.Welcome.get_calendar config);
        get Path.profile Handler.Profile.show;
        post Path.profile_address Handler.Profile.readdress;
        post Path.profile_user Handler.Profile.update;
@@ -53,6 +54,10 @@ let pages (config : Config.t) =
            post Path.admin_user_promote Handler.Admin.Users.promote;
            post Path.admin_user_demote Handler.Admin.Users.demote;
            post Path.admin_user_passkeys_delete Handler.Admin.Passkeys.delete;
+           get Path.admin_emails (Handler.Emails.show config);
+           get Path.admin_preview Handler.Preview.show;
+           post Path.admin_preview (Handler.Preview.post config);
+           post Path.admin_preview_person Handler.Preview.person;
            get Path.admin_events Handler.Admin.Events.list;
            post Path.admin_events Handler.Admin.Events.create;
            get Path.admin_event_new Handler.Admin.Events.new_;
@@ -86,6 +91,7 @@ let router config =
       get Path.calendar (Handler.Site.calendar config);
       get Path.static Handler.Site.static;
       get Path.favicon Handler.Site.favicon;
+      get Path.mail_signature Handler.Site.mail_signature;
       get Path.stylesheet Handler.Site.stylesheet;
       pages config;
     ]

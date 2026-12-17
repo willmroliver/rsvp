@@ -51,6 +51,8 @@ let link (h : Domain.Household.t) =
              (fun (u : _ Domain.User.t) -> u.id)
              (Platform.Proof.Lists.to_list h.users))))
 
+let origin = Uri.of_string "https://wedding.example"
+
 let suite =
   suite "Platform.Mail"
     [
@@ -61,7 +63,7 @@ let suite =
         (fun (h, email) ->
           let user = h.users.head in
           let l = Lang.get user.language in
-          let m = Page.Mail.sign_in l ~url (link h) user email in
+          let m = Page.Mail.sign_in l ~origin ~url (link h) user email in
           m.subject = l.mail.sign_in_subject
           && contains m.text url && contains m.html url
           && m.to_ = Domain.Contact.email_to_string email);
@@ -71,9 +73,7 @@ let suite =
           let attached events =
             List.map
               (fun (a : Mail.attachment) -> a.kind)
-              (Page.Mail.rsvp Lang.en_gb ~url
-                 ~origin:(Uri.of_string "https://wedding.example")
-                 ~now:0. h.users.head email
+              (Page.Mail.rsvp Lang.en_gb ~url ~origin ~now:0. h.users.head email
                  {
                    users = h.users;
                    event_users = [];
@@ -104,9 +104,7 @@ let suite =
               h.users
           in
           let m =
-            Page.Mail.rsvp l ~url
-              ~origin:(Uri.of_string "https://wedding.example")
-              ~now:0. h.users.head email
+            Page.Mail.rsvp l ~url ~origin ~now:0. h.users.head email
               {
                 users = h.users;
                 event_users = Platform.Proof.Lists.to_list rows;

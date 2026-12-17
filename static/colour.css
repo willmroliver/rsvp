@@ -99,6 +99,8 @@
     --accent-strong: color-mix(in oklch, var(--blue) 82%, var(--text));
     --ornament: var(--gold);
     --rule: color-mix(in oklch, var(--gold) 55%, transparent);
+    --print: oklch(98.6% 0.02 97.5);
+    --print-ink: oklch(31.6% 0.028 285);
     --focus: var(--violet);
     --danger: var(--red);
     --success: var(--green);

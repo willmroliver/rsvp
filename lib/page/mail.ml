@@ -30,6 +30,7 @@ module Space = struct
 end
 
 let column = 560
+let signature = "signature-mail.png"
 
 let px sizes =
   String.concat " " (List.map (fun n -> string_of_int n ^ "px") sizes)
@@ -215,7 +216,7 @@ let block = function
           ];
       ]
 
-let html (l : Lang.t) ~subject ~preview blocks =
+let html (l : Lang.t) ~origin ~subject ~preview blocks =
   let language = [ a_lang (Language.tag l.language); a_dir `Ltr ] in
   let rows =
     [
@@ -241,7 +242,30 @@ let html (l : Lang.t) ~subject ~preview blocks =
           p
             ~a:[ style ("margin:0" :: "font-style:italic" :: Font.small) ]
             [ txt l.mail.sign_off ];
-          p ~a:[ style ("margin:0" :: Font.heading) ] [ txt Common.Site.title ];
+          p
+            ~a:[ style [ margin Space.[ md; 0; 0 ]; "line-height:0" ] ]
+            [
+              img
+                ~src:
+                  (Uri.to_string
+                     (Path.absolute origin (Path.link Path.mail_signature ())))
+                ~alt:l.home.signature
+                ~a:
+                  [
+                    a_width 200;
+                    a_height 135;
+                    style
+                      ([
+                         "width:200px";
+                         "max-width:100%";
+                         "height:auto";
+                         "border:" ^ hairline Colour.rule;
+                         "border-radius:2px";
+                       ]
+                      @ Font.heading);
+                  ]
+                ();
+            ];
         ];
     ]
   in
@@ -325,7 +349,7 @@ let text (l : Lang.t) blocks =
     )
   ^ "\n"
 
-let message (l : Lang.t) ~subject ~preview ?(attachments = []) email
+let message (l : Lang.t) ~origin ~subject ~preview ?(attachments = []) email
     (user : _ D.User.t) blocks : Platform.Mail.t =
   let blocks =
     Paragraph [ l.welcome.hello ~name:(D.Text.to_string user.first_name) ]
@@ -334,13 +358,14 @@ let message (l : Lang.t) ~subject ~preview ?(attachments = []) email
   {
     to_ = D.Contact.email_to_string email;
     subject;
-    html = html l ~subject ~preview blocks;
+    html = html l ~origin ~subject ~preview blocks;
     text = text l blocks;
     attachments;
   }
 
-let sign_in (l : Lang.t) ~url (link : _ D.Auth.link) user email =
-  message l ~subject:l.mail.sign_in_subject ~preview:l.mail.sign_in email user
+let sign_in (l : Lang.t) ~origin ~url (link : _ D.Auth.link) user email =
+  message l ~origin ~subject:l.mail.sign_in_subject ~preview:l.mail.sign_in
+    email user
     (Button (l.mail.enter, url)
      ::
      (match link.users with
@@ -384,8 +409,8 @@ let rsvp (l : Lang.t) ~url ~origin ~now user email (v : Core.Responses.view)
           ],
           [ Paragraph [ l.mail.calendar ] ] )
   in
-  message l ~subject:l.mail.rsvp_subject ~preview:l.mail.rsvp ~attachments email
-    user
+  message l ~origin ~subject:l.mail.rsvp_subject ~preview:l.mail.rsvp
+    ~attachments email user
     (List.concat_map (event l v.answers) v.events
     @ attached
     @ [ Button (l.mail.enter, url) ])
