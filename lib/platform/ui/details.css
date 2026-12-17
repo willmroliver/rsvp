@@ -1,6 +1,7 @@
 .details {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--gap-sm) var(--gap-xl);
   align-items: baseline;
 

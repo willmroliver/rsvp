@@ -11,7 +11,9 @@ let hidden (k, v) = input ~a:[ a_input_type `Hidden; a_name k; a_value v ] ()
 
 let post ?(a = []) ~csrf ~action children =
   form
-    ~a:(a_action (Http.Route.to_string action) :: a_method `Post :: a)
+    ~a:
+      (a_action (Http.Route.to_string action)
+      :: a_method `Post :: a_novalidate () :: a)
     (hidden ("dream.csrf", csrf) :: children)
 
 let form ?a ~submit ?(actions = []) ~csrf ~action children =
