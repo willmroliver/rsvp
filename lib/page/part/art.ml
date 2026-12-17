@@ -6,14 +6,14 @@ let all = [ House; Poster; Signature; Wisteria; Wisteria_drop ]
 let style = Css.art
 
 let file = function
-  | House -> "house.jpg"
+  | House -> "house.png"
   | Poster -> "poster.jpg"
   | Signature -> "signature.png"
   | Wisteria -> "wisteria.png"
   | Wisteria_drop -> "wisteria-drop.png"
 
 let size = function
-  | House -> (900, 1108)
+  | House -> (667, 851)
   | Poster -> (1299, 1600)
   | Signature -> (480, 298)
   | Wisteria -> (1323, 860)

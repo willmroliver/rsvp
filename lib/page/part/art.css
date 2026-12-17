@@ -4,8 +4,6 @@
   &[data-piece="house"] {
     inline-size: min(100%, 24rem);
     margin-inline: auto;
-    border: var(--bw) solid var(--border);
-    border-radius: var(--r-sm);
   }
 
   &[data-piece="poster"] {
