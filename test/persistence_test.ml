@@ -17,8 +17,36 @@ let with_db f =
   let module C = (val db : Caqti_lwt.CONNECTION) in
   Lwt.finalize (fun () -> f db) C.disconnect
 
-let statement sql =
-  Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit) sql
+let versions = "petrol_rsvp_version_db"
+
+let current =
+  String.concat "." (List.map string_of_int (Version.version :> int list))
+
+let downgrades =
+  let seats =
+    "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
+  in
+  [
+    ("1.0.2", [ seats ]);
+    ("1.0.1", [ seats; "ALTER TABLE user DROP COLUMN language" ]);
+  ]
+
+let downgrade db version =
+  let module C = (val db : Caqti_lwt.CONNECTION) in
+  Sql.each
+    (fun sql ->
+      C.exec (Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit) sql) ()
+      |> Lwt_result.map_error (fun e -> Error.Backend (Caqti_error.show e)))
+    (List.assoc version downgrades
+    @ [ Printf.sprintf "UPDATE %s SET version = '%s'" versions version ])
+
+let version db =
+  Sql.value db Caqti_type.string ("SELECT version FROM " ^ versions)
+
+let schema db =
+  Sql.value db Caqti_type.string
+    "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master ORDER \
+     BY name)"
 
 let with_file f =
   let path = Filename.temp_file "rsvp" ".sqlite3" in
@@ -665,27 +693,11 @@ let suite =
                       (Repo.Households.join ~db (D.Household.join h u) []))
                   (List.tl users)
               in
-              let module C = (val db : Caqti_lwt.CONNECTION) in
-              let* () =
-                Sql.each
-                  (fun sql ->
-                    C.exec (statement sql) ()
-                    |> Lwt_result.map_error (fun e ->
-                        Error.Backend (Caqti_error.show e)))
-                  [
-                    "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL \
-                     DEFAULT 1";
-                    "ALTER TABLE user DROP COLUMN language";
-                    "UPDATE petrol_rsvp_version_db SET version = '1.0.1'";
-                  ]
-              in
+              let* () = downgrade db "1.0.1" in
               let* () = disconnect db in
               let* db = connect () in
               let* got = Repo.User.list ~db in
-              let* version =
-                Sql.value db Caqti_type.string
-                  "SELECT version FROM petrol_rsvp_version_db"
-              in
+              let* at = version db in
               let* () = disconnect db in
               Lwt_result.return
                 (List.map data got
@@ -693,7 +705,35 @@ let suite =
                      (fun (u : _ D.User.t) ->
                        { u with language = Language.En_gb })
                      users
-                && version = "1.0.3")));
+                && at = current)));
+      property ~count:10
+        "a 1.0.2 database keeps its households, without their seats, in the \
+         schema of a new one"
+        ~print:Show.(list settings)
+        G.(list_size (int_range 1 4) Gen.settings)
+        (fun settings ->
+          holds
+          @@ with_file (fun connect ->
+              let* db = connect () in
+              let* () =
+                Sql.each
+                  (fun s ->
+                    let* id = found db (one Gen.user) in
+                    let* h = Repo.Households.get ~db id in
+                    Repo.Households.update ~db (D.Household.update h s))
+                  settings
+              in
+              let* before = Repo.Households.list ~db in
+              let* fresh = schema db in
+              let* () = downgrade db "1.0.2" in
+              let* () = disconnect db in
+              let* db = connect () in
+              let* after = Repo.Households.list ~db in
+              let* migrated = schema db in
+              let* at = version db in
+              let* () = disconnect db in
+              Lwt_result.return
+                (after = before && migrated = fresh && at = current)));
       case "new users are not admins" (fun () ->
           outcome
           @@ with_db (fun db ->
