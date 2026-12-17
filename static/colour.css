@@ -24,6 +24,7 @@
     --green: oklch(50% 0.1 130);
     --red: oklch(52% 0.18 22);
     --on-accent: oklch(99% 0.005 264);
+    --ink-filter: none;
 }
 
 /* Dark: plum-black earth, glowing petal accents */
@@ -46,6 +47,7 @@
         --green: oklch(78% 0.11 130);
         --red: oklch(74% 0.13 18);
         --on-accent: oklch(15% 0.025 340);
+        --ink-filter: invert(1);
     }
 }
 
@@ -67,6 +69,7 @@
     --green: oklch(50% 0.1 130);
     --red: oklch(52% 0.18 22);
     --on-accent: oklch(99% 0.005 264);
+    --ink-filter: none;
 }
 
 :root:has(#theme-dark:checked) {
@@ -87,6 +90,7 @@
     --green: oklch(78% 0.11 130);
     --red: oklch(74% 0.13 18);
     --on-accent: oklch(15% 0.025 340);
+    --ink-filter: invert(1);
 }
 
 /* Roles: everything else reads these, not the palette */

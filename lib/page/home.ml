@@ -28,7 +28,10 @@ let reply (l : Lang.t) calendar (rows : D.Event.user list) =
 
 let view calendar (rows : D.Event.user list) (ctx : Common.Context.t) =
   Layout.page ~title:Common.Site.title ctx
-    ([ p [ txt ctx.lang.site.invitation ] ]
+    ([
+       Part.Art.view ~alt:ctx.lang.home.house House;
+       p [ txt ctx.lang.site.invitation ];
+     ]
     @
     match rows with
     | [] -> [ Card.view [ p [ txt ctx.lang.home.pending ] ] ]

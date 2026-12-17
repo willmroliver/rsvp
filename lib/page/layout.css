@@ -207,7 +207,7 @@
     }
 
     @supports not (anchor-name: --language) {
-      inset-block-start: calc(var(--control-h) + 2 * var(--p-sm));
+      inset-block-start: var(--header-h);
       inset-inline-end: var(--p-lg);
     }
 

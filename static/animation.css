@@ -54,3 +54,9 @@
         translate: 0 0.35rem;
     }
 }
+
+@keyframes write {
+    from {
+        mask-position: 100% 0;
+    }
+}

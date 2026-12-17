@@ -1,0 +1,48 @@
+.art {
+  block-size: auto;
+
+  &[data-piece="house"] {
+    inline-size: min(100%, 24rem);
+    margin-inline: auto;
+    border: var(--bw) solid var(--border);
+    border-radius: var(--r-sm);
+  }
+
+  &[data-piece="poster"] {
+    inline-size: auto;
+    max-block-size: 76dvh;
+  }
+
+  &[data-piece="signature"] {
+    inline-size: min(100%, 10rem);
+    margin-inline: auto;
+    filter: var(--ink-filter);
+
+    @media (prefers-reduced-motion: no-preference) {
+      mask-image: linear-gradient(to right, black 45%, transparent 55%);
+      mask-size: 250% 100%;
+      mask-repeat: no-repeat;
+      mask-position: 0 0;
+      animation: write calc(3 * var(--dur-slow)) var(--ease-in-out) var(--dur-slow) both;
+    }
+  }
+
+  &:is([data-piece="wisteria"], [data-piece="wisteria-drop"]) {
+    position: fixed;
+    inset-block-start: var(--header-h);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &[data-piece="wisteria"] {
+    inset-inline-end: 0;
+    translate: 4% -6%;
+    inline-size: clamp(14rem, 35vw, 30rem);
+  }
+
+  &[data-piece="wisteria-drop"] {
+    inset-inline-start: 0;
+    translate: -12% -4%;
+    inline-size: clamp(3.5rem, (100vw - var(--content-w)) / 6, 8rem);
+  }
+}

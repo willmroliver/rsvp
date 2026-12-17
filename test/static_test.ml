@@ -7,7 +7,7 @@ let embedded p =
 let suite =
   suite "Static"
     [
-      case "every asset the layout links to is embedded" (fun () ->
+      case "every asset the pages link to is embedded" (fun () ->
           Check.all
             (List.map
                (fun p ->
@@ -16,7 +16,8 @@ let suite =
                    (embedded p))
                (Page.Layout.(stylesheets @ fonts @ scripts)
                @ List.map (fun (_, p, _) -> p) Page.Layout.favicons
-               @ List.map Page.Layout.flag Language.all)));
+               @ List.map Page.Layout.flag Language.all
+               @ List.map Page.Part.Art.path Page.Part.Art.all)));
       case "every font fonts.css names is embedded" (fun () ->
           Check.all
             (List.map

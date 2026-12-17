@@ -1,11 +1,14 @@
 .event {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: var(--gap-sm);
 
-  & .button { padding-inline: var(--p-md); }
+  & .button {
+    justify-self: stretch;
+    padding-inline: var(--p-md);
+  }
 
-  & details { flex-basis: 100%; }
+  & details { grid-column: 1 / -1; }
 
   & summary {
     justify-content: start;

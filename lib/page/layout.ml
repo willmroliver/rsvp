@@ -229,8 +229,11 @@ let page ?(area = Guest) ?(actions = []) ~title:heading (ctx : Context.t)
              (match area with Guest -> "guest" | Admin -> "admin");
          ]
        (theme_marker ctx.theme
+       @ [ header [ nav ctx ] ]
+       @ (match area with
+         | Guest -> List.map (Part.Art.view ~alt:"") [ Wisteria; Wisteria_drop ]
+         | Admin -> [])
        @ [
-           header [ nav ctx ];
            main
              (div ~a:[ a_user_data "title" "" ] (h1 [ txt heading ] :: actions)
               :: (match area with Guest -> [ Ornament.view () ] | Admin -> [])
