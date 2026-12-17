@@ -2,6 +2,7 @@ let () =
   Harness.run
     [
       Proof_test.suite;
+      Proof_test.lists;
       Codec_test.suite;
       Calendar_test.suite;
       Contact_test.suite;
