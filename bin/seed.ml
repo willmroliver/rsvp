@@ -94,20 +94,13 @@ let preferences questions (g : _ D.User.t) m =
 
 type plan = {
   name : string;
-  seats : int;
   people : person list;
   evening_only : bool;
   replies : bool;
 }
 
-let household ?(evening_only = false) ?(replies = true) ?seats name people =
-  {
-    name;
-    seats = Option.value ~default:(List.length people) seats;
-    people;
-    evening_only;
-    replies;
-  }
+let household ?(evening_only = false) ?(replies = true) name people =
+  { name; people; evening_only; replies }
 
 let plans =
   [
@@ -115,13 +108,13 @@ let plans =
       [ user "Ada Lovelace" ~allergies:[ "peanuts" ]; user "William King" ]
       ~replies:false;
     household "" [ user "Grace Hopper" ~diet:"vegetarian" ~language:It ];
-    household "The Turings" ~seats:3
+    household "The Turings"
       [ user "Alan Turing"; user "Joan Clarke" ~diet:"pescatarian" ];
     household "" [ user "Barbara Liskov" ~allergies:[ "milk"; "eggs" ] ];
     household "The Dijkstras"
       [ user "Edsger Dijkstra"; user "Ria Debets" ~diet:"vegan" ];
     household "" [ user "Frances Allen" ];
-    household "The Milners" ~seats:4
+    household "The Milners"
       [
         user "Robin Milner";
         user "Lucy Milner";
@@ -250,19 +243,17 @@ let seed db =
           let* h = Repo.Households.get ~db id in
           let* settings =
             parse W.Household.decode
-              ([ (H.name Name, p.name); (H.name Seats, string_of_int p.seats) ]
-              @ List.map (fun k -> (k, "")) W.Address.Model.names)
+              ((H.name Name, p.name)
+              :: List.map (fun k -> (k, "")) W.Address.Model.names)
           in
-          let* h = lift (D.Household.update h settings) in
+          let h = D.Household.update h settings in
           let* () = Repo.Households.update ~db h in
           let* () =
             each
               (fun m ->
                 let* g = parse W.User.decode m.fields in
-                let* h = Repo.Households.get ~db id in
-                let* j = lift (D.Household.join h g) in
-                let* _ = Repo.Households.join ~db j [] in
-                Lwt_result.return ())
+                Lwt_result.map ignore
+                  (Repo.Households.join ~db (D.Household.join h g) []))
               (List.tl p.people)
           in
           let* profile =

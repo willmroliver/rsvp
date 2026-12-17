@@ -14,7 +14,6 @@ let select () =
       [
         id;
         nullable name;
-        seats;
         nullable line_1;
         nullable line_2;
         nullable city;
@@ -23,12 +22,10 @@ let select () =
       ]
     ~from:table
 
-let decode
-    (key, (named, (size, (first, (second, (town, (nation, (code, ())))))))) =
+let decode (key, (named, (first, (second, (town, (nation, (code, ()))))))) =
   Wire.Household.decode
     [
       (H.name Name, opt named);
-      (H.name Seats, string_of_int size);
       (L.name Line1, opt first);
       (L.name Line2, opt second);
       (L.name City, opt town);
@@ -44,7 +41,6 @@ let values (settings : D.Household.settings) =
   in
   [
     maybe name (Option.map D.Text.to_string settings.name);
-    Expr.(seats := i (D.Household.Seats.to_int settings.seats));
     maybe line_1 (line (fun (a : _ D.Address.t) -> a.line_1));
     maybe line_2 (line (fun a -> a.line_2));
     maybe city (line (fun a -> a.city));

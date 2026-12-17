@@ -16,13 +16,10 @@ module Model =
       let get = get
     end)
     (struct
-      let name : type a. a field -> string = function
-        | Name -> "name"
-        | Seats -> "seats"
+      let name : type a. a field -> string = function Name -> "name"
 
       let wire : type a. a field -> a wire = function
         | Name -> One (optional Domain.Text.codec)
-        | Seats -> One (bounded Seats.of_int Seats.to_int)
     end)
 
 let encode s = Model.encode s @ Address.encode_optional s.address
@@ -30,9 +27,8 @@ let encode s = Model.encode s @ Address.encode_optional s.address
 let parse fields =
   let open Decode in
   let+ name = Model.field fields Name
-  and+ seats = Model.field fields Seats
   and+ address = Address.parse_optional fields in
-  { name; seats; address }
+  { name; address }
 
 let decode = strict (Model.names @ Address.Model.names) parse
 let invited = "events"

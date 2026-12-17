@@ -232,9 +232,7 @@
   },
   "household": {
     "name": "Household name",
-    "seats": "Seats",
-    "name_example": "e.g. The Lovelaces",
-    "seats_taken": "{taken, number} of {seats, number}"
+    "name_example": "e.g. The Lovelaces"
   },
   "form": {
     "title": "Title",
@@ -290,8 +288,6 @@
     "all_linked": "Everyone here already has a link.",
     "create_link": "Create link",
     "join": "Add to household",
-    "full": "Every seat is taken. Add a seat above to invite someone else.",
-    "guests": "Guests, {seats}",
     "promote": "Make admin",
     "demote": "Remove admin",
     "reset_passkeys": "Reset passkeys",

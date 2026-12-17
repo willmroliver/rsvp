@@ -27,19 +27,13 @@ let outcome = function Ok o -> o | Error e -> Fail (Error.to_string e)
 let household db n =
   let* id = Repo.Households.create ~db (G.generate1 Gen.user) in
   let* h = Repo.Households.get ~db id in
-  let* h =
-    Lwt.return
-      (Option.to_result ~none:(Error.Conflict "seats")
-         (D.Household.update h { h.settings with seats = Gen.seats n }))
-  in
-  let* () = Repo.Households.update ~db h in
   let* () =
     Persistence.Sqlite3.Sql.each
       (fun _ ->
-        let* h = Repo.Households.get ~db id in
-        match D.Household.join h (G.generate1 Gen.user) with
-        | Some j -> Lwt_result.map ignore (Repo.Households.join ~db j [])
-        | None -> Lwt_result.fail (Error.Conflict "full"))
+        Lwt_result.map ignore
+          (Repo.Households.join ~db
+             (D.Household.join h (G.generate1 Gen.user))
+             []))
       (List.init (n - 1) Fun.id)
   in
   Repo.Households.get ~db id

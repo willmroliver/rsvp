@@ -22,12 +22,7 @@ let list page (ctx : Common.Context.t) =
     ctx
     [
       Table.view ~empty:ctx.lang.households.empty
-        ~headers:
-          [
-            ctx.lang.households.household;
-            ctx.lang.nav.guests;
-            ctx.lang.household.seats;
-          ]
+        ~headers:[ ctx.lang.households.household; ctx.lang.nav.guests ]
         ~row:(fun (h : D.Household.t) ->
           [
             [
@@ -36,7 +31,6 @@ let list page (ctx : Common.Context.t) =
                 [ txt (Record.Household.title h) ];
             ];
             [ txt (Record.Household.names h.users) ];
-            [ txt (Record.Household.seats ctx.lang h) ];
           ])
         page.Platform.Service.Listing.items;
       Pager.view ~words:ctx.lang.words (Path.link Path.admin_households ()) page;
@@ -228,12 +222,7 @@ let view sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
        household focus h ctx;
        invitations v ctx;
        links sign_in focus v ctx;
-       h2
-         [
-           txt
-             (ctx.lang.households.guests
-                ~seats:(Record.Household.seats ctx.lang h));
-         ];
+       h2 [ txt ctx.lang.nav.guests ];
      ]
     @ List.map (user focus ctx v.profile.questions) v.profile.users
     @ [ joining focus h ctx ])

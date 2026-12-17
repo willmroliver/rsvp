@@ -5,36 +5,17 @@ open Rsvp.Domain
 module G = QCheck2.Gen
 
 let users n = List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))
-let settings seats = { (G.generate1 Gen.settings) with seats = Gen.seats seats }
-let make seats n = Household.make (Household.Id 1) (settings seats) (users n)
-let sizes = G.(pair (int_range 1 12) (int_range 0 14))
+
+let make n =
+  Household.make (Household.Id 1) (G.generate1 Gen.settings) (users n)
 
 let suite =
   suite "Domain.Household"
     [
-      property "fits exactly when its guests fill no more than the seats"
-        ~print:Show.(pair string_of_int string_of_int)
-        sizes
-        (fun (seats, n) ->
-          Option.is_some (make seats n) = (n >= 1 && n <= seats));
-      property "a guest can join exactly when a seat is free"
-        ~print:Show.(pair string_of_int string_of_int)
-        sizes
-        (fun (seats, n) ->
-          match make seats n with
-          | Some h ->
-              Option.is_some (Household.join h (G.generate1 Gen.user))
-              = (n < seats)
-          | None -> true);
-      property "shrinking below the guests is refused"
-        ~print:Show.(pair string_of_int string_of_int)
-        G.(pair (int_range 1 6) (int_range 1 12))
-        (fun (n, seats) ->
-          let h = Option.get (make 12 n) in
-          Option.is_some (Household.update h (settings seats)) = (seats >= n));
-      case "a new household seats only its first guest" (fun () ->
-          Check.equal ~pp:string_of_int ~expected:1
-            (Household.Seats.to_int Household.default.seats));
+      property "a household is made exactly when it has a guest"
+        ~print:string_of_int
+        G.(int_range 0 14)
+        (fun n -> Option.is_some (make n) = (n >= 1));
       property "its guests are recognised, others are not" Gen.household
         (fun h ->
           List.for_all
@@ -74,13 +55,13 @@ let suite =
          remains"
         G.(int_range 1 6)
         (fun n ->
-          let h = Option.get (make 12 n) in
+          let h = Option.get (make n) in
           let first = (List.hd (Lists.to_list h.users) : _ User.t).id in
           match Household.remove h first with
           | Some Emptied -> n = 1
           | Some (Remains rest) ->
               n > 1
-              && Household.size rest = n - 1
+              && Lists.length rest.users = n - 1
               && Option.is_none (Household.user rest first)
           | None -> false);
       property "removing someone outside the household is refused" Gen.household

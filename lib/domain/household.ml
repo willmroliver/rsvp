@@ -4,29 +4,17 @@ type id = Id of int
 
 let id_to_int (Id id) = id
 
-module Seats =
-  Platform.Proof.Ints.Bounded
-    (struct
-      let min = 1
-      let max = 12
-    end)
-    ()
-
 type settings = {
   name : Text.t option;
-  seats : Seats.t;
   address : Address.complete Address.t option;
 }
 
-type _ field = Name : Text.t option field | Seats : Seats.t field
+type _ field = Name : Text.t option field
 type any = Any : _ field -> any
 
-let all = [ Any Name; Any Seats ]
-
-let get : type a. settings -> a field -> a =
- fun s -> function Name -> s.name | Seats -> s.seats
-
-let default = { name = None; seats = Seats.min; address = None }
+let all = [ Any Name ]
+let get : type a. settings -> a field -> a = fun s -> function Name -> s.name
+let default = { name = None; address = None }
 
 type t = {
   id : id;
@@ -35,22 +23,16 @@ type t = {
 }
 
 let make id settings users =
-  Option.bind (Lists.of_list users) (fun users ->
-      if Lists.length users <= Seats.to_int settings.seats then
-        Some { id; settings; users }
-      else None)
+  Option.map (fun users -> { id; settings; users }) (Lists.of_list users)
 
-let size h = Lists.length h.users
-let update h settings = make h.id settings (Lists.to_list h.users)
+let update h settings = { h with settings }
 
 let user h id =
   List.find_opt (fun (g : _ User.t) -> g.id = id) (Lists.to_list h.users)
 
 type joining = { household : id; user : User.draft User.t }
 
-let join h user =
-  if size h >= Seats.to_int h.settings.seats then None
-  else Some { household = h.id; user }
+let join h user = { household = h.id; user }
 
 type removal = Emptied | Remains of t
 

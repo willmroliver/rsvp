@@ -39,7 +39,6 @@ struct
 
   let update_address ctx (link : _ Auth.link) address =
     let* h = S.Households.get ~db:ctx.db link.household in
-    match Household.update h { h.settings with address } with
-    | Some h -> S.Households.update ~db:ctx.db h
-    | None -> Lwt_result.fail (Error.Conflict "household outside its seats")
+    S.Households.update ~db:ctx.db
+      (Household.update h { h.settings with address })
 end

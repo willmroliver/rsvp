@@ -232,9 +232,7 @@
   },
   "household": {
     "name": "Nome del nucleo familiare",
-    "seats": "Posti",
-    "name_example": "es. Famiglia Rossi",
-    "seats_taken": "{taken, number} su {seats, number}"
+    "name_example": "es. Famiglia Rossi"
   },
   "form": {
     "title": "Titolo",
@@ -290,8 +288,6 @@
     "all_linked": "Hanno già tutti un link.",
     "create_link": "Crea link",
     "join": "Aggiungi al nucleo familiare",
-    "full": "Tutti i posti sono occupati. Aggiungi un posto qui sopra per invitare qualcun altro.",
-    "guests": "Ospiti, {seats}",
     "promote": "Rendi amministratore",
     "demote": "Togli da amministratore",
     "reset_passkeys": "Reimposta passkey",

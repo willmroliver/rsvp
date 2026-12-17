@@ -5,8 +5,6 @@ module Lists = Platform.Proof.Lists
 
 let ( let* ) = Lwt_result.bind
 
-type joining = Joined of User.id | Full
-
 type profile = {
   household : Household.t;
   questions : (Form.Question.id, Form.Choice.id) Form.Question.t list;
@@ -74,9 +72,7 @@ struct
 
   let update ctx id settings =
     let* h = S.Households.get ~db:ctx.db id in
-    match Household.update h settings with
-    | Some h -> S.Households.update ~db:ctx.db h
-    | None -> Lwt_result.fail (Error.Conflict "fewer seats than guests")
+    S.Households.update ~db:ctx.db (Household.update h settings)
 
   let delete ctx id = S.Households.delete ~db:ctx.db id
 end
@@ -113,15 +109,11 @@ struct
 
   let create ctx id user =
     let* h = S.Households.get ~db:ctx.db id in
-    match Household.join h user with
-    | Some joining ->
-        let* event_users =
-          S.Event_users.of_users ~db:ctx.db
-            (List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users))
-        in
-        S.Households.join ~db:ctx.db joining (invited event_users)
-        |> Lwt_result.map (fun id -> Joined id)
-    | None -> Lwt_result.return Full
+    let* event_users =
+      S.Event_users.of_users ~db:ctx.db
+        (List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users))
+    in
+    S.Households.join ~db:ctx.db (Household.join h user) (invited event_users)
 
   let update ctx id ((user : User.draft User.t), answers) =
     let* h = S.Households.of_user ~db:ctx.db id in

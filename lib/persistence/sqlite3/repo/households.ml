@@ -8,7 +8,7 @@ let assemble ~db rows =
   map
     (fun (h, settings) ->
       Lwt.return
-        (Option.to_result ~none:(Error.Backend "household outside its seats")
+        (Option.to_result ~none:(Error.Backend "household without users")
            (D.Household.make h settings (under h users))))
     rows
 
@@ -34,19 +34,9 @@ let create ~db founder =
 
 let join ~db (j : D.Household.joining) events =
   transaction db (fun () ->
-      let* h = get ~db j.household in
-      match D.Household.join h j.user with
-      | Some _ ->
-          let* u = User.insert ~db j.household j.user in
-          let* () = each (fun e -> Event_user.insert ~db u e) events in
-          Lwt_result.return u
-      | None -> Lwt_result.fail (Error.Conflict "no seats left"))
+      let* u = User.insert ~db j.household j.user in
+      let* () = each (fun e -> Event_user.insert ~db u e) events in
+      Lwt_result.return u)
 
-let update ~db (h : D.Household.t) =
-  transaction db (fun () ->
-      let* current = get ~db h.id in
-      match D.Household.update current h.settings with
-      | Some _ -> Household.update ~db h.id h.settings
-      | None -> Lwt_result.fail (Error.Conflict "fewer seats than guests"))
-
+let update ~db (h : D.Household.t) = Household.update ~db h.id h.settings
 let delete = Household.delete

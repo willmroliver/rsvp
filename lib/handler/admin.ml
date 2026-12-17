@@ -81,13 +81,7 @@ module Users = struct
               (fun v s -> view config (Open (Joining, s)) v))
          Wire.User.decode
          (fun ctx user -> Service.create ctx id user)
-    @@ fun joining ->
-    Out.to_path
-      ~notice:(fun l ->
-        match joining with
-        | Joined _ -> l.notice.household_joined
-        | Full -> l.households.full)
-      (household id) ()
+    @@ Out.to_path ~notice:(fun l -> l.notice.household_joined) (household id)
 
   let update config =
     In.param Path.admin_user @@ fun id ->

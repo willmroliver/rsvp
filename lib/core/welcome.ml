@@ -38,15 +38,14 @@ struct
         let* current = S.Event_users.of_users ~db [ user.id ] in
         match Welcome.start user current with
         | None -> Lwt_result.return Responses.Outdated
-        | Some _ -> (
+        | Some _ ->
             let* () = S.Event_users.update ~db event_users answers in
             let* () = S.Answers.save_profile ~db user.id profile in
             let* h = S.Households.get ~db link.household in
-            match Household.update h { h.settings with address } with
-            | Some h ->
-                let* () = S.Households.update ~db h in
-                Lwt_result.return Responses.Sent
-            | None ->
-                Lwt_result.fail (Error.Conflict "household outside its seats")))
+            let* () =
+              S.Households.update ~db
+                (Household.update h { h.settings with address })
+            in
+            Lwt_result.return Responses.Sent)
     | _ -> Lwt_result.fail (Error.Conflict "rsvp not confirmed")
 end

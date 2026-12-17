@@ -98,13 +98,9 @@ let complete =
        (Address.partial ~line_1:(Some line_1) ~line_2 ~city ~country
           ~post_code:(Some post_code))
 
-let seats n = Option.get (Household.Seats.of_int n)
-
 let settings =
-  let+ name = option text
-  and+ n = int_range 1 12
-  and+ address = option complete in
-  ({ name; seats = seats n; address } : Household.settings)
+  let+ name = option text and+ address = option complete in
+  ({ name; address } : Household.settings)
 
 let event =
   let+ title = text
@@ -149,10 +145,7 @@ let draft_question = questions () (fun _ -> ())
 let with_id i (g : _ User.t) = { g with id = User.Id i }
 
 let household =
-  let* size = int_range 1 4 in
-  let* spare = int_range 0 2 in
-  let+ s = settings and+ users = list_size (pure size) user in
+  let+ s = settings and+ users = list_size (int_range 1 4) user in
   Option.get
-    (Household.make (Household.Id 1)
-       { s with seats = seats (size + spare) }
+    (Household.make (Household.Id 1) s
        (List.mapi (fun i g -> with_id (i + 1) g) users))

@@ -137,43 +137,35 @@ let suite =
               let* h = Repo.Households.get ~db p in
               Lwt_result.return
                 (List.map data (Platform.Proof.Lists.to_list h.users) = [ g ]
-                && D.Household.Seats.to_int h.settings.seats = 1)));
+                && h.settings = D.Household.default)));
       property ~count "household settings and address round-trip"
         ~print:Show.settings Gen.settings (fun s ->
           holds
           @@ with_db (fun db ->
               let* id = found db (one Gen.user) in
               let* h = Repo.Households.get ~db id in
-              let* h = lift (D.Household.update h s) in
-              let* () = Repo.Households.update ~db h in
+              let* () = Repo.Households.update ~db (D.Household.update h s) in
               let* got = Repo.Households.get ~db id in
               Lwt_result.return (got.settings = s)));
-      case "joining fills seats until none are free" (fun () ->
-          outcome
+      property ~count "everyone who joins a household is in it"
+        ~print:Show.(list user)
+        G.(list_size (int_range 0 13) Gen.user)
+        (fun joining ->
+          holds
           @@ with_db (fun db ->
               let* id = found db (one Gen.user) in
               let* h = Repo.Households.get ~db id in
-              let* h =
-                lift
-                  (D.Household.update h { h.settings with seats = Gen.seats 3 })
+              let* () =
+                Sql.each
+                  (fun u ->
+                    Lwt_result.map ignore
+                      (Repo.Households.join ~db (D.Household.join h u) []))
+                  joining
               in
-              let* () = Repo.Households.update ~db h in
-              let join () =
-                let* h = Repo.Households.get ~db id in
-                let* j = lift (D.Household.join h (one Gen.user)) in
-                Repo.Households.join ~db j []
-              in
-              let* _ = join () in
-              let* _ = join () in
               let* h = Repo.Households.get ~db id in
               Lwt_result.return
-                (Check.all
-                   [
-                     Check.equal ~pp:string_of_int ~expected:3
-                       (D.Household.size h);
-                     Check.holds "every seat is taken"
-                       (Option.is_none (D.Household.join h (one Gen.user)));
-                   ])));
+                (List.map data (List.tl (Platform.Proof.Lists.to_list h.users))
+                = joining)));
       property ~count "guest update round-trips"
         ~print:Show.(pair user user)
         G.(pair Gen.user Gen.user)
@@ -345,21 +337,9 @@ let suite =
               let module Users = Core.Admin.Users (Migrate.Context) (Stores) in
               let ctx = Migrate.context db in
               let* p = found db (one Gen.user) in
-              let* h = Repo.Households.get ~db p in
-              let* h =
-                lift
-                  (D.Household.update h { h.settings with seats = Gen.seats 2 })
-              in
-              let* () = Repo.Households.update ~db h in
               let* e = event db in
               let* () = Invitations.update ctx p [ e ] in
-              let* joining = Users.create ctx p (data (one Gen.user)) in
-              let* joined =
-                lift
-                  (match joining with
-                  | Core.Admin.Joined id -> Some id
-                  | Full -> None)
-              in
+              let* joined = Users.create ctx p (data (one Gen.user)) in
               let* events = Repo.Event_users.of_users ~db [ joined ] in
               Lwt_result.return
                 (Check.equal ~expected:[ e ]
@@ -585,40 +565,6 @@ let suite =
                      Check.equal ~pp:string_of_int ~expected:0
                        (List.length after);
                    ])));
-      case "a stale vacancy cannot overfill a household" (fun () ->
-          with_db (fun db ->
-              let* p = found db (one Gen.user) in
-              let* h = Repo.Households.get ~db p in
-              let* h =
-                lift
-                  (D.Household.update h { h.settings with seats = Gen.seats 2 })
-              in
-              let* () = Repo.Households.update ~db h in
-              let* h = Repo.Households.get ~db p in
-              let* first = lift (D.Household.join h (one Gen.user)) in
-              let* second = lift (D.Household.join h (one Gen.user)) in
-              let* _ = Repo.Households.join ~db first [] in
-              Repo.Households.join ~db second [])
-          |> expect_error (function Error.Conflict _ -> true | _ -> false));
-      case "a stale resize cannot leave guests without seats" (fun () ->
-          with_db (fun db ->
-              let* p = found db (one Gen.user) in
-              let* h = Repo.Households.get ~db p in
-              let* wide =
-                lift
-                  (D.Household.update h { h.settings with seats = Gen.seats 2 })
-              in
-              let* () = Repo.Households.update ~db wide in
-              let* stale = Repo.Households.get ~db p in
-              let* j = lift (D.Household.join stale (one Gen.user)) in
-              let* _ = Repo.Households.join ~db j [] in
-              let* narrow =
-                lift
-                  (D.Household.update stale
-                     { stale.settings with seats = Gen.seats 1 })
-              in
-              Repo.Households.update ~db narrow)
-          |> expect_error (function Error.Conflict _ -> true | _ -> false));
       case "un-inviting a household clears its replies to that event" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -712,18 +658,11 @@ let suite =
               let* db = connect () in
               let* p = found db (List.hd users) in
               let* h = Repo.Households.get ~db p in
-              let* h =
-                lift
-                  (D.Household.update h
-                     { h.settings with seats = Gen.seats (List.length users) })
-              in
-              let* () = Repo.Households.update ~db h in
               let* () =
                 Sql.each
                   (fun u ->
-                    let* h = Repo.Households.get ~db p in
-                    let* j = lift (D.Household.join h u) in
-                    Lwt_result.map ignore (Repo.Households.join ~db j []))
+                    Lwt_result.map ignore
+                      (Repo.Households.join ~db (D.Household.join h u) []))
                   (List.tl users)
               in
               let module C = (val db : Caqti_lwt.CONNECTION) in
@@ -734,6 +673,8 @@ let suite =
                     |> Lwt_result.map_error (fun e ->
                         Error.Backend (Caqti_error.show e)))
                   [
+                    "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL \
+                     DEFAULT 1";
                     "ALTER TABLE user DROP COLUMN language";
                     "UPDATE petrol_rsvp_version_db SET version = '1.0.1'";
                   ]
@@ -752,7 +693,7 @@ let suite =
                      (fun (u : _ D.User.t) ->
                        { u with language = Language.En_gb })
                      users
-                && version = "1.0.2")));
+                && version = "1.0.3")));
       case "new users are not admins" (fun () ->
           outcome
           @@ with_db (fun db ->

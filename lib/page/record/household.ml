@@ -17,17 +17,14 @@ include Spec.Make (struct
   let words (l : Lang.t) = l.words
 
   let label : type a. Lang.t -> a field -> string =
-   fun l -> function Name -> l.household.name | Seats -> l.household.seats
+   fun l -> function Name -> l.household.name
 
   let widget : type a. Lang.t -> a field -> a Widget.t =
    fun l -> function
     | Name -> Input { kind = Text; placeholder = l.household.name_example }
-    | Seats -> Input { kind = Number; placeholder = "" }
 
   let show : type a. Lang.t -> a field -> a -> string =
-   fun _ -> function
-    | Name -> Spec.optional Domain.Text.to_string
-    | Seats -> fun s -> string_of_int (Seats.to_int s)
+   fun _ -> function Name -> Spec.optional Domain.Text.to_string
 end)
 
 let names users =
@@ -41,6 +38,3 @@ let names users =
 
 let title (h : t) =
   Option.fold ~none:(names h.users) ~some:Domain.Text.to_string h.settings.name
-
-let seats (l : Lang.t) (h : t) =
-  l.household.seats_taken ~taken:(size h) ~seats:(Seats.to_int h.settings.seats)
