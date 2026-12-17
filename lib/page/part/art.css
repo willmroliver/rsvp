@@ -34,7 +34,7 @@
 
   &[data-piece="wisteria"] {
     inset-inline-end: 0;
-    translate: 4% -6%;
+    translate: 12% -6%;
     inline-size: clamp(14rem, 35vw, 30rem);
   }
 
