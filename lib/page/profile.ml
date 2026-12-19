@@ -26,7 +26,7 @@ let address focus (h : D.Household.t) (ctx : Common.Context.t) =
             (Record.Address.inputs ctx.lang ~scope:"address" entry));
     ]
 
-let view focus (profile : Core.Admin.profile) (ctx : Common.Context.t) =
+let view focus (profile : Core.Profile.view) (ctx : Common.Context.t) =
   let h = profile.household in
   Layout.page ~title:ctx.lang.nav.details ctx
     ([ p [ txt ctx.lang.profile.prompt ] ]

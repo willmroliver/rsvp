@@ -1,7 +1,7 @@
 open Rsvp
 open Persistence.Sqlite3
 module Error = Platform.Service.Error
-module Admins = Core.Admin.Admins (Migrate.Context) (Stores)
+module Admins = Core.Admin.Admins.Make (Migrate.Context) (Stores)
 
 let ( let* ) = Lwt_result.bind
 

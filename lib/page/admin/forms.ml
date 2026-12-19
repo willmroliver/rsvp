@@ -5,7 +5,7 @@ module D = Domain
 type key = Renaming | Asking | Revising of D.Form.Question.id
 type focus = key Panel.focus
 
-let list (forms : Core.Admin.forms) (ctx : Common.Context.t) =
+let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.forms ctx
     [
       p [ txt (ctx.lang.forms.intro ~title:ctx.lang.profile.title) ];
@@ -100,7 +100,7 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
             entry
             (Record.Question.inputs ctx.lang ~scope:id entry))
 
-let view focus ({ form = f; event; answers } : Core.Admin.form)
+let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
     (ctx : Common.Context.t) =
   let title = D.Text.local ctx.lang.language f.title in
   Layout.admin ~title

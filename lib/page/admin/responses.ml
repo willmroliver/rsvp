@@ -11,7 +11,7 @@ let status (l : Lang.t) =
     | D.Event.Accepted -> l.responses.coming
     | Declined -> l.responses.declined)
 
-let event (l : Lang.t) (s : Core.Admin.overview)
+let event (l : Lang.t) (s : Core.Admin.Responses.overview)
     (rows : D.Event.user Lists.non_empty) =
   let e = rows.head.event in
   let users = Lists.to_list rows in
@@ -53,7 +53,8 @@ let event (l : Lang.t) (s : Core.Admin.overview)
            users);
     ]
 
-let view ((s : Core.Admin.overview), filter) (ctx : Common.Context.t) =
+let view ((s : Core.Admin.Responses.overview), filter) (ctx : Common.Context.t)
+    =
   Layout.admin ~title:ctx.lang.nav.responses
     ~actions:
       (Option.fold ~none:[]

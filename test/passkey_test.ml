@@ -8,7 +8,7 @@ module Session = Platform.Auth.Session
 
 let ( let* ) = Lwt_result.bind
 
-module Passkeys = Core.Admin.Passkeys (Migrate.Context) (Stores)
+module Passkeys = Core.Admin.Passkeys.Make (Migrate.Context) (Stores)
 
 let origin = "https://wedding.example"
 let webauthn = Result.get_ok (Webauthn.create origin)

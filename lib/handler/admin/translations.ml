@@ -1,0 +1,51 @@
+open Persistence.Sqlite3
+open Common
+module Service = Core.Admin.Translations.Make (Context) (Stores)
+
+let list =
+  In.query
+  @@ pipe Platform.Service.Listing.decode Service.list
+  @@ Out.html Page.Admin.Translations.view
+
+let show (config : Config.t) =
+  In.param Path.admin_translation @@ fun id ->
+  In.unit
+  @@ pipe Result.ok (fun ctx () -> Service.get ctx id)
+  @@ Out.html
+       (Page.Admin.Translations.edit
+          (Option.fold ~none:Page.Admin.Translations.Off
+             ~some:(fun _ -> Page.Admin.Translations.On [])
+             config.ai))
+
+let update =
+  In.param Path.admin_translation @@ fun id ->
+  In.form
+  @@ pipe Wire.Localised.decode (fun ctx translations ->
+      Service.update ctx id translations)
+  @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_translations
+
+let suggest (config : Config.t) =
+  match config.ai with
+  | None -> not_found
+  | Some ai -> (
+      In.param Path.admin_translation_suggest @@ fun id ->
+      In.form
+      @@ pipe
+           (fun _ -> Ok id)
+           (fun ctx id ->
+             let open Lwt_result.Syntax in
+             let* t = Service.get ctx id in
+             let+ use = Service.use ctx id in
+             (use, t))
+      @@ fun (use, t) req ->
+      match%lwt Core.Suggestion.suggest ai use t.text with
+      | Ok suggested ->
+          Out.html (Page.Admin.Translations.edit (On suggested)) t req
+      | Error reason ->
+          Dream.log "text %d not suggested: %s"
+            (Domain.Localised.id_to_int id)
+            reason;
+          Out.to_path
+            ~notice:(fun l -> l.notice.not_suggested)
+            (Path.link Path.admin_translation id)
+            () req)

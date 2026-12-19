@@ -8,7 +8,7 @@ module Error = Platform.Service.Error
 
 let ( let* ) = Lwt_result.bind
 
-module Users = Core.Admin.Users (Migrate.Context) (Stores)
+module Users = Core.Admin.Users.Make (Migrate.Context) (Stores)
 
 let ids (h : D.Household.t) =
   List.map (fun (u : _ D.User.t) -> u.id) (Lists.to_list h.users)

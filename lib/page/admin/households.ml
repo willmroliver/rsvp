@@ -70,7 +70,7 @@ let household focus (h : D.Household.t) (ctx : Common.Context.t) =
             @ Record.Address.inputs ctx.lang ~scope:"household" entry));
     ]
 
-let invitations (v : Core.Admin.household) (ctx : Common.Context.t) =
+let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
   Card.view
     [
       h2 [ txt ctx.lang.households.invitations ];
@@ -137,7 +137,8 @@ let link sign_in focus (ctx : Common.Context.t) h links
         entry
         (scope_inputs ctx.lang h ~except:l links ~scope:id entry))
 
-let links sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
+let links sign_in focus (v : Core.Admin.Households.view)
+    (ctx : Common.Context.t) =
   let h = v.profile.household in
   let free = D.Auth.unlinked h v.links in
   let entry =
@@ -215,7 +216,8 @@ let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
          ~csrf:ctx.csrf);
     ]
 
-let view sign_in focus (v : Core.Admin.household) (ctx : Common.Context.t) =
+let view sign_in focus (v : Core.Admin.Households.view) (ctx : Common.Context.t)
+    =
   let h = v.profile.household in
   Layout.admin ~title:(Record.Household.title h) ctx
     ([

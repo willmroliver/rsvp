@@ -4,6 +4,22 @@ open Domain
 
 let ( let* ) = Lwt_result.bind
 
+type view = {
+  household : Household.t;
+  questions : (Form.Question.id, Form.Choice.id) Form.Question.t list;
+  users : (User.id User.t * Form.Answer.t list) list;
+}
+
+let view household questions users answers =
+  {
+    household;
+    questions;
+    users =
+      List.map
+        (fun (u : _ User.t) -> (u, Form.Answer.of_user u.id answers))
+        users;
+  }
+
 module Make
     (Context : Context)
     (S : sig
@@ -25,7 +41,7 @@ struct
       S.Answers.of_users ~db:ctx.db questions
         (List.map (fun (u : _ User.t) -> u.id) users)
     in
-    Lwt_result.return (Admin.profile household questions users answers)
+    Lwt_result.return (view household questions users answers)
 
   let update ctx (link : _ Auth.link) id ((user : User.draft User.t), answers) =
     match Auth.user link id with

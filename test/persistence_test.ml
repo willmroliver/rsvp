@@ -551,9 +551,11 @@ let suite =
           outcome
           @@ with_db (fun db ->
               let module Invitations =
-                Core.Admin.Invitations (Migrate.Context) (Stores)
+                Core.Admin.Invitations.Make (Migrate.Context) (Stores)
               in
-              let module Users = Core.Admin.Users (Migrate.Context) (Stores) in
+              let module Users =
+                Core.Admin.Users.Make (Migrate.Context) (Stores)
+              in
               let ctx = Migrate.context db in
               let* p = found db (one Gen.user) in
               let* e = event db in

@@ -31,7 +31,7 @@ let table ctx ~empty texts =
     ~row:(fun t -> List.map (cell ctx t) Language.all)
     texts
 
-let view (v : Core.Admin.translations) (ctx : Common.Context.t) =
+let view (v : Core.Admin.Translations.view) (ctx : Common.Context.t) =
   let group title = function
     | [] -> []
     | texts -> [ h2 [ txt title ]; table ctx ~empty:"" texts ]

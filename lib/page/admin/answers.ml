@@ -7,7 +7,7 @@ module Ordinal = Selection.Ordinal
 let link (selection : Selection.t) =
   Path.with_query (Selection.encode selection) (Path.link Path.admin_answers ())
 
-let actions (l : Lang.t) (x : Core.Admin.answers) =
+let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
   Option.fold ~none:[]
     ~some:(fun (f : _ D.Form.t) ->
       [
@@ -29,13 +29,13 @@ let actions (l : Lang.t) (x : Core.Admin.answers) =
         ])
       x.event
 
-let title (l : Lang.t) (x : Core.Admin.answers) =
+let title (l : Lang.t) (x : Core.Admin.Responses.answers) =
   match (x.form, x.event) with
   | Some f, _ -> D.Text.local l.language f.title
   | None, Some e -> D.Text.local l.language e.title
   | None, None -> ""
 
-let view (x : Core.Admin.answers) (selection : Selection.t)
+let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
     (ctx : Common.Context.t) =
   let answers = x.answers in
   let at ?option q =
