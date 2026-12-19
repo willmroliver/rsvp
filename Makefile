@@ -1,10 +1,13 @@
-.PHONY: dev reseed local local-admin check
+.PHONY: dev test reseed local local-admin check
 
 DB = data/db.sqlite3
 LOCAL = docker compose -f deploy/local/compose.json
 
 dev:
 	dune exec -w bin/dev.exe
+
+test:
+	dune test -w
 
 reseed:
 	rm -f $(DB) $(DB)-wal $(DB)-shm
