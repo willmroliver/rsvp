@@ -55,26 +55,20 @@ let email config =
          let+ recipients = Mails.recipients ctx addressed in
          (v, letter, recipients, unaddressed))
   @@ fun (v, letter, recipients, unaddressed) req ->
-  let%lwt results = Lwt_list.map_s (send config letter) recipients in
+  let%lwt results = Lwt_list.map_s (send config req letter) recipients in
   let sent, failed =
     List.partition_map
       (function Ok () -> Either.Left () | Error u -> Either.Right u)
       results
   in
-  let skipped say users =
-    Option.map
-      (fun users (l : Lang.t) ->
-        say l ~names:(Page.Record.Household.names users))
-      (Platform.Proof.Lists.of_list users)
-  in
   List.iter (Out.notice req)
     [
       Some (fun l -> l.notice.links_emailed ~count:(List.length sent));
-      skipped (fun l -> l.notice.no_address) unaddressed;
-      skipped
+      Out.skipped (fun l -> l.notice.no_address) unaddressed;
+      Out.skipped
         (fun l -> l.notice.no_link)
         (Domain.Auth.unlinked v.profile.household v.links);
-      skipped (fun l -> l.notice.not_emailed) failed;
+      Out.skipped (fun l -> l.notice.not_emailed) failed;
     ];
   Out.to_path (Path.link Path.admin_household id) () req
 

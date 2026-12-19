@@ -42,6 +42,7 @@ val admin_mail_new : unit route
 val admin_mail : Domain.Mail.id route
 val admin_mail_delete : Domain.Mail.id route
 val admin_mail_hook : Domain.Mail.id route
+val admin_mail_send : Domain.Mail.id route
 val admin_preview : unit route
 val admin_preview_person : unit route
 val admin_events : unit route

@@ -23,13 +23,17 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
+  let log = [ "DROP TABLE mail_user" ] in
   let mails =
-    List.map (( ^ ) "DROP TABLE ") [ "hook"; "mail_event"; "mail_text"; "mail" ]
+    log
+    @ List.map (( ^ ) "DROP TABLE ")
+        [ "hook"; "mail_event"; "mail_text"; "mail" ]
   in
   let seats =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.4", log);
     ("1.0.3", mails);
     ("1.0.2", mails @ [ seats ]);
     ("1.0.1", mails @ [ seats; "ALTER TABLE user DROP COLUMN language" ]);
@@ -75,6 +79,25 @@ let holds = function
   | Error e -> QCheck2.Test.fail_report (Error.to_string e)
 
 let outcome = function Ok o -> o | Error e -> Fail (Error.to_string e)
+
+let gains older =
+  outcome
+  @@ with_file (fun connect ->
+      let* db = connect () in
+      let* fresh = schema db in
+      let* () = downgrade db older in
+      let* () = disconnect db in
+      let* db = connect () in
+      let* migrated = schema db in
+      let* at = version db in
+      let* () = disconnect db in
+      Lwt_result.return
+        (Check.all
+           [
+             Check.equal ~expected:fresh migrated;
+             Check.equal ~expected:current at;
+           ]))
+
 let one = G.generate1
 let count = 30
 let found db g = Repo.Households.create ~db g
@@ -531,6 +554,17 @@ let suite =
                    [
                      Check.equal ~expected:b sent; expect_error conflict refused;
                    ])));
+      case "a mail sent to a guest twice is had by them once" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* p = found db (one Gen.user) in
+              let* users = members db p in
+              let* u = lift (List.nth_opt users 0) in
+              let* m = Repo.Mails.insert ~db (mail (leaf "Hello")) in
+              let* () = Repo.Mail_user.insert ~db m u in
+              let* () = Repo.Mail_user.insert ~db m u in
+              let* had = Repo.Mail_user.of_mail ~db m in
+              Lwt_result.return (Check.equal ~expected:[ u ] had)));
       case "invitations round-trip" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -928,23 +962,9 @@ let suite =
               Lwt_result.return
                 (after = before && migrated = fresh && at = current)));
       case "a 1.0.3 database gains the mail tables, in the schema of a new one"
-        (fun () ->
-          outcome
-          @@ with_file (fun connect ->
-              let* db = connect () in
-              let* fresh = schema db in
-              let* () = downgrade db "1.0.3" in
-              let* () = disconnect db in
-              let* db = connect () in
-              let* migrated = schema db in
-              let* at = version db in
-              let* () = disconnect db in
-              Lwt_result.return
-                (Check.all
-                   [
-                     Check.equal ~expected:fresh migrated;
-                     Check.equal ~expected:current at;
-                   ])));
+        (fun () -> gains "1.0.3");
+      case "a 1.0.4 database gains the send log, in the schema of a new one"
+        (fun () -> gains "1.0.4");
       case "new users are not admins" (fun () ->
           outcome
           @@ with_db (fun db ->

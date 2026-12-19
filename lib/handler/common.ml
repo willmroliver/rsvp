@@ -66,17 +66,6 @@ let compose (config : Config.t) l (letter : Core.Mails.letter)
   Page.Mail.compose l ~origin:config.origin ~now:(Unix.gettimeofday ())
     ~url:(sign_in config r.link.id) ~events:letter.events r letter.mail
 
-let send (config : Config.t) letter (r : Core.Mails.recipient) =
-  Lwt.map
-    (Result.map_error (fun reason ->
-         Dream.log "mail %d to user %d not sent: %s"
-           (Domain.Mail.id_to_int letter.Core.Mails.mail.id)
-           (Domain.User.id_to_int r.user.id)
-           reason;
-         r.user))
-    (Platform.Mail.send config.mail
-       (compose config (Lang.get r.user.language) letter r))
-
 let calendar_user =
   {
     name = "calendar-user";
@@ -205,6 +194,26 @@ type 'i pipeline = 'i -> Dream.handler
 
 let sql req f = Dream.sql req (fun db -> f (Context.make db))
 
+let send (config : Config.t) req (letter : Core.Mails.letter)
+    (r : Core.Mails.recipient) =
+  let mail = Domain.Mail.id_to_int letter.mail.id in
+  let user = Domain.User.id_to_int r.user.id in
+  match%lwt
+    Platform.Mail.send config.mail
+      (compose config (Lang.get r.user.language) letter r)
+  with
+  | Ok () ->
+      let%lwt recorded = sql req (fun ctx -> Mails.record ctx letter r) in
+      Result.iter_error
+        (fun e ->
+          Dream.log "mail %d to user %d sent, not recorded: %s" mail user
+            (Core_error.to_string e))
+        recorded;
+      Lwt.return_ok ()
+  | Error reason ->
+      Dream.log "mail %d to user %d not sent: %s" mail user reason;
+      Lwt.return_error r.user
+
 let identify (config : Config.t) inner req =
   Option.iter (Dream.set_field req maps) config.maps;
   match Platform.Auth.Session.read ~secure:(Config.secure config) req with
@@ -325,6 +334,12 @@ module Out = struct
 
   let to_route ?notice route = redirect ?notice (Path.link route)
   let to_path ?notice path = redirect ?notice (Fun.const path)
+
+  let skipped say users =
+    Option.map
+      (fun users (l : Lang.t) ->
+        say l ~names:(Page.Record.Household.names users))
+      (Platform.Proof.Lists.of_list users)
 end
 
 let pipe ?invalid decode core out : _ pipeline =

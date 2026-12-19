@@ -126,3 +126,27 @@ let hook =
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
        (Path.link Path.admin_mail id)
+
+let sending =
+  In.param Path.admin_mail_send @@ fun id ->
+  In.query
+  @@ pipe Wire.Mail.audience (fun ctx audience ->
+      Service.sending ctx id audience)
+  @@ Out.html Page.Admin.Mails.send
+
+let send config =
+  In.param Path.admin_mail_send @@ fun id ->
+  In.form
+  @@ pipe Wire.Mail.guests (fun ctx chosen -> Service.send ctx id chosen)
+  @@ fun (s : Core.Mails.sent) req ->
+  Lwt.async (fun () ->
+      Lwt_list.iter_s
+        (fun r -> Lwt.map ignore (Common.send config req s.letter r))
+        s.recipients);
+  List.iter (Out.notice req)
+    [
+      Some (fun l -> l.notice.mail_sending ~count:(List.length s.recipients));
+      Out.skipped (fun l -> l.notice.no_address) s.unaddressed;
+      Out.skipped (fun l -> l.notice.no_link) s.unlinked;
+    ];
+  Out.to_path (Path.link Path.admin_mail_send id) () req

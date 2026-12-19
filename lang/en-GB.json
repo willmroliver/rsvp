@@ -75,7 +75,8 @@
     "link_emailed": "If that address is on our list, we've emailed it a link.",
     "not_suggested": "Couldn't suggest a translation just now. Please try again, or write it yourself.",
     "mail_added": "Email added",
-    "mail_deleted": "Email deleted"
+    "mail_deleted": "Email deleted",
+    "mail_sending": "{count, plural, =0 {Nobody was chosen to send to} one {Sending to # guest} other {Sending to # guests}}"
   },
   "home": {
     "prompt": "Please let us know if you can make it.",
@@ -390,7 +391,20 @@
     "recipient": "To",
     "attachments": "Attachments",
     "text": "Plain text",
-    "no_email": "Add an email address to your guest card to preview this email."
+    "no_email": "Add an email address to your guest card to preview this email.",
+    "send": "Send",
+    "send_title": "Send: {subject}",
+    "choose": "Choose",
+    "everyone": "Everyone",
+    "invitees": "Invited",
+    "accepted": "Accepted",
+    "declined": "Declined",
+    "unreplied": "Yet to reply",
+    "unaddressed": "no email address",
+    "unlinked": "no invitation link",
+    "had": "has had it",
+    "send_prompt": "Each chosen guest is sent their own copy, in their language, as soon as you send. Guests who've had this email start unchosen.",
+    "send_button": "Send to the chosen guests"
   },
   "preview": {
     "banner": "Preview: nothing you do here is saved or sent.",

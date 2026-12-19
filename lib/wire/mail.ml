@@ -310,3 +310,51 @@ let editing language (m : (_, Domain.Localised.id) t) =
     (fun (t : (_, _) Domain.Localised.text) ->
       (Some t.id, Domain.Text.local language t.text))
     m.content
+
+let audience_name = "audience"
+let guest = "guest"
+
+let audience_codec =
+  Codec.
+    {
+      encode =
+        (function
+        | Everyone -> ("everyone", None)
+        | Invitees e -> ("invited", Some e)
+        | Responded (e, response) ->
+            (Event.response_codec.encode response, Some e)
+        | Unreplied e -> ("unreplied", Some e));
+      decode =
+        (function
+        | "everyone", None -> Ok Everyone
+        | "invited", Some e -> Ok (Invitees e)
+        | "unreplied", Some e -> Ok (Unreplied e)
+        | kind, Some e ->
+            Result.map
+              (fun response -> Responded (e, response))
+              (Event.response_codec.decode kind)
+        | kind, None -> Error ("no event for " ^ kind));
+    }
+
+let audience fields =
+  let open Decode in
+  Result.join
+    (let+ kind = one ~missing:"everyone" Codec.identity fields audience_name
+     and+ event =
+       one ~missing:"" (optional Event.id_codec) fields Selection.Name.event
+     in
+     Result.map_error
+       (fun e -> Error.one audience_name (Invalid e))
+       (audience_codec.decode (kind, event)))
+
+let audience_query a =
+  let kind, event = audience_codec.encode a in
+  (audience_name, kind)
+  :: Option.to_list
+       (Option.map
+          (fun e -> (Selection.Name.event, Event.id_codec.encode e))
+          event)
+
+let guests fields =
+  (many User.id_codec).decode (Decode.values fields guest)
+  |> Result.map_error (fun m -> Error.one guest (Invalid m))

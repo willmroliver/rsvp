@@ -90,6 +90,7 @@ let admin_mail_new = Static (mails @ [ "new" ])
 let admin_mail = mail mails []
 let admin_mail_delete = mail mails [ "delete" ]
 let admin_mail_hook = mail mails [ "hook" ]
+let admin_mail_send = mail mails [ "send" ]
 let admin_preview = Static [ "admin"; "preview" ]
 let admin_preview_person = Static [ "admin"; "preview"; "person" ]
 let admin_events = Static events

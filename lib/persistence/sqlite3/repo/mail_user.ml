@@ -1,0 +1,29 @@
+open Petrol
+open Petrol.Sqlite3
+open Sql
+open Table.Mail_user
+module D = Domain
+
+type db = Caqti_lwt.connection
+
+let now () =
+  let t = Unix.gmtime (Unix.gettimeofday ()) in
+  Printf.sprintf "%04d-%02d-%02dT%02d:%02d:%02dZ" (t.tm_year + 1900)
+    (t.tm_mon + 1) t.tm_mday t.tm_hour t.tm_min t.tm_sec
+
+let insert ~db m u =
+  Query.insert ~table
+    ~values:
+      Expr.
+        [
+          mail_id := i (D.Mail.id_to_int m);
+          user_id := i (D.User.id_to_int u);
+          sent := s (now ());
+        ]
+  |> exec db
+
+let of_mail ~db m =
+  Query.select Expr.[ user_id ] ~from:table
+  |> Query.where Expr.(mail_id = i (D.Mail.id_to_int m))
+  |> collect db (fun (u, ()) -> Ok (D.User.Id u))
+  |> Lwt_result.map (List.sort_uniq compare)

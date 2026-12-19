@@ -159,3 +159,10 @@ module type Hooks = sig
   val insert : db:db -> Mail.hook -> Mail.id -> unit io
   val update : db:db -> Mail.hook -> Mail.id -> unit io
 end
+
+module type Mail_users = sig
+  type db
+
+  val insert : db:db -> Mail.id -> User.id -> unit io
+  val of_mail : db:db -> Mail.id -> User.id list io
+end

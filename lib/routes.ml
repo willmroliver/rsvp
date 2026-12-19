@@ -61,6 +61,8 @@ let pages (config : Config.t) =
            post Path.admin_mail (Handler.Admin.Mails.update config);
            post Path.admin_mail_delete Handler.Admin.Mails.delete;
            post Path.admin_mail_hook Handler.Admin.Mails.hook;
+           get Path.admin_mail_send Handler.Admin.Mails.sending;
+           post Path.admin_mail_send (Handler.Admin.Mails.send config);
            get Path.admin_preview Handler.Preview.show;
            post Path.admin_preview (Handler.Preview.post config);
            post Path.admin_preview_person Handler.Preview.person;

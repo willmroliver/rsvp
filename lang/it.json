@@ -75,7 +75,8 @@
     "link_emailed": "Se l’indirizzo è nella nostra lista, gli abbiamo inviato un link.",
     "not_suggested": "Al momento non è stato possibile suggerire una traduzione. Riprova, oppure scrivila tu.",
     "mail_added": "Email aggiunta",
-    "mail_deleted": "Email eliminata"
+    "mail_deleted": "Email eliminata",
+    "mail_sending": "{count, plural, =0 {Nessuno scelto a cui inviare} one {Invio a # ospite} other {Invio a # ospiti}}"
   },
   "home": {
     "prompt": "Facci sapere se puoi venire.",
@@ -390,7 +391,20 @@
     "recipient": "A",
     "attachments": "Allegati",
     "text": "Testo semplice",
-    "no_email": "Aggiungi un indirizzo email alla tua scheda ospite per vedere l’anteprima di questa email."
+    "no_email": "Aggiungi un indirizzo email alla tua scheda ospite per vedere l’anteprima di questa email.",
+    "send": "Invia",
+    "send_title": "Invia: {subject}",
+    "choose": "Scegli",
+    "everyone": "Tutti",
+    "invitees": "Invitati",
+    "accepted": "Hanno accettato",
+    "declined": "Hanno rifiutato",
+    "unreplied": "Non hanno ancora risposto",
+    "unaddressed": "nessun indirizzo email",
+    "unlinked": "nessun link dell’invito",
+    "had": "l’ha già ricevuta",
+    "send_prompt": "Ogni ospite scelto riceve la sua copia, nella sua lingua, appena invii. Chi ha già ricevuto questa email parte non selezionato.",
+    "send_button": "Invia agli ospiti scelti"
   },
   "preview": {
     "banner": "Anteprima: niente di quello che fai qui viene salvato o inviato.",

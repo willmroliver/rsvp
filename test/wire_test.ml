@@ -85,6 +85,19 @@ let suite =
               (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id))
               G.string))
         (fun tree -> Mail.draft (Mail.encode "Hello" tree) = Ok tree);
+      property "a mail's audience round-trips through its query"
+        G.(
+          oneof
+            [
+              pure Domain.Mail.Everyone;
+              map (fun e -> Domain.Mail.Invitees e) Gen.event_id;
+              map2
+                (fun e r -> Domain.Mail.Responded (e, r))
+                Gen.event_id
+                (oneof_list Domain.Event.responses);
+              map (fun e -> Domain.Mail.Unreplied e) Gen.event_id;
+            ])
+        (fun a -> Mail.audience (Mail.audience_query a) = Ok a);
       property "every edit of a mail round-trips through its button"
         (let events = [ Domain.Event.Id 1; Domain.Event.Id 2 ] in
          let path = G.(list_size (int_range 0 3) (int_range 0 5)) in

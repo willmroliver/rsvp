@@ -74,6 +74,6 @@ let email config =
       | Ok (letter, recipients) ->
           Lwt.async (fun () ->
               Lwt_list.iter_s
-                (fun r -> Lwt.map ignore (send config letter r))
+                (fun r -> Lwt.map ignore (send config req letter r))
                 recipients);
           sent req)

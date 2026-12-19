@@ -10,3 +10,4 @@ module Texts = Repo.Texts
 module Passkeys = Repo.Passkey
 module Mails = Repo.Mails
 module Hooks = Repo.Hook
+module Mail_users = Repo.Mail_user

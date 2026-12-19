@@ -1,6 +1,7 @@
 open Platform.Service
 open Port
 open Domain
+module Lists = Platform.Proof.Lists
 
 let ( let* ) = Lwt_result.bind
 
@@ -19,6 +20,23 @@ type recipient = {
 
 type view = { letter : letter; hooks : (Mail.hook * Mail.id) list }
 
+type sending = {
+  mail : (Mail.id, Localised.id) Mail.t;
+  audience : Mail.audience;
+  events : Event.id Event.t list;
+  households : Household.t list;
+  links : Auth.id Auth.link list;
+  received : User.id list;
+  chosen : User.id list;
+}
+
+type sent = {
+  letter : letter;
+  recipients : recipient list;
+  unaddressed : User.id User.t list;
+  unlinked : User.id User.t list;
+}
+
 let rec all f = function
   | [] -> Lwt_result.return []
   | x :: xs ->
@@ -34,6 +52,9 @@ module Make
       module Events : Stores.Events with type db = Context.db
       module Event_users : Stores.Event_users with type db = Context.db
       module Answers : Stores.Answers with type db = Context.db
+      module Households : Stores.Households with type db = Context.db
+      module Links : Stores.Links with type db = Context.db
+      module Mail_users : Stores.Mail_users with type db = Context.db
     end) =
 struct
   open Context
@@ -93,4 +114,64 @@ struct
 
   let delete ctx id = S.Mails.delete ~db:ctx.db id
   let hook ctx hook id = S.Hooks.update ~db:ctx.db hook id
+
+  let users households =
+    List.concat_map (fun (h : Household.t) -> Lists.to_list h.users) households
+
+  let sending ctx id audience =
+    let db = ctx.db in
+    let* mail = S.Mails.get ~db id in
+    let* events = S.Events.list ~db in
+    let* households = S.Households.list ~db in
+    let* links = S.Links.list ~db in
+    let* event_users = S.Event_users.list ~db in
+    let* received = S.Mail_users.of_mail ~db id in
+    Lwt_result.return
+      {
+        mail;
+        audience;
+        events;
+        households;
+        links;
+        received;
+        chosen =
+          Mail.chosen audience ~received
+            (List.map (fun (u : _ User.t) -> u.id) (users households))
+            event_users;
+      }
+
+  let send ctx id chosen =
+    let db = ctx.db in
+    let* mail = S.Mails.get ~db id in
+    let* events = S.Events.list ~db in
+    let* households = S.Households.list ~db in
+    let* links = S.Links.list ~db in
+    let addressed, unaddressed =
+      List.partition_map
+        (fun (u : _ User.t) ->
+          match u.email with
+          | Some e -> Either.Left (u, e)
+          | None -> Either.Right u)
+        (List.filter
+           (fun (u : _ User.t) -> List.mem u.id chosen)
+           (users households))
+    in
+    let targets, unlinked =
+      List.partition_map
+        (fun ((u : _ User.t), e) ->
+          match
+            List.find_map
+              (fun l -> Option.map (fun _ -> l) (Auth.user l u.id))
+              links
+          with
+          | Some l -> Either.Left (u, e, l)
+          | None -> Either.Right u)
+        addressed
+    in
+    let* recipients = recipients ctx targets in
+    Lwt_result.return
+      { letter = { mail; events }; recipients; unaddressed; unlinked }
+
+  let record ctx (letter : letter) (r : recipient) =
+    S.Mail_users.insert ~db:ctx.db letter.mail.id r.user.id
 end

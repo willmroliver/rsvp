@@ -217,6 +217,28 @@ let suite =
                     { t with id = Some t.id })
                   old.content;
             });
+      case
+        "an audience picks the guests it names, leaving out those who've had \
+         the mail" (fun () ->
+          let e = { (G.generate1 Gen.event) with id = Domain.Event.Id 1 } in
+          let user i = Gen.with_id i (G.generate1 Gen.user) in
+          let a, b, c = (user 1, user 2, user 3) in
+          let row (u : _ Domain.User.t) response : Domain.Event.user =
+            { user = u; event = e; response }
+          in
+          let chosen audience received =
+            Domain.Mail.chosen audience ~received [ a.id; b.id; c.id ]
+              [ row a (Some Accepted); row b (Some Declined); row c None ]
+          in
+          Check.all
+            [
+              Check.equal ~expected:[ a.id; c.id ] (chosen Everyone [ b.id ]);
+              Check.equal ~expected:[ a.id; b.id ]
+                (chosen (Invitees e.id) [ c.id ]);
+              Check.equal ~expected:[ a.id ]
+                (chosen (Responded (e.id, Accepted)) []);
+              Check.equal ~expected:[ c.id ] (chosen (Unreplied e.id) []);
+            ]);
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)
         (fun (name, address) ->

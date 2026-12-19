@@ -211,6 +211,10 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
   Layout.admin
     ~title:(D.Text.local l.language mail.subject)
     ~actions:
+      (Forms.button_link
+         (Path.link Path.admin_mail_send mail.id)
+         [ txt l.mails.send ]
+      ::
       (match hooked with
       | [] ->
           [
@@ -219,7 +223,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
                  (Path.link Path.admin_mail_delete mail.id))
               ~csrf:ctx.csrf;
           ]
-      | _ :: _ -> [])
+      | _ :: _ -> []))
     ctx
     [
       Card.view
@@ -256,4 +260,69 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
         (match preview with
         | None -> [ Notice.view Warning l.mails.no_email ]
         | Some m -> [ message l m ]));
+    ]
+
+let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
+  let l = ctx.lang in
+  let choice label audience =
+    Forms.link
+      ~a:(if audience = v.audience then [ a_aria "current" [ "page" ] ] else [])
+      (Path.with_query
+         (W.audience_query audience)
+         (Path.link Path.admin_mail_send v.mail.id))
+      [ txt label ]
+  in
+  let guest (u : D.User.id D.User.t) =
+    let notes =
+      (match u.email with Some _ -> [] | None -> [ l.mails.unaddressed ])
+      @ (if
+           List.exists
+             (fun link -> Option.is_some (D.Auth.user link u.id))
+             v.links
+         then []
+         else [ l.mails.unlinked ])
+      @ if List.mem u.id v.received then [ l.mails.had ] else []
+    in
+    (u.id, String.concat " · " (D.User.full_name u :: notes))
+  in
+  let entry =
+    Entry.of_values
+      (List.map (fun id -> (W.guest, Wire.User.id_codec.encode id)) v.chosen)
+  in
+  Layout.admin
+    ~title:
+      (l.mails.send_title ~subject:(D.Text.local l.language v.mail.subject))
+    ctx
+    [
+      Card.view
+        (h2 [ txt l.mails.choose ]
+        :: Stack.view ~dir:Row [ choice l.mails.everyone Everyone ]
+        :: List.map
+             (fun (e : _ D.Event.t) ->
+               Stack.view ~dir:Row
+                 [
+                   strong [ txt (D.Text.local l.language e.title) ];
+                   choice l.mails.invitees (Invitees e.id);
+                   choice l.mails.accepted (Responded (e.id, Accepted));
+                   choice l.mails.declined (Responded (e.id, Declined));
+                   choice l.mails.unreplied (Unreplied e.id);
+                 ])
+             v.events);
+      Card.view
+        [
+          Forms.form ~csrf:ctx.csrf
+            ~action:(Path.link Path.admin_mail_send v.mail.id)
+            ~submit:[ txt l.mails.send_button ]
+            (p [ txt l.mails.send_prompt ]
+            :: List.map
+                 (fun (h : D.Household.t) ->
+                   Widget.render ~words:l.words
+                     ~scope:(string_of_int (D.Household.id_to_int h.id))
+                     ~name:W.guest
+                     ~label:(Record.Household.names h.users)
+                     ~encode:(List.map Wire.User.id_codec.encode)
+                     (Checks (List.map guest (Lists.to_list h.users)))
+                     entry)
+                 v.households);
+        ];
     ]

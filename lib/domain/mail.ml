@@ -152,3 +152,24 @@ let edit change e =
             (nth items i))
   | Up path -> parent path (fun i -> swap i (i - 1))
   | Down path -> parent path (fun i -> swap i (i + 1))
+
+type audience =
+  | Everyone
+  | Invitees of Event.id
+  | Responded of Event.id * Event.response
+  | Unreplied of Event.id
+
+let chosen audience ~received users (event_users : Event.user list) =
+  let at event reply =
+    List.filter_map
+      (fun (r : Event.user) ->
+        if r.event.id = event && reply r.response then Some r.user.id else None)
+      event_users
+  in
+  List.filter
+    (fun u -> not (List.mem u received))
+    (match audience with
+    | Everyone -> users
+    | Invitees e -> at e (Fun.const true)
+    | Responded (e, response) -> at e (( = ) (Some response))
+    | Unreplied e -> at e Option.is_none)
