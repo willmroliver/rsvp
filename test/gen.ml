@@ -152,15 +152,15 @@ let household =
 
 let event_id = map (fun i -> Event.Id i) id
 
-let expr ~event leaf =
+let expr ~event text =
   let terminal =
     oneof
       [
         pure Mail.Divider;
-        map (fun t -> Mail.Text t) leaf;
+        map (fun t -> Mail.Text t) text;
         map2
           (fun level t -> Mail.Header (level, t))
-          (oneof_list Mail.levels) leaf;
+          (oneof_list Mail.levels) text;
         map (fun e -> Mail.Event e) event;
         pure Mail.Invite;
         pure Mail.Replies;

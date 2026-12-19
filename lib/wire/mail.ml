@@ -15,68 +15,73 @@ let level_codec =
     | H5 -> "5"
     | H6 -> "6")
 
-let expr_codec (leaf : ('a, string, string) Codec.t) =
-  let ( let* ) = Result.bind in
-  let rec encode e =
-    let node tag payload =
-      tag ^ string_of_int (String.length payload) ^ ":" ^ payload
-    in
-    match e with
-    | Divider -> node "d" ""
-    | Invite -> node "i" ""
-    | Replies -> node "a" ""
-    | Text t -> node "t" (leaf.encode t)
-    | Header (level, t) -> node "h" (level_codec.encode level ^ leaf.encode t)
-    | Event id -> node "e" (Event.id_codec.encode id)
-    | Row l -> node "r" (String.concat "" (List.map encode (Lists.to_list l)))
-    | Col l -> node "c" (String.concat "" (List.map encode (Lists.to_list l)))
+let ( let* ) = Result.bind
+
+let rec expr_encode (text : ('t, string, string) Codec.t) e =
+  let part tag contents =
+    tag ^ string_of_int (String.length contents) ^ ":" ^ contents
   in
-  let length digits =
-    match int_of_string_opt digits with
-    | Some n when n >= 0 && string_of_int n = digits -> Ok n
-    | _ -> Error ("not a length: " ^ digits)
+  let parts l =
+    String.concat "" (List.map (expr_encode text) (Lists.to_list l))
   in
-  let rec node s =
-    let tag, s = String.cut_first 1 s in
-    let* i =
-      Option.to_result ~none:("no length: " ^ s) (String.find_first ~sub:":" s)
-    in
-    let* n = length (String.sub s 0 i) in
-    let* () =
-      if n <= String.length s - (i + 1) then Ok () else Error ("too short: " ^ s)
-    in
-    let payload = String.sub s (i + 1) n in
-    let* e =
-      match (tag, payload) with
-      | "d", "" -> Ok Divider
-      | "i", "" -> Ok Invite
-      | "a", "" -> Ok Replies
-      | "t", p -> Result.map (fun t -> Text t) (leaf.decode p)
-      | "h", p ->
-          let level, p = String.cut_first 1 p in
-          let* level = level_codec.decode level in
-          Result.map (fun t -> Header (level, t)) (leaf.decode p)
-      | "e", p -> Result.map (fun id -> Event id) (Event.id_codec.decode p)
-      | "r", p -> Result.map (fun l -> Row l) (some p)
-      | "c", p -> Result.map (fun l -> Col l) (some p)
-      | tag, _ -> Error ("not a node: " ^ tag)
-    in
-    Ok (e, String.drop_first (i + 1 + n) s)
-  and nodes s =
-    match s with
+  match e with
+  | Divider -> part "d" ""
+  | Invite -> part "i" ""
+  | Replies -> part "a" ""
+  | Text t -> part "t" (text.encode t)
+  | Header (level, t) -> part "h" (level_codec.encode level ^ text.encode t)
+  | Event id -> part "e" (Event.id_codec.encode id)
+  | Row l -> part "r" (parts l)
+  | Col l -> part "c" (parts l)
+
+let length digits =
+  match int_of_string_opt digits with
+  | Some n when n >= 0 && string_of_int n = digits -> Ok n
+  | _ -> Error ("not a length: " ^ digits)
+
+let part s =
+  let tag, s = String.cut_first 1 s in
+  let* i =
+    Option.to_result ~none:("no length: " ^ s) (String.find_first ~sub:":" s)
+  in
+  let* n = length (String.sub s 0 i) in
+  if n > String.length s - (i + 1) then Error ("too short: " ^ s)
+  else Ok (tag, String.sub s (i + 1) n, String.drop_first (i + 1 + n) s)
+
+let rec of_part (text : ('t, string, string) Codec.t) = function
+  | "d", "" -> Ok Divider
+  | "i", "" -> Ok Invite
+  | "a", "" -> Ok Replies
+  | "t", contents -> Result.map (fun t -> Text t) (text.decode contents)
+  | "h", contents ->
+      let level, contents = String.cut_first 1 contents in
+      let* level = level_codec.decode level in
+      Result.map (fun t -> Header (level, t)) (text.decode contents)
+  | "e", contents ->
+      Result.map (fun id -> Event id) (Event.id_codec.decode contents)
+  | "r", contents -> Result.map (fun l -> Row l) (parts text contents)
+  | "c", contents -> Result.map (fun l -> Col l) (parts text contents)
+  | tag, _ -> Error ("not a part: " ^ tag)
+
+and parts text s =
+  let rec all = function
     | "" -> Ok []
     | s ->
-        let* e, rest = node s in
-        Result.map (List.cons e) (nodes rest)
-  and some s =
-    let* l = nodes s in
-    Option.to_result ~none:"no parts" (Lists.of_list l)
+        let* tag, contents, rest = part s in
+        let* e = of_part text (tag, contents) in
+        Result.map (List.cons e) (all rest)
   in
-  let decode s =
-    let* e, rest = node s in
-    match rest with "" -> Ok e | rest -> Error ("after the mail: " ^ rest)
-  in
-  Codec.{ encode; decode }
+  let* l = all s in
+  Option.to_result ~none:"no parts" (Lists.of_list l)
+
+let expr_decode text s =
+  let* tag, contents, rest = part s in
+  match rest with
+  | "" -> of_part text (tag, contents)
+  | rest -> Error ("after the mail: " ^ rest)
+
+let expr_codec text =
+  Codec.{ encode = expr_encode text; decode = expr_decode text }
 
 let content_codec = expr_codec (optional Localised.id_codec)
 
@@ -175,27 +180,27 @@ let edit events fields =
 
 let chosen fields = one hook_codec fields hook
 
-let rec fill (leaf : ('t, string, string) Codec.t) make fields path = function
+let rec fill (text : ('t, string, string) Codec.t) make fields path = function
   | Divider -> Ok Divider
   | Text id ->
-      Result.map (fun t -> Text (make id t)) (one leaf fields (text_name path))
+      Result.map (fun t -> Text (make id t)) (one text fields (text_name path))
   | Header (_, id) ->
       let open Decode in
       let+ level = one level_codec fields (level_name path)
-      and+ t = one leaf fields (text_name path) in
+      and+ t = one text fields (text_name path) in
       Header (level, make id t)
   | Event e -> Ok (Event e)
   | Invite -> Ok Invite
   | Replies -> Ok Replies
-  | Row l -> Result.map (fun l -> Row l) (children leaf make fields path l)
-  | Col l -> Result.map (fun l -> Col l) (children leaf make fields path l)
+  | Row l -> Result.map (fun l -> Row l) (children text make fields path l)
+  | Col l -> Result.map (fun l -> Col l) (children text make fields path l)
 
-and children leaf make fields path (l : _ Lists.non_empty) =
+and children text make fields path (l : _ Lists.non_empty) =
   let open Decode in
-  let+ head = fill leaf make fields (path @ [ 0 ]) l.head
+  let+ head = fill text make fields (path @ [ 0 ]) l.head
   and+ tail =
     all
-      (List.mapi (fun i e -> fill leaf make fields (path @ [ i + 1 ]) e) l.tail)
+      (List.mapi (fun i e -> fill text make fields (path @ [ i + 1 ]) e) l.tail)
   in
   Lists.make head tail
 
