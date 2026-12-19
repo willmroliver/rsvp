@@ -43,7 +43,7 @@
   }
 
   & [data-controls],
-  & [data-add] {
+  & [data-add] > div {
     display: flex;
     flex-wrap: wrap;
     gap: var(--gap-xs);
@@ -51,10 +51,5 @@
 
   & [data-controls] {
     justify-content: end;
-  }
-
-  & [data-add] > summary {
-    inline-size: 100%;
-    cursor: pointer;
   }
 }

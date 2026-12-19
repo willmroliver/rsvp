@@ -115,10 +115,13 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
             details
               ~a:[ a_user_data "add" "" ]
               (summary [ txt l.mails.add_part ])
-              (List.map
-                 (fun blank ->
-                   button (Add (path, blank)) (named l events blank))
-                 (W.blanks ids));
+              [
+                div
+                  (List.map
+                     (fun blank ->
+                       button (Add (path, blank)) (named l events blank))
+                     (W.blanks ids));
+              ];
           ]
   in
   fieldset
