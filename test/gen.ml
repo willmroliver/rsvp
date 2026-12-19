@@ -149,3 +149,32 @@ let household =
   Option.get
     (Household.make (Household.Id 1) s
        (List.mapi (fun i g -> with_id (i + 1) g) users))
+
+let expr leaf =
+  let terminal =
+    oneof
+      [
+        pure Mail.Divider;
+        map (fun t -> Mail.Text t) leaf;
+        map2
+          (fun level t -> Mail.Header (level, t))
+          (oneof_list Mail.levels) leaf;
+        map (fun i -> Mail.Event (Event.Id i)) id;
+        pure Mail.Invite;
+        pure Mail.Replies;
+      ]
+  in
+  sized_size (int_bound 16)
+  @@ fix (fun expr size ->
+      if size = 0 then terminal
+      else
+        let child = expr (size / 2) in
+        let children =
+          map2 Lists.make child (list_size (int_range 0 2) child)
+        in
+        oneof
+          [
+            terminal;
+            map (fun l -> Mail.Row l) children;
+            map (fun l -> Mail.Col l) children;
+          ])

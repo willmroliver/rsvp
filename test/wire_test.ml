@@ -69,6 +69,14 @@ let suite =
         (decodes
            (Form.Question.decode Language.En_gb)
            (Form.Question.encode Language.En_gb));
+      property "mail content round-trips, however deeply nested"
+        ~print:(Show.expr Domain.Text.codec)
+        (Gen.expr Gen.text)
+        (round_trips (Mail.expr_codec Domain.Text.codec));
+      property "mail content round-trips with its texts' ids, new or stored"
+        ~print:Mail.content_codec.encode
+        (Gen.expr (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id)))
+        (round_trips Mail.content_codec);
       case "an event needs a complete address" (fun () ->
           let fields =
             Event.encode Language.En_gb (QCheck2.Gen.generate1 Gen.event)

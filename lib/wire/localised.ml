@@ -1,5 +1,10 @@
 open Platform.Encoding
 
+let id_codec =
+  Codec.map Domain.Localised.id_to_int
+    (fun v -> Domain.Localised.Id v)
+    Field.int_codec
+
 let language = Codec.enum ~all:Language.all Language.tag
 let pin = "language"
 

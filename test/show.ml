@@ -11,6 +11,7 @@ let user g = fields @@ W.User.encode g
 let settings s = fields @@ W.Household.encode s
 let event e = fields @@ W.Event.encode Language.En_gb e
 let question q = fields @@ W.Form.Question.encode Language.En_gb q
+let expr leaf = (W.Mail.expr_codec leaf).encode
 let errors = Platform.Encoding.Error.errors_to_string
 
 let result ok err = function
