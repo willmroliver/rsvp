@@ -150,7 +150,9 @@ let household =
     (Household.make (Household.Id 1) s
        (List.mapi (fun i g -> with_id (i + 1) g) users))
 
-let expr leaf =
+let event_id = map (fun i -> Event.Id i) id
+
+let expr ~event leaf =
   let terminal =
     oneof
       [
@@ -159,7 +161,7 @@ let expr leaf =
         map2
           (fun level t -> Mail.Header (level, t))
           (oneof_list Mail.levels) leaf;
-        map (fun i -> Mail.Event (Event.Id i)) id;
+        map (fun e -> Mail.Event e) event;
         pure Mail.Invite;
         pure Mail.Replies;
       ]

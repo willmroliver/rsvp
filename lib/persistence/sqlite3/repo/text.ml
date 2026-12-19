@@ -50,5 +50,7 @@ let delete_unused ~db =
                   |> Query.where (is_not_null Table.Event.description))))
          && unused Table.Form.title Table.Form.table
          && unused Table.Question.prompt Table.Question.table
-         && unused Table.Choice.label Table.Choice.table)
+         && unused Table.Choice.label Table.Choice.table
+         && unused Table.Mail.subject Table.Mail.table
+         && unused Table.Mail_text.text_id Table.Mail_text.table)
   |> exec db

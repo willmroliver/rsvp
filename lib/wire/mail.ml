@@ -6,6 +6,9 @@ open Domain.Mail
 let sep = ":"
 let len s = String.length s |> string_of_int
 
+let hook_codec =
+  Codec.enum ~all:hooks (function Invited -> "invited" | Replied -> "replied")
+
 let level_codec =
   Codec.enum ~all:levels (function
     | H1 -> "1"

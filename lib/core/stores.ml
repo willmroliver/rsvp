@@ -140,3 +140,22 @@ module type Texts = sig
   val use : db:db -> Localised.id -> Localised.use io
   val update : db:db -> (Localised.id, Text.t) Localised.text -> unit io
 end
+
+module type Mails = sig
+  type db
+
+  val list : db:db -> (Mail.id, Localised.id) Mail.t list io
+  val get : db:db -> Mail.id -> (Mail.id, Localised.id) Mail.t io
+  val insert : db:db -> (Mail.draft, unit) Mail.t -> Mail.id io
+  val update : db:db -> (Mail.id, Localised.id option) Mail.t -> unit io
+  val delete : db:db -> Mail.id -> unit io
+end
+
+module type Hooks = sig
+  type db
+
+  val list : db:db -> (Mail.hook * Mail.id) list io
+  val get : db:db -> Mail.hook -> Mail.id io
+  val insert : db:db -> Mail.hook -> Mail.id -> unit io
+  val update : db:db -> Mail.hook -> Mail.id -> unit io
+end

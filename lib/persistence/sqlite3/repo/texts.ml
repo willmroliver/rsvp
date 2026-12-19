@@ -38,6 +38,8 @@ let use ~db t =
           (Form_title, Table.Form.title, Table.Form.table);
           (Question_prompt, Table.Question.prompt, Table.Question.table);
           (Choice_label, Table.Choice.label, Table.Choice.table);
+          (Mail_subject, Table.Mail.subject, Table.Mail.table);
+          (Mail_text, Table.Mail_text.text_id, Table.Mail_text.table);
         ]
   in
   Lwt.return

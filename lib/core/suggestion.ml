@@ -29,6 +29,8 @@ let instructions (use : Localised.use) ~source ~target =
     | Choice_label ->
         ( "one of the answers a guest can choose to a question: a short phrase",
           guest )
+    | Mail_subject -> ("the subject of an email to a guest: a short line", guest)
+    | Mail_text -> ("a heading or a paragraph of an email to a guest", guest)
   in
   String.concat "\n"
     [

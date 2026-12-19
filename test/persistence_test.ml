@@ -23,12 +23,16 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
+  let mails =
+    List.map (( ^ ) "DROP TABLE ") [ "hook"; "mail_event"; "mail_text"; "mail" ]
+  in
   let seats =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
-    ("1.0.2", [ seats ]);
-    ("1.0.1", [ seats; "ALTER TABLE user DROP COLUMN language" ]);
+    ("1.0.3", mails);
+    ("1.0.2", mails @ [ seats ]);
+    ("1.0.1", mails @ [ seats; "ALTER TABLE user DROP COLUMN language" ]);
   ]
 
 let downgrade db version =
@@ -79,6 +83,8 @@ let expect_error matches = function
   | Ok _ -> Fail "expected an error"
   | Error e -> if matches e then Pass else Fail (Error.to_string e)
 
+let conflict = function Error.Conflict _ -> true | _ -> false
+
 let lift = function
   | Some v -> Lwt_result.return v
   | None -> Lwt_result.fail (Error.Conflict "invariant")
@@ -97,6 +103,14 @@ let options l =
 let form db e =
   Repo.Forms.insert ~db (Some e)
     { id = (); builtin = None; title = prompt "Dinner"; questions = [] }
+
+let leaf s =
+  D.Mail.Text ({ id = (); text = prompt s } : (_, _) D.Localised.text)
+
+let mail content : (D.Mail.draft, unit) D.Mail.t =
+  { id = (); subject = prompt "News"; content }
+
+let written e = D.Mail.map (fun (t : (_, _) D.Localised.text) -> t.text) e
 
 let decoded = function
   | Ok v -> Lwt_result.return v
@@ -231,6 +245,7 @@ let suite =
                   (D.Form.Question.make (prompt "Coach?")
                      (One (options [ "Yes please"; "No thanks" ])))
               in
+              let* _ = Repo.Mails.insert ~db (mail (leaf "Hello all")) in
               let* texts = Repo.Texts.list ~db in
               let* uses =
                 Sql.map
@@ -249,6 +264,8 @@ let suite =
                     ("Coach?", Question_prompt);
                     ("Yes please", Choice_label);
                     ("No thanks", Choice_label);
+                    ("News", Mail_subject);
+                    ("Hello all", Mail_text);
                   ]
               in
               Lwt_result.return
@@ -340,6 +357,163 @@ let suite =
               let* () = Repo.Events.update ~db e in
               let* after = Repo.Texts.list ~db in
               Lwt_result.return (Check.equal ~expected:before after)));
+      property ~count "a mail round-trips with its texts in every language"
+        G.(
+          pair Gen.localised
+            (Gen.expr
+               ~event:(map (fun i -> D.Event.Id i) (int_range 1 2))
+               (map
+                  (fun text -> ({ id = (); text } : (_, _) D.Localised.text))
+                  Gen.localised)))
+        (fun (subject, content) ->
+          holds
+          @@ with_db (fun db ->
+              let* _ = event db in
+              let* _ = event db in
+              let* id = Repo.Mails.insert ~db { id = (); subject; content } in
+              let* got = Repo.Mails.get ~db id in
+              Lwt_result.return
+                (got.id = id && got.subject = subject
+                && written got.content = written content)));
+      case
+        "an edit keeps its texts' translations, and deletes the texts it drops"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* id =
+                Repo.Mails.insert ~db
+                  (mail
+                     (Col
+                        (Platform.Proof.Lists.make (leaf "Kept")
+                           [ leaf "Dropped" ])))
+              in
+              let* m = Repo.Mails.get ~db id in
+              let* kept, dropped =
+                lift
+                  (match D.Mail.texts m.content with
+                  | [ k; d ] -> Some (k, d)
+                  | _ -> None)
+              in
+              let* () =
+                Repo.Texts.update ~db
+                  {
+                    kept with
+                    text =
+                      D.Localised.translate Language.It (text "Tenuto")
+                        kept.text;
+                  }
+              in
+              let* kept = Repo.Texts.get ~db kept.id in
+              let* () =
+                Repo.Mails.update ~db
+                  {
+                    m with
+                    content =
+                      Row
+                        (Platform.Proof.Lists.make
+                           (D.Mail.Text { kept with id = Some kept.id })
+                           [ D.Mail.Text { id = None; text = prompt "Added" } ]);
+                  }
+              in
+              let* edited = Repo.Mails.get ~db id in
+              let* gone = Lwt_result.ok (Repo.Texts.get ~db dropped.id) in
+              Lwt_result.return
+                (match (D.Mail.texts edited.content, gone) with
+                | [ k; a ], Error Error.Not_found ->
+                    Check.all
+                      [
+                        Check.equal ~expected:kept k;
+                        Check.equal ~expected:(prompt "Added") a.text;
+                      ]
+                | _ ->
+                    Fail
+                      "expected the kept text, a new one, and the dropped one \
+                       gone")));
+      case "an edit can't take over another's text" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* e =
+                Repo.Events.insert ~db
+                  {
+                    (one Gen.event) with
+                    title = prompt "Ceremony";
+                    description = None;
+                  }
+              in
+              let* texts = Repo.Texts.list ~db in
+              let* title = lift (List.nth_opt texts 0) in
+              let* id = Repo.Mails.insert ~db (mail (leaf "Hello")) in
+              let* m = Repo.Mails.get ~db id in
+              let* () =
+                Repo.Mails.update ~db
+                  {
+                    m with
+                    content =
+                      D.Mail.Text { id = Some title.id; text = prompt "Taken" };
+                  }
+              in
+              let* event = Repo.Events.get ~db e in
+              let* edited = Repo.Mails.get ~db id in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:(prompt "Ceremony") event.title;
+                     Check.holds "the mail has a text of its own"
+                       (List.for_all
+                          (fun (t : (_, _) D.Localised.text) ->
+                            t.id <> title.id)
+                          (D.Mail.texts edited.content));
+                   ])));
+      case "deleting a mail deletes its texts" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* before = Repo.Texts.list ~db in
+              let* id =
+                Repo.Mails.insert ~db
+                  (mail
+                     (Col
+                        (Platform.Proof.Lists.make (leaf "Hello")
+                           [ leaf "Bye" ])))
+              in
+              let* () = Repo.Mails.delete ~db id in
+              let* after = Repo.Texts.list ~db in
+              Lwt_result.return (Check.equal ~expected:before after)));
+      case "an event a mail shows is kept until the mail no longer shows it"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* e = event db in
+              let* id = Repo.Mails.insert ~db (mail (D.Mail.Event e)) in
+              let* refused = Lwt_result.ok (Repo.Events.delete ~db e) in
+              let* m = Repo.Mails.get ~db id in
+              let* () =
+                Repo.Mails.update ~db { m with content = D.Mail.Divider }
+              in
+              let* deleted = Lwt_result.ok (Repo.Events.delete ~db e) in
+              Lwt_result.return
+                (Check.all
+                   [
+                     expect_error conflict refused;
+                     outcome (Result.map (fun () -> Pass) deleted);
+                   ])));
+      case "a hook sends one mail, which is kept while it does" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* a = Repo.Mails.insert ~db (mail (leaf "First")) in
+              let* b = Repo.Mails.insert ~db (mail (leaf "Second")) in
+              let* () = Repo.Hook.insert ~db Invited a in
+              let* () = Repo.Hook.update ~db Invited b in
+              let* sent = Repo.Hook.get ~db Invited in
+              let* hooks = Repo.Hook.list ~db in
+              let* () = Repo.Mails.delete ~db a in
+              let* refused = Lwt_result.ok (Repo.Mails.delete ~db b) in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:b sent;
+                     Check.equal ~expected:[ (D.Mail.Invited, b) ] hooks;
+                     expect_error conflict refused;
+                   ])));
       case "invitations round-trip" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -734,6 +908,24 @@ let suite =
               let* () = disconnect db in
               Lwt_result.return
                 (after = before && migrated = fresh && at = current)));
+      case "a 1.0.3 database gains the mail tables, in the schema of a new one"
+        (fun () ->
+          outcome
+          @@ with_file (fun connect ->
+              let* db = connect () in
+              let* fresh = schema db in
+              let* () = downgrade db "1.0.3" in
+              let* () = disconnect db in
+              let* db = connect () in
+              let* migrated = schema db in
+              let* at = version db in
+              let* () = disconnect db in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:fresh migrated;
+                     Check.equal ~expected:current at;
+                   ])));
       case "new users are not admins" (fun () ->
           outcome
           @@ with_db (fun db ->

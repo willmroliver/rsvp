@@ -68,3 +68,5 @@ type use =
   | Form_title
   | Question_prompt
   | Choice_label
+  | Mail_subject
+  | Mail_text
