@@ -255,13 +255,7 @@ let html (l : Lang.t) ~origin ~subject ~preview blocks =
                     a_width 200;
                     a_height 135;
                     style
-                      ([
-                         "width:200px";
-                         "max-width:100%";
-                         "height:auto";
-                         "border:" ^ hairline Colour.rule;
-                         "border-radius:2px";
-                       ]
+                      ([ "width:200px"; "max-width:100%"; "height:auto" ]
                       @ Font.heading);
                   ]
                 ();

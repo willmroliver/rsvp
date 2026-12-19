@@ -203,7 +203,9 @@ let calendar mode ~onward feed events (ctx : Common.Context.t) =
             ])
         (Lists.to_list events)
     @ [
-        Part.Art.view ~alt:l.home.signature Signature;
+        Part.Art.view
+          ~a:[ a_user_data "writes" "" ]
+          ~alt:l.home.signature Signature;
         div
           ~a:[ a_user_data "actions" "" ]
           [

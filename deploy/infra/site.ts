@@ -47,7 +47,7 @@ const database = `${data}/db.sqlite3`;
 const litestream = "litestream.yml";
 const config = `/etc/${litestream}`;
 const maps = "AIzaSyDarOOUTBkCbJuTTEi3xSI83_bQLlPh7-k";
-const sender = "Ari & Will";
+const sender = "Will & Ari";
 
 export const upstream = `http://${app}:${String(port)}`;
 

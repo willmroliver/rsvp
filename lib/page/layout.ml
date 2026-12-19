@@ -191,7 +191,7 @@ let nav (ctx : Context.t) =
               a_href (Path.to_string (Path.link Path.home ()));
               a_user_data "brand" "";
             ]
-          [ txt Site.title ];
+          [ Part.Art.view ~alt:Site.title Signature ];
         links ctx (guest_links ctx.lang);
         div
           ~a:[ a_user_data "controls" "" ]

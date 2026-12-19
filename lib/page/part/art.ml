@@ -21,16 +21,17 @@ let size = function
 
 let path t = Path.link Path.static (file t)
 
-let view ~alt t =
+let view ?(a = []) ~alt t =
   let width, height = size t in
   img
     ~src:(Path.to_string (path t))
     ~alt
     ~a:
-      [
-        Css.cls style;
-        a_user_data "piece" (Filename.remove_extension (file t));
-        a_width width;
-        a_height height;
-      ]
+      ([
+         Css.cls style;
+         a_user_data "piece" (Filename.remove_extension (file t));
+         a_width width;
+         a_height height;
+       ]
+      @ a)
     ()
