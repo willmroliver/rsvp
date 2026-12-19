@@ -73,6 +73,31 @@ let suite =
         ~print:(Show.expr Domain.Text.codec)
         (Gen.expr ~event:Gen.event_id Gen.text)
         (round_trips (Mail.expr_codec Domain.Text.codec));
+      case "a mail's encoding is a tag, a length and a payload for each part"
+        (fun () ->
+          let text s = Option.get (Domain.Text.parse s) in
+          Check.equal ~pp:Show.string
+            ~expected:"c31:h3:2Hit6:a: <b>r7:e1:3d0:i0:a0:"
+            ((Mail.expr_codec Domain.Text.codec).encode
+               (Col
+                  (Platform.Proof.Lists.make
+                     (Domain.Mail.Header (H2, text "Hi"))
+                     [
+                       Text (text "a: <b>");
+                       Row
+                         (Platform.Proof.Lists.make
+                            (Domain.Mail.Event (Domain.Event.Id 3)) [ Divider ]);
+                       Invite;
+                       Replies;
+                     ]))));
+      property "no part of a mail's encoding cut short decodes"
+        ~print:(fun (tree, _) -> Show.expr Domain.Text.codec tree)
+        G.(pair (Gen.expr ~event:Gen.event_id Gen.text) nat)
+        (fun (tree, n) ->
+          let codec = Mail.expr_codec Domain.Text.codec in
+          let s = codec.encode tree in
+          Result.is_error
+            (codec.decode (String.sub s 0 (n mod String.length s))));
       property "mail content round-trips with its texts' ids, new or stored"
         ~print:Mail.content_codec.encode
         (Gen.expr ~event:Gen.event_id
