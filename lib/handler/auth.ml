@@ -60,11 +60,20 @@ let email config =
   match Wire.Auth.email fields with
   | Error _ -> sent req
   | Ok e -> (
-      match%lwt sql req (fun ctx -> Repo.Links.of_email ~db:ctx.db e) with
+      match%lwt
+        sql req (fun ctx ->
+            let open Lwt_result.Syntax in
+            let* found = Repo.Links.of_email ~db:ctx.db e in
+            let* letter = Mails.of_hook ctx Invited in
+            let+ recipients =
+              Mails.recipients ctx (List.map (fun (u, l) -> (u, e, l)) found)
+            in
+            (letter, recipients))
+      with
       | Error err -> respond req (Failed err)
-      | Ok found ->
+      | Ok (letter, recipients) ->
           Lwt.async (fun () ->
               Lwt_list.iter_s
-                (fun (u, l) -> Lwt.map ignore (email_link config u e l))
-                found);
+                (fun r -> Lwt.map ignore (send config letter r))
+                recipients);
           sent req)

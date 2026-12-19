@@ -4,9 +4,12 @@ module Lists = Platform.Proof.Lists
 
 type block =
   | Heading of string * string list
+  | Header of D.Mail.level * string
   | Paragraph of string list
   | Rows of (string * string) Lists.non_empty
   | Button of string * string
+  | Divider
+  | Columns of block list Lists.non_empty
 
 module Colour = struct
   let bg = "#f1f5fe"
@@ -50,6 +53,14 @@ module Font = struct
 
   let title = display 40
   let heading = display 26
+
+  let header = function
+    | D.Mail.H1 -> display 32
+    | H2 -> heading
+    | H3 -> display 22
+    | H4 -> display 19
+    | H5 -> display 17
+    | H6 -> display 16
 
   let body =
     [ family; "font-size:16px"; "line-height:1.6"; "color:" ^ Colour.text ]
@@ -107,7 +118,33 @@ let ornament =
         ];
     ]
 
-let block = function
+let rec block = function
+  | Header (level, title) ->
+      let a = [ style (margin Space.[ lg; 0; sm ] :: Font.header level) ] in
+      [
+        (match level with
+        | D.Mail.H1 -> h1 ~a [ txt title ]
+        | H2 -> h2 ~a [ txt title ]
+        | H3 -> h3 ~a [ txt title ]
+        | H4 -> h4 ~a [ txt title ]
+        | H5 -> h5 ~a [ txt title ]
+        | H6 -> h6 ~a [ txt title ]);
+      ]
+  | Divider -> [ div ~a:[ style [ margin Space.[ lg; 0 ] ] ] [ ornament ] ]
+  | Columns columns ->
+      let width = "width:" ^ string_of_int (100 / Lists.length columns) ^ "%" in
+      [
+        presentation [ "width:100%" ]
+          [
+            tr
+              (List.map
+                 (fun column ->
+                   cell
+                     [ width; "vertical-align:top"; padding Space.[ 0; sm ] ]
+                     (List.concat_map block column))
+                 (Lists.to_list columns));
+          ];
+      ]
   | Heading (title, details) ->
       [
         h2
@@ -327,49 +364,32 @@ let html (l : Lang.t) ~origin ~subject ~preview blocks =
               ];
           ]))
 
+let rec plain = function
+  | Heading (title, details) -> [ String.concat "\n" (title :: details) ]
+  | Header (_, title) -> [ title ]
+  | Paragraph lines -> [ String.concat "\n" lines ]
+  | Rows { head; tail } ->
+      let row (label, value) = label ^ ": " ^ value in
+      [ String.concat "\n" (row head :: List.map (fun r -> "  " ^ row r) tail) ]
+  | Button (label, url) -> [ label ^ ":\n" ^ url ]
+  | Divider -> [ Platform.Ui.Ornament.glyph ]
+  | Columns columns ->
+      List.concat_map (List.concat_map plain) (Lists.to_list columns)
+
 let text (l : Lang.t) blocks =
   String.concat "\n\n"
-    (List.map
-       (function
-         | Heading (title, details) -> String.concat "\n" (title :: details)
-         | Paragraph lines -> String.concat "\n" lines
-         | Rows { head; tail } ->
-             let row (label, value) = label ^ ": " ^ value in
-             String.concat "\n"
-               (row head :: List.map (fun r -> "  " ^ row r) tail)
-         | Button (label, url) -> label ^ ":\n" ^ url)
-       blocks
+    (List.concat_map plain blocks
     @ [ Platform.Ui.Ornament.glyph; l.mail.sign_off ^ "\n" ^ Common.Site.title ]
     )
   ^ "\n"
 
-let message (l : Lang.t) ~origin ~subject ~preview ?(attachments = []) email
-    (user : _ D.User.t) blocks : Platform.Mail.t =
-  let blocks =
-    Paragraph [ l.welcome.hello ~name:(D.Text.to_string user.first_name) ]
-    :: Paragraph [ preview ] :: blocks
-  in
-  {
-    to_ = D.Contact.email_to_string email;
-    subject;
-    html = html l ~origin ~subject ~preview blocks;
-    text = text l blocks;
-    attachments;
-  }
+let shared (l : Lang.t) (link : _ D.Auth.link) =
+  match link.users with
+  | { tail = []; _ } -> []
+  | users ->
+      [ Paragraph [ l.mail.shared ~names:(Record.Household.names users) ] ]
 
-let sign_in (l : Lang.t) ~origin ~url (link : _ D.Auth.link) user email =
-  message l ~origin ~subject:l.mail.sign_in_subject ~preview:l.mail.sign_in
-    email user
-    (Button (l.mail.enter, url)
-     ::
-     (match link.users with
-     | { tail = []; _ } -> []
-     | users ->
-         [ Paragraph [ l.mail.shared ~names:(Record.Household.names users) ] ])
-    @ [ Paragraph [ l.mail.keep ] ])
-
-let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
-  let e = rows.head.event in
+let card (l : Lang.t) (e : _ D.Event.t) =
   Heading
     ( D.Text.local l.language e.title,
       [
@@ -377,6 +397,9 @@ let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
         D.Text.to_string e.venue;
         Record.Address.lines e.address;
       ] )
+
+let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
+  card l rows.head.event
   :: List.map
        (fun (r : D.Event.user) ->
          Rows
@@ -387,10 +410,39 @@ let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
                  answers r.user.id)))
        (Lists.to_list rows)
 
-let rsvp (l : Lang.t) ~url ~origin ~now user email (v : Core.Responses.view)
-    events =
-  let attachments, attached =
-    match events with
+let rec content (l : Lang.t) ~url ~events (r : Core.Mails.recipient) = function
+  | D.Mail.Divider -> ([ Divider ], [])
+  | Text (t : (_, D.Text.t) D.Localised.text) ->
+      ( [
+          Paragraph (String.split_on_char '\n' (D.Text.local l.language t.text));
+        ],
+        [] )
+  | Header (level, (t : (_, D.Text.t) D.Localised.text)) ->
+      ([ Header (level, D.Text.local l.language t.text) ], [])
+  | Event id -> (
+      match List.find_opt (fun (e : _ D.Event.t) -> e.id = id) events with
+      | Some e -> ([ card l e ], [ e ])
+      | None -> ([], []))
+  | Invite -> (Button (l.mail.enter, url) :: shared l r.link, [])
+  | Replies ->
+      (List.concat_map (event l r.replies.answers) r.replies.events, r.joined)
+  | Row children ->
+      let parts = Lists.map (content l ~url ~events r) children in
+      ( [ Columns (Lists.map fst parts) ],
+        List.concat_map snd (Lists.to_list parts) )
+  | Col children ->
+      let parts =
+        List.map (content l ~url ~events r) (Lists.to_list children)
+      in
+      (List.concat_map fst parts, List.concat_map snd parts)
+
+let compose (l : Lang.t) ~origin ~now ~url ~events (r : Core.Mails.recipient)
+    (m : (_, _) D.Mail.t) : Platform.Mail.t =
+  let blocks, attached = content l ~url ~events r m.content in
+  let attachments, note =
+    match
+      List.sort_uniq (fun (a : _ D.Event.t) b -> compare a.id b.id) attached
+    with
     | [] -> ([], [])
     | events ->
         ( [
@@ -403,8 +455,22 @@ let rsvp (l : Lang.t) ~url ~origin ~now user email (v : Core.Responses.view)
           ],
           [ Paragraph [ l.mail.calendar ] ] )
   in
-  message l ~origin ~subject:l.mail.rsvp_subject ~preview:l.mail.rsvp
-    ~attachments email user
-    (List.concat_map (event l v.answers) v.events
-    @ attached
-    @ [ Button (l.mail.enter, url) ])
+  let subject = D.Text.local l.language m.subject in
+  let preview =
+    match D.Mail.texts m.content with
+    | (t : (_, D.Text.t) D.Localised.text) :: _ ->
+        D.Text.local l.language t.text
+    | [] -> subject
+  in
+  let blocks =
+    Paragraph [ l.welcome.hello ~name:(D.Text.to_string r.user.first_name) ]
+    :: blocks
+    @ note
+  in
+  {
+    to_ = D.Contact.email_to_string r.email;
+    subject;
+    html = html l ~origin ~subject ~preview blocks;
+    text = text l blocks;
+    attachments;
+  }

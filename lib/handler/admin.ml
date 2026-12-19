@@ -149,22 +149,29 @@ module Links = struct
   let email config =
     In.param Path.admin_household_links_email @@ fun id ->
     In.form
-    @@ pipe (fun _ -> Ok id) Households.Service.get
-    @@ fun v req ->
-    let addressed, unaddressed =
-      List.partition_map
-        (fun ((u : _ Domain.User.t), l) ->
-          match u.email with
-          | Some e -> Either.Left (u, e, l)
-          | None -> Either.Right u)
-        (List.concat_map
-           (fun (l : link) ->
-             List.map (fun u -> (u, l)) (Platform.Proof.Lists.to_list l.users))
-           v.links)
-    in
-    let%lwt results =
-      Lwt_list.map_s (fun (u, e, l) -> email_link config u e l) addressed
-    in
+    @@ pipe
+         (fun _ -> Ok id)
+         (fun ctx id ->
+           let open Lwt_result.Syntax in
+           let* v = Households.Service.get ctx id in
+           let addressed, unaddressed =
+             List.partition_map
+               (fun ((u : _ Domain.User.t), l) ->
+                 match u.email with
+                 | Some e -> Either.Left (u, e, l)
+                 | None -> Either.Right u)
+               (List.concat_map
+                  (fun (l : link) ->
+                    List.map
+                      (fun u -> (u, l))
+                      (Platform.Proof.Lists.to_list l.users))
+                  v.links)
+           in
+           let* letter = Mails.of_hook ctx Invited in
+           let+ recipients = Mails.recipients ctx addressed in
+           (v, letter, recipients, unaddressed))
+    @@ fun (v, letter, recipients, unaddressed) req ->
+    let%lwt results = Lwt_list.map_s (send config letter) recipients in
     let sent, failed =
       List.partition_map
         (function Ok () -> Either.Left () | Error u -> Either.Right u)

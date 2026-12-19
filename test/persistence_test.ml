@@ -441,7 +441,13 @@ let suite =
                   }
               in
               let* texts = Repo.Texts.list ~db in
-              let* title = lift (List.nth_opt texts 0) in
+              let* title =
+                lift
+                  (List.find_opt
+                     (fun (t : (_, _) D.Localised.text) ->
+                       t.text = prompt "Ceremony")
+                     texts)
+              in
               let* id = Repo.Mails.insert ~db (mail (leaf "Hello")) in
               let* m = Repo.Mails.get ~db id in
               let* () =
@@ -496,23 +502,34 @@ let suite =
                      expect_error conflict refused;
                      outcome (Result.map (fun () -> Pass) deleted);
                    ])));
+      case "a new database gives each hook a built-in mail" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* hooks = Repo.Hook.list ~db in
+              let* mails = Sql.map (fun (_, m) -> Repo.Mails.get ~db m) hooks in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:D.Mail.hooks (List.map fst hooks);
+                     Check.equal ~pp:string_of_int ~expected:2
+                       (List.length mails);
+                   ])));
       case "a hook sends one mail, which is kept while it does" (fun () ->
           outcome
           @@ with_db (fun db ->
+              let* built_in = Repo.Hook.get ~db Invited in
               let* a = Repo.Mails.insert ~db (mail (leaf "First")) in
               let* b = Repo.Mails.insert ~db (mail (leaf "Second")) in
-              let* () = Repo.Hook.insert ~db Invited a in
+              let* () = Repo.Hook.update ~db Invited a in
               let* () = Repo.Hook.update ~db Invited b in
               let* sent = Repo.Hook.get ~db Invited in
-              let* hooks = Repo.Hook.list ~db in
               let* () = Repo.Mails.delete ~db a in
+              let* () = Repo.Mails.delete ~db built_in in
               let* refused = Lwt_result.ok (Repo.Mails.delete ~db b) in
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~expected:b sent;
-                     Check.equal ~expected:[ (D.Mail.Invited, b) ] hooks;
-                     expect_error conflict refused;
+                     Check.equal ~expected:b sent; expect_error conflict refused;
                    ])));
       case "invitations round-trip" (fun () ->
           outcome

@@ -3,20 +3,27 @@ open Common
 let show (config : Config.t) =
   In.session @@ fun s ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Responses.rsvp config s ctx)
-  @@ fun rsvp req ->
+  @@ pipe Result.ok (fun ctx () ->
+      let open Lwt_result.Syntax in
+      let* hooked = Mails.hooked ctx in
+      let+ recipient =
+        match s.user.email with
+        | None -> Lwt_result.return None
+        | Some email ->
+            Lwt_result.map Option.some
+              (Mails.recipient ctx (s.user, email, s.link))
+      in
+      (hooked, recipient))
+  @@ fun (hooked, recipient) req ->
   let l = lang req in
   let%lwt res =
     Out.html Page.Admin.Emails.view
       (Option.fold ~none:[]
-         ~some:(fun email ->
-           [
-             ( l.emails.sign_in,
-               Page.Mail.sign_in l ~origin:config.origin
-                 ~url:(sign_in config s.link.id) s.link s.user email );
-             (l.emails.rsvp, rsvp l email);
-           ])
-         s.user.email)
+         ~some:(fun r ->
+           List.map
+             (fun (hook, letter) -> (hook, compose config l letter r))
+             hooked)
+         recipient)
       req
   in
   let name, value =

@@ -4,28 +4,30 @@ open Domain
 
 let ( let* ) = Lwt_result.bind
 
-module Profile = struct
-  module Lists = Platform.Proof.Lists
-  open Platform.Encoding.Decode
+module Lists = Platform.Proof.Lists
 
-  let text (message : Lang.t -> string) =
-    let parse language =
-      let m = message (Lang.get language) in
-      Option.to_result ~none:(Lists.singleton ("not text: " ^ m)) (Text.parse m)
-    in
-    let+ source = parse Language.En_gb
-    and+ translations =
-      all
-        (List.map
-           (fun language ->
-             let+ text = parse language in
-             (language, text))
-           Language.all)
-    in
-    List.fold_left
-      (fun t (language, text) -> Localised.translate language text t)
-      (Localised.make Language.En_gb source)
-      translations
+let text (message : Lang.t -> string) =
+  let open Platform.Encoding.Decode in
+  let parse language =
+    let m = message (Lang.get language) in
+    Option.to_result ~none:(Lists.singleton ("not text: " ^ m)) (Text.parse m)
+  in
+  let+ source = parse Language.En_gb
+  and+ translations =
+    all
+      (List.map
+         (fun language ->
+           let+ text = parse language in
+           (language, text))
+         Language.all)
+  in
+  List.fold_left
+    (fun t (language, text) -> Localised.translate language text t)
+    (Localised.make Language.En_gb source)
+    translations
+
+module Profile = struct
+  open Platform.Encoding.Decode
 
   let choices keyed =
     Result.bind
@@ -78,12 +80,43 @@ module Profile = struct
     ]
 end
 
+module Mails = struct
+  open Platform.Encoding.Decode
+
+  let paragraph text = Mail.Text ({ id = (); text } : (unit, _) Localised.text)
+
+  let invited =
+    let+ subject = text (fun l -> l.mail.sign_in_subject)
+    and+ welcome = text (fun l -> l.mail.sign_in)
+    and+ keep = text (fun l -> l.mail.keep) in
+    ({
+       id = ();
+       subject;
+       content = Col (Lists.make (paragraph welcome) [ Invite; paragraph keep ]);
+     }
+      : (Mail.draft, unit) Mail.t)
+
+  let replied =
+    let+ subject = text (fun l -> l.mail.rsvp_subject)
+    and+ thanks = text (fun l -> l.mail.rsvp) in
+    ({
+       id = ();
+       subject;
+       content = Col (Lists.make (paragraph thanks) [ Replies; Invite ]);
+     }
+      : (Mail.draft, unit) Mail.t)
+
+  let all = [ (Mail.Invited, invited); (Replied, replied) ]
+end
+
 module Make
     (Context : Context)
     (S : sig
       module Forms : Stores.Forms with type db = Context.db
       module Questions : Stores.Questions with type db = Context.db
       module Answers : Stores.Answers with type db = Context.db
+      module Mails : Stores.Mails with type db = Context.db
+      module Hooks : Stores.Hooks with type db = Context.db
     end) =
 struct
   open Context
@@ -124,14 +157,27 @@ struct
                      first"
                     name (List.length lost))))
 
+  let rec each f = function
+    | [] -> Lwt_result.return ()
+    | x :: xs ->
+        let* () = f x in
+        each f xs
+
+  let mail ctx (hook, draft) =
+    let* draft = lift draft in
+    let* id = S.Mails.insert ~db:ctx.db draft in
+    S.Hooks.insert ~db:ctx.db hook id
+
   let ensure ctx =
     let* form = form ctx in
     let* questions = lift Profile.questions in
-    let rec each = function
-      | [] -> Lwt_result.return ()
-      | q :: qs ->
-          let* () = question ctx form q in
-          each qs
-    in
-    each questions
+    let* () = each (question ctx form) questions in
+    let* hooked = S.Hooks.list ~db:ctx.db in
+    each (mail ctx)
+      (List.filter_map
+         (fun (hook, draft) ->
+           match List.assoc_opt hook hooked with
+           | Some _ -> None
+           | None -> Some (hook, draft))
+         Mails.all)
 end

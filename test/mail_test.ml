@@ -52,6 +52,20 @@ let link (h : Domain.Household.t) =
              (Platform.Proof.Lists.to_list h.users))))
 
 let origin = Uri.of_string "https://wedding.example"
+let invited = Result.get_ok Core.Builtin.Mails.invited
+let replied = Result.get_ok Core.Builtin.Mails.replied
+
+let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
+  {
+    user = h.users.head;
+    email;
+    link = link h;
+    replies = { users = h.users; event_users = []; events = []; answers = [] };
+    joined = [];
+  }
+
+let compose ?(l = Lang.en_gb) ?(events = []) r m =
+  Page.Mail.compose l ~origin ~now:0. ~url ~events r m
 
 let suite =
   suite "Platform.Mail"
@@ -63,25 +77,17 @@ let suite =
         (fun (h, email) ->
           let user = h.users.head in
           let l = Lang.get user.language in
-          let m = Page.Mail.sign_in l ~origin ~url (link h) user email in
+          let m = compose ~l (recipient h email) invited in
           m.subject = l.mail.sign_in_subject
           && contains m.text url && contains m.html url
           && m.to_ = Domain.Contact.email_to_string email);
       property "an rsvp email attaches a calendar exactly when there are events"
         G.(triple Gen.household Gen.email Gen.event)
         (fun (h, email, e) ->
-          let attached events =
+          let attached joined =
             List.map
               (fun (a : Mail.attachment) -> a.kind)
-              (Page.Mail.rsvp Lang.en_gb ~url ~origin ~now:0. h.users.head email
-                 {
-                   users = h.users;
-                   event_users = [];
-                   events = [];
-                   answers = [];
-                 }
-                 events)
-                .attachments
+              (compose { (recipient h email) with joined } replied).attachments
           in
           attached [] = []
           && attached [ { e with id = Domain.Event.Id 1 } ]
@@ -104,14 +110,18 @@ let suite =
               h.users
           in
           let m =
-            Page.Mail.rsvp l ~url ~origin ~now:0. h.users.head email
+            compose
               {
-                users = h.users;
-                event_users = Platform.Proof.Lists.to_list rows;
-                events = [ rows ];
-                answers = [];
+                (recipient h email) with
+                replies =
+                  {
+                    users = h.users;
+                    event_users = Platform.Proof.Lists.to_list rows;
+                    events = [ rows ];
+                    answers = [];
+                  };
               }
-              []
+              replied
           in
           contains m.text url && contains m.html url
           && List.for_all
@@ -119,6 +129,20 @@ let suite =
                  contains m.text (Domain.User.full_name u)
                  && contains m.text l.reply.accepted)
                (Platform.Proof.Lists.to_list h.users));
+      property "a mail shows the events it names, and attaches each once"
+        G.(triple Gen.household Gen.email Gen.event)
+        (fun (h, email, e) ->
+          let e = { e with id = Domain.Event.Id 1 } in
+          let shown = Domain.Mail.Event e.id in
+          let m =
+            compose ~events:[ e ] (recipient h email)
+              {
+                invited with
+                content = Col (Platform.Proof.Lists.make shown [ shown ]);
+              }
+          in
+          contains m.text (Domain.Text.local Language.En_gb e.title)
+          && List.length m.attachments = 1);
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)
         (fun (name, address) ->

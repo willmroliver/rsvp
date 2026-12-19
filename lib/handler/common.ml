@@ -59,16 +59,23 @@ let sign_in (config : Config.t) id =
     (Path.absolute config.origin
        (Path.link Path.auth (token config auth_link id)))
 
-let email_link (config : Config.t) (user : _ Domain.User.t) email (l : link) =
+module Mails = Core.Mails.Make (Context) (Persistence.Sqlite3.Stores)
+
+let compose (config : Config.t) l (letter : Core.Mails.letter)
+    (r : Core.Mails.recipient) =
+  Page.Mail.compose l ~origin:config.origin ~now:(Unix.gettimeofday ())
+    ~url:(sign_in config r.link.id) ~events:letter.events r letter.mail
+
+let send (config : Config.t) letter (r : Core.Mails.recipient) =
   Lwt.map
     (Result.map_error (fun reason ->
-         Dream.log "sign-in link for user %d not emailed: %s"
-           (Domain.User.id_to_int user.id)
+         Dream.log "mail %d to user %d not sent: %s"
+           (Domain.Mail.id_to_int letter.Core.Mails.mail.id)
+           (Domain.User.id_to_int r.user.id)
            reason;
-         user))
+         r.user))
     (Platform.Mail.send config.mail
-       (Page.Mail.sign_in (Lang.get user.language) ~origin:config.origin
-          ~url:(sign_in config l.id) l user email))
+       (compose config (Lang.get r.user.language) letter r))
 
 let calendar_user =
   {

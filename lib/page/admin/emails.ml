@@ -3,7 +3,12 @@ open Platform.Ui
 
 let style = Css.emails
 
-let message (l : Lang.t) (title, (m : Platform.Mail.t)) =
+let message (l : Lang.t) (hook, (m : Platform.Mail.t)) =
+  let title =
+    match hook with
+    | Domain.Mail.Invited -> l.emails.sign_in
+    | Replied -> l.emails.rsvp
+  in
   section
     ~a:[ Css.cls style ]
     [
