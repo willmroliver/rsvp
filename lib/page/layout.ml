@@ -56,7 +56,7 @@ let admin_links (l : Lang.t) =
     (l.nav.forms, Path.link Path.admin_forms ());
     (l.nav.responses, Path.link Path.admin_responses ());
     (l.nav.translations, Path.link Path.admin_translations ());
-    (l.nav.emails, Path.link Path.admin_emails ());
+    (l.nav.mails, Path.link Path.admin_mails ());
     (l.nav.preview, Path.link Path.admin_preview ());
   ]
 

@@ -37,7 +37,11 @@ val admin_user_delete : Domain.User.id route
 val admin_user_promote : Domain.User.id route
 val admin_user_demote : Domain.User.id route
 val admin_user_passkeys_delete : Domain.User.id route
-val admin_emails : unit route
+val admin_mails : unit route
+val admin_mail_new : unit route
+val admin_mail : Domain.Mail.id route
+val admin_mail_delete : Domain.Mail.id route
+val admin_mail_hook : Domain.Mail.id route
 val admin_preview : unit route
 val admin_preview_person : unit route
 val admin_events : unit route

@@ -33,7 +33,7 @@
     "theme": "Cambia tema",
     "language": "Lingua",
     "close": "Chiudi",
-    "emails": "Email",
+    "mails": "Email",
     "preview": "Anteprima dell’invito"
   },
   "site": {
@@ -73,7 +73,9 @@
     "no_link": "Non inviato, senza link: {names}",
     "not_emailed": "Invio non riuscito: {names}",
     "link_emailed": "Se l’indirizzo è nella nostra lista, gli abbiamo inviato un link.",
-    "not_suggested": "Al momento non è stato possibile suggerire una traduzione. Riprova, oppure scrivila tu."
+    "not_suggested": "Al momento non è stato possibile suggerire una traduzione. Riprova, oppure scrivila tu.",
+    "mail_added": "Email aggiunta",
+    "mail_deleted": "Email eliminata"
   },
   "home": {
     "prompt": "Facci sapere se puoi venire.",
@@ -353,15 +355,42 @@
     "calendar_file": "matrimonio.ics",
     "sign_off": "Con affetto,"
   },
-  "emails": {
-    "prompt": "Ogni email che il sito invia, creata dal tuo invito, nella lingua di questa pagina. Ogni programma di posta mostra l’HTML a modo suo, quindi inviane una a te stesso prima di fidarti.",
-    "sign_in": "Link dell’invito",
-    "rsvp": "Copia della risposta",
+  "mails": {
+    "prompt": "Le email che il sito invia. Ognuna viene composta per ogni ospite, nella sua lingua e con il suo invito.",
+    "add": "Nuova email",
+    "empty": "Ancora nessuna email",
     "subject": "Oggetto",
+    "sent": "Inviata",
+    "invited": "Con ogni link dell’invito",
+    "replied": "Come copia di ogni risposta",
+    "sending": "Quando viene inviata",
+    "this": "Questa email",
+    "use": "Usa questa",
+    "content": "Contenuto",
+    "paragraph": "Paragrafo",
+    "heading": "Titolo",
+    "level": "Dimensione",
+    "divider": "Separatore",
+    "event": "Evento: {title}",
+    "event_note": "La sua scheda, con data, ora e luogo; viene allegata all’email, per il loro calendario.",
+    "invitation": "Il loro invito",
+    "invitation_note": "Un pulsante per il loro invito, e per chi è quando è condiviso.",
+    "replies": "Le loro risposte",
+    "replies_note": "Cosa ha risposto il loro nucleo familiare, evento per evento; gli eventi a cui partecipano vengono allegati, per il loro calendario.",
+    "columns": "Colonne",
+    "column": "Colonna",
+    "add_part": "Aggiungi",
+    "up": "Sposta su",
+    "down": "Sposta giù",
+    "remove": "Rimuovi",
+    "delete": "Elimina email",
+    "hooked": "Il sito invia questa email, quindi non si può eliminare finché non ne usi un’altra al suo posto.",
+    "preview": "Anteprima",
+    "preview_prompt": "Composta per te, come salvata l’ultima volta, nella lingua di questa pagina. Ogni programma di posta mostra l’HTML a modo suo, quindi inviane una a te stesso prima di fidarti.",
     "recipient": "A",
     "attachments": "Allegati",
     "text": "Testo semplice",
-    "no_email": "Aggiungi un indirizzo email alla tua scheda ospite per vedere l’anteprima delle email."
+    "no_email": "Aggiungi un indirizzo email alla tua scheda ospite per vedere l’anteprima di questa email."
   },
   "preview": {
     "banner": "Anteprima: niente di quello che fai qui viene salvato o inviato.",

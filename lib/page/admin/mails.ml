@@ -1,0 +1,256 @@
+open Tyxml.Html
+open Platform.Ui
+module D = Domain
+module W = Wire.Mail
+module Lists = Platform.Proof.Lists
+
+let style = Css.mails
+
+let hook (l : Lang.t) = function
+  | D.Mail.Invited -> l.mails.invited
+  | Replied -> l.mails.replied
+
+let list mails (ctx : Common.Context.t) =
+  let l = ctx.lang in
+  Layout.admin ~title:l.nav.mails
+    ~actions:
+      [
+        Forms.button_link
+          (Path.link Path.admin_mail_new ())
+          [ Icon.(view Plus); txt l.mails.add ];
+      ]
+    ctx
+    [
+      p [ txt l.mails.prompt ];
+      Table.view ~empty:l.mails.empty
+        ~headers:[ l.mails.subject; l.mails.sent ]
+        ~row:(fun ((m : (_, _) D.Mail.t), hooks) ->
+          [
+            [
+              Forms.link
+                (Path.link Path.admin_mail m.id)
+                [ txt (D.Text.local l.language m.subject) ];
+            ];
+            [ txt (String.concat ", " (List.map (hook l) hooks)) ];
+          ])
+        mails;
+    ]
+
+let named (l : Lang.t) events = function
+  | D.Mail.Text _ -> l.mails.paragraph
+  | Header _ -> l.mails.heading
+  | Divider -> l.mails.divider
+  | Event id ->
+      l.mails.event
+        ~title:
+          (Option.fold ~none:""
+             ~some:(fun (e : _ D.Event.t) -> D.Text.local l.language e.title)
+             (List.find_opt (fun (e : _ D.Event.t) -> e.id = id) events))
+  | Invite -> l.mails.invitation
+  | Replies -> l.mails.replies
+  | Row _ -> l.mails.columns
+  | Col _ -> l.mails.column
+
+let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
+  let l = ctx.lang in
+  let ids = List.map (fun (e : _ D.Event.t) -> e.id) events in
+  let button change label =
+    Tyxml.Html.button
+      ~a:
+        [
+          a_button_type `Submit;
+          a_name W.action;
+          a_text_value ((W.edit_codec ids).encode change);
+          a_class [ Forms.Class.quiet ];
+        ]
+      [ txt label ]
+  in
+  let controls =
+    match List.rev path with
+    | [] -> []
+    | i :: _ ->
+        [
+          div
+            ~a:[ a_user_data "controls" "" ]
+            ((if i > 0 then [ button (Up path) l.mails.up ] else [])
+            @ (if i < siblings - 1 then [ button (Down path) l.mails.down ]
+               else [])
+            @
+            if siblings > 1 then [ button (Remove path) l.mails.remove ] else []
+            );
+        ]
+  in
+  let text widget label =
+    Widget.render ~words:l.words ~name:(W.text_name path) ~label
+      ~encode:(fun s -> [ s ])
+      widget entry
+  in
+  let note s = [ p [ small [ txt s ] ] ] in
+  let body =
+    match e with
+    | D.Mail.Text _ -> [ text (Area { placeholder = "" }) l.mails.paragraph ]
+    | Header _ ->
+        [
+          Widget.render ~words:l.words ~name:(W.level_name path)
+            ~label:l.mails.level
+            ~encode:(fun level -> [ W.level_codec.encode level ])
+            (Choice
+               (List.map
+                  (fun level -> (level, W.level_codec.encode level))
+                  D.Mail.levels))
+            entry;
+          text (Input { kind = Text; placeholder = "" }) l.mails.heading;
+        ]
+    | Event _ -> note l.mails.event_note
+    | Invite -> note l.mails.invitation_note
+    | Replies -> note l.mails.replies_note
+    | Divider -> []
+    | Row children | Col children ->
+        List.mapi
+          (fun i child ->
+            part ctx ~events entry ~siblings:(Lists.length children)
+              (path @ [ i ]) child)
+          (Lists.to_list children)
+        @ [
+            details
+              ~a:[ a_user_data "add" "" ]
+              (summary [ txt l.mails.add_part ])
+              (List.map
+                 (fun blank ->
+                   button (Add (path, blank)) (named l events blank))
+                 (W.blanks ids));
+          ]
+  in
+  fieldset
+    ~a:[ a_user_data "part" "" ]
+    ~legend:
+      (legend
+         [
+           txt (match path with [] -> l.mails.content | _ -> named l events e);
+         ])
+    (controls @ body)
+
+let editor (ctx : Common.Context.t) ~action ~events tree entry =
+  let l = ctx.lang in
+  let content = W.Model.name D.Mail.Content in
+  Forms.form
+    ~a:[ Css.cls style ]
+    ~csrf:ctx.csrf ~action
+    ~submit:[ txt l.words.save ]
+    ([
+       button
+         ~a:
+           [
+             a_button_type `Submit;
+             a_user_data "default" "";
+             a_tabindex (-1);
+             a_aria "hidden" [ "true" ];
+           ]
+         [ txt l.words.save ];
+     ]
+    @ Entry.problems l.words entry
+    @ [
+        Widget.render ~words:l.words
+          ~name:(W.Model.name D.Mail.Subject)
+          ~label:l.mails.subject
+          ~encode:(fun s -> [ s ])
+          (Input { kind = Text; placeholder = "" })
+          entry;
+        Forms.hidden (content, Entry.value entry content);
+        part ctx ~events entry ~siblings:1 [] tree;
+      ])
+
+let create ~events tree entry (ctx : Common.Context.t) =
+  Layout.admin ~title:ctx.lang.mails.add ctx
+    [
+      Card.view
+        [
+          editor ctx ~action:(Path.link Path.admin_mails ()) ~events tree entry;
+        ];
+    ]
+
+let message (l : Lang.t) (m : Platform.Mail.t) =
+  section
+    ~a:[ Css.cls style ]
+    [
+      Details.view
+        ([ (l.mails.subject, m.subject); (l.mails.recipient, m.to_) ]
+        @
+        match m.attachments with
+        | [] -> []
+        | attachments ->
+            [
+              ( l.mails.attachments,
+                String.concat ", "
+                  (List.map
+                     (fun (a : Platform.Mail.attachment) -> a.name)
+                     attachments) );
+            ]);
+      iframe
+        ~a:
+          [
+            a_srcdoc m.html;
+            a_sandbox [ `Allow_same_origin ];
+            a_title l.mails.preview;
+          ]
+        [];
+      details (summary [ txt l.mails.text ]) [ pre [ txt m.text ] ];
+    ]
+
+let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
+  let l = ctx.lang in
+  let mail = v.letter.mail in
+  let hooked =
+    List.filter_map
+      (fun (h, id) -> if id = mail.id then Some h else None)
+      v.hooks
+  in
+  Layout.admin
+    ~title:(D.Text.local l.language mail.subject)
+    ~actions:
+      (match hooked with
+      | [] ->
+          [
+            Delete.standalone ~label:l.mails.delete
+              (Delete.make ~id:"mail"
+                 (Path.link Path.admin_mail_delete mail.id))
+              ~csrf:ctx.csrf;
+          ]
+      | _ :: _ -> [])
+    ctx
+    [
+      Card.view
+        [
+          editor ctx
+            ~action:(Path.link Path.admin_mail mail.id)
+            ~events:v.letter.events tree entry;
+        ];
+      Card.view
+        (h2 [ txt l.mails.sending ]
+         ::
+         (match hooked with
+         | [] -> []
+         | _ :: _ -> [ p [ small [ txt l.mails.hooked ] ] ])
+        @ List.map
+            (fun h ->
+              Stack.view ~dir:Row ~spread:true
+                [
+                  span [ txt (hook l h) ];
+                  (match List.assoc_opt h v.hooks with
+                  | Some id when id = mail.id -> small [ txt l.mails.this ]
+                  | Some _ | None ->
+                      Forms.button_form ~csrf:ctx.csrf
+                        ~action:(Path.link Path.admin_mail_hook mail.id)
+                        ~fields:[ (W.hook, W.hook_codec.encode h) ]
+                        ~a:[ a_class [ Forms.Class.quiet ] ]
+                        [ txt l.mails.use ]);
+                ])
+            D.Mail.hooks);
+      Card.view
+        (h2 [ txt l.mails.preview ]
+        :: p [ txt l.mails.preview_prompt ]
+        ::
+        (match preview with
+        | None -> [ Notice.view Warning l.mails.no_email ]
+        | Some m -> [ message l m ]));
+    ]

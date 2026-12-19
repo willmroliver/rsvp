@@ -1,0 +1,60 @@
+.mails {
+  display: grid;
+  gap: var(--gap-md);
+
+  & iframe {
+    inline-size: 100%;
+    block-size: 80vh;
+    border: var(--bw) solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+
+  & pre {
+    margin: 0;
+    padding: var(--p-md);
+    border: var(--bw) solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    font-size: var(--fs-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  & [data-default] {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & [data-part] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap-md);
+    padding: var(--p-md);
+    border: var(--bw) solid var(--border);
+    border-radius: var(--r-md);
+
+    & > legend {
+      padding: 0 var(--p-xs);
+    }
+  }
+
+  & [data-controls],
+  & [data-add] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-xs);
+  }
+
+  & [data-controls] {
+    justify-content: end;
+  }
+
+  & [data-add] > summary {
+    inline-size: 100%;
+    cursor: pointer;
+  }
+}

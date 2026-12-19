@@ -54,7 +54,13 @@ let pages (config : Config.t) =
            post Path.admin_user_promote Handler.Admin.Users.promote;
            post Path.admin_user_demote Handler.Admin.Users.demote;
            post Path.admin_user_passkeys_delete Handler.Admin.Passkeys.delete;
-           get Path.admin_emails (Handler.Emails.show config);
+           get Path.admin_mails Handler.Admin.Mails.list;
+           post Path.admin_mails Handler.Admin.Mails.create;
+           get Path.admin_mail_new Handler.Admin.Mails.new_;
+           get Path.admin_mail (Handler.Admin.Mails.show config);
+           post Path.admin_mail (Handler.Admin.Mails.update config);
+           post Path.admin_mail_delete Handler.Admin.Mails.delete;
+           post Path.admin_mail_hook Handler.Admin.Mails.hook;
            get Path.admin_preview Handler.Preview.show;
            post Path.admin_preview (Handler.Preview.post config);
            post Path.admin_preview_person Handler.Preview.person;

@@ -72,3 +72,83 @@ let get : type a. Language.t * (_, Localised.id option) t -> a field -> a =
  fun (language, m) -> function
   | Subject -> Localised.get language m.subject
   | Content -> map (fun (t : (_, _) Localised.text) -> t.id) m.content
+
+let update language (old : (id, Localised.id) t)
+    (m : (draft, Localised.id option) t) : (id, Localised.id option) t =
+  let stored = texts old.content in
+  let edit text previous =
+    Localised.update language (Localised.get language text) previous
+  in
+  {
+    id = old.id;
+    subject = edit m.subject old.subject;
+    content =
+      map
+        (fun (t : (Localised.id option, Text.t) Localised.text) ->
+          match
+            Option.bind t.id (fun id ->
+                List.find_opt
+                  (fun (s : (_, _) Localised.text) -> s.id = id)
+                  stored)
+          with
+          | Some s ->
+              ({ id = Some s.id; text = edit t.text s.text }
+                : (_, _) Localised.text)
+          | None -> { t with id = None })
+        m.content;
+  }
+
+type path = int list
+
+type 'text edit =
+  | Add of path * 'text expr
+  | Remove of path
+  | Up of path
+  | Down of path
+
+let nth items i = if i < 0 then None else List.nth_opt items i
+
+let rec within path f e =
+  let container l rebuild =
+    let items = Lists.to_list l in
+    let changed =
+      match path with
+      | [] -> f items
+      | i :: rest ->
+          Option.bind (nth items i) (fun child ->
+              Option.map
+                (fun child ->
+                  List.mapi (fun j c -> if j = i then child else c) items)
+                (within rest f child))
+    in
+    Option.map rebuild (Option.bind changed Lists.of_list)
+  in
+  match e with
+  | Row l -> container l (fun l -> Row l)
+  | Col l -> container l (fun l -> Col l)
+  | Divider | Text _ | Header _ | Event _ | Invite | Replies -> None
+
+let swap i j items =
+  match (nth items i, nth items j) with
+  | Some a, Some b ->
+      Some
+        (List.mapi
+           (fun k c -> if k = i then b else if k = j then a else c)
+           items)
+  | _ -> None
+
+let edit change e =
+  let parent path f =
+    match List.rev path with
+    | i :: rest -> within (List.rev rest) (f i) e
+    | [] -> None
+  in
+  match change with
+  | Add (path, node) -> within path (fun items -> Some (items @ [ node ])) e
+  | Remove path ->
+      parent path (fun i items ->
+          Option.map
+            (fun _ -> List.filteri (fun k _ -> k <> i) items)
+            (nth items i))
+  | Up path -> parent path (fun i -> swap i (i - 1))
+  | Down path -> parent path (fun i -> swap i (i + 1))

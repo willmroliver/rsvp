@@ -33,7 +33,7 @@
     "theme": "Switch theme",
     "language": "Language",
     "close": "Close",
-    "emails": "Emails",
+    "mails": "Emails",
     "preview": "Preview invitation"
   },
   "site": {
@@ -73,7 +73,9 @@
     "no_link": "Not emailed, with no link: {names}",
     "not_emailed": "Couldn’t email: {names}",
     "link_emailed": "If that address is on our list, we've emailed it a link.",
-    "not_suggested": "Couldn't suggest a translation just now. Please try again, or write it yourself."
+    "not_suggested": "Couldn't suggest a translation just now. Please try again, or write it yourself.",
+    "mail_added": "Email added",
+    "mail_deleted": "Email deleted"
   },
   "home": {
     "prompt": "Please let us know if you can make it.",
@@ -353,15 +355,42 @@
     "calendar_file": "wedding.ics",
     "sign_off": "With love,"
   },
-  "emails": {
-    "prompt": "Every email the site sends, built from your own invitation, in this page's language. Email apps all draw HTML differently, so send yourself one before relying on it.",
-    "sign_in": "Invitation link",
-    "rsvp": "RSVP copy",
+  "mails": {
+    "prompt": "The emails the site sends. Each is composed for every guest, in their own language and with their own invitation.",
+    "add": "New email",
+    "empty": "No emails yet",
     "subject": "Subject",
+    "sent": "Sent",
+    "invited": "With each invitation link",
+    "replied": "As each RSVP copy",
+    "sending": "When it's sent",
+    "this": "This email",
+    "use": "Use this one",
+    "content": "Content",
+    "paragraph": "Paragraph",
+    "heading": "Heading",
+    "level": "Size",
+    "divider": "Divider",
+    "event": "Event: {title}",
+    "event_note": "Its card, with the time and place; it's attached to the email, for their calendar.",
+    "invitation": "Their invitation",
+    "invitation_note": "A button to their own invitation, and who it's for when it's shared.",
+    "replies": "Their replies",
+    "replies_note": "What their household has replied, event by event; the events they're joining are attached, for their calendar.",
+    "columns": "Columns",
+    "column": "Column",
+    "add_part": "Add",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove",
+    "delete": "Delete email",
+    "hooked": "The site sends this email, so it can't be deleted until another is used in its place.",
+    "preview": "Preview",
+    "preview_prompt": "Composed for you, as last saved, in this page's language. Email apps all draw HTML differently, so send yourself one before relying on it.",
     "recipient": "To",
     "attachments": "Attachments",
     "text": "Plain text",
-    "no_email": "Add an email address to your guest card to preview the emails."
+    "no_email": "Add an email address to your guest card to preview this email."
   },
   "preview": {
     "banner": "Preview: nothing you do here is saved or sent.",

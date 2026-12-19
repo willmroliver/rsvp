@@ -168,3 +168,145 @@ module Model =
         | Subject -> One Domain.Text.codec
         | Content -> One content_codec
     end)
+
+let action = "action"
+let hook = "hook"
+
+let path_codec =
+  Codec.
+    {
+      encode = (fun path -> String.concat "-" (List.map string_of_int path));
+      decode =
+        (fun s ->
+          List.fold_right
+            (fun part found ->
+              match (int_of_string_opt part, found) with
+              | Some n, Ok path when n >= 0 && string_of_int n = part ->
+                  Ok (n :: path)
+              | _ -> Error ("not a path: " ^ s))
+            (match s with "" -> [] | s -> String.split_on_char '-' s)
+            (Ok []));
+    }
+
+let named prefix path = prefix ^ "-" ^ path_codec.encode path
+let text_name = named "text"
+let level_name = named "level"
+let blank = Text (None, "")
+
+let blanks events =
+  [
+    blank;
+    Header (H2, (None, ""));
+    Divider;
+    Invite;
+    Replies;
+    Row (Lists.singleton blank);
+    Col (Lists.singleton blank);
+  ]
+  @ List.map (fun e -> Event e) events
+
+let blank_codec events =
+  Codec.enum ~all:(blanks events) (function
+    | Text _ -> "text"
+    | Header _ -> "header"
+    | Divider -> "divider"
+    | Invite -> "invite"
+    | Replies -> "replies"
+    | Row _ -> "row"
+    | Col _ -> "column"
+    | Event e -> "event-" ^ Event.id_codec.encode e)
+
+let edit_codec events =
+  let blank = blank_codec events in
+  Codec.
+    {
+      encode =
+        (function
+        | Add (path, node) ->
+            "add:" ^ path_codec.encode path ^ ":" ^ blank.encode node
+        | Remove path -> "remove:" ^ path_codec.encode path
+        | Up path -> "up:" ^ path_codec.encode path
+        | Down path -> "down:" ^ path_codec.encode path);
+      decode =
+        (fun s ->
+          match String.split_on_char ':' s with
+          | [ "add"; path; node ] ->
+              Result.bind (path_codec.decode path) (fun path ->
+                  Result.map (fun node -> Add (path, node)) (blank.decode node))
+          | [ "remove"; path ] ->
+              Result.map (fun path -> Remove path) (path_codec.decode path)
+          | [ "up"; path ] ->
+              Result.map (fun path -> Up path) (path_codec.decode path)
+          | [ "down"; path ] ->
+              Result.map (fun path -> Down path) (path_codec.decode path)
+          | _ -> Error ("not an edit: " ^ s));
+    }
+
+let edit events fields =
+  one ~missing:"" (optional (edit_codec events)) fields action
+
+let chosen fields = one hook_codec fields hook
+
+let rec fill (leaf : ('t, string, string) Codec.t) make fields path = function
+  | Divider -> Ok Divider
+  | Text id ->
+      Result.map (fun t -> Text (make id t)) (one leaf fields (text_name path))
+  | Header (_, id) ->
+      let open Decode in
+      let+ level = one level_codec fields (level_name path)
+      and+ t = one leaf fields (text_name path) in
+      Header (level, make id t)
+  | Event e -> Ok (Event e)
+  | Invite -> Ok Invite
+  | Replies -> Ok Replies
+  | Row l -> Result.map (fun l -> Row l) (children leaf make fields path l)
+  | Col l -> Result.map (fun l -> Col l) (children leaf make fields path l)
+
+and children leaf make fields path (l : _ Lists.non_empty) =
+  let open Decode in
+  let+ head = fill leaf make fields (path @ [ 0 ]) l.head
+  and+ tail =
+    all
+      (List.mapi (fun i e -> fill leaf make fields (path @ [ i + 1 ]) e) l.tail)
+  in
+  Lists.make head tail
+
+let draft fields =
+  Result.bind
+    (Model.field fields Content)
+    (fill Codec.identity (fun id s -> (id, s)) fields [])
+
+let parse language fields =
+  let open Decode in
+  let+ subject = Model.field fields Subject
+  and+ content =
+    Result.bind
+      (Model.field fields Content)
+      (fill Domain.Text.codec
+         (fun id text ->
+           ({ id; text = Domain.Localised.make language text }
+             : (_, _) Domain.Localised.text))
+         fields [])
+  in
+  ({ id = (); subject = Domain.Localised.make language subject; content }
+    : (draft, Domain.Localised.id option) t)
+
+let rec inputs path = function
+  | Text (_, s) -> [ (text_name path, s) ]
+  | Header (level, (_, s)) ->
+      [ (level_name path, level_codec.encode level); (text_name path, s) ]
+  | Row l | Col l ->
+      List.concat
+        (List.mapi (fun i e -> inputs (path @ [ i ]) e) (Lists.to_list l))
+  | Divider | Event _ | Invite | Replies -> []
+
+let encode subject tree =
+  (Model.name Subject, subject)
+  :: (Model.name Content, content_codec.encode (map fst tree))
+  :: inputs [] tree
+
+let editing language (m : (_, Domain.Localised.id) t) =
+  map
+    (fun (t : (_, _) Domain.Localised.text) ->
+      (Some t.id, Domain.Text.local language t.text))
+    m.content

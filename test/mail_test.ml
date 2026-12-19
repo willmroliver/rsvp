@@ -64,6 +64,8 @@ let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
     joined = [];
   }
 
+let part = Gen.expr ~event:Gen.event_id Gen.text
+
 let compose ?(l = Lang.en_gb) ?(events = []) r m =
   Page.Mail.compose l ~origin ~now:0. ~url ~events r m
 
@@ -143,6 +145,78 @@ let suite =
           in
           contains m.text (Domain.Text.local Language.En_gb e.title)
           && List.length m.attachments = 1);
+      property "a part added to a mail can be removed, giving it back"
+        G.(triple part (list_size (int_range 0 3) part) part)
+        (fun (first, rest, added) ->
+          let tree = Domain.Mail.Col (Platform.Proof.Lists.make first rest) in
+          Option.bind
+            (Domain.Mail.edit (Add ([], added)) tree)
+            (Domain.Mail.edit (Remove [ 1 + List.length rest ]))
+          = Some tree);
+      property "a part moved down and back up gives the mail back"
+        G.(triple part (list_size (int_range 1 3) part) nat)
+        (fun (first, rest, n) ->
+          let tree = Domain.Mail.Col (Platform.Proof.Lists.make first rest) in
+          let i = n mod List.length rest in
+          Option.bind
+            (Domain.Mail.edit (Down [ i ]) tree)
+            (Domain.Mail.edit (Up [ i + 1 ]))
+          = Some tree);
+      property "the only part of a row or column can't be removed" part
+        (fun only ->
+          Domain.Mail.edit (Remove [ 0 ])
+            (Col (Platform.Proof.Lists.singleton only))
+          = None);
+      property "saving a mail unchanged keeps its texts and their translations"
+        G.(
+          triple Gen.language Gen.localised
+            (list_size (int_range 1 4) Gen.localised))
+        (fun (language, subject, texts) ->
+          let old : (Domain.Mail.id, Domain.Localised.id) Domain.Mail.t =
+            {
+              id = Domain.Mail.Id 1;
+              subject;
+              content =
+                Col
+                  (Option.get
+                     (Platform.Proof.Lists.of_list
+                        (List.mapi
+                           (fun i text ->
+                             Domain.Mail.Text
+                               ({ id = Domain.Localised.Id (i + 1); text }
+                                 : (_, _) Domain.Localised.text))
+                           texts)));
+            }
+          in
+          let posted :
+              (Domain.Mail.draft, Domain.Localised.id option) Domain.Mail.t =
+            {
+              id = ();
+              subject =
+                Domain.Localised.make language
+                  (Domain.Localised.get language subject);
+              content =
+                Domain.Mail.map
+                  (fun (t : (_, _) Domain.Localised.text) ->
+                    ({
+                       id = Some t.id;
+                       text =
+                         Domain.Localised.make language
+                           (Domain.Localised.get language t.text);
+                     }
+                      : (_, _) Domain.Localised.text))
+                  old.content;
+            }
+          in
+          Domain.Mail.update language old posted
+          = {
+              old with
+              content =
+                Domain.Mail.map
+                  (fun (t : (_, _) Domain.Localised.text) ->
+                    { t with id = Some t.id })
+                  old.content;
+            });
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)
         (fun (name, address) ->

@@ -78,6 +78,27 @@ let suite =
         (Gen.expr ~event:Gen.event_id
            (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id)))
         (round_trips Mail.content_codec);
+      property "a mail editor's fields decode to the tree they encode"
+        ~print:(fun tree -> Show.fields (Mail.encode "" tree))
+        (Gen.expr ~event:Gen.event_id
+           (G.pair
+              (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id))
+              G.string))
+        (fun tree -> Mail.draft (Mail.encode "Hello" tree) = Ok tree);
+      property "every edit of a mail round-trips through its button"
+        (let events = [ Domain.Event.Id 1; Domain.Event.Id 2 ] in
+         let path = G.(list_size (int_range 0 3) (int_range 0 5)) in
+         G.oneof
+           [
+             G.map2
+               (fun p node -> Domain.Mail.Add (p, node))
+               path
+               (G.oneof_list (Mail.blanks events));
+             G.map (fun p -> Domain.Mail.Remove p) path;
+             G.map (fun p -> Domain.Mail.Up p) path;
+             G.map (fun p -> Domain.Mail.Down p) path;
+           ])
+        (round_trips (Mail.edit_codec [ Domain.Event.Id 1; Domain.Event.Id 2 ]));
       case "an event needs a complete address" (fun () ->
           let fields =
             Event.encode Language.En_gb (QCheck2.Gen.generate1 Gen.event)
