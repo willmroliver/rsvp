@@ -225,12 +225,13 @@ let seed db =
     let* texts = Repo.Texts.list ~db in
     let* () =
       each
-        (fun (id, (t : _ D.Localised.t)) ->
+        (fun (t : (_, _) D.Localised.text) ->
           Option.fold ~none:(Lwt_result.return ())
             ~some:(fun it ->
               let* it = lift (D.Text.parse it) in
-              Repo.Texts.update ~db id (D.Localised.translate Language.It it t))
-            (List.assoc_opt (D.Text.to_string (snd t.source)) italian))
+              Repo.Texts.update ~db
+                { t with text = D.Localised.translate Language.It it t.text })
+            (List.assoc_opt (D.Text.to_string (snd t.text.source)) italian))
         texts
     in
     let* forms = Repo.Forms.list ~db in

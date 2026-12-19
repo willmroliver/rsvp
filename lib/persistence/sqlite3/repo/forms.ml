@@ -45,7 +45,7 @@ let insert ~db event (form : D.Form.draft D.Form.t) =
 
 let rename ~db form name =
   let* title, _ = Form.get ~db form in
-  Texts.update ~db (D.Localised.Id title) name
+  Texts.update ~db { id = D.Localised.Id title; text = name }
 
 let delete ~db form =
   transaction db (fun () ->

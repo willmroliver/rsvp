@@ -365,9 +365,9 @@ struct
 end
 
 type translations = {
-  untranslated : (Localised.id * Text.t Localised.t) list;
-  stale : (Localised.id * Text.t Localised.t) list;
-  translated : (Localised.id * Text.t Localised.t) Listing.page;
+  untranslated : (Localised.id, Text.t) Localised.text list;
+  stale : (Localised.id, Text.t) Localised.text list;
+  translated : (Localised.id, Text.t) Localised.text Listing.page;
 }
 
 module Translations
@@ -383,11 +383,12 @@ struct
       (fun texts ->
         let untranslated, stale, translated =
           List.fold_right
-            (fun ((_, text) as entry) (untranslated, stale, translated) ->
-              match Localised.status text with
-              | Untranslated -> (entry :: untranslated, stale, translated)
-              | Stale -> (untranslated, entry :: stale, translated)
-              | Translated -> (untranslated, stale, entry :: translated))
+            (fun (t : (_, _) Localised.text) (untranslated, stale, translated)
+               ->
+              match Localised.status t.text with
+              | Untranslated -> (t :: untranslated, stale, translated)
+              | Stale -> (untranslated, t :: stale, translated)
+              | Translated -> (untranslated, stale, t :: translated))
             texts ([], [], [])
         in
         { untranslated; stale; translated = Listing.of_list args translated })
@@ -397,12 +398,16 @@ struct
   let use ctx id = S.Texts.use ~db:ctx.db id
 
   let update ctx id translations =
-    let* text = S.Texts.get ~db:ctx.db id in
-    S.Texts.update ~db:ctx.db id
-      (List.fold_left
-         (fun text (language, translation) ->
-           Localised.translate language translation text)
-         text translations)
+    let* t = S.Texts.get ~db:ctx.db id in
+    S.Texts.update ~db:ctx.db
+      {
+        t with
+        text =
+          List.fold_left
+            (fun text (language, translation) ->
+              Localised.translate language translation text)
+            t.text translations;
+      }
 end
 
 type overview = {

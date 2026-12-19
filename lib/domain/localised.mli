@@ -19,6 +19,8 @@ type status = Untranslated | Stale | Translated
 val status : 'a t -> status
 val stored : Language.t -> (Language.t * 'a translation) list -> 'a t option
 
+type ('id, 'a) text = { id : 'id; text : 'a t }
+
 type use =
   | Event_title
   | Event_description

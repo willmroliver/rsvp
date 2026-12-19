@@ -46,13 +46,15 @@ let update ~db (e : D.Event.id D.Event.t) =
   transaction db (fun () ->
       let* title, (details, _) = Event.get ~db e.id in
       let title = D.Localised.Id title in
-      let* () = Texts.update ~db title e.title in
+      let* () = Texts.update ~db { id = title; text = e.title } in
       let* description =
         match
           (Option.map (fun d -> D.Localised.Id d) details, e.description)
         with
         | Some d, Some text ->
-            Lwt_result.map (fun () -> Some d) (Texts.update ~db d text)
+            Lwt_result.map
+              (fun () -> Some d)
+              (Texts.update ~db { id = d; text })
         | None, Some text -> Lwt_result.map Option.some (Texts.insert ~db text)
         | _, None -> Lwt_result.return None
       in

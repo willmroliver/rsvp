@@ -57,7 +57,7 @@ let insert ~db form (D.Form.Question.Question d as q) =
 
 let update ~db (D.Form.Question.Question q as question) =
   let* _, (prompt, _) = Question.get ~db q.id in
-  let* () = Texts.update ~db (D.Localised.Id prompt) q.prompt in
+  let* () = Texts.update ~db { id = D.Localised.Id prompt; text = q.prompt } in
   let* () = Question.update ~db question (D.Localised.Id prompt) in
   let* stored = Choice.of_questions ~db [ D.Form.Question.id_to_int q.id ] in
   let labels =
@@ -84,7 +84,7 @@ let update ~db (D.Form.Question.Question q as question) =
   let* () =
     each
       (fun (n, (c : _ D.Form.Choice.t), label) ->
-        let* () = Texts.update ~db label c.label in
+        let* () = Texts.update ~db { id = label; text = c.label } in
         Choice.update ~db n c)
       kept
   in

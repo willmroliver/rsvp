@@ -432,8 +432,7 @@ module Translations = struct
          (Page.Admin.Translations.edit
             (Option.fold ~none:Page.Admin.Translations.Off
                ~some:(fun _ -> Page.Admin.Translations.On [])
-               config.ai)
-            id)
+               config.ai))
 
   let update =
     In.param Path.admin_translation @@ fun id ->
@@ -456,9 +455,9 @@ module Translations = struct
                let+ use = Service.use ctx id in
                (use, t))
         @@ fun (use, t) req ->
-        match%lwt Core.Suggestion.suggest ai use t with
+        match%lwt Core.Suggestion.suggest ai use t.text with
         | Ok suggested ->
-            Out.html (Page.Admin.Translations.edit (On suggested) id) t req
+            Out.html (Page.Admin.Translations.edit (On suggested)) t req
         | Error reason ->
             Dream.log "text %d not suggested: %s"
               (Domain.Localised.id_to_int id)

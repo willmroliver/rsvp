@@ -60,6 +60,8 @@ let stored language rows =
       })
     (List.assoc_opt language rows)
 
+type ('id, 'a) text = { id : 'id; text : 'a t }
+
 type use =
   | Event_title
   | Event_description

@@ -213,7 +213,7 @@ let suite =
           @@ with_db (fun db ->
               let* id = Repo.Texts.insert ~db t in
               let* got = Repo.Texts.get ~db id in
-              Lwt_result.return (got = t)));
+              Lwt_result.return (got = { id; text = t })));
       case "a text's use is where it appears" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -234,10 +234,10 @@ let suite =
               let* texts = Repo.Texts.list ~db in
               let* uses =
                 Sql.map
-                  (fun (t, l) ->
+                  (fun (t : (_, _) D.Localised.text) ->
                     Lwt_result.map
-                      (fun use -> (D.Text.local Language.En_gb l, use))
-                      (Repo.Texts.use ~db t))
+                      (fun use -> (D.Text.local Language.En_gb t.text, use))
+                      (Repo.Texts.use ~db t.id))
                   texts
               in
               let expected =

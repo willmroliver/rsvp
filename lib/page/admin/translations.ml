@@ -4,7 +4,8 @@ module D = Domain
 
 let named language = (Lang.get language).this_language
 
-let cell (ctx : Common.Context.t) id (t : D.Text.t D.Localised.t) language =
+let cell (ctx : Common.Context.t)
+    ({ id; text = t } : (D.Localised.id, D.Text.t) D.Localised.text) language =
   let source, written = t.source in
   match List.assoc_opt language t.translations with
   | _ when language = source ->
@@ -27,7 +28,7 @@ let cell (ctx : Common.Context.t) id (t : D.Text.t D.Localised.t) language =
 let table ctx ~empty texts =
   Table.view ~empty
     ~headers:(List.map named Language.all)
-    ~row:(fun (id, t) -> List.map (cell ctx id t) Language.all)
+    ~row:(fun t -> List.map (cell ctx t) Language.all)
     texts
 
 let view (v : Core.Admin.translations) (ctx : Common.Context.t) =
@@ -49,7 +50,9 @@ let view (v : Core.Admin.translations) (ctx : Common.Context.t) =
 
 type suggestions = Off | On of (Language.t * D.Text.t) list
 
-let edit suggestions id (t : D.Text.t D.Localised.t) (ctx : Common.Context.t) =
+let edit suggestions
+    ({ id; text = t } : (D.Localised.id, D.Text.t) D.Localised.text)
+    (ctx : Common.Context.t) =
   let source, written = t.source in
   let suggested = match suggestions with Off -> [] | On s -> s in
   let others =
