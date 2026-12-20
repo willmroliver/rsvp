@@ -50,14 +50,30 @@
     & small { color: var(--text-muted); }
   }
 
-  & [data-actions] {
+  &[data-actions] {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 100;
     display: flex;
     flex-direction: row-reverse;
     justify-content: space-between;
     gap: var(--gap-sm);
+    padding: var(--p-sm) max(var(--p-lg), (100% - var(--content-w)) / 2 + var(--p-lg));
+    border-block-start: var(--bw) solid var(--border);
+    background: color-mix(in oklch, var(--bg) 72%, transparent);
+    backdrop-filter: blur(12px) saturate(1.4);
   }
 
-  & form:has(:invalid) [data-primary] {
+  :root:has(&[data-actions]) {
+    --actions-h: calc(var(--control-h) + 2 * var(--p-sm) + var(--bw));
+
+    scroll-padding-block-end: var(--actions-h);
+
+    & main { padding-block-end: calc(var(--p-2xl) + var(--actions-h)); }
+  }
+
+  :root:has(& form :invalid) &[data-actions] [data-primary] {
     border-color: color-mix(in oklch, var(--tone) 40%, transparent);
     background: transparent;
     color: var(--tone);
@@ -156,6 +172,7 @@
     :root:has(&) main > [data-title] { view-transition-name: title; }
     & [data-progress] { view-transition-name: progress; }
     & [data-step] { view-transition-name: step; }
+    &[data-actions] { view-transition-name: actions; }
 
     :root:has(&[data-moved]) {
       &::view-transition-old(step) { animation: slide-out var(--dur-step) var(--ease-out) both; }

@@ -8,11 +8,12 @@ type mode = Live | Preview
 type arrival = Opened | Moved of W.action | Stayed
 
 let style = Css.welcome
+let form_id = "welcome"
 
 let submit ?(a = []) action content =
   button
     ~a:
-      (a_button_type `Submit :: a_name W.action_name
+      (a_button_type `Submit :: a_form form_id :: a_name W.action_name
       :: a_text_value (W.action_codec.encode action)
       :: a)
     content
@@ -159,7 +160,8 @@ let cover (ctx : Common.Context.t) =
         ];
     ]
 
-let page ~title ?(progress = []) mode arrival (ctx : Common.Context.t) content =
+let page ~title ?(progress = []) ?(actions = []) mode arrival
+    (ctx : Common.Context.t) content =
   Layout.page ~title ctx
     ((match arrival with Opened -> [ cover ctx ] | Moved _ | Stayed -> [])
     @ (match mode with
@@ -172,16 +174,22 @@ let page ~title ?(progress = []) mode arrival (ctx : Common.Context.t) content =
               ~a:(Css.cls style :: moved arrival)
               (progress @ [ div ~a:[ a_user_data "step" "" ] content ]);
           ];
-      ])
+      ]
+    @
+    match actions with
+    | [] -> []
+    | _ :: _ -> [ div ~a:[ Css.cls style; a_user_data "actions" "" ] actions ])
 
 let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
   let shown = W.stage_name :: W.action_name :: W.names v.profile t in
   let title, body, actions = stage ctx.lang ctx.maps v entry t in
   page ~title
     ~progress:[ progress ctx.lang t ]
-    mode arrival ctx
+    ~actions mode arrival ctx
     [
-      Forms.post ~csrf:ctx.csrf
+      Forms.post
+        ~a:[ a_id form_id ]
+        ~csrf:ctx.csrf
         ~action:
           (match mode with
           | Live -> Path.link Path.welcome ()
@@ -190,13 +198,20 @@ let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
         @ List.map Forms.hidden
             (List.filter (fun (k, _) -> not (List.mem k shown)) entry.values)
         @ [ Forms.hidden (W.stage_name, W.name t) ]
-        @ body
-        @ [ div ~a:[ a_user_data "actions" "" ] actions ]);
+        @ body);
     ]
 
 let calendar mode ~onward feed events (ctx : Common.Context.t) =
   let l = ctx.lang in
-  page ~title:l.welcome.see_you mode (Moved Send) ctx
+  page ~title:l.welcome.see_you
+    ~actions:
+      [
+        Forms.button_link
+          ~a:[ a_user_data "primary" "" ]
+          (Path.link onward ())
+          [ txt l.welcome.continue ];
+      ]
+    mode (Moved Send) ctx
     ([
        p [ txt l.welcome.calendar ];
        a
@@ -216,12 +231,4 @@ let calendar mode ~onward feed events (ctx : Common.Context.t) =
         Part.Art.view
           ~a:[ a_user_data "writes" "" ]
           ~alt:l.home.signature Signature;
-        div
-          ~a:[ a_user_data "actions" "" ]
-          [
-            Forms.button_link
-              ~a:[ a_user_data "primary" "" ]
-              (Path.link onward ())
-              [ txt l.welcome.continue ];
-          ];
       ])
