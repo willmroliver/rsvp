@@ -114,12 +114,13 @@ let onward (s : session) =
   | { tail = []; _ } -> (Path.home, fun (l : Lang.t) -> l.site.thanks)
   | { tail = _ :: _; _ } -> (Path.choose, fun l -> l.notice.thanks_others)
 
-let calendar mode ~onward ?notice (config : Config.t) (s : session) event_users
-    =
+let calendar ?passkey mode ~onward ?notice (config : Config.t) (s : session)
+    event_users =
   match Platform.Proof.Lists.of_list (Domain.Event.calendar event_users) with
   | Some events ->
       Out.html
-        (Page.Welcome.calendar mode ~onward (Common.calendar config s.user.id))
+        (Page.Welcome.calendar ?passkey mode ~onward
+           (Common.calendar config s.user.id))
         events
   | None -> Out.to_route ?notice onward ()
 
@@ -170,4 +171,12 @@ let get_calendar (config : Config.t) =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user.id)
-  @@ calendar Live ~onward:(fst (onward s)) config s
+  @@ fun rows req ->
+  match (config.passkeys, s.user.sign_in) with
+  | Some webauthn, (Link | Email) ->
+      let%lwt challenge, rp = Challenge.issue webauthn req in
+      calendar ~passkey:(s.user, challenge, rp) Live
+        ~onward:(fst (onward s))
+        config s rows req
+  | None, _ | Some _, Passkey ->
+      calendar Live ~onward:(fst (onward s)) config s rows req

@@ -35,6 +35,15 @@ let of_email ~db e =
            links)
        users)
 
+let of_user ~db u =
+  let* ids = Link_user.of_users ~db [ u ] in
+  let* links = Lwt_result.bind (Link.within ~db ids) (assemble ~db) in
+  Lwt.return
+    (Option.to_result ~none:Error.Not_found
+       (List.find_map
+          (fun l -> Option.map (fun found -> (found, l)) (D.Auth.user l u))
+          links))
+
 let insert ~db (l : D.Auth.draft D.Auth.link) =
   transaction db (fun () ->
       let* id = Link.insert ~db l.household in

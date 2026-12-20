@@ -1,41 +1,20 @@
 open Persistence.Sqlite3
 open Common
-module Service = Core.Admin.Passkeys.Make (Context) (Stores)
-
-let challenge = "passkey"
+module Service = Core.Passkeys.Make (Context) (Stores)
+open Challenge
 
 let show webauthn =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> Service.list ctx s.user.id)
   @@ fun passkeys req ->
-  let encoded = Dream.to_base64url (Dream.random 32) in
-  let%lwt () = Dream.set_session_field req challenge encoded in
+  let%lwt challenge, rp = Challenge.issue webauthn req in
   Out.html
-    (Page.Admin.Passkeys.view ~rp:(Webauthn.rpid webauthn) ~challenge:encoded
-       s.user)
+    (Page.Admin.Passkeys.view ~rp ~challenge s.user)
     (List.map
        (fun (p : _ Domain.Passkey.t) -> Dream.to_base64url p.credential)
        passkeys)
     req
-
-let challenged pipeline =
-  In.source
-    (fun req ->
-      let found = Dream.session_field req challenge in
-      let%lwt () = Dream.drop_session_field req challenge in
-      Option.bind found Dream.from_base64url
-      |> Fun.flip Option.bind Webauthn.challenge_of_string
-      |> Option.to_result ~none:Stale
-      |> Lwt.return)
-    pipeline
-
-let decode ceremony fields =
-  let name = Page.Admin.Passkeys.response in
-  Result.bind
-    (Platform.Encoding.Field.one Platform.Encoding.Codec.identity fields name)
-    (fun r ->
-      Result.map_error (fun m -> Wire_error.one name (Invalid m)) (ceremony r))
 
 let enter config notice (s : session) id req =
   Out.notice req (Some notice);
@@ -72,11 +51,9 @@ let verify config webauthn =
       Service.update ctx { p with counter })
   @@ enter config (fun l -> l.notice.passkey_verified) s
 
-let delete =
+let reset =
   In.session @@ fun s ->
-  In.param Path.admin_user_passkeys_delete @@ fun id ->
+  In.param Path.admin_user_sign_in_reset @@ fun id ->
   In.form
   @@ pipe (fun _ -> Ok id) (fun ctx id -> Service.delete ctx ~by:s.user.id id)
-  @@ Out.to_route
-       ~notice:(fun l -> l.notice.passkeys_deleted)
-       Path.admin_household
+  @@ Out.to_route ~notice:(fun l -> l.notice.sign_in_reset) Path.admin_household

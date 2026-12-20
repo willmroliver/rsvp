@@ -186,6 +186,10 @@ let user focus (ctx : Common.Context.t) questions
         [ Icon.view icon; txt label ];
     ]
   in
+  let reset =
+    switch Path.admin_user_sign_in_reset KeyRemove
+      ctx.lang.households.reset_sign_in
+  in
   Part.User.card ctx questions person ~key:(User g.id) ~focus
     ~controls:
       (match (ctx.user, g.admin) with
@@ -193,11 +197,11 @@ let user focus (ctx : Common.Context.t) questions
       | _, true ->
           switch Path.admin_user_demote ShieldOffOutline
             ctx.lang.households.demote
-          @ switch Path.admin_user_passkeys_delete KeyRemove
-              ctx.lang.households.reset_passkeys
-      | _, false ->
+          @ reset
+      | _, false -> (
           switch Path.admin_user_promote ShieldAccountOutline
-            ctx.lang.households.promote)
+            ctx.lang.households.promote
+          @ match g.sign_in with Link -> [] | Email | Passkey -> reset))
     ~delete:
       (Delete.make ~id:(Part.User.anchor g.id)
          (Path.link Path.admin_user_delete g.id))

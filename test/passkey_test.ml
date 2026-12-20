@@ -6,7 +6,7 @@ module D = Domain
 module Passkey = Platform.Auth.Passkey
 module Session = Platform.Auth.Session
 open Lwt_result.Syntax
-module Passkeys = Core.Admin.Passkeys.Make (Migrate.Context) (Stores)
+module Passkeys = Core.Passkeys.Make (Migrate.Context) (Stores)
 
 let origin = "https://wedding.example"
 let webauthn = Result.get_ok (Webauthn.create origin)
@@ -77,7 +77,7 @@ let create ?(origin = origin) (key, credential) count challenge =
       ("clientDataJSON", client "webauthn.create" challenge origin);
     ]
 
-let get ?(origin = origin) (key, _) count challenge =
+let get ?(origin = origin) ?owner (key, _) count challenge =
   let auth = data 0x01 count ""
   and client_data = client "webauthn.get" challenge origin in
   let signature =
@@ -86,12 +86,13 @@ let get ?(origin = origin) (key, _) count challenge =
          (`Message (auth ^ sha256 client_data)))
   in
   json
-    ~raw:[ ("userHandle", `Null) ]
-    [
-      ("authenticatorData", auth);
-      ("clientDataJSON", client_data);
-      ("signature", signature);
-    ]
+    ~raw:(match owner with None -> [ ("userHandle", `Null) ] | Some _ -> [])
+    ([
+       ("authenticatorData", auth);
+       ("clientDataJSON", client_data);
+       ("signature", signature);
+     ]
+    @ Option.fold ~none:[] ~some:(fun o -> [ ("userHandle", o) ]) owner)
 
 let keys a count challenge =
   match Passkey.register webauthn challenge (create a count challenge) with
@@ -214,5 +215,47 @@ let suite =
                      Check.equal ~expected:0 (List.length reset);
                      Check.holds "the session's key survived"
                        (Result.is_error ended);
+                   ])));
+      property "an assertion names its owner, if it was given one"
+        G.(triple authenticator challenge Gen.id)
+        (fun (a, c, n) ->
+          let owner = string_of_int n in
+          Passkey.owner (get ~owner a 1 c) = Some owner
+          && Passkey.owner (get a 1 c) = None
+          && Passkey.owner "not json" = None);
+      case
+        "saving a passkey makes it how its person signs in, and a reset puts \
+         them back on their link" (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let ctx = Migrate.context db in
+              let* h = Auth_test.household db 2 in
+              let a = List.hd (Auth_test.ids h)
+              and b = List.nth (Auth_test.ids h) 1 in
+              let* l =
+                Repo.Links.insert ~db
+                  (Option.get (D.Auth.make h ~links:[] [ a; b ]))
+              in
+              let passkey : D.Passkey.draft D.Passkey.t =
+                { id = (); user = a; credential = "1"; key = ""; counter = 0 }
+              in
+              let* _ = Passkeys.create ctx None passkey in
+              let* saved = Repo.User.get ~db a in
+              let* ((owner : _ D.User.t), (link : _ D.Auth.link)), keys =
+                Passkeys.owned ctx a
+              in
+              let* _ = Passkeys.delete ctx ~by:b a in
+              let* reset = Repo.User.get ~db a in
+              let* left = Passkeys.list ctx a in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "signs in with the passkey"
+                       (saved.sign_in = Passkey);
+                     Check.equal ~expected:a owner.id;
+                     Check.equal ~expected:l link.id;
+                     Check.equal ~expected:1 (List.length keys);
+                     Check.holds "back on the link" (reset.sign_in = Link);
+                     Check.equal ~expected:0 (List.length left);
                    ])));
     ]

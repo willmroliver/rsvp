@@ -20,6 +20,15 @@ let register webauthn challenge response =
         r.attested_credential_data.public_key,
       counter )
 
+let owner response =
+  match Yojson.Safe.from_string response with
+  | `Assoc fields -> (
+      match List.assoc_opt "userHandle" fields with
+      | Some (`String handle) -> Dream.from_base64url handle
+      | Some _ | None -> None)
+  | _ -> None
+  | exception Yojson.Json_error _ -> None
+
 let verify webauthn challenge keys response =
   let* response = explain (Webauthn.authenticate_response_of_string response) in
   let* id, counter, (used, (a : Webauthn.authentication)) =

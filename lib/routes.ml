@@ -9,7 +9,7 @@ let pages (config : Config.t) =
        get Path.event_calendar (Handler.Site.event_calendar config);
        get Path.choose Handler.Auth.people;
        post Path.choose (Handler.Auth.choose config);
-       get Path.auth_email Handler.Auth.page;
+       get Path.auth_email (Handler.Auth.page config);
        get Path.auth (Handler.Auth.sign_in config);
        post Path.auth_email (Handler.Auth.email config);
        post Path.auth_code (Handler.Auth.code config);
@@ -24,6 +24,15 @@ let pages (config : Config.t) =
        get Path.profile Handler.Profile.show;
        post Path.profile_address Handler.Profile.readdress;
        post Path.profile_user Handler.Profile.update;
+       Dream.scope "/" []
+         (Option.fold ~none:[]
+            ~some:(fun webauthn ->
+              [
+                post Path.passkey_save (Handler.Passkeys.save config webauthn);
+                post Path.passkey_sign_in
+                  (Handler.Passkeys.sign_in config webauthn);
+              ])
+            config.passkeys);
        Dream.scope "/" [ Handler.Common.admin ]
          (Option.fold ~none:[]
             ~some:(fun webauthn ->
@@ -56,7 +65,7 @@ let pages (config : Config.t) =
            post Path.admin_user_delete Handler.Admin.Users.delete;
            post Path.admin_user_promote Handler.Admin.Users.promote;
            post Path.admin_user_demote Handler.Admin.Users.demote;
-           post Path.admin_user_passkeys_delete Handler.Admin.Passkeys.delete;
+           post Path.admin_user_sign_in_reset Handler.Admin.Passkeys.reset;
            get Path.admin_mails Handler.Admin.Mails.list;
            post Path.admin_mails Handler.Admin.Mails.create;
            get Path.admin_mail_new Handler.Admin.Mails.new_;

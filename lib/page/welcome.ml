@@ -267,7 +267,7 @@ let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
         @ body);
     ]
 
-let calendar mode ~onward feed events (ctx : Common.Context.t) =
+let calendar ?passkey mode ~onward feed events (ctx : Common.Context.t) =
   let l = ctx.lang in
   page ~title:l.welcome.see_you
     ~actions:
@@ -293,6 +293,17 @@ let calendar mode ~onward feed events (ctx : Common.Context.t) =
               Part.Event.calendar l e;
             ])
         (Lists.to_list events)
+    @ Option.fold ~none:[]
+        ~some:(fun (user, challenge, rp) ->
+          [
+            section
+              [
+                h3 [ txt l.passkey.save_title ];
+                Part.Passkey.create ~action:Path.passkey_save ~challenge ~rp
+                  user ~prompt:l.passkey.save_prompt ~submit:l.passkey.save ctx;
+              ];
+          ])
+        passkey
     @ [
         Part.Art.view
           ~a:[ a_user_data "writes" "" ]

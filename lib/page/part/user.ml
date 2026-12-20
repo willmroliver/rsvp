@@ -16,7 +16,12 @@ let card ?delete ?controls ~key ~focus ~action (ctx : Common.Context.t)
         ~values:(Wire.User.Model.encode g @ Wire.Form.Answer.encode answers)
         (Details.view
            (Record.User.display ctx.lang g
-           @ Question.display ctx.lang questions answers g.id))
+           @ ( ctx.lang.user.sign_in,
+               match g.sign_in with
+               | Link -> ctx.lang.user.by_link
+               | Email -> ctx.lang.user.by_email
+               | Passkey -> ctx.lang.user.by_passkey )
+             :: Question.display ctx.lang questions answers g.id))
         (fun entry ->
           Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf ~action ?delete entry
             (Record.User.inputs ctx.lang ~scope:id entry

@@ -23,13 +23,15 @@ const options = ({ passkey, challenge, rp, user, name, credentials }) =>
         rp: { id: rp, name: rp },
         user: { id: new TextEncoder().encode(user), name, displayName: name },
         pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+        authenticatorSelection: { residentKey: "required" },
         attestation: "none",
       }
     : {
         challenge: bytes(challenge),
         rpId: rp,
-        allowCredentials: credentials
+        allowCredentials: (credentials || "")
           .split(" ")
+          .filter(Boolean)
           .map((id) => ({ type: "public-key", id: bytes(id) })),
       };
 

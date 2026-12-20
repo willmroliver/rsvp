@@ -84,7 +84,12 @@ let fresh config email user =
   let code = Printf.sprintf "%0*d" Domain.Code.digits (n mod bound) in
   (code, digest config email user code)
 
-let page = Out.static Page.Sign_in.email
+let page (config : Config.t) req =
+  match config.passkeys with
+  | Some webauthn ->
+      let%lwt passkey = Challenge.issue webauthn req in
+      Out.static (Page.Sign_in.email ~passkey) req
+  | None -> Out.static (Page.Sign_in.email ?passkey:None) req
 
 let prove config (s : session) proof inner req =
   let%lwt response = inner req in

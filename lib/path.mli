@@ -9,6 +9,8 @@ val welcome_calendar : unit route
 val choose : unit route
 val passkey : unit route
 val passkey_verify : unit route
+val passkey_save : unit route
+val passkey_sign_in : unit route
 val profile : unit route
 val profile_address : unit route
 val profile_user : Domain.User.id route
@@ -38,7 +40,7 @@ val admin_user : Domain.User.id route
 val admin_user_delete : Domain.User.id route
 val admin_user_promote : Domain.User.id route
 val admin_user_demote : Domain.User.id route
-val admin_user_passkeys_delete : Domain.User.id route
+val admin_user_sign_in_reset : Domain.User.id route
 val admin_mails : unit route
 val admin_mail_new : unit route
 val admin_mail : Domain.Mail.id route

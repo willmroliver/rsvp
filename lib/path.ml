@@ -39,6 +39,8 @@ let language = Static [ "language" ]
 let choose = Static [ "auth" ]
 let passkey = Static [ "passkey" ]
 let passkey_verify = Static [ "passkey"; "verify" ]
+let passkey_save = Static [ "passkey"; "save" ]
+let passkey_sign_in = Static [ "passkey"; "sign-in" ]
 
 let auth =
   Param { before = [ "auth" ]; after = []; print = Fun.id; read = Option.some }
@@ -82,10 +84,7 @@ let admin_user = user [ "admin"; "users" ] []
 let admin_user_delete = user [ "admin"; "users" ] [ "delete" ]
 let admin_user_promote = user [ "admin"; "users" ] [ "promote" ]
 let admin_user_demote = user [ "admin"; "users" ] [ "demote" ]
-
-let admin_user_passkeys_delete =
-  user [ "admin"; "users" ] [ "passkeys"; "delete" ]
-
+let admin_user_sign_in_reset = user [ "admin"; "users" ] [ "sign-in"; "reset" ]
 let mails = [ "admin"; "mails" ]
 let admin_mails = Static mails
 let admin_mail_new = Static (mails @ [ "new" ])
