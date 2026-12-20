@@ -152,12 +152,10 @@
       }
     }
 
-    :root:has(&) { view-transition-name: root; }
     :root:has(&[data-moved]) main > * { animation: none; }
-    :has(> &:not([data-cover])) { view-transition-name: card; }
+    :root:has(&) main > [data-title] { view-transition-name: title; }
     & [data-progress] { view-transition-name: progress; }
     & [data-step] { view-transition-name: step; }
-    & [data-actions] { view-transition-name: actions; }
 
     :root:has(&[data-moved]) {
       &::view-transition-old(step) { animation: slide-out var(--dur-step) var(--ease-out) both; }
