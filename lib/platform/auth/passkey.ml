@@ -1,4 +1,5 @@
-let ( let* ) = Result.bind
+open Result.Syntax
+
 let explain r = Result.map_error (Format.asprintf "%a" Webauthn.pp_error) r
 
 let present expected used user_present count =

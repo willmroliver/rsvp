@@ -9,7 +9,7 @@ type view = {
   address : Address.complete Address.t option;
 }
 
-let ( let* ) = Lwt_result.bind
+open Lwt_result.Syntax
 
 module Make
     (Context : Context)

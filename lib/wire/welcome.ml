@@ -3,6 +3,7 @@ module Answers = Form.Answer
 module Addresses = Address
 open Domain
 open Platform.Encoding
+open Decode
 
 let stage_name = "stage"
 let action_name = "action"
@@ -56,7 +57,7 @@ let next profile fields (t : Welcome.t) =
       Field.one Events.response_codec fields
         (Events.response_name r.user.id r.event.id))
     ~answer:(Answers.decode fields)
-    ~profile:(Decode.all (List.map (Answers.decode fields t.user.id) profile))
+    ~profile:(all (List.map (Answers.decode fields t.user.id) profile))
     ~address:(Addresses.parse_optional fields)
 
 let rec path profile fields (t : Welcome.t) =
@@ -79,7 +80,6 @@ let at profile fields t =
 
 let move profile fields (t : Welcome.t) =
   let here = at profile fields t in
-  let ( let* ) = Result.bind in
   let* action = Field.one action_codec fields action_name in
   match action with
   | Next -> next profile fields here |> Result.map (fun t -> (Next, t))

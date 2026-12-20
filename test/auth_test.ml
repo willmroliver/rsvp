@@ -5,9 +5,7 @@ module G = QCheck2.Gen
 module D = Domain
 module Lists = Platform.Proof.Lists
 module Error = Platform.Service.Error
-
-let ( let* ) = Lwt_result.bind
-
+open Lwt_result.Syntax
 module Users = Core.Admin.Users.Make (Migrate.Context) (Stores)
 
 let ids (h : D.Household.t) =

@@ -2,8 +2,7 @@ open Platform.Service
 open Port
 open Domain
 module Lists = Platform.Proof.Lists
-
-let ( let* ) = Lwt_result.bind
+open Lwt_result.Syntax
 
 type overview = {
   events : Event.user Lists.non_empty list;

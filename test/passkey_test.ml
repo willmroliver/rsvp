@@ -5,9 +5,7 @@ module G = QCheck2.Gen
 module D = Domain
 module Passkey = Platform.Auth.Passkey
 module Session = Platform.Auth.Session
-
-let ( let* ) = Lwt_result.bind
-
+open Lwt_result.Syntax
 module Passkeys = Core.Admin.Passkeys.Make (Migrate.Context) (Stores)
 
 let origin = "https://wedding.example"

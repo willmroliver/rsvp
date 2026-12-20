@@ -1,5 +1,6 @@
 open Domain.Address
 open Platform.Encoding
+open Decode
 open Field
 open Field.GADT
 
@@ -23,7 +24,6 @@ module Model =
     end)
 
 let parse fields =
-  let open Decode in
   let+ line_1 = Model.field fields Line1
   and+ line_2 = Model.field fields Line2
   and+ city = Model.field fields City
@@ -34,8 +34,6 @@ let parse fields =
 let missing =
   Platform.Proof.Lists.map (fun (Any f) ->
       Error.{ field = Model.name f; reason = Missing })
-
-let ( let* ) = Result.bind
 
 let parse_complete fields =
   let* addr = parse fields in

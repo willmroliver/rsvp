@@ -8,8 +8,7 @@ module L = W.Address.Model
 module G = W.User.Model
 module H = W.Household.Model
 module N = W.Form.Question.Name
-
-let ( let* ) = Lwt_result.bind
+open Lwt_result.Syntax
 
 let rec each f = function
   | [] -> Lwt_result.return ()

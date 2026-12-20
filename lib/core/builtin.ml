@@ -1,9 +1,7 @@
 open Platform.Service
 open Port
 open Domain
-
-let ( let* ) = Lwt_result.bind
-
+open Lwt_result.Syntax
 module Lists = Platform.Proof.Lists
 
 let text (message : Lang.t -> string) =

@@ -1,8 +1,7 @@
 open Platform.Service
 open Port
 open Domain
-
-let ( let* ) = Lwt_result.bind
+open Lwt_result.Syntax
 
 type view = {
   form : Form.id Form.t;

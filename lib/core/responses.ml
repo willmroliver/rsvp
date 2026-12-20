@@ -12,7 +12,7 @@ type view = {
   answers : Form.Answer.t list;
 }
 
-let ( let* ) = Lwt_result.bind
+open Lwt_result.Syntax
 
 module Make
     (Context : Context)

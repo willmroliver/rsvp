@@ -8,7 +8,8 @@ type email_error =
   | EmailBadSymbol of char * int
   | EmailBadDomain
 
-let ( let* ) = Result.bind
+open Result.Syntax
+
 let require cond err = if cond then Ok () else Error err
 
 let first_bad allowed s =

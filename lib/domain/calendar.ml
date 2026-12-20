@@ -42,7 +42,8 @@ type error =
   | BadHour of int
   | BadMinute of int
 
-let ( let* ) = Result.bind
+open Result.Syntax
+
 let parse of_int err v = Option.to_result ~none:(err v) (of_int v)
 
 let days_in_month year month =

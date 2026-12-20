@@ -1,5 +1,6 @@
 open Domain.Event
 open Platform.Encoding
+open Decode
 open Field
 open Field.GADT
 
@@ -30,7 +31,6 @@ let encode language e =
   Model.encode (language, e) @ Address.Model.encode e.address
 
 let parse language fields =
-  let open Decode in
   let+ title = Model.field fields Title
   and+ schedule = Model.field fields Schedule
   and+ venue = Model.field fields Venue
@@ -59,8 +59,6 @@ let response_name u e =
   Printf.sprintf "response-%d-%d" (Domain.User.id_to_int u) (id_to_int e)
 
 let responses users fields =
-  let open Decode in
-  let ( let* ) = Result.bind in
   let* users =
     let+ () =
       only
@@ -114,7 +112,6 @@ let version users answers =
   |> Digest.to_hex
 
 let posted events ~current fields =
-  let open Decode in
   let+ seen = one Codec.identity fields version_name
   and+ replies = responses events (List.remove_assoc version_name fields) in
   if seen = current then Some replies else None

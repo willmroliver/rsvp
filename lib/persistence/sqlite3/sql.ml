@@ -1,8 +1,7 @@
 open Petrol
 open Petrol.Sqlite3
 module Error = Platform.Service.Error
-
-let ( let* ) = Lwt_result.bind
+include Lwt_result.Syntax
 
 let of_caqti e =
   let show = Caqti_error.show e in

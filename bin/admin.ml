@@ -2,8 +2,7 @@ open Rsvp
 open Persistence.Sqlite3
 module Error = Platform.Service.Error
 module Admins = Core.Admin.Admins.Make (Migrate.Context) (Stores)
-
-let ( let* ) = Lwt_result.bind
+open Lwt_result.Syntax
 
 let parse args =
   let fields = List.map Platform.Encoding.Field.pair args in

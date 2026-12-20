@@ -4,8 +4,7 @@ open Persistence.Sqlite3
 module G = QCheck2.Gen
 module D = Domain
 module Error = Platform.Service.Error
-
-let ( let* ) = Lwt_result.bind
+open Lwt_result.Syntax
 
 let with_db f =
   Lwt_main.run
