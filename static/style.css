@@ -74,6 +74,7 @@ a {
 
 html {
     scrollbar-gutter: stable;
+    overscroll-behavior-y: none;
 }
 
 body {
