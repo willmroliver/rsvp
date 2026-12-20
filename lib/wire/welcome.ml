@@ -56,7 +56,8 @@ let next profile fields (t : Welcome.t) =
     ~respond:(fun r ->
       Field.one Events.response_codec fields
         (Events.response_name r.user.id r.event.id))
-    ~answer:(Answers.decode fields)
+    ~answers:(fun questions ->
+      all (List.map (Answers.decode fields t.user.id) questions))
     ~profile:(all (List.map (Answers.decode fields t.user.id) profile))
     ~address:(Addresses.parse_optional fields)
 

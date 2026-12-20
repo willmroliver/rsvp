@@ -42,14 +42,14 @@ let blank user (Form.Question.Question q) =
     | Many _ -> []
     | Free -> None
   in
-  Ok
-    (Form.Answer.Answer
-       { user; question = q.id; kind = q.kind; value = value q.kind })
+  Form.Answer.Answer
+    { user; question = q.id; kind = q.kind; value = value q.kind }
 
 let next response t =
   Welcome.next t
     ~respond:(fun _ -> Ok response)
-    ~answer:blank ~profile:(Ok []) ~address:(Ok None)
+    ~answers:(fun questions -> Ok (List.map (blank t.user.id) questions))
+    ~profile:(Ok []) ~address:(Ok None)
 
 let rec through response (t : Welcome.t) =
   t

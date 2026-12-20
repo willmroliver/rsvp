@@ -1,5 +1,4 @@
 module Lists = Platform.Proof.Lists
-module Decode = Platform.Encoding.Decode
 
 type stage =
   | Attending of Event.user Lists.focus
@@ -38,8 +37,8 @@ let asking event_users =
   | Some forms -> Event_forms { forms }
   | None -> Profile { answers = [] }
 
-let next t ~respond ~answer ~profile ~address =
-  let open Decode in
+let next t ~respond ~answers ~profile ~address =
+  let open Result.Syntax in
   match t.stage with
   | Attending focus -> (
       let r = Lists.here focus in
@@ -53,11 +52,7 @@ let next t ~respond ~answer ~profile ~address =
   | Replied { event_users; step } -> (
       match step with
       | Event_forms { forms } ->
-          let+ answers =
-            all
-              (List.map (answer t.user.id)
-                 (Form.questions (Lists.to_list forms)))
-          in
+          let+ answers = answers (Form.questions (Lists.to_list forms)) in
           replied t event_users (Profile { answers })
       | Profile { answers } ->
           let+ profile = profile in
