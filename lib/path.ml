@@ -44,6 +44,7 @@ let auth =
   Param { before = [ "auth" ]; after = []; print = Fun.id; read = Option.some }
 
 let auth_email = Static [ "auth"; "email" ]
+let auth_code = Static [ "auth"; "code" ]
 
 let stylesheet =
   Param

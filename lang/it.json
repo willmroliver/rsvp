@@ -71,11 +71,12 @@
     "no_address": "Non inviato, senza indirizzo: {names}",
     "no_link": "Non inviato, senza link: {names}",
     "not_emailed": "Invio non riuscito: {names}",
-    "link_emailed": "Se l’indirizzo è nella nostra lista, gli abbiamo inviato un link.",
     "not_suggested": "Al momento non è stato possibile suggerire una traduzione. Riprova, oppure scrivila tu.",
     "mail_added": "Email aggiunta",
     "mail_deleted": "Email eliminata",
-    "mail_sending": "{count, plural, =0 {Nessuno scelto a cui inviare} one {Invio a # ospite} other {Invio a # ospiti}}"
+    "mail_sending": "{count, plural, =0 {Nessuno scelto a cui inviare} one {Invio a # ospite} other {Invio a # ospiti}}",
+    "sign_in_code": "Il tuo invito è protetto: ti invieremo un codice via email per accedere.",
+    "code_wrong": "Il codice non ha funzionato. Controllalo o richiedine uno nuovo."
   },
   "home": {
     "title": "Ci sposiamo!",
@@ -101,6 +102,18 @@
     "verify_prompt": "Conferma che sei tu con la tua passkey per aprire le pagine di amministrazione.",
     "verify": "Verifica con la tua passkey",
     "unsupported": "Questo browser non supporta le passkey. Prova con un altro browser o dispositivo."
+  },
+  "sign_in": {
+    "title": "Accedi",
+    "prompt": "Inserisci il tuo indirizzo email e ti invieremo un codice per accedere.",
+    "send": "Inviami un codice",
+    "check": "Inserisci il codice",
+    "sent": "Se {email} è nella nostra lista, gli abbiamo inviato un codice. Vale per {minutes} minuti.",
+    "code": "Codice",
+    "again": "Invia un nuovo codice",
+    "subject": "Il tuo codice di accesso",
+    "mail": "Ecco il codice per accedere al sito del nostro matrimonio:",
+    "expires": "Vale per {minutes} minuti. Se non l’hai richiesto, puoi ignorare questa email."
   },
   "reply": {
     "waiting": "In attesa di risposta",
@@ -188,8 +201,7 @@
     "conflict_detail": "Questa modifica è in conflitto con dati esistenti.",
     "server": "Qualcosa è andato storto",
     "server_detail": "Riprova tra un momento.",
-    "email_prompt": "Hai perso il link? Inserisci il tuo indirizzo email e te lo invieremo.",
-    "email_link": "Inviami il mio link"
+    "email_prompt": "Hai perso il link? Inserisci il tuo indirizzo email e ti invieremo un codice."
   },
   "user": {
     "first_name": "Nome",

@@ -20,6 +20,7 @@ let () =
       Static_test.suite;
       Auth_test.suite;
       Passkey_test.suite;
+      Sign_in_test.suite;
       Lookup_test.suite;
       Welcome_test.suite;
     ]

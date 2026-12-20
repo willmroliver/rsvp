@@ -3,6 +3,10 @@ type draft = unit
 
 let id_to_int (Id id) = id
 
+type sign_in = Link | Email | Passkey
+
+let sign_ins = [ Link; Email; Passkey ]
+
 type 'id t = {
   id : 'id;
   first_name : Text.t;
@@ -11,6 +15,7 @@ type 'id t = {
   mobile : Contact.mobile option;
   language : Language.t;
   admin : bool;
+  sign_in : sign_in;
 }
 
 type _ field =

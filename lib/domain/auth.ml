@@ -54,6 +54,13 @@ let language l =
   | [ language ] -> Some language
   | _ -> None
 
+type proof = Link | Email | Passkey of Passkey.id
+
+let admit proof (u : _ User.t) =
+  match (proof, u.sign_in) with
+  | Link, (Email | Passkey) -> None
+  | Link, Link | (Email | Passkey _), _ -> Some u
+
 let with_id id l = { l with id }
 
 let stored id household users =

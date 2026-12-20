@@ -23,5 +23,9 @@ val rescope :
 
 val user : _ link -> User.id -> User.id User.t option
 val language : _ link -> Language.t option
+
+type proof = Link | Email | Passkey of Passkey.id
+
+val admit : proof -> 'id User.t -> 'id User.t option
 val with_id : 'id -> _ link -> 'id link
 val stored : 'id -> Household.id -> User.id User.t list -> 'id link option

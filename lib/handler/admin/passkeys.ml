@@ -39,7 +39,8 @@ let decode ceremony fields =
 
 let enter config notice (s : session) id req =
   Out.notice req (Some notice);
-  Auth.enter config ~user:(s.user, Some id)
+  Auth.enter config
+    ~user:(s.user, Domain.Auth.Passkey id)
     (Path.link Path.admin_households ())
     s.link req
 
@@ -50,7 +51,8 @@ let create config webauthn =
   @@ pipe
        (decode (Platform.Auth.Passkey.register webauthn c))
        (fun ctx (credential, key, counter) ->
-         Service.create ctx s.key
+         Service.create ctx
+           (match s.proof with Passkey k -> Some k | Link | Email -> None)
            { id = (); user = s.user.id; credential; key; counter })
   @@ enter config (fun l -> l.notice.passkey_registered) s
 

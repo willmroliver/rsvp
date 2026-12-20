@@ -107,7 +107,7 @@ let read set =
        ~headers:[ ("Cookie", List.hd (String.split_on_char ';' header)) ]
        "")
 
-let admin ?passkeys key =
+let admin ?passkeys proof =
   let h = G.generate1 Gen.household in
   let users =
     List.map
@@ -117,7 +117,7 @@ let admin ?passkeys key =
   let l = Option.get (D.Auth.stored (D.Auth.Id 1) h.id users) in
   let req = Dream.request "" in
   Dream.set_field req Handler.Common.session
-    { link = l; user = List.hd users; key };
+    { link = l; user = List.hd users; proof };
   let res =
     Lwt_main.run
       (Handler.Common.admin ?passkeys (fun _ -> Dream.respond "admin") req)
@@ -158,11 +158,15 @@ let suite =
         (fun (a, b, c) ->
           Result.is_error (Passkey.verify webauthn c (keys a 0 c) (get b 1 c)));
       property "a session cookie reads back as written, in either format"
-        G.(triple Gen.id Gen.id (option (pair Gen.id (option Gen.id))))
+        G.(
+          triple Gen.id Gen.id
+            (option
+               (pair Gen.id
+                  (string_size ~gen:(char_range 'a' 'z') (int_range 0 8)))))
         (fun (link, user, written) ->
           read (fun res req ->
               Session.write ~secure:false ?user:written res req link)
-          = Some (link, written)
+          = Some (link, Option.map (fun (u, p) -> (u, Some p)) written)
           && read (fun res req ->
                  Dream.set_cookie res req Session.cookie
                    (string_of_int link ^ ":" ^ string_of_int user))
@@ -171,11 +175,13 @@ let suite =
         (fun () ->
           Check.all
             [
-              Check.equal ~expected:(200, None) (admin None);
+              Check.equal ~expected:(200, None) (admin Link);
               Check.equal ~expected:(303, Some "/passkey")
-                (admin ~passkeys:webauthn None);
+                (admin ~passkeys:webauthn Link);
+              Check.equal ~expected:(303, Some "/passkey")
+                (admin ~passkeys:webauthn Email);
               Check.equal ~expected:(200, None)
-                (admin ~passkeys:webauthn (Some (D.Passkey.Id 1)));
+                (admin ~passkeys:webauthn (Passkey (D.Passkey.Id 1)));
             ]);
       case "a second passkey needs the first, and nobody resets their own"
         (fun () ->

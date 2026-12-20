@@ -1,6 +1,7 @@
 open Common
 module Service = Core.Links.Make (Context) (Persistence.Sqlite3.Stores)
 module Responses = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
+module Codes = Core.Codes.Make (Context) (Persistence.Sqlite3.Stores)
 
 let home = Path.link Path.home ()
 
@@ -20,12 +21,15 @@ let enter config ?user path (l : link) req =
   Platform.Auth.Session.write ~secure:(Config.secure config)
     ?user:
       (Option.map
-         (fun ((u : _ Domain.User.t), key) ->
-           (Domain.User.id_to_int u.id, Option.map Domain.Passkey.id_to_int key))
+         (fun ((u : _ Domain.User.t), proof) ->
+           (Domain.User.id_to_int u.id, Wire.Auth.proof.encode proof))
          user)
     response req
     (Domain.Auth.id_to_int l.id);
   Lwt.return response
+
+let protected =
+  Out.to_route ~notice:(fun l -> l.notice.sign_in_code) Path.auth_email ()
 
 let sign_in config =
   In.param Path.auth @@ fun token req ->
@@ -33,8 +37,12 @@ let sign_in config =
   | None -> respond req Signed_out
   | Some id -> (
       match%lwt sql req (fun ctx -> Service.get ctx id) with
-      | Ok ({ users = { head; tail = [] }; _ } as l) ->
-          enter config ~user:(head, None) home l req
+      | Ok ({ users = { head; tail = [] }; _ } as l) -> (
+          match (Dream.field req session, Domain.Auth.admit Link head) with
+          | Some s, _ when s.user.id = head.id ->
+              Dream.redirect req (Path.to_string home)
+          | _, Some u -> enter config ~user:(u, Link) home l req
+          | _, None -> protected req)
       | Ok l -> enter config (Path.link Path.choose ()) l req
       | Error _ -> respond req Signed_out)
 
@@ -54,33 +62,69 @@ let choose config =
   @@ pipe Wire.Auth.person (fun _ user ->
       Lwt.return
         (Domain.Auth.user l user |> Option.to_result ~none:Core_error.Not_found))
-  @@ fun (user : _ Domain.User.t) -> enter config ~user:(user, None) home l
+  @@ fun (user : _ Domain.User.t) ->
+  match Domain.Auth.admit Link user with
+  | Some u -> enter config ~user:(u, Link) home l
+  | None -> protected
+
+let now () = int_of_float (Unix.time ())
+
+let digest (config : Config.t) user code =
+  Platform.Auth.Signed.mac ~secret:config.secret ~purpose:("code-" ^ code)
+    (Domain.User.id_to_int user)
+
+let fresh config user =
+  let bound = int_of_float (10. ** float_of_int Domain.Code.digits) in
+  let n =
+    String.fold_left (fun n c -> (n * 256) + Char.code c) 0 (Dream.random 4)
+  in
+  let code = Printf.sprintf "%0*d" Domain.Code.digits (n mod bound) in
+  (code, digest config user code)
+
+let page = Out.static Page.Sign_in.email
 
 let email config =
   In.form @@ fun fields req ->
-  let sent =
-    Out.to_route ~notice:(fun l -> l.notice.link_emailed) Path.home ()
-  in
   match Wire.Auth.email fields with
-  | Error _ -> sent req
+  | Error _ -> Out.to_route Path.auth_email () req
   | Ok e -> (
       match%lwt
         sql req (fun ctx ->
-            let open Lwt_result.Syntax in
-            let* found = Service.of_email ctx e in
-            let* letter = Mails.of_hook ctx Invited in
-            let+ recipients =
-              Mails.recipients ctx (List.map (fun (u, l) -> (u, e, l)) found)
-            in
-            (letter, recipients))
+            Codes.create ctx ~now:(now ()) ~fresh:(fresh config) e)
       with
       | Error err -> respond req (Failed err)
-      | Ok (letter, recipients) ->
+      | Ok codes ->
           Lwt.async (fun () ->
-              Lwt_list.iter_s
-                (fun r -> Lwt.map ignore (send config req letter r))
-                recipients);
-          sent req)
+              match codes with
+              | [] -> Lwt.return_unit
+              | _ :: _ ->
+                  Lwt.map ignore
+                    (deliver config
+                       (Page.Mail.code (lang req) ~origin:config.origin e
+                          (List.map
+                             (fun ((u : _ Domain.User.t), code) ->
+                               (Domain.Text.to_string u.first_name, code))
+                             codes))));
+          Out.html (Page.Sign_in.code None) e req)
+
+let code config =
+  In.form @@ fun fields req ->
+  match Wire.Auth.entered fields with
+  | Error _ -> Out.to_route Path.auth_email () req
+  | Ok (e, code) -> (
+      match%lwt
+        sql req (fun ctx ->
+            Codes.verify ctx ~now:(now ())
+              ~matches:(fun (c : _ Domain.Code.t) ->
+                Platform.Auth.Signed.equal c.digest (digest config c.user code))
+              e)
+      with
+      | Ok (u, l) -> enter config ~user:(u, Email) home l req
+      | Error Core_error.Not_found ->
+          Out.html
+            (Page.Sign_in.code (Some (fun l -> l.notice.code_wrong)))
+            e req
+      | Error err -> respond req (Failed err))
 
 let identify (config : Config.t) inner req =
   Option.iter (Dream.set_field req maps) config.maps;
@@ -90,24 +134,19 @@ let identify (config : Config.t) inner req =
       let%lwt found =
         sql req (fun ctx ->
             Service.identify ctx (Domain.Auth.Id id)
-              (Option.map
-                 (fun (u, k) ->
-                   ( Domain.User.Id u,
-                     Option.map (fun k -> Domain.Passkey.Id k) k ))
-                 user))
+              (Option.bind user (fun (u, proof) ->
+                   Result.to_option
+                     (Result.map
+                        (fun p -> (Domain.User.Id u, p))
+                        (Option.fold ~none:(Ok Domain.Auth.Link)
+                           ~some:Wire.Auth.proof.decode proof)))))
       in
       Result.iter
         (fun ((l : link), user) ->
           Dream.set_field req link l;
           Option.iter
-            (fun (user, verified) ->
-              Dream.set_field req session
-                {
-                  link = l;
-                  user;
-                  key =
-                    Option.map (fun (p : _ Domain.Passkey.t) -> p.id) verified;
-                })
+            (fun (user, proof) ->
+              Dream.set_field req session { link = l; user; proof })
             user)
         found;
       inner req

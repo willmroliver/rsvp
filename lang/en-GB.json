@@ -71,11 +71,12 @@
     "no_address": "Not emailed, with no address: {names}",
     "no_link": "Not emailed, with no link: {names}",
     "not_emailed": "Couldn’t email: {names}",
-    "link_emailed": "If that address is on our list, we've emailed it a link.",
     "not_suggested": "Couldn't suggest a translation just now. Please try again, or write it yourself.",
     "mail_added": "Email added",
     "mail_deleted": "Email deleted",
-    "mail_sending": "{count, plural, =0 {Nobody was chosen to send to} one {Sending to # guest} other {Sending to # guests}}"
+    "mail_sending": "{count, plural, =0 {Nobody was chosen to send to} one {Sending to # guest} other {Sending to # guests}}",
+    "sign_in_code": "Your invitation is protected, so we'll email you a code to sign in.",
+    "code_wrong": "That code didn't work. Check it, or ask for a new one."
   },
   "home": {
     "title": "We're getting married!",
@@ -101,6 +102,18 @@
     "verify_prompt": "Confirm it's you with your passkey to open the admin pages.",
     "verify": "Verify with your passkey",
     "unsupported": "This browser can't use passkeys. Please try another browser or device."
+  },
+  "sign_in": {
+    "title": "Sign in",
+    "prompt": "Enter your email address and we'll send you a code to sign in.",
+    "send": "Email me a code",
+    "check": "Enter your code",
+    "sent": "If {email} is on our list, we’ve sent it a code. It works for {minutes} minutes.",
+    "code": "Code",
+    "again": "Send a new code",
+    "subject": "Your sign-in code",
+    "mail": "Here’s your code to sign in to our wedding site:",
+    "expires": "It works for {minutes} minutes. If you didn’t ask for it, you can ignore this email."
   },
   "reply": {
     "waiting": "Not replied yet",
@@ -188,8 +201,7 @@
     "conflict_detail": "This change conflicts with existing data.",
     "server": "Something went wrong",
     "server_detail": "Please try again in a moment.",
-    "email_prompt": "Lost your link? Enter your email address and we'll send it to you.",
-    "email_link": "Email me my link"
+    "email_prompt": "Lost your link? Enter your email address and we'll send you a code."
   },
   "user": {
     "first_name": "First name",

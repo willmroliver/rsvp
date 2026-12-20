@@ -26,7 +26,7 @@ let link : link Dream.field = Dream.new_field ~name:"link" ()
 type session =
   ( link,
     Domain.User.id Domain.User.t,
-    Domain.Passkey.id )
+    Domain.Auth.proof )
   Platform.Auth.Session.t
 
 let session : session Dream.field = Dream.new_field ~name:"session" ()
@@ -190,18 +190,19 @@ type 'i pipeline = 'i -> Dream.handler
 let sql req f =
   Dream.sql req (fun db -> f (Persistence.Sqlite3.Migrate.context db))
 
+let deliver (config : Config.t) m =
+  match config.mail with
+  | Some mail -> Platform.Cloudflare.Email.send mail m
+  | None ->
+      Platform.Mail.log m;
+      Lwt.return_ok ()
+
 let send (config : Config.t) req (letter : Core.Mails.letter)
     (r : Core.Mails.recipient) =
   let mail = Domain.Mail.id_to_int letter.mail.id in
   let user = Domain.User.id_to_int r.user.id in
   let m = compose config (Lang.get r.user.language) letter r in
-  match%lwt
-    match config.mail with
-    | Some mail -> Platform.Cloudflare.Email.send mail m
-    | None ->
-        Platform.Mail.log m;
-        Lwt.return_ok ()
-  with
+  match%lwt deliver config m with
   | Ok () ->
       let%lwt recorded = sql req (fun ctx -> Mails.record ctx letter r) in
       Result.iter_error
@@ -216,7 +217,7 @@ let send (config : Config.t) req (letter : Core.Mails.letter)
 
 let admin ?(passkeys : Webauthn.t option) inner req =
   match (Dream.field req session, Dream.field req link, passkeys) with
-  | Some { user = { admin = true; _ }; key = None; _ }, _, Some _ ->
+  | Some { user = { admin = true; _ }; proof = Link | Email; _ }, _, Some _ ->
       respond req Unverified
   | Some { user = { admin = true; _ }; _ }, _, _ -> inner req
   | Some _, _, _ -> respond req Forbidden

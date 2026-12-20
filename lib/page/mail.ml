@@ -436,6 +436,30 @@ let rec content (l : Lang.t) ~url ~events (r : Core.Mails.recipient) = function
       in
       (List.concat_map fst parts, List.concat_map snd parts)
 
+let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
+  let subject = l.sign_in.subject in
+  let blocks =
+    Paragraph [ l.sign_in.mail ]
+    ::
+    (match codes with
+    | [ (_, code) ] -> [ Header (D.Mail.H1, code) ]
+    | people ->
+        Option.fold ~none:[]
+          ~some:(fun rows -> [ Rows rows ])
+          (Lists.of_list people))
+    @ [
+        Paragraph
+          [ l.sign_in.expires ~minutes:(string_of_int (D.Code.lifetime / 60)) ];
+      ]
+  in
+  {
+    to_ = D.Contact.email_to_string email;
+    subject;
+    html = html l ~origin ~subject ~preview:l.sign_in.mail blocks;
+    text = text l blocks;
+    attachments = [];
+  }
+
 let compose (l : Lang.t) ~origin ~now ~url ~events (r : Core.Mails.recipient)
     (m : (_, _) D.Mail.t) : Platform.Mail.t =
   let blocks, attached = content l ~url ~events r m.content in

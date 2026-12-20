@@ -14,6 +14,7 @@ let ( table,
           email;
           mobile;
           language;
+          sign_in;
         ] ) =
   VersionedSchema.declare_table Version.schema ~name:"user"
     ~migrations:
@@ -25,6 +26,14 @@ let ( table,
                  "ALTER TABLE user ADD COLUMN %s TEXT NOT NULL DEFAULT '%s'"
                  (W.name Language)
                  (Wire.Localised.language.encode Language.En_gb));
+          ] );
+        ( VersionedSchema.version [ 1; 0; 6 ],
+          [
+            Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit)
+              (Printf.sprintf
+                 "ALTER TABLE user ADD COLUMN sign_in TEXT NOT NULL DEFAULT \
+                  '%s'"
+                 (Wire.User.sign_in_codec.encode Link));
           ] );
       ]
     Schema.
@@ -41,4 +50,5 @@ let ( table,
         field (W.name Email) ~ty:Type.text;
         field (W.name Mobile) ~ty:Type.text;
         field (W.name Language) ~constraints:[ not_null () ] ~ty:Type.text;
+        field "sign_in" ~constraints:[ not_null () ] ~ty:Type.text;
       ]

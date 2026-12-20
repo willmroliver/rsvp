@@ -8,6 +8,7 @@ module Answers = Repo.Answers
 module Links = Repo.Links
 module Texts = Repo.Texts
 module Passkeys = Repo.Passkey
+module Codes = Repo.Code
 module Mails = Repo.Mails
 module Hooks = Repo.Hook
 module Mail_users = Repo.Mail_user

@@ -9,8 +9,10 @@ let pages (config : Config.t) =
        get Path.event_calendar (Handler.Site.event_calendar config);
        get Path.choose Handler.Auth.people;
        post Path.choose (Handler.Auth.choose config);
+       get Path.auth_email Handler.Auth.page;
        get Path.auth (Handler.Auth.sign_in config);
        post Path.auth_email (Handler.Auth.email config);
+       post Path.auth_code (Handler.Auth.code config);
        post Path.theme Handler.Site.theme;
        post Path.language Handler.Site.language;
        get Path.responses Handler.Responses.get;

@@ -1,0 +1,174 @@
+open Harness
+open Rsvp
+open Persistence.Sqlite3
+module G = QCheck2.Gen
+module D = Domain
+module Lists = Platform.Proof.Lists
+module Error = Platform.Service.Error
+module Codes = Core.Codes.Make (Migrate.Context) (Stores)
+open Lwt_result.Syntax
+
+let proof =
+  G.oneof
+    [
+      G.pure D.Auth.Link;
+      G.pure D.Auth.Email;
+      G.map (fun n -> D.Auth.Passkey (D.Passkey.Id n)) Gen.id;
+    ]
+
+let code user = Printf.sprintf "%06d" (D.User.id_to_int user)
+let fresh user = (code user, "digest-" ^ code user)
+let matches given (c : _ D.Code.t) = c.digest = "digest-" ^ given
+let now = 1_000_000
+
+let issued user expires : D.Code.id D.Code.t =
+  { id = D.Code.Id 1; user; digest = ""; expires; tries = 0 }
+
+let shared db =
+  let* h = Auth_test.household db 3 in
+  let a, b, c =
+    match Lists.to_list h.users with
+    | [ a; b; c ] -> (a, b, c)
+    | _ -> failwith "expected three users"
+  in
+  let email = Result.get_ok (D.Contact.parse_email "us@example.com") in
+  let other = Result.get_ok (D.Contact.parse_email "them@example.com") in
+  let* () =
+    Sql.each
+      (fun ((u : _ D.User.t), e) ->
+        Repo.User.update ~db { u with email = Some e })
+      [ (a, email); (b, email); (c, other) ]
+  in
+  let+ _ =
+    Repo.Links.insert ~db
+      (Option.get (D.Auth.make h ~links:[] [ a.id; b.id; c.id ]))
+  in
+  (Migrate.context db, a, b, email)
+
+let refused = function
+  | Error Error.Not_found -> Lwt_result.return true
+  | Error e -> Lwt_result.fail e
+  | Ok _ -> Lwt_result.return false
+
+let suite =
+  suite "Sign-in"
+    [
+      property "a link admits only those who sign in by link"
+        G.(triple Gen.user (oneof_list D.User.sign_ins) proof)
+        (fun (u, sign_in, p) ->
+          let u = { u with sign_in } in
+          match (D.Auth.admit p u, p, sign_in) with
+          | None, Link, (Email | Passkey) -> true
+          | Some admitted, _, _ -> admitted = u && (p <> Link || sign_in = Link)
+          | None, _, _ -> false);
+      property "a session's proof reads back as written" proof (fun p ->
+          Wire.Auth.proof.decode (Wire.Auth.proof.encode p) = Ok p);
+      case "an older session's key reads as a passkey" (fun () ->
+          Check.equal ~expected:(Ok (D.Auth.Passkey (D.Passkey.Id 12)))
+            (Wire.Auth.proof.decode "12"));
+      case "a person may ask for three codes an hour" (fun () ->
+          let a = D.User.Id 1 and b = D.User.Id 2 in
+          let made codes =
+            Option.is_some (D.Code.make ~now ~user:a ~digest:"" codes)
+          in
+          let soon = now + D.Code.lifetime in
+          let long_ago = now - D.Code.hour in
+          Check.all
+            [
+              Check.holds "with none" (made []);
+              Check.holds "with two" (made [ issued a soon; issued a soon ]);
+              Check.holds "not with three"
+                (not (made [ issued a soon; issued a soon; issued a soon ]));
+              Check.holds "with three for someone else"
+                (made [ issued b soon; issued b soon; issued b soon ]);
+              Check.holds "with three from over an hour ago"
+                (made
+                   [ issued a long_ago; issued a long_ago; issued a long_ago ]);
+            ]);
+      case
+        "an emailed code signs in the person it was sent to, once, and they \
+         then sign in by email" (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let* ctx, a, b, email = shared db in
+              let* sent = Codes.create ctx ~now ~fresh email in
+              let* wrong =
+                Lwt.bind
+                  (Codes.verify ctx ~now ~matches:(matches "999999") email)
+                  refused
+              in
+              let* person, _ =
+                Codes.verify ctx ~now ~matches:(matches (code b.id)) email
+              in
+              let* again =
+                Lwt.bind
+                  (Codes.verify ctx ~now ~matches:(matches (code b.id)) email)
+                  refused
+              in
+              let* reloaded = Repo.User.get ~db b.id in
+              let* other = Repo.User.get ~db a.id in
+              let* first, _ =
+                Codes.verify ctx ~now ~matches:(matches (code a.id)) email
+              in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:[ a.id; b.id ]
+                       (List.sort compare
+                          (List.map (fun ((u : _ D.User.t), _) -> u.id) sent));
+                     Check.holds "a wrong code is refused" wrong;
+                     Check.equal ~expected:b.id person.id;
+                     Check.holds "a used code is refused" again;
+                     Check.holds "who used a code signs in by email"
+                       (reloaded.sign_in = Email);
+                     Check.holds "who didn't still signs in by link"
+                       (other.sign_in = Link);
+                     Check.equal ~expected:a.id first.id;
+                   ])));
+      case "a code stops working after five wrong tries, or once it expires"
+        (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let* ctx, a, _, email = shared db in
+              let* _ = Codes.create ctx ~now ~fresh email in
+              let* () =
+                Sql.each
+                  (fun _ ->
+                    Lwt.map
+                      (fun _ -> Ok ())
+                      (Codes.verify ctx ~now ~matches:(matches "999999") email))
+                  (List.init D.Code.attempts Fun.id)
+              in
+              let* tried =
+                Lwt.bind
+                  (Codes.verify ctx ~now ~matches:(matches (code a.id)) email)
+                  refused
+              in
+              let later = now + D.Code.hour in
+              let* _ = Codes.create ctx ~now:later ~fresh email in
+              let* expired =
+                Lwt.bind
+                  (Codes.verify ctx ~now:(later + D.Code.lifetime)
+                     ~matches:(matches (code a.id))
+                     email)
+                  refused
+              in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "five wrong tries end it" tried;
+                     Check.holds "ten minutes end it" expired;
+                   ])));
+      case "nobody is sent more than three codes an hour" (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let* ctx, _, _, email = shared db in
+              let* sent =
+                Platform.Service.Port.all
+                  (fun _ -> Codes.create ctx ~now ~fresh email)
+                  (List.init (D.Code.hourly + 1) Fun.id)
+              in
+              Lwt_result.return
+                (Check.equal ~expected:[ 2; 2; 2; 0 ]
+                   (List.map List.length sent))));
+    ]

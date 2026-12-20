@@ -5,6 +5,10 @@ open Field.GADT
 
 let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
+let sign_in_codec =
+  Codec.enum ~all:sign_ins (fun (s : sign_in) ->
+      match s with Link -> "link" | Email -> "email" | Passkey -> "passkey")
+
 module Model =
   Make
     (Domain.User)
@@ -34,7 +38,16 @@ let parse fields =
   and+ email = Model.field fields Email
   and+ mobile = Model.field fields Mobile
   and+ language = Model.field fields Language in
-  ({ id = (); first_name; last_name; email; mobile; language; admin = false }
+  ({
+     id = ();
+     first_name;
+     last_name;
+     email;
+     mobile;
+     language;
+     admin = false;
+     sign_in = Link;
+   }
     : draft t)
 
 let decode = strict Model.names parse

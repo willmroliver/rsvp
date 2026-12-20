@@ -36,13 +36,6 @@ type sent = {
   unlinked : User.id User.t list;
 }
 
-let rec all f = function
-  | [] -> Lwt_result.return []
-  | x :: xs ->
-      let* y = f x in
-      let* ys = all f xs in
-      Lwt_result.return (y :: ys)
-
 module Make
     (Context : Context)
     (S : sig

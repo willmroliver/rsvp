@@ -4,6 +4,7 @@ open Sql
 open Table.User
 module D = Domain
 module W = Wire.User.Model
+module Errors = Platform.Encoding.Error
 
 type db = Caqti_lwt.connection
 
@@ -18,20 +19,28 @@ let select () =
         nullable email;
         nullable mobile;
         language;
+        sign_in;
       ]
     ~from:table
 
-let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, ()))))))) =
-  Wire.User.decode
-    [
-      (W.name FirstName, first);
-      (W.name LastName, last);
-      (W.name Email, opt mail);
-      (W.name Mobile, opt phone);
-      (W.name Language, tag);
-    ]
-  |> Result.map (fun (u : _ D.User.t) ->
-      { u with id = D.User.Id key; admin = is_admin })
+let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
+    =
+  let open Platform.Encoding.Decode in
+  let+ (u : _ D.User.t) =
+    Wire.User.decode
+      [
+        (W.name FirstName, first);
+        (W.name LastName, last);
+        (W.name Email, opt mail);
+        (W.name Mobile, opt phone);
+        (W.name Language, tag);
+      ]
+  and+ sign_in =
+    Result.map_error
+      (fun e -> Errors.one "sign_in" (Invalid e))
+      (Wire.User.sign_in_codec.decode way)
+  in
+  { u with id = D.User.Id key; admin = is_admin; sign_in }
 
 let values (u : _ D.User.t) =
   [
@@ -50,11 +59,22 @@ let joined () =
   let mail, mail_ref = Expr.as_ (Expr.nullable email) ~name:"email" in
   let phone, phone_ref = Expr.as_ (Expr.nullable mobile) ~name:"mobile" in
   let tag, tag_ref = Expr.as_ language ~name:(W.name Language) in
-  ( Query.select Expr.[ key; flag; first; last; mail; phone; tag ] ~from:table,
+  let way, way_ref = Expr.as_ sign_in ~name:"sign_in" in
+  ( Query.select
+      Expr.[ key; flag; first; last; mail; phone; tag; way ]
+      ~from:table,
     key_ref,
     Expr.
-      [ key_ref; flag_ref; first_ref; last_ref; mail_ref; phone_ref; tag_ref ]
-  )
+      [
+        key_ref;
+        flag_ref;
+        first_ref;
+        last_ref;
+        mail_ref;
+        phone_ref;
+        tag_ref;
+        way_ref;
+      ] )
 
 let by_id u = Expr.(id = i (D.User.id_to_int u))
 let get ~db u = select () |> Query.where (by_id u) |> find db decode
@@ -80,6 +100,7 @@ let of_households ~db ids =
         nullable email;
         nullable mobile;
         language;
+        sign_in;
       ]
     ~from:table
   |> Query.where (one_of household_id (List.map D.Household.id_to_int ids))
@@ -91,17 +112,24 @@ let household ~db u =
   |> Query.where (by_id u)
   |> find db (fun (h, ()) -> Ok (D.Household.Id h))
 
-let insert ~db h user =
+let insert ~db h (user : _ D.User.t) =
   Query.insert ~table
     ~values:
       (Expr.(household_id := i (D.Household.id_to_int h))
       :: Expr.(admin := false_)
+      :: Expr.(sign_in := s (Wire.User.sign_in_codec.encode user.sign_in))
       :: values user)
   |> Sql.insert db
   |> Lwt_result.map (fun i -> D.User.Id i)
 
 let update ~db (u : D.User.id D.User.t) =
   Query.update ~table ~set:(values u) |> Query.where (by_id u.id) |> exec db
+
+let update_sign_in ~db u way =
+  Query.update ~table
+    ~set:Expr.[ sign_in := s (Wire.User.sign_in_codec.encode way) ]
+  |> Query.where (by_id u)
+  |> exec db
 
 let promote ~db u =
   Query.update ~table ~set:Expr.[ admin := true_ ]

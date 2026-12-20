@@ -38,7 +38,7 @@ let view kind (ctx : Common.Context.t) =
               p [ txt ctx.lang.error.email_prompt ];
               Forms.form ~csrf:ctx.csrf
                 ~action:(Path.link Path.auth_email ())
-                ~submit:[ txt ctx.lang.error.email_link ]
+                ~submit:[ txt ctx.lang.sign_in.send ]
                 [ Record.User.input ctx.lang Entry.blank Domain.User.Email ];
             ];
         ]

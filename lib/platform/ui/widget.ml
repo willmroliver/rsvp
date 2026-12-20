@@ -2,7 +2,7 @@ open Tyxml.Html
 open Entry
 module Error = Encoding.Error
 
-type input = Text | Email | Tel | Number
+type input = Text | Email | Tel | Number | Code
 
 type _ t =
   | Input : { kind : input; placeholder : string } -> 'a t
@@ -45,8 +45,8 @@ let render : type a.
     [ a_name name; a_id id; a_placeholder placeholder ]
     @ Field.described id error
   in
-  let text kind placeholder =
-    input ~a:(a_input_type kind :: a_value value :: attrs placeholder) ()
+  let text ?(a = []) kind placeholder =
+    input ~a:((a_input_type kind :: a_value value :: a) @ attrs placeholder) ()
   in
   let choices kind options =
     Choices.view ~kind ~name ~id ~legend:label ?error ~chosen:current options
@@ -54,13 +54,19 @@ let render : type a.
   match widget with
   | Input { kind; placeholder } ->
       Field.labelled ~label ~id ?error
-        (text
-           (match kind with
-           | Text -> `Text
-           | Email -> `Email
-           | Tel -> `Tel
-           | Number -> `Number)
-           placeholder)
+        (match kind with
+        | Text -> text `Text placeholder
+        | Email -> text `Email placeholder
+        | Tel -> text `Tel placeholder
+        | Number -> text `Number placeholder
+        | Code ->
+            text
+              ~a:
+                [
+                  a_inputmode `Numeric;
+                  a_autocomplete (`Tokens [ "one-time-code" ]);
+                ]
+              `Text placeholder)
   | Area { placeholder } ->
       Field.labelled ~label ~id ?error
         (textarea ~a:(attrs placeholder) (txt value))

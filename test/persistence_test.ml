@@ -26,7 +26,8 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let log = [ "DROP TABLE mail_user" ] in
+  let sign_in = [ "DROP TABLE code"; "ALTER TABLE user DROP COLUMN sign_in" ] in
+  let log = sign_in @ [ "DROP TABLE mail_user" ] in
   let mails =
     log
     @ List.map (( ^ ) "DROP TABLE ")
@@ -36,6 +37,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.5", sign_in);
     ("1.0.4", log);
     ("1.0.3", mails);
     ("1.0.2", mails @ [ seats ]);
@@ -58,6 +60,21 @@ let schema db =
   Sql.value db Caqti_type.string
     "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master ORDER \
      BY name)"
+
+let added = " DEFAULT '" ^ Wire.User.sign_in_codec.encode Link ^ "'"
+
+let rec settled schema =
+  let n = String.length added in
+  let rec at i =
+    if i + n > String.length schema then None
+    else if String.sub schema i n = added then Some i
+    else at (i + 1)
+  in
+  match at 0 with
+  | None -> schema
+  | Some i ->
+      String.sub schema 0 i
+      ^ settled (String.sub schema (i + n) (String.length schema - i - n))
 
 let with_file f =
   let path = Filename.temp_file "rsvp" ".sqlite3" in
@@ -94,7 +111,7 @@ let gains older =
       Lwt_result.return
         (Check.all
            [
-             Check.equal ~expected:fresh migrated;
+             Check.equal ~expected:fresh (settled migrated);
              Check.equal ~expected:current at;
            ]))
 
@@ -962,11 +979,47 @@ let suite =
               let* at = version db in
               let* () = disconnect db in
               Lwt_result.return
-                (after = before && migrated = fresh && at = current)));
+                (after = before && settled migrated = fresh && at = current)));
       case "a 1.0.3 database gains the mail tables, in the schema of a new one"
         (fun () -> gains "1.0.3");
       case "a 1.0.4 database gains the send log, in the schema of a new one"
         (fun () -> gains "1.0.4");
+      case
+        "a 1.0.5 database gains sign-in methods and codes, in the schema of a \
+         new one" (fun () -> gains "1.0.5");
+      property ~count:10 "a 1.0.5 database's users all sign in by link"
+        ~print:Show.(list user)
+        G.(list_size (int_range 1 4) Gen.user)
+        (fun users ->
+          holds
+          @@ with_file (fun connect ->
+              let* db = connect () in
+              let* p = found db (List.hd users) in
+              let* h = Repo.Households.get ~db p in
+              let* () =
+                Sql.each
+                  (fun u ->
+                    Lwt_result.map ignore
+                      (Repo.Households.join ~db (D.Household.join h u) []))
+                  (List.tl users)
+              in
+              let* before = Repo.User.list ~db in
+              let* () =
+                Sql.each
+                  (fun (u : _ D.User.t) ->
+                    Repo.User.update_sign_in ~db u.id Email)
+                  before
+              in
+              let* () = downgrade db "1.0.5" in
+              let* () = disconnect db in
+              let* db = connect () in
+              let* after = Repo.User.list ~db in
+              let* () = disconnect db in
+              Lwt_result.return
+                (after
+                = List.map
+                    (fun (u : _ D.User.t) -> { u with sign_in = Link })
+                    before)));
       case "new users are not admins" (fun () ->
           outcome
           @@ with_db (fun db ->

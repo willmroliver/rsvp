@@ -76,7 +76,16 @@ let user =
   and+ email = option email
   and+ mobile = option mobile
   and+ language = language in
-  ({ id = (); first_name; last_name; email; mobile; language; admin = false }
+  ({
+     id = ();
+     first_name;
+     last_name;
+     email;
+     mobile;
+     language;
+     admin = false;
+     sign_in = Link;
+   }
     : User.draft User.t)
 
 let partial =

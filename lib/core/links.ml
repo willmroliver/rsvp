@@ -13,19 +13,22 @@ struct
   open Context
 
   let get ctx id = S.Links.get ~db:ctx.db id
-  let of_email ctx email = S.Links.of_email ~db:ctx.db email
 
   let identify ctx id user =
     let* l = get ctx id in
-    let+ key =
+    let+ proof =
       match user with
-      | Some (u, Some k) ->
+      | Some (u, (Auth.Passkey k as proof)) ->
           Lwt_result.ok
-            (Lwt.map Result.to_option (S.Passkeys.get ~db:ctx.db u k))
-      | Some (_, None) | None -> Lwt_result.return None
+            (Lwt.map
+               (function Ok _ -> proof | Error _ -> Auth.Link)
+               (S.Passkeys.get ~db:ctx.db u k))
+      | Some (_, ((Auth.Link | Auth.Email) as proof)) -> Lwt_result.return proof
+      | None -> Lwt_result.return Auth.Link
     in
     ( l,
-      Option.map
-        (fun u -> (u, key))
-        (Option.bind user (fun (u, _) -> Auth.user l u)) )
+      Option.bind user (fun (u, _) ->
+          Option.map
+            (fun u -> (u, proof))
+            (Option.bind (Auth.user l u) (Auth.admit proof))) )
 end

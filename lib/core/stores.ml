@@ -34,6 +34,7 @@ module type Users = sig
   type db
 
   val update : db:db -> User.id User.t -> unit io
+  val update_sign_in : db:db -> User.id -> User.sign_in -> unit io
   val promote : db:db -> User.id -> unit io
   val demote : db:db -> User.id -> unit io
   val delete : db:db -> User.id -> unit io
@@ -46,6 +47,15 @@ module type Passkeys = sig
   val get : db:db -> User.id -> Passkey.id -> Passkey.id Passkey.t io
   val insert : db:db -> Passkey.draft Passkey.t -> Passkey.id io
   val update : db:db -> Passkey.id Passkey.t -> unit io
+  val delete : db:db -> User.id -> unit io
+end
+
+module type Codes = sig
+  type db
+
+  val of_users : db:db -> User.id list -> Code.id Code.t list io
+  val insert : db:db -> Code.draft Code.t -> Code.id io
+  val update : db:db -> Code.id Code.t -> unit io
   val delete : db:db -> User.id -> unit io
 end
 
