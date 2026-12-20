@@ -198,9 +198,13 @@ let send (config : Config.t) req (letter : Core.Mails.letter)
     (r : Core.Mails.recipient) =
   let mail = Domain.Mail.id_to_int letter.mail.id in
   let user = Domain.User.id_to_int r.user.id in
+  let m = compose config (Lang.get r.user.language) letter r in
   match%lwt
-    Platform.Mail.send config.mail
-      (compose config (Lang.get r.user.language) letter r)
+    match config.mail with
+    | Some mail -> Platform.Cloudflare.Email.send mail m
+    | None ->
+        Platform.Mail.log m;
+        Lwt.return_ok ()
   with
   | Ok () ->
       let%lwt recorded = sql req (fun ctx -> Mails.record ctx letter r) in

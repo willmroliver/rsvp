@@ -79,7 +79,7 @@ let suite =
             ~expected:
               (Ok
                  (Some
-                    Platform.Mail.
+                    Platform.Cloudflare.Email.
                       {
                         account = "a";
                         token = "t";
@@ -114,7 +114,9 @@ let suite =
                   [
                     Ok None;
                     Ok None;
-                    Ok (Some Platform.Ai.{ account = "a"; token = "t" });
+                    Ok
+                      (Some
+                         Platform.Cloudflare.Ai.{ account = "a"; token = "t" });
                   ]
                 (List.map ai
                    [

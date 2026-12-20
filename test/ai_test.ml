@@ -1,8 +1,8 @@
 open Harness
 open Rsvp
 module G = QCheck2.Gen
-module Ai = Platform.Ai
-module Cloudflare = Platform.Cloudflare
+module Ai = Platform.Cloudflare.Ai
+module Api = Platform.Cloudflare.Api
 module Suggestion = Core.Suggestion
 
 let answered =
@@ -29,7 +29,7 @@ let readers =
     ]
 
 let suite =
-  suite "Platform.Ai"
+  suite "Platform.Cloudflare.Ai"
     [
       property "a request carries the instructions for a text, then the text"
         G.(triple (oneof_list (List.map fst readers)) Gen.language Gen.text)
@@ -44,16 +44,16 @@ let suite =
           in
           List.map
             (fun m ->
-              ( Cloudflare.strings (Cloudflare.member "role" m),
-                Cloudflare.strings (Cloudflare.member "content" m) ))
-            (match Cloudflare.member "messages" body with
+              ( Api.strings (Api.member "role" m),
+                Api.strings (Api.member "content" m) ))
+            (match Api.member "messages" body with
             | `List messages -> messages
             | _ -> [])
           = [
               ([ "system" ], [ system ]);
               ([ "user" ], [ Domain.Text.to_string text ]);
             ]
-          && Cloudflare.member "max_tokens" body = `Int Suggestion.max_tokens
+          && Api.member "max_tokens" body = `Int Suggestion.max_tokens
           && contains system (Language.tag target));
       case "each kind of text is addressed to its readers" (fun () ->
           Check.all

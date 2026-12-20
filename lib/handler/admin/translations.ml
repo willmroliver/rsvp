@@ -2,6 +2,8 @@ open Persistence.Sqlite3
 open Common
 module Service = Core.Admin.Translations.Make (Context) (Stores)
 
+let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
 let list =
   In.query
   @@ pipe Platform.Service.Listing.decode Service.list
@@ -38,7 +40,11 @@ let suggest (config : Config.t) =
              let+ use = Service.use ctx id in
              (use, t))
       @@ fun (use, t) req ->
-      match%lwt Core.Suggestion.suggest ai use t.text with
+      match%lwt
+        Core.Suggestion.suggest
+          (Platform.Cloudflare.Ai.run ai ~model)
+          use t.text
+      with
       | Ok suggested ->
           Out.html (Page.Admin.Translations.edit (On suggested)) t req
       | Error reason ->

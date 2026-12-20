@@ -2,6 +2,8 @@ open Harness
 open Rsvp
 module G = QCheck2.Gen
 module Mail = Platform.Mail
+module Email = Platform.Cloudflare.Email
+module Api = Platform.Cloudflare.Api
 
 let sent =
   {|{"success":true,"errors":[],"messages":[],"result":{"message_id":"m","delivered":["a@example.com"],"permanent_bounces":[],"queued":[],"suppressed_recipients":[]}}|}
@@ -12,7 +14,7 @@ let bounced =
 let refused =
   {|{"success":false,"errors":[{"code":10001,"message":"email.sending.error.invalid_request_schema"}],"messages":[],"result":null}|}
 
-let config : Mail.config =
+let config : Email.config =
   {
     account = "a";
     token = "t";
@@ -30,15 +32,10 @@ let message content : Mail.t =
   }
 
 let attached body =
-  match
-    Platform.Cloudflare.member "attachments" (Yojson.Safe.from_string body)
-  with
+  match Api.member "attachments" (Yojson.Safe.from_string body) with
   | `List [ a ] ->
       Option.map Base64.decode_exn
-        (List.nth_opt
-           (Platform.Cloudflare.strings
-              (Platform.Cloudflare.member "content" a))
-           0)
+        (List.nth_opt (Api.strings (Api.member "content" a)) 0)
   | _ -> None
 
 let url = "https://wedding.example/auth/1-0123456789abcdef0123456789abcdef"
@@ -70,7 +67,7 @@ let compose ?(l = Lang.en_gb) ?(events = []) r m =
   Page.Mail.compose l ~origin ~now:0. ~url ~events r m
 
 let suite =
-  suite "Platform.Mail"
+  suite "Platform.Cloudflare.Email"
     [
       property
         "a sign-in email carries its link in both parts, in the guest's \
@@ -242,26 +239,26 @@ let suite =
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)
         (fun (name, address) ->
-          let s : Mail.sender = { name; address } in
-          Mail.sender.decode (Mail.sender.encode s) = Ok s);
+          let s : Email.sender = { name; address } in
+          Email.sender.decode (Email.sender.encode s) = Ok s);
       case "a sender needs a name and an address in angle brackets" (fun () ->
           Check.all
             (List.map
-               (fun v -> Check.error (Mail.sender.decode v))
+               (fun v -> Check.error (Email.sender.decode v))
                [ "rsvp@wedding.example"; "<rsvp@wedding.example>"; "Us <a" ]));
       case "a send succeeds exactly when it is accepted and nobody bounced"
         (fun () ->
           Check.all
             [
-              Check.equal ~expected:(Ok ()) (Mail.reply 200 sent);
-              Check.error (Mail.reply 200 bounced);
+              Check.equal ~expected:(Ok ()) (Email.reply 200 sent);
+              Check.error (Email.reply 200 bounced);
               Check.equal
                 ~expected:
                   (Error "400; email.sending.error.invalid_request_schema")
-                (Mail.reply 400 refused);
-              Check.error (Mail.reply 502 "<html>bad gateway</html>");
+                (Email.reply 400 refused);
+              Check.error (Email.reply 502 "<html>bad gateway</html>");
             ]);
       property "an attachment survives the request body" G.string
         (fun content ->
-          attached (Mail.body config (message content)) = Some content);
+          attached (Email.body config (message content)) = Some content);
     ]

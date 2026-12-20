@@ -1,6 +1,5 @@
 open Domain
 
-let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 let max_tokens = 1024
 
 let guest =
@@ -45,7 +44,7 @@ let instructions (use : Localised.use) ~source ~target =
        alternatives.";
     ]
 
-let suggest ai use (t : Text.t Localised.t) =
+let suggest run use (t : Text.t Localised.t) =
   let source, text = t.source in
   let wanted =
     List.filter_map
@@ -64,7 +63,7 @@ let suggest ai use (t : Text.t Localised.t) =
             Result.bind reply (fun reply ->
                 Option.to_result ~none:"an empty response"
                   (Option.map (fun s -> (target, s)) (Text.parse reply))))
-          (Platform.Ai.run ai ~model ~max_tokens
+          (run ~max_tokens
              ~system:(instructions use ~source ~target)
              (Text.to_string text)))
       wanted

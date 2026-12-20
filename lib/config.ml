@@ -7,8 +7,8 @@ type t = {
   origin : Uri.t;
   passkeys : Webauthn.t option;
   maps : string option;
-  mail : Platform.Mail.config option;
-  ai : Platform.Ai.config option;
+  mail : Platform.Cloudflare.Email.config option;
+  ai : Platform.Cloudflare.Ai.config option;
 }
 
 let database =
@@ -59,9 +59,9 @@ let mail env =
   let one c name = Field.one c env name in
   with_token "MAIL_TOKEN" env (fun token ->
       let+ account = one Codec.identity account
-      and+ from = one Platform.Mail.sender "MAIL_FROM"
+      and+ from = one Platform.Cloudflare.Email.sender "MAIL_FROM"
       and+ reply_to = one Wire.Contact.email_codec "MAIL_REPLY_TO" in
-      Platform.Mail.
+      Platform.Cloudflare.Email.
         {
           account;
           token;
@@ -72,7 +72,7 @@ let mail env =
 let ai env =
   with_token "AI_TOKEN" env (fun token ->
       Result.map
-        (fun account -> Platform.Ai.{ account; token })
+        (fun account -> Platform.Cloudflare.Ai.{ account; token })
         (Field.one Codec.identity env account))
 
 let decode env =

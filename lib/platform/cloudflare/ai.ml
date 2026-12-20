@@ -15,13 +15,13 @@ let body ~max_tokens ~system input =
        ])
 
 let reply =
-  Cloudflare.reply (fun result ->
-      match Cloudflare.member "response" result with
+  Api.reply (fun result ->
+      match Api.member "response" result with
       | `String response -> Ok response
       | _ -> Error "no response")
 
 let run config ~model ~max_tokens ~system input =
-  Cloudflare.post ~token:config.token
-    (Cloudflare.endpoint config.account [ "ai/run"; model ])
+  Api.post ~token:config.token
+    (Api.endpoint config.account [ "ai/run"; model ])
     reply
     (body ~max_tokens ~system input)
