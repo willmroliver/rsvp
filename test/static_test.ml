@@ -14,7 +14,7 @@ let suite =
                  Check.holds
                    (Path.to_string p ^ " is not embedded")
                    (embedded p))
-               (Page.Layout.(stylesheets @ fonts @ scripts)
+               (Page.Layout.(stylesheets @ fonts @ (transition :: scripts))
                @ List.map (fun (_, p, _) -> p) Page.Layout.favicons
                @ List.map Page.Layout.flag Language.all
                @ List.map Page.Part.Art.path Page.Part.Art.all

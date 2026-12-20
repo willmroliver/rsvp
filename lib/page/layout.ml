@@ -25,6 +25,7 @@ let fonts =
       "cormorant-garamond-italic-latin.woff2";
     ]
 
+let transition = Path.link Path.static "transition.js"
 let scripts = List.map (Path.link Path.static) [ "copy.js"; "passkey.js" ]
 let favicon = "favicon.ico"
 
@@ -219,10 +220,11 @@ let page ?(area = Guest) ?(actions = []) ~title:heading (ctx : Context.t)
        @ List.map
            (fun (rel, p, a) -> link ~rel:[ rel ] ~href:(Path.to_string p) ~a ())
            favicons
-       @ List.map
-           (fun p ->
-             script ~a:[ a_src (Path.to_string p); a_defer () ] (txt ""))
-           scripts))
+       @ script ~a:[ a_src (Path.to_string transition) ] (txt "")
+         :: List.map
+              (fun p ->
+                script ~a:[ a_src (Path.to_string p); a_defer () ] (txt ""))
+              scripts))
     (body
        ~a:
          [
