@@ -7,7 +7,15 @@ let home (config : Config.t) =
   @@ fun rows ->
   match Domain.Welcome.start s.user rows with
   | Some _ -> Out.to_route Path.welcome ()
-  | None -> Out.html (Page.Home.view (calendar config s.user.id)) rows
+  | None ->
+      let now = Unix.gmtime (Unix.gettimeofday ()) in
+      let countdown =
+        Result.fold ~error:(Fun.const None)
+          ~ok:(fun today -> Domain.Event.countdown ~today rows)
+          (Domain.Calendar.make_date ~year:(now.tm_year + 1900)
+             ~month:(now.tm_mon + 1) ~day:now.tm_mday)
+      in
+      Out.html (Page.Home.view (calendar config s.user.id) countdown) rows
 
 let switch field parse encode save =
   In.form @@ fun fields req ->

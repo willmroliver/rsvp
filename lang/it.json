@@ -37,7 +37,6 @@
     "preview": "Anteprima dell’invito"
   },
   "site": {
-    "invitation": "Ci sposiamo! E vogliamo che ci siate anche voi <3",
     "welcome": "Siamo felicissimi che tu sia qui. Ci vorranno solo pochi minuti: ti chiederemo se puoi venire, qualcosa su di te e dove spedirti le cose.",
     "thanks": "Grazie! Non vediamo l’ora di festeggiare con te."
   },
@@ -79,8 +78,11 @@
     "mail_sending": "{count, plural, =0 {Nessuno scelto a cui inviare} one {Invio a # ospite} other {Invio a # ospiti}}"
   },
   "home": {
+    "title": "Ci sposiamo!",
+    "invitation": "E vogliamo che ci siate anche voi ♡",
     "prompt": "Facci sapere se puoi venire.",
     "rsvp": "Rispondi",
+    "countdown": "{days, plural, =0 {È oggi!} one {Domani!} other {Mancano # giorni}}",
     "replied": "Grazie per aver risposto. Puoi modificare le tue risposte in qualsiasi momento.",
     "change": "Modifica la tua risposta",
     "pending": "I dettagli del tuo invito appariranno qui a breve.",
@@ -113,7 +115,7 @@
     "change": "Modifica",
     "answers": "Le tue risposte",
     "about": "Su di te",
-    "hello": "Ciao {name}",
+    "hello": "Ciao, {name}",
     "after": "E poi…",
     "join": "Ci sarai?",
     "questions": "Possiamo chiederti un paio di cose?",

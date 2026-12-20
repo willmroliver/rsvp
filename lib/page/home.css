@@ -1,0 +1,16 @@
+.home {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--gap-xs);
+  text-align: center;
+
+  :root:has(&) main { padding-block-start: calc(1.5 * var(--p-2xl)); }
+
+  & [data-countdown] {
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-strong);
+    letter-spacing: var(--eyebrow);
+    text-transform: uppercase;
+  }
+}

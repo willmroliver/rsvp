@@ -203,8 +203,8 @@ let nav (ctx : Context.t) =
           (language_switch ctx @ [ theme_switch ctx ] @ account ctx);
       ])
 
-let page ?(area = Guest) ?(actions = []) ~title:heading (ctx : Context.t)
-    content =
+let page ?(area = Guest) ?(actions = []) ?(intro = []) ~title:heading
+    (ctx : Context.t) content =
   html
     ~a:[ a_lang (Language.tag ctx.lang.language) ]
     (head
@@ -243,7 +243,9 @@ let page ?(area = Guest) ?(actions = []) ~title:heading (ctx : Context.t)
          | Admin -> [])
        @ [
            main
-             (div ~a:[ a_user_data "title" "" ] (h1 [ txt heading ] :: actions)
+             (div
+                ~a:[ a_user_data "title" "" ]
+                ((h1 [ txt heading ] :: actions) @ intro)
               :: (match area with Guest -> [ Ornament.view () ] | Admin -> [])
              @ List.map (Notice.view Success) ctx.notices
              @ content);

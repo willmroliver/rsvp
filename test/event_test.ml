@@ -288,3 +288,41 @@ let suite =
                 (X.decode [ (X.Name.event, "1"); (X.Name.option, "-1") ]);
             ]);
     ]
+
+let rows =
+  let open G in
+  let* today = Gen.datetime in
+  let+ events =
+    list_size (int_range 0 5)
+      (pair Gen.event (option (oneof_list Event.responses)))
+  in
+  ( today.date,
+    List.mapi
+      (fun i ((e : Event.draft Event.t), response) : Event.user ->
+        {
+          user = List.hd audience;
+          event = { e with id = Event.Id (i + 1) };
+          response;
+        })
+      events )
+
+let domain =
+  Harness.suite "Domain.Event"
+    [
+      property "a countdown is to the soonest event ahead not declined" rows
+        (fun (today, rows) ->
+          let coming =
+            List.filter_map
+              (fun (r : Event.user) ->
+                match r.response with
+                | Some Declined -> None
+                | Some Accepted | None ->
+                    Some (Calendar.days today r.event.schedule.from.date))
+              rows
+          in
+          match Event.countdown ~today rows with
+          | Some days ->
+              days >= 0 && List.mem days coming
+              && List.for_all (fun d -> d < 0 || d >= days) coming
+          | None -> List.for_all (fun d -> d < 0) coming);
+    ]

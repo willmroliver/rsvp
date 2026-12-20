@@ -110,3 +110,12 @@ let weekday { year; month; day } =
   List.nth
     [ Sunday; Monday; Tuesday; Wednesday; Thursday; Friday; Saturday ]
     ((y + (y / 4) - (y / 100) + (y / 400) + offset + day) mod 7)
+
+let ordinal { year; month; day } =
+  let m = Month.to_int month in
+  let y = Year.to_int year - if m < 3 then 1 else 0 in
+  (365 * y) + (y / 4) - (y / 100) + (y / 400)
+  + (((153 * ((m + 9) mod 12)) + 2) / 5)
+  + day
+
+let days a b = ordinal b - ordinal a

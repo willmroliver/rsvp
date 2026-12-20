@@ -48,3 +48,4 @@ type weekday =
   | Sunday
 
 val weekday : date -> weekday
+val days : date -> date -> int

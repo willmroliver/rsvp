@@ -14,6 +14,16 @@ let le a b = compare a b <> GT
 let print2 = Show.(pair datetime datetime)
 let print3 (a, b, c) = Show.(list datetime [ a; b; c ])
 let print_ints (y, m, d) = Printf.sprintf "%d-%d-%d" y m d
+let date (year, month, day) = Result.get_ok (make_date ~year ~month ~day)
+
+let index = function
+  | Monday -> 0
+  | Tuesday -> 1
+  | Wednesday -> 2
+  | Thursday -> 3
+  | Friday -> 4
+  | Saturday -> 5
+  | Sunday -> 6
 
 let utf_8_text =
   let char =
@@ -143,6 +153,21 @@ let suite =
               (Year.to_int d.year, Month.to_int d.month, (d.day :> int))
               = (year, month, day)
           | Error _ -> false);
+      property "the day after a date is one day later" ~print:print_ints
+        Gen.date_ints (fun (year, month, day) ->
+          let next =
+            if day < Gen.days_in_month year month then (year, month, day + 1)
+            else if month < 12 then (year, month + 1, 1)
+            else (year + 1, 1, 1)
+          in
+          (year, month, day) = (9999, 12, 31)
+          || days (date (year, month, day)) (date next) = 1);
+      property "days between dates agree with their weekdays" ~print:print2
+        G.(pair Gen.datetime Gen.datetime)
+        (fun (a, b) ->
+          let mod7 n = ((n mod 7) + 7) mod 7 in
+          mod7 (days a.date b.date)
+          = mod7 (index (weekday b.date) - index (weekday a.date)));
       property "days beyond the month are rejected" ~print:print_ints
         G.(
           let* year, month, _ = Gen.date_ints in

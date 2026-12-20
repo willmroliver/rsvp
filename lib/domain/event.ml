@@ -78,6 +78,17 @@ let calendar users =
       | Some Accepted | None -> Some r.event)
     users
 
+let countdown ~today users =
+  List.filter_map
+    (fun (e : _ t) ->
+      let days = Calendar.days today e.schedule.from.date in
+      if days < 0 then None else Some days)
+    (calendar users)
+  |> List.sort Int.compare
+  |> function
+  | [] -> None
+  | days :: _ -> Some days
+
 let tally users =
   List.map
     (fun response ->

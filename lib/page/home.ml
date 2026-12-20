@@ -26,18 +26,33 @@ let reply (l : Lang.t) calendar (rows : D.Event.user list) =
         ];
     ]
 
-let view calendar (rows : D.Event.user list) (ctx : Common.Context.t) =
-  Layout.page ~title:Common.Site.title ctx
-    ([
-       Part.Art.view ~alt:ctx.lang.home.house House;
-       p [ txt ctx.lang.site.invitation ];
-     ]
-    @
-    match rows with
+let style = Css.home
+
+let view calendar countdown (rows : D.Event.user list) (ctx : Common.Context.t)
+    =
+  Layout.page ~title:ctx.lang.home.title
+    ~intro:
+      [
+        div
+          ~a:[ Css.cls style ]
+          (p [ txt ctx.lang.home.invitation ]
+          :: Option.fold ~none:[]
+               ~some:(fun days ->
+                 [
+                   p
+                     ~a:[ a_user_data "countdown" "" ]
+                     [ txt (ctx.lang.home.countdown ~days) ];
+                 ])
+               countdown);
+      ]
+    ctx
+    (Part.Art.view ~alt:ctx.lang.home.house House
+    ::
+    (match rows with
     | [] -> [ Card.view [ p [ txt ctx.lang.home.pending ] ] ]
     | _ :: _ ->
         List.map
           (fun (r : D.Event.user) ->
             Card.view (Part.Event.view ctx.lang ctx.maps r.event))
           rows
-        @ [ reply ctx.lang calendar rows ])
+        @ [ reply ctx.lang calendar rows ]))
