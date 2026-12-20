@@ -243,10 +243,7 @@
     padding: var(--p-2xl) var(--p-lg);
   }
 
-  &[data-area="guest"] > main h1 {
-    font-style: italic;
-    text-align: center;
-  }
+  &[data-area="guest"] > main h1 { text-align: center; }
 
   & [data-title] {
     display: flex;
