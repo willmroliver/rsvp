@@ -69,19 +69,30 @@ let choose config =
 
 let now () = int_of_float (Unix.time ())
 
-let digest (config : Config.t) user code =
-  Platform.Auth.Signed.mac ~secret:config.secret ~purpose:("code-" ^ code)
+let digest (config : Config.t) email user code =
+  Platform.Auth.Signed.mac ~secret:config.secret
+    ~purpose:
+      (String.concat "-"
+         [ "code"; Wire.Contact.email_codec.encode email; code ])
     (Domain.User.id_to_int user)
 
-let fresh config user =
+let fresh config email user =
   let bound = int_of_float (10. ** float_of_int Domain.Code.digits) in
   let n =
     String.fold_left (fun n c -> (n * 256) + Char.code c) 0 (Dream.random 4)
   in
   let code = Printf.sprintf "%0*d" Domain.Code.digits (n mod bound) in
-  (code, digest config user code)
+  (code, digest config email user code)
 
 let page = Out.static Page.Sign_in.email
+
+let prove config (s : session) proof inner req =
+  let%lwt response = inner req in
+  Platform.Auth.Session.write ~secure:(Config.secure config)
+    ~user:(Domain.User.id_to_int s.user.id, Wire.Auth.proof.encode proof)
+    response req
+    (Domain.Auth.id_to_int s.link.id);
+  Lwt.return response
 
 let email config =
   In.form @@ fun fields req ->
@@ -90,7 +101,7 @@ let email config =
   | Ok e -> (
       match%lwt
         sql req (fun ctx ->
-            Codes.create ctx ~now:(now ()) ~fresh:(fresh config) e)
+            Codes.create ctx ~now:(now ()) ~fresh:(fresh config e) e)
       with
       | Error err -> respond req (Failed err)
       | Ok codes ->
@@ -116,7 +127,8 @@ let code config =
         sql req (fun ctx ->
             Codes.verify ctx ~now:(now ())
               ~matches:(fun (c : _ Domain.Code.t) ->
-                Platform.Auth.Signed.equal c.digest (digest config c.user code))
+                Platform.Auth.Signed.equal c.digest
+                  (digest config e c.user code))
               e)
       with
       | Ok (u, l) -> enter config ~user:(u, Email) home l req

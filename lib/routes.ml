@@ -19,6 +19,7 @@ let pages (config : Config.t) =
        post Path.responses (Handler.Responses.post config);
        get Path.welcome Handler.Welcome.get;
        post Path.welcome (Handler.Welcome.post config);
+       post Path.welcome_contact (Handler.Welcome.contact config);
        get Path.welcome_calendar (Handler.Welcome.get_calendar config);
        get Path.profile Handler.Profile.show;
        post Path.profile_address Handler.Profile.readdress;

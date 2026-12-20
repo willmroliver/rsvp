@@ -159,6 +159,39 @@ let suite =
                      Check.holds "five wrong tries end it" tried;
                      Check.holds "ten minutes end it" expired;
                    ])));
+      case
+        "confirming a code makes its address the person's email and how they \
+         sign in" (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let* ctx, a, _, _ = shared db in
+              let fresh_address =
+                Result.get_ok (D.Contact.parse_email "new@example.com")
+              in
+              let* sent = Codes.create_for ctx ~now ~fresh a in
+              let* wrong =
+                Lwt.bind
+                  (Codes.confirm ctx ~now ~matches:(matches "999999") a
+                     fresh_address)
+                  refused
+              in
+              let* confirmed =
+                Codes.confirm ctx ~now
+                  ~matches:(matches (code a.id))
+                  a fresh_address
+              in
+              let* reloaded = Repo.User.get ~db a.id in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "a code was sent" (Option.is_some sent);
+                     Check.holds "a wrong code is refused" wrong;
+                     Check.holds "the address is theirs"
+                       (reloaded.email = Some fresh_address);
+                     Check.holds "they sign in by email"
+                       (reloaded.sign_in = Email);
+                     Check.holds "as returned" (confirmed = reloaded);
+                   ])));
       case "nobody is sent more than three codes an hour" (fun () ->
           Auth_test.outcome
           @@ Auth_test.with_db (fun db ->

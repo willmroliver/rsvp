@@ -17,6 +17,7 @@ val language : unit route
 val auth : string route
 val auth_email : unit route
 val auth_code : unit route
+val welcome_contact : unit route
 val stylesheet : string route
 val health : unit route
 val favicon : unit route

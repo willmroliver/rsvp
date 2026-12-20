@@ -1,5 +1,7 @@
 module Lists = Platform.Proof.Lists
 
+type contact = Asking | Checking of Contact.email
+
 type stage =
   | Attending of Event.user Lists.focus
   | Replied of { event_users : Event.user Lists.non_empty; step : step }

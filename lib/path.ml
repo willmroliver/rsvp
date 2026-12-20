@@ -45,6 +45,7 @@ let auth =
 
 let auth_email = Static [ "auth"; "email" ]
 let auth_code = Static [ "auth"; "code" ]
+let welcome_contact = Static [ "welcome"; "contact" ]
 
 let stylesheet =
   Param

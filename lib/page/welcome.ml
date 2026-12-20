@@ -129,7 +129,7 @@ let progress (l : Lang.t) t =
 
 let moved = function
   | Opened | Stayed -> []
-  | Moved (Next | Send) -> [ a_user_data "moved" "next" ]
+  | Moved (Next | Send | Skip) -> [ a_user_data "moved" "next" ]
   | Moved (Back | Change _) -> [ a_user_data "moved" "back" ]
 
 let cover (ctx : Common.Context.t) =
@@ -174,6 +174,77 @@ let page ~title ?(progress = []) ?(actions = []) mode arrival
     match actions with
     | [] -> []
     | _ :: _ -> [ div ~a:[ Css.cls style; a_user_data "actions" "" ] actions ])
+
+let skip = "skip"
+
+let contact ?notice c arrival entry (ctx : Common.Context.t) =
+  let l = ctx.lang in
+  let title, body, actions =
+    match c with
+    | D.Welcome.Asking ->
+        ( l.welcome.email_title,
+          [
+            p [ txt l.welcome.email_prompt ];
+            Record.User.input l entry D.User.Email;
+          ],
+          [
+            Toggle.control ~id:skip ~checked:false;
+            Toggle.off
+              [
+                submit
+                  ~a:[ a_user_data "primary" "" ]
+                  Next
+                  [ txt l.welcome.send_code ];
+              ];
+            Toggle.button ~classes:[ Forms.Class.quiet ] ~id:skip
+              [ txt l.welcome.skip ]
+              [ txt l.welcome.add_email ];
+            Toggle.on
+              [
+                small [ txt l.welcome.skip_warning ];
+                submit
+                  ~a:[ a_class [ Forms.Class.quiet ] ]
+                  Skip
+                  [ txt l.welcome.skip_anyway ];
+              ];
+          ] )
+    | Checking email ->
+        let address = D.Contact.email_to_string email in
+        ( l.welcome.check_title,
+          [
+            p
+              [
+                txt
+                  (l.welcome.check_prompt ~email:address
+                     ~minutes:(string_of_int (D.Code.lifetime / 60)));
+              ];
+            Forms.hidden (Wire.Auth.address, address);
+            Widget.render ~words:l.words ~name:Wire.Auth.code
+              ~label:l.sign_in.code
+              ~encode:(fun s -> [ s ])
+              (Input { kind = Code; placeholder = "" })
+              entry;
+          ],
+          [
+            submit
+              ~a:[ a_user_data "primary" "" ]
+              Next
+              [ txt l.welcome.confirm ];
+            back l;
+          ] )
+  in
+  page ~title ~actions Live arrival ctx
+    (Option.fold ~none:[]
+       ~some:(fun say -> [ Notice.view Warning (say l) ])
+       notice
+    @ [
+        Forms.post
+          ~a:[ a_id form_id ]
+          ~csrf:ctx.csrf
+          ~action:(Path.link Path.welcome_contact ())
+          (Entry.problems l.words entry
+          @ (Forms.hidden (W.stage_name, W.contact_name c) :: body));
+      ])
 
 let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
   let shown = W.stage_name :: W.action_name :: W.names v.profile t in

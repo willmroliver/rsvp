@@ -136,12 +136,21 @@
     "about_prompt": "Tutto quello che dovremmo sapere per la giornata.",
     "address": "Dove possiamo spedirti qualcosa?",
     "address_prompt": "Facoltativo, e condiviso con tutte le persone del tuo invito. Ci è utile se vogliamo spedirti qualcosa; lascialo vuoto per saltare.",
-    "confirm": "Tutto a posto?",
+    "confirm": "Conferma",
     "open_invitation": "Apri il tuo invito",
     "see_you": "Ci vediamo lì!",
     "calendar": "Aggiungi al tuo calendario i giorni in cui sarai con noi.",
     "continue": "Continua",
-    "step": "Passo {step, number} di {steps, number}"
+    "step": "Passo {step, number} di {steps, number}",
+    "email_title": "Prima di tutto, la tua email",
+    "email_prompt": "La useremo per inviarti aggiornamenti e dettagli sugli eventi, e potrai usarla per accedere se perdi il link.",
+    "send_code": "Inviami un codice",
+    "skip": "Salta",
+    "skip_warning": "Vuoi davvero saltare? Vorremmo poterti inviare aggiornamenti e dettagli sugli eventi.",
+    "skip_anyway": "Salta comunque",
+    "add_email": "Aggiungi la mia email",
+    "check_title": "Controlla la tua email",
+    "check_prompt": "Abbiamo inviato un codice a {email}. Vale per {minutes} minuti."
   },
   "address": {
     "postal": "Indirizzo postale",

@@ -1,6 +1,8 @@
 module Events = Event
 module Answers = Form.Answer
 module Addresses = Address
+module Contacts = Contact
+module Auths = Auth
 open Domain
 open Platform.Encoding
 open Decode
@@ -18,7 +20,7 @@ let name (t : Welcome.t) =
   | Replied { step = Address _; _ } -> "address"
   | Replied { step = Confirm _; _ } -> "confirm"
 
-type action = Next | Back | Change of string | Send
+type action = Next | Back | Change of string | Send | Skip
 
 let action_codec =
   Codec.
@@ -28,12 +30,14 @@ let action_codec =
         | Next -> "next"
         | Back -> "back"
         | Send -> "send"
+        | Skip -> "skip"
         | Change stage -> "change:" ^ stage);
       decode =
         (function
         | "next" -> Ok Next
         | "back" -> Ok Back
         | "send" -> Ok Send
+        | "skip" -> Ok Skip
         | s -> (
             match String.split_on_char ':' s with
             | [ "change"; stage ] -> Ok (Change stage)
@@ -93,3 +97,14 @@ let move profile fields (t : Welcome.t) =
       match here.stage with
       | Replied { step = Confirm _; _ } -> Ok (Send, here)
       | _ -> Error (Error.one action_name (Invalid "not ready to send")))
+  | Skip -> Error (Error.one action_name (Invalid "nothing to skip"))
+
+let contact_name = function Welcome.Asking -> "email" | Checking _ -> "code"
+
+let contact fields =
+  let* stage = Field.one Codec.identity fields stage_name in
+  if stage = contact_name Asking then Ok Welcome.Asking
+  else
+    Result.map
+      (fun e -> Welcome.Checking e)
+      (Field.one Contacts.email_codec fields Auths.address)

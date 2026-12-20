@@ -10,21 +10,104 @@ let prefill (v : Core.Welcome.view) =
   Entry.of_values
     (Wire.Form.Answer.encode v.answers @ Wire.Address.encode_optional v.address)
 
-let get =
-  In.session @@ fun s ->
+let skipped = "contact"
+
+let address (s : session) =
+  Entry.of_values
+    (Option.fold ~none:[]
+       ~some:(fun e ->
+         [ (Wire.Auth.address, Wire.Contact.email_codec.encode e) ])
+       s.user.email)
+
+let journey (s : session) arrival =
   In.unit
   @@ pipe Result.ok (fun ctx () -> load s ctx)
   @@ fun v ->
   match start s v with
-  | Some t ->
-      Out.html
-        (Page.Welcome.view v Live
-           (match s.link.users with
-           | { tail = []; _ } -> Opened
-           | { tail = _ :: _; _ } -> Moved Next)
-           t)
-        (prefill v)
+  | Some t -> Out.html (Page.Welcome.view v Live arrival t) (prefill v)
   | None -> Out.to_route Path.responses ()
+
+let get =
+  In.session @@ fun s req ->
+  let arrival : Page.Welcome.arrival =
+    match s.link.users with
+    | { tail = []; _ } -> Opened
+    | { tail = _ :: _; _ } -> Moved Next
+  in
+  match (s.user.sign_in, Dream.session_field req skipped) with
+  | Link, None -> Out.html (Page.Welcome.contact Asking arrival) (address s) req
+  | Link, Some _ | (Email | Passkey), _ -> journey s arrival req
+
+let contact (config : Config.t) =
+  In.session @@ fun s ->
+  In.form @@ fun fields req ->
+  let entry = Entry.of_values fields in
+  let shown ?notice c arrival =
+    Out.html (Page.Welcome.contact ?notice c arrival) entry req
+  in
+  match
+    ( Wire.Welcome.contact fields,
+      Platform.Encoding.Field.one Wire.Welcome.action_codec fields
+        Wire.Welcome.action_name )
+  with
+  | Ok _, Ok Skip ->
+      let%lwt () = Dream.set_session_field req skipped "skipped" in
+      journey s (Moved Next) req
+  | Ok (Checking _), Ok Back -> shown Asking (Moved Back)
+  | Ok Asking, Ok Next -> (
+      match
+        Platform.Encoding.Field.one Wire.Contact.email_codec fields
+          Wire.Auth.address
+      with
+      | Error errors ->
+          Out.html
+            (Page.Welcome.contact Asking Stayed)
+            (Entry.invalid fields errors)
+            req
+      | Ok e -> (
+          match%lwt
+            sql req (fun ctx ->
+                Auth.Codes.create_for ctx ~now:(Auth.now ())
+                  ~fresh:(Auth.fresh config e) s.user)
+          with
+          | Error err -> respond req (Failed err)
+          | Ok sent ->
+              Lwt.async (fun () ->
+                  match sent with
+                  | None -> Lwt.return_unit
+                  | Some ((u : _ Domain.User.t), code) ->
+                      Lwt.map ignore
+                        (deliver config
+                           (Page.Mail.code (lang req) ~origin:config.origin e
+                              [ (Domain.Text.to_string u.first_name, code) ])));
+              shown (Checking e) (Moved Next)))
+  | Ok (Checking e), Ok Next -> (
+      match
+        Platform.Encoding.Field.one Wire.Auth.code_codec fields Wire.Auth.code
+      with
+      | Error errors ->
+          Out.html
+            (Page.Welcome.contact (Checking e) Stayed)
+            (Entry.invalid fields errors)
+            req
+      | Ok code -> (
+          match%lwt
+            sql req (fun ctx ->
+                Auth.Codes.confirm ctx ~now:(Auth.now ())
+                  ~matches:(fun (c : _ Domain.Code.t) ->
+                    Platform.Auth.Signed.equal c.digest
+                      (Auth.digest config e c.user code))
+                  s.user e)
+          with
+          | Ok user ->
+              Auth.prove config { s with user } Email
+                (journey { s with user } (Moved Next))
+                req
+          | Error Core_error.Not_found ->
+              shown ~notice:(fun l -> l.notice.code_wrong) (Checking e) Stayed
+          | Error err -> respond req (Failed err)))
+  | Ok _, Ok (Back | Change _ | Send) | Error _, _ | _, Error _ ->
+      Out.to_route Path.welcome () req
 
 let onward (s : session) =
   match s.link.users with
@@ -79,7 +162,7 @@ let post (config : Config.t) =
           | Wire.Welcome.Send, t ->
               Service.update ctx s.link t
               |> Lwt_result.map (fun sent -> Either.Right (sent, t))
-          | ((Next | Back | Change _) as action), t ->
+          | ((Next | Back | Change _ | Skip) as action), t ->
               Lwt_result.return (Either.Left (action, t)))
         (out config s v fields) fields
 

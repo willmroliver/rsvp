@@ -63,7 +63,7 @@ let post (config : Config.t) =
                 ~notice:(fun l -> l.preview.finished)
                 config s
                 (Platform.Proof.Lists.to_list (Domain.Welcome.event_users t))
-          | Ok (((Next | Back | Change _) as action), t) ->
+          | Ok (((Next | Back | Change _ | Skip) as action), t) ->
               Out.html
                 (Page.Welcome.view v Preview (Moved action) t)
                 (Entry.of_values fields)

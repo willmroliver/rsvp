@@ -136,12 +136,21 @@
     "about_prompt": "Anything we should know for the day.",
     "address": "Where can we post things?",
     "address_prompt": "Optional, and shared with everyone on your invitation. It helps if we want to post you anything; leave it blank to skip.",
-    "confirm": "All looking good?",
+    "confirm": "Confirm",
     "open_invitation": "Open your invitation",
     "see_you": "See you there!",
     "calendar": "Add the days you're joining us to your calendar.",
     "continue": "Continue",
-    "step": "Step {step, number} of {steps, number}"
+    "step": "Step {step, number} of {steps, number}",
+    "email_title": "First, your email",
+    "email_prompt": "We'll use it to send you updates and event details, and you can sign in with it if you lose your link.",
+    "send_code": "Send me a code",
+    "skip": "Skip",
+    "skip_warning": "Are you sure? We'd like to be able to send you updates and event details.",
+    "skip_anyway": "Skip anyway",
+    "add_email": "Add my email",
+    "check_title": "Check your email",
+    "check_prompt": "We’ve sent a code to {email}. It works for {minutes} minutes."
   },
   "address": {
     "postal": "Postal address",
