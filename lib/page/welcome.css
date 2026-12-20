@@ -91,6 +91,8 @@
   }
 
   &[data-cover] {
+    --focus: var(--print-ink);
+
     position: fixed;
     inset: 0;
     z-index: 200;

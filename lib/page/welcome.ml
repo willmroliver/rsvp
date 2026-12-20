@@ -137,7 +137,7 @@ let cover (ctx : Common.Context.t) =
   dialog
     ~a:[ Css.cls style; a_user_data "cover" ""; a_open () ]
     [
-      Part.Art.view ~alt:l.home.house Poster;
+      Part.Art.view ~a:[ a_fetchpriority `High ] ~alt:l.home.house Poster;
       div
         ~a:
           [
@@ -150,12 +150,7 @@ let cover (ctx : Common.Context.t) =
         ~a:[ a_method `Dialog ]
         [
           button
-            ~a:
-              [
-                a_button_type `Submit;
-                a_autofocus ();
-                a_class [ Forms.Class.quiet ];
-              ]
+            ~a:[ a_button_type `Submit; a_class [ Forms.Class.quiet ] ]
             [ txt l.welcome.open_invitation ];
         ];
     ]

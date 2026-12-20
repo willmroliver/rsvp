@@ -70,6 +70,14 @@
     }
 }
 
+@keyframes develop {
+    from {
+        opacity: 0;
+        filter: blur(0.4rem) saturate(0.5);
+        scale: 1.02;
+    }
+}
+
 @keyframes write {
     from {
         mask-position: 100% 0;

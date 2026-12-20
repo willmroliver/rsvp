@@ -9,6 +9,10 @@
   &[data-piece="poster"] {
     inline-size: auto;
     max-block-size: 76dvh;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: develop calc(2.5 * var(--dur-slow)) var(--ease-out) var(--dur-fast) both;
+    }
   }
 
   &[data-piece="signature"] {
