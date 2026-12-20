@@ -7,10 +7,10 @@ let ( let* ) = Lwt_result.bind
 module Lists = Platform.Proof.Lists
 
 let text (message : Lang.t -> string) =
-  let open Platform.Encoding.Decode in
+  let open Platform.Encoding.Codec.Syntax in
   let parse language =
     let m = message (Lang.get language) in
-    Option.to_result ~none:(Lists.singleton ("not text: " ^ m)) (Text.parse m)
+    Option.to_result ~none:("not text: " ^ m) (Text.parse m)
   in
   let+ source = parse Language.En_gb
   and+ translations =
@@ -27,7 +27,7 @@ let text (message : Lang.t -> string) =
     translations
 
 module Profile = struct
-  open Platform.Encoding.Decode
+  open Platform.Encoding.Codec.Syntax
 
   let choices keyed =
     Result.bind
@@ -37,8 +37,7 @@ module Profile = struct
               let+ label = text message in
               ({ id = (); key = Some key; label } : _ Form.Choice.t))
             keyed))
-      (fun cs ->
-        Option.to_result ~none:(Lists.singleton "no choices") (Lists.of_list cs))
+      (fun cs -> Option.to_result ~none:"no choices" (Lists.of_list cs))
 
   let form = "profile"
   let title = text (fun l -> l.profile.title)
@@ -81,7 +80,7 @@ module Profile = struct
 end
 
 module Mails = struct
-  open Platform.Encoding.Decode
+  open Platform.Encoding.Codec.Syntax
 
   let paragraph text = Mail.Text ({ id = (); text } : (unit, _) Localised.text)
 
@@ -123,9 +122,7 @@ struct
 
   let lift = function
     | Ok v -> Lwt_result.return v
-    | Error e ->
-        Lwt_result.fail
-          (Error.Backend (String.concat ", " (Platform.Proof.Lists.to_list e)))
+    | Error e -> Lwt_result.fail (Error.Backend e)
 
   let form ctx =
     let* title = lift Profile.title in

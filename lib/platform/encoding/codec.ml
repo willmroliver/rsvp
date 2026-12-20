@@ -1,5 +1,11 @@
 type ('a, 'b, 'e) t = { encode : 'a -> 'b; decode : 'b -> ('a, 'e) result }
 
+module Syntax = Decode.Make (struct
+  type t = string
+
+  let append e f = e ^ ", " ^ f
+end)
+
 let maybe ~none t =
   {
     encode = (fun v -> Option.fold ~none ~some:t.encode v);

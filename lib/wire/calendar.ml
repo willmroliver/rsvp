@@ -32,14 +32,7 @@ let span_codec =
     decode =
       (function
       | [ a; b ] ->
-          let ( let+ ) a f = Result.map f a in
-          let ( and+ ) a b =
-            match (a, b) with
-            | Ok a, Ok b -> Ok (a, b)
-            | Ok _, Error e | Error e, Ok _ -> Error e
-            | Error e, Error f -> Error (e ^ ", " ^ f)
-          in
-
+          let open Syntax in
           let+ a = codec.decode a and+ b = codec.decode b in
           make_span a b
       | vs ->

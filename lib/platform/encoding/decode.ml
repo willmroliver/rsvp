@@ -1,22 +1,36 @@
 module Lists = Proof.Lists
 
-let ( let+ ) r f = Result.map f r
+module Make (E : sig
+  type t
 
-let ( and+ ) a b =
-  match (a, b) with
-  | Ok a, Ok b -> Ok (a, b)
-  | Error e, Ok _ | Ok _, Error e -> Error e
-  | Error e, Error f -> Error (Lists.append e f)
+  val append : t -> t -> t
+end) =
+struct
+  let ( let* ) = Result.bind
+  let ( let+ ) r f = Result.map f r
 
-let rec all = function
-  | [] -> Ok []
-  | r :: rs ->
-      let+ v = r and+ vs = all rs in
-      v :: vs
+  let ( and+ ) a b =
+    match (a, b) with
+    | Ok a, Ok b -> Ok (a, b)
+    | Error e, Ok _ | Ok _, Error e -> Error e
+    | Error e, Error f -> Error (E.append e f)
 
-let every (rs : _ Lists.non_empty) =
-  let+ head = rs.head and+ tail = all rs.tail in
-  Lists.make head tail
+  let rec all = function
+    | [] -> Ok []
+    | r :: rs ->
+        let+ v = r and+ vs = all rs in
+        v :: vs
+
+  let every (rs : _ Lists.non_empty) =
+    let+ head = rs.head and+ tail = all rs.tail in
+    Lists.make head tail
+end
+
+include Make (struct
+  type t = Error.t Lists.non_empty
+
+  let append = Lists.append
+end)
 
 let values fields name =
   List.filter_map (fun (k, v) -> if k = name then Some v else None) fields

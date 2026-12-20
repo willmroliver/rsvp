@@ -15,7 +15,7 @@ let level_codec =
     | H5 -> "5"
     | H6 -> "6")
 
-let ( let* ) = Result.bind
+open Codec.Syntax
 
 let rec expr_encode (text : ('t, string, string) Codec.t) e =
   let part tag contents =
@@ -55,8 +55,8 @@ let rec of_part (text : ('t, string, string) Codec.t) = function
   | "t", contents -> Result.map (fun t -> Text t) (text.decode contents)
   | "h", contents ->
       let level, contents = String.cut_first 1 contents in
-      let* level = level_codec.decode level in
-      Result.map (fun t -> Header (level, t)) (text.decode contents)
+      let+ level = level_codec.decode level and+ t = text.decode contents in
+      Header (level, t)
   | "e", contents ->
       Result.map (fun id -> Event id) (Event.id_codec.decode contents)
   | "r", contents -> Result.map (fun l -> Row l) (parts text contents)
@@ -164,9 +164,9 @@ let edit_codec events =
         (fun s ->
           match String.split_on_char ':' s with
           | [ "add"; path; node ] ->
-              let ( let* ) = Result.bind in
-              let* path = path_codec.decode path in
-              Result.map (fun node -> Add (path, node)) (blank.decode node)
+              let+ path = path_codec.decode path
+              and+ node = blank.decode node in
+              Add (path, node)
           | [ "remove"; path ] ->
               Result.map (fun path -> Remove path) (path_codec.decode path)
           | [ "up"; path ] ->
