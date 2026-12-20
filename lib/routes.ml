@@ -105,8 +105,14 @@ let router config =
     ]
 
 let start (config : Config.t) =
-  (match Lwt_main.run (Persistence.Sqlite3.Migrate.connect config.db) with
-  | Ok _ -> ()
+  (match
+     Lwt_main.run
+       (let open Lwt_result.Syntax in
+        let* db = Persistence.Sqlite3.Migrate.connect config.db in
+        Builtin.ensure db
+        |> Lwt_result.map_error Platform.Service.Error.to_string)
+   with
+  | Ok () -> ()
   | Error e -> failwith e);
   Dream.run ~interface:"0.0.0.0" ~port:config.port
   @@ Dream.logger @@ Handler.Common.protect

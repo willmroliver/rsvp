@@ -6,13 +6,17 @@ module D = Domain
 module Error = Platform.Service.Error
 open Lwt_result.Syntax
 
+let connect uri =
+  let* db =
+    Migrate.connect uri |> Lwt_result.map_error (fun e -> Error.Backend e)
+  in
+  let+ () = Builtin.ensure db in
+  db
+
 let with_db f =
   Lwt_main.run
   @@
-  let* db =
-    Migrate.connect (Uri.of_string "sqlite3::memory:")
-    |> Lwt_result.map_error (fun e -> Error.Backend e)
-  in
+  let* db = connect (Uri.of_string "sqlite3::memory:") in
   let module C = (val db : Caqti_lwt.CONNECTION) in
   Lwt.finalize (fun () -> f db) C.disconnect
 
@@ -57,10 +61,7 @@ let schema db =
 
 let with_file f =
   let path = Filename.temp_file "rsvp" ".sqlite3" in
-  let connect () =
-    Migrate.connect (Uri.of_string ("sqlite3:" ^ path))
-    |> Lwt_result.map_error (fun e -> Error.Backend e)
-  in
+  let connect () = connect (Uri.of_string ("sqlite3:" ^ path)) in
   Fun.protect
     ~finally:(fun () ->
       List.iter
@@ -181,10 +182,12 @@ let answer g (D.Form.Question.Question q as question) keys =
           (List.filter_map (chose question) keys))
        g question)
 
+let title = (Result.get_ok Builtin.content).title
+
 let builtin db name kind =
-  let* f = Migrate.Builtin.form (Migrate.context db) in
+  let* f = Builtin.Service.form (Migrate.context db) title in
   let* () =
-    Migrate.Builtin.question (Migrate.context db) f
+    Builtin.Service.question (Migrate.context db) f
       (D.Form.Question.make ~builtin:name (prompt "Main") kind)
   in
   let* q = Repo.Questions.builtin ~db f name in
@@ -674,7 +677,7 @@ let suite =
               let* qs =
                 Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
               in
-              let* () = Migrate.Builtin.ensure (Migrate.context db) in
+              let* () = Builtin.ensure db in
               let* again =
                 Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
               in
@@ -744,7 +747,7 @@ let suite =
       case "revising a question drops only the answers it is told to" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* f = Migrate.Builtin.form (Migrate.context db) in
+              let* f = Builtin.Service.form (Migrate.context db) title in
               let draft =
                 D.Form.Question.make (prompt "Main?")
                   (One (options [ "Fish"; "Beef" ]))

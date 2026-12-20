@@ -310,6 +310,7 @@ let () =
          Migrate.connect config.db
          |> Lwt_result.map_error (fun e -> Error.Backend e)
        in
+       let* () = Builtin.ensure db in
        seed db)
   with
   | Ok () ->

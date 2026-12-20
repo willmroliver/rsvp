@@ -4,7 +4,7 @@ open Rsvp.Domain
 module G = QCheck2.Gen
 
 let text s = Option.get (Text.parse s)
-let builtins = Result.get_ok Rsvp.Core.Builtin.Profile.questions
+let builtins = Result.get_ok Rsvp.Builtin.Profile.questions
 let english = Rsvp.Language.En_gb
 
 let value : type a. (Form.Choice.id, a) Form.Question.kind -> a G.t =

@@ -49,8 +49,8 @@ let link (h : Domain.Household.t) =
              (Platform.Proof.Lists.to_list h.users))))
 
 let origin = Uri.of_string "https://wedding.example"
-let invited = Result.get_ok Core.Builtin.Mails.invited
-let replied = Result.get_ok Core.Builtin.Mails.replied
+let invited = Result.get_ok Builtin.Mails.invited
+let replied = Result.get_ok Builtin.Mails.replied
 
 let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
   {
