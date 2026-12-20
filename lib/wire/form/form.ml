@@ -16,9 +16,7 @@ module Model =
     end)
     (struct
       let name : type a. a field -> string = function Title -> "title"
-
-      let wire : type a. a field -> a wire = function
-        | Title -> One Domain.Text.codec
+      let wire : type a. a field -> a wire = function Title -> One Text.codec
     end)
 
 let title = strict Model.names (fun fields -> Model.field fields Title)

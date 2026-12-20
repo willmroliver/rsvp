@@ -17,8 +17,8 @@ module Model =
         | Language -> "language"
 
       let wire : type a. a field -> a wire = function
-        | FirstName -> One Domain.Text.codec
-        | LastName -> One Domain.Text.codec
+        | FirstName -> One Text.codec
+        | LastName -> One Text.codec
         | Email -> One (optional Contact.email_codec)
         | Mobile -> One (optional Contact.mobile_codec)
         | Language -> One Localised.language

@@ -16,11 +16,11 @@ module Model =
         | PostCode -> "post_code"
 
       let wire : type a. a field -> a wire = function
-        | Line1 -> One (optional Domain.Text.codec)
-        | Line2 -> One (optional Domain.Text.codec)
-        | City -> One (optional Domain.Text.codec)
-        | Country -> One (optional Domain.Text.codec)
-        | PostCode -> One (optional Domain.Text.codec)
+        | Line1 -> One (optional Text.codec)
+        | Line2 -> One (optional Text.codec)
+        | City -> One (optional Text.codec)
+        | Country -> One (optional Text.codec)
+        | PostCode -> One (optional Text.codec)
     end)
 
 let parse fields =

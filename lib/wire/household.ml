@@ -19,7 +19,7 @@ module Model =
       let name : type a. a field -> string = function Name -> "name"
 
       let wire : type a. a field -> a wire = function
-        | Name -> One (optional Domain.Text.codec)
+        | Name -> One (optional Text.codec)
     end)
 
 let encode s = Model.encode s @ Address.encode_optional s.address

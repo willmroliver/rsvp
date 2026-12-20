@@ -13,7 +13,7 @@ let decode (key, (tag, (written, (outdated, ())))) =
     Result.map_error (fun m -> Errors.one field (Invalid m)) r
   in
   let+ language = invalid "language" (Wire.Localised.language.decode tag)
-  and+ text = invalid "value" (D.Text.codec.decode written) in
+  and+ text = invalid "value" (Wire.Text.codec.decode written) in
   ( D.Localised.Id key,
     (language, ({ text; stale = outdated } : _ D.Localised.translation)) )
 

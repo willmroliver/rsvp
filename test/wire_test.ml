@@ -55,8 +55,7 @@ let suite =
       property "optional text treats blank as absent" ~print:Show.string
         G.(map (fun n -> String.make n ' ') (int_range 0 5))
         (fun s ->
-          (Platform.Encoding.Field.optional Domain.Text.codec).decode s
-          = Ok None);
+          (Platform.Encoding.Field.optional Text.codec).decode s = Ok None);
       property "guest round-trips" ~print:Show.user Gen.user
         (decodes User.decode User.encode);
       property "household settings round-trip with their address"
@@ -70,15 +69,15 @@ let suite =
            (Form.Question.decode Language.En_gb)
            (Form.Question.encode Language.En_gb));
       property "mail content round-trips, however deeply nested"
-        ~print:(Show.expr Domain.Text.codec)
+        ~print:(Show.expr Text.codec)
         (Gen.expr ~event:Gen.event_id Gen.text)
-        (round_trips (Mail.expr_codec Domain.Text.codec));
+        (round_trips (Mail.expr_codec Text.codec));
       case "a mail's encoding is a tag, a length and a payload for each part"
         (fun () ->
           let text s = Option.get (Domain.Text.parse s) in
           Check.equal ~pp:Show.string
             ~expected:"c31:h3:2Hit6:a: <b>r7:e1:3d0:i0:a0:"
-            ((Mail.expr_codec Domain.Text.codec).encode
+            ((Mail.expr_codec Text.codec).encode
                (Col
                   (Platform.Proof.Lists.make
                      (Domain.Mail.Header (H2, text "Hi"))
@@ -91,10 +90,10 @@ let suite =
                        Replies;
                      ]))));
       property "no part of a mail's encoding cut short decodes"
-        ~print:(fun (tree, _) -> Show.expr Domain.Text.codec tree)
+        ~print:(fun (tree, _) -> Show.expr Text.codec tree)
         G.(pair (Gen.expr ~event:Gen.event_id Gen.text) nat)
         (fun (tree, n) ->
-          let codec = Mail.expr_codec Domain.Text.codec in
+          let codec = Mail.expr_codec Text.codec in
           let s = codec.encode tree in
           Result.is_error
             (codec.decode (String.sub s 0 (n mod String.length s))));

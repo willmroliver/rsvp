@@ -98,7 +98,7 @@ module Model =
         | Content -> "content"
 
       let wire : type a. a field -> a wire = function
-        | Subject -> One Domain.Text.codec
+        | Subject -> One Text.codec
         | Content -> One content_codec
     end)
 
@@ -216,7 +216,7 @@ let parse language fields =
   and+ content =
     Result.bind
       (Model.field fields Content)
-      (fill Domain.Text.codec
+      (fill Text.codec
          (fun id text ->
            ({ id; text = Domain.Localised.make language text }
              : (_, _) Domain.Localised.text))

@@ -1,4 +1,3 @@
-open Domain
 open Domain.Form.Question
 open Platform.Encoding
 open Field
@@ -28,10 +27,10 @@ module Kind = struct
 end
 
 module Draft = struct
-  type 'k t = { prompt : Text.t; kind : Kind.t; options : string }
+  type 'k t = { prompt : Domain.Text.t; kind : Kind.t; options : string }
 
   type _ field =
-    | Prompt : Text.t field
+    | Prompt : Domain.Text.t field
     | Kind : Kind.t field
     | Options : string field
 
@@ -56,7 +55,7 @@ module Model =
         | Options -> "options"
 
       let wire : type a. a Draft.field -> a GADT.wire = function
-        | Prompt -> One Domain.Text.codec
+        | Prompt -> One Text.codec
         | Kind -> One Kind.codec
         | Options -> One Platform.Encoding.Codec.identity
     end)
@@ -71,16 +70,16 @@ let lines s =
   List.fold_left
     (fun kept line -> if List.mem line kept then kept else kept @ [ line ])
     []
-    (List.filter_map Text.parse (String.split_on_char '\n' s))
+    (List.filter_map Domain.Text.parse (String.split_on_char '\n' s))
 
 let draft language (Question q) : _ Draft.t =
   {
-    prompt = Localised.get language q.prompt;
+    prompt = Domain.Localised.get language q.prompt;
     kind = Kind.tag q.kind;
     options =
       String.concat "\n"
         (List.map
-           (fun (c : _ Choice.t) -> Text.local language c.label)
+           (fun (c : _ Choice.t) -> Domain.Text.local language c.label)
            (choices q.kind));
   }
 
@@ -100,11 +99,15 @@ let parse language fields =
      and+ kind = Model.field fields Kind
      and+ options = Model.field fields Options in
      make
-       (Localised.make language prompt)
+       (Domain.Localised.make language prompt)
        kind
        (List.map
           (fun label ->
-            ({ id = (); key = None; label = Localised.make language label }
+            ({
+               id = ();
+               key = None;
+               label = Domain.Localised.make language label;
+             }
               : _ Choice.t))
           (lines options)))
 
@@ -127,10 +130,10 @@ let answer_codec : type a.
   match kind with
   | Free ->
       {
-        encode = (fun v -> Option.to_list (Option.map Text.to_string v));
+        encode = (fun v -> Option.to_list (Option.map Domain.Text.to_string v));
         decode =
           (fun vs ->
-            match List.filter_map Text.parse vs with
+            match List.filter_map Domain.Text.parse vs with
             | [] -> Ok None
             | [ v ] -> Ok (Some v)
             | _ -> Error (refusal Too_many));

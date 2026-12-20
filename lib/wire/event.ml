@@ -21,10 +21,10 @@ module Model =
         | Description -> "description"
 
       let wire : type a. a field -> a wire = function
-        | Title -> One Domain.Text.codec
+        | Title -> One Text.codec
         | Schedule -> Many Calendar.span_codec
-        | Venue -> One Domain.Text.codec
-        | Description -> One (optional Domain.Text.codec)
+        | Venue -> One Text.codec
+        | Description -> One (optional Text.codec)
     end)
 
 let encode language e =
