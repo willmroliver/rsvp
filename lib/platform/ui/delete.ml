@@ -4,8 +4,8 @@ type t = { id : string; action : Http.Route.t; impact : string option }
 
 let make ?impact ~id action = { id; action; impact }
 
-let confirm t button =
-  let id = "delete-" ^ t.id in
+let confirm ?impact ~id button =
+  let id = "delete-" ^ id in
   Stack.view ~dir:Row ~gap:Small ~end_:true
     [
       Toggle.control ~id ~checked:false;
@@ -19,20 +19,20 @@ let confirm t button =
           Stack.view ~dir:Row ~gap:Small
             (Option.fold ~none:[]
                ~some:(fun text -> [ small [ txt text ] ])
-               t.impact
+               impact
             @ [ button ]);
         ];
     ]
 
 let standalone ~label ~csrf t =
-  confirm t
+  confirm ?impact:t.impact ~id:t.id
     (Forms.button_form ~csrf ~action:t.action
        ~a:[ a_class [ Forms.Class.danger ] ]
        [ Icon.(view TrashCanOutline); txt label ])
 
 let detached ~(words : Words.t) ~csrf t =
   let target = "remove-" ^ t.id in
-  ( confirm t
+  ( confirm ?impact:t.impact ~id:t.id
       (Forms.submit_for target
          ~a:[ a_class [ Forms.Class.danger ] ]
          [ Icon.(view TrashCanOutline); txt words.delete ]),

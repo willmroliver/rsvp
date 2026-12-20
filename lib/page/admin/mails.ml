@@ -64,14 +64,14 @@ let icon = function
 let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
   let l = ctx.lang in
   let ids = List.map (fun (e : _ D.Event.t) -> e.id) events in
-  let button change icon label =
+  let button ?(tone = Forms.Class.quiet) change icon label =
     Tyxml.Html.button
       ~a:
         [
           a_button_type `Submit;
           a_name W.action;
           a_text_value ((W.edit_codec ids).encode change);
-          a_class [ Forms.Class.quiet ];
+          a_class [ tone ];
         ]
       [ Icon.view icon; txt label ]
   in
@@ -88,7 +88,11 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
                else [])
             @
             if siblings > 1 then
-              [ button (Remove path) TrashCanOutline l.mails.remove ]
+              [
+                Delete.confirm ~id:(W.named "part" path)
+                  (button ~tone:Forms.Class.danger (Remove path) TrashCanOutline
+                     l.mails.remove);
+              ]
             else []);
         ]
   in
