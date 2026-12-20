@@ -19,6 +19,10 @@ module type Links = sig
   type db
 
   val get : db:db -> Auth.id -> Auth.id Auth.link io
+
+  val of_email :
+    db:db -> Contact.email -> (User.id User.t * Auth.id Auth.link) list io
+
   val list : db:db -> Auth.id Auth.link list io
   val of_household : db:db -> Household.id -> Auth.id Auth.link list io
   val insert : db:db -> Auth.draft Auth.link -> Auth.id io
@@ -39,6 +43,7 @@ module type Passkeys = sig
   type db
 
   val of_user : db:db -> User.id -> Passkey.id Passkey.t list io
+  val get : db:db -> User.id -> Passkey.id -> Passkey.id Passkey.t io
   val insert : db:db -> Passkey.draft Passkey.t -> Passkey.id io
   val update : db:db -> Passkey.id Passkey.t -> unit io
   val delete : db:db -> User.id -> unit io

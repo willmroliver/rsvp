@@ -56,8 +56,7 @@ struct
                   event_users) ))
          link.users)
 
-  let of_user ctx (user : _ User.t) =
-    S.Event_users.of_users ~db:ctx.db [ user.id ]
+  let of_user ctx id = S.Event_users.of_users ~db:ctx.db [ id ]
 
   let update ctx = function
     | Some (event_users, answers) ->

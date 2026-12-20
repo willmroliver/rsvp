@@ -3,7 +3,7 @@ let post route handler = Dream.post (Path.pattern route) handler
 
 let pages (config : Config.t) =
   Dream.scope "/"
-    [ Dream.cookie_sessions; Dream.flash; Handler.Common.identify config ]
+    [ Dream.cookie_sessions; Dream.flash; Handler.Auth.identify config ]
     ([
        get Path.home (Handler.Site.home config);
        get Path.event_calendar (Handler.Site.event_calendar config);

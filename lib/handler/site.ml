@@ -3,7 +3,7 @@ open Common
 let home (config : Config.t) =
   In.session @@ fun s ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user)
+  @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user.id)
   @@ fun rows ->
   match Domain.Welcome.start s.user rows with
   | Some _ -> Out.to_route Path.welcome ()
@@ -83,12 +83,7 @@ let calendar (config : Config.t) req =
   with
   | None -> Dream.empty `Not_Found
   | Some id -> (
-      match%lwt
-        sql req (fun ctx ->
-            Lwt_result.bind
-              (Persistence.Sqlite3.Repo.User.get ~db:ctx.db id)
-              (Responses.Service.of_user ctx))
-      with
+      match%lwt sql req (fun ctx -> Responses.Service.of_user ctx id) with
       | Ok rows -> ics config lang (Domain.Event.calendar rows)
       | Error Not_found -> Dream.empty `Not_Found
       | Error e ->
@@ -100,7 +95,7 @@ let event_calendar (config : Config.t) =
   In.session @@ fun s ->
   In.param Path.event_calendar
   @@ pipe Result.ok (fun ctx id ->
-      Lwt_result.bind (Responses.Service.of_user ctx s.user) (fun rows ->
+      Lwt_result.bind (Responses.Service.of_user ctx s.user.id) (fun rows ->
           Lwt.return
             (Option.to_result ~none:Core_error.Not_found
                (List.find_opt

@@ -13,12 +13,7 @@ type error =
   | Unverified
   | Forbidden
 
-module Context = struct
-  type db = Caqti_lwt.connection
-  type t = { db : db }
-
-  let make db = { db }
-end
+module Context = Persistence.Sqlite3.Migrate.Context
 
 let theme req =
   Option.fold ~none:Theme.Default ~some:Theme.of_string
@@ -192,7 +187,8 @@ let not_found req = respond req (Failed Not_found)
 
 type 'i pipeline = 'i -> Dream.handler
 
-let sql req f = Dream.sql req (fun db -> f (Context.make db))
+let sql req f =
+  Dream.sql req (fun db -> f (Persistence.Sqlite3.Migrate.context db))
 
 let send (config : Config.t) req (letter : Core.Mails.letter)
     (r : Core.Mails.recipient) =
@@ -217,41 +213,6 @@ let send (config : Config.t) req (letter : Core.Mails.letter)
   | Error reason ->
       Dream.log "mail %d to user %d not sent: %s" mail user reason;
       Lwt.return_error r.user
-
-let identify (config : Config.t) inner req =
-  Option.iter (Dream.set_field req maps) config.maps;
-  match Platform.Auth.Session.read ~secure:(Config.secure config) req with
-  | None -> inner req
-  | Some (id, user) ->
-      let%lwt found =
-        sql req (fun ctx ->
-            Persistence.Sqlite3.Repo.Links.get ~db:ctx.db (Domain.Auth.Id id))
-      in
-      let%lwt verified =
-        match user with
-        | Some (u, Some k) ->
-            sql req (fun ctx ->
-                Persistence.Sqlite3.Repo.Passkey.get ~db:ctx.db
-                  (Domain.User.Id u) (Domain.Passkey.Id k))
-            |> Lwt.map Result.to_option
-        | Some (_, None) | None -> Lwt.return_none
-      in
-      Result.iter
-        (fun (l : link) ->
-          Dream.set_field req link l;
-          Option.iter
-            (fun user ->
-              Dream.set_field req session
-                {
-                  link = l;
-                  user;
-                  key =
-                    Option.map (fun (p : _ Domain.Passkey.t) -> p.id) verified;
-                })
-            (Option.bind user (fun (u, _) ->
-                 Domain.Auth.user l (Domain.User.Id u))))
-        found;
-      inner req
 
 let admin ?(passkeys : Webauthn.t option) inner req =
   match (Dream.field req session, Dream.field req link, passkeys) with

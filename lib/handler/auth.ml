@@ -1,5 +1,5 @@
 open Common
-module Repo = Persistence.Sqlite3.Repo
+module Service = Core.Links.Make (Context) (Persistence.Sqlite3.Stores)
 module Responses = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
 
 let home = Path.link Path.home ()
@@ -28,7 +28,7 @@ let sign_in config =
   match of_token config auth_link token with
   | None -> respond req Signed_out
   | Some id -> (
-      match%lwt sql req (fun ctx -> Repo.Links.get ~db:ctx.db id) with
+      match%lwt sql req (fun ctx -> Service.get ctx id) with
       | Ok ({ users = { head; tail = [] }; _ } as l) ->
           enter config ~user:(head, None) home l req
       | Ok l -> enter config (Path.link Path.choose ()) l req
@@ -63,7 +63,7 @@ let email config =
       match%lwt
         sql req (fun ctx ->
             let open Lwt_result.Syntax in
-            let* found = Repo.Links.of_email ~db:ctx.db e in
+            let* found = Service.of_email ctx e in
             let* letter = Mails.of_hook ctx Invited in
             let+ recipients =
               Mails.recipients ctx (List.map (fun (u, l) -> (u, e, l)) found)
@@ -77,3 +77,33 @@ let email config =
                 (fun r -> Lwt.map ignore (send config req letter r))
                 recipients);
           sent req)
+
+let identify (config : Config.t) inner req =
+  Option.iter (Dream.set_field req maps) config.maps;
+  match Platform.Auth.Session.read ~secure:(Config.secure config) req with
+  | None -> inner req
+  | Some (id, user) ->
+      let%lwt found =
+        sql req (fun ctx ->
+            Service.identify ctx (Domain.Auth.Id id)
+              (Option.map
+                 (fun (u, k) ->
+                   ( Domain.User.Id u,
+                     Option.map (fun k -> Domain.Passkey.Id k) k ))
+                 user))
+      in
+      Result.iter
+        (fun ((l : link), user) ->
+          Dream.set_field req link l;
+          Option.iter
+            (fun (user, verified) ->
+              Dream.set_field req session
+                {
+                  link = l;
+                  user;
+                  key =
+                    Option.map (fun (p : _ Domain.Passkey.t) -> p.id) verified;
+                })
+            user)
+        found;
+      inner req

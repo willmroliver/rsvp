@@ -86,5 +86,5 @@ let post (config : Config.t) =
 let get_calendar (config : Config.t) =
   In.session @@ fun s ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user)
+  @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user.id)
   @@ calendar Live ~onward:(fst (onward s)) config s

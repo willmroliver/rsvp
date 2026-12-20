@@ -71,9 +71,9 @@ struct
         Lwt_result.map (fun letter -> (hook, letter)) (of_hook ctx hook))
       Mail.hooks
 
-  let recipient ctx (user, email, link) =
+  let recipient ctx ((user : _ User.t), email, link) =
     let* replies = Responses.get ctx link in
-    let* rows = Responses.of_user ctx user in
+    let* rows = Responses.of_user ctx user.id in
     Lwt_result.return
       { user; email; link; replies; joined = Event.calendar rows }
 
