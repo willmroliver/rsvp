@@ -134,6 +134,7 @@ let read path =
   | _ -> fail "%s: expected an object" path
 
 let tag path = Filename.remove_extension (Filename.basename path)
+let name_key = "this_language"
 
 let constructor tag =
   String.capitalize_ascii
@@ -184,7 +185,19 @@ let generate groups paths =
               (fun t -> Printf.sprintf "| %s -> %S" (constructor t) t)
               tags));
       Printf.fprintf oc
-        "let of_tag t = List.find_opt (fun l -> tag l = t) all\n");
+        "let of_tag t = List.find_opt (fun l -> tag l = t) all\n";
+      Printf.fprintf oc "let name = function %s\n"
+        (String.concat " "
+           (List.map
+              (fun (path, entries) ->
+                match List.assoc_opt name_key entries with
+                | Some (Message m) ->
+                    Printf.sprintf "| %s -> %S" (constructor (tag path)) m
+                | _ -> fail "%s: %s is not a message" path name_key)
+              files)));
+  let files =
+    List.map (fun (p, e) -> (p, List.remove_assoc name_key e)) files
+  in
   let group key = Option.value ~default:key (List.assoc_opt key groups) in
   Out_channel.with_open_text "lang.ml" (fun oc ->
       let _, entries = List.hd files in
@@ -254,6 +267,8 @@ let check json sources =
       sources
   in
   let used key =
+    key = name_key
+    ||
     let name =
       match String.split_on_char '.' key with [ _ ] -> "." ^ key | _ -> key
     in

@@ -100,7 +100,7 @@ let language_switch (ctx : Context.t) =
                ::
                (if l = ctx.lang.language then [ a_aria "current" [ "true" ] ]
                 else []))
-             [ flag_image l; txt (Lang.get l).this_language ])
+             [ flag_image l; txt (Language.name l) ])
          Language.all);
   ]
 

@@ -42,7 +42,7 @@ Each layer may have its own `AGENTS.md` with rules that apply only there.
 - `core/`: one service per resource, a functor over only the store signatures it uses.
 - `handler/`: errors become responses in one place, `respond`. A handler that needs the configuration takes it as an argument.
 - `path.ml`: every route, defined once; the platform's own (the static route) in `Platform.Http.Route`, included here. Pages link only through `Path.link`.
-- `lang/`: one JSON file per language, named by its tag, holding ICU messages grouped one level deep by area. `tools/lang` generates `Language` and `Lang` from them, failing the build when the files disagree; `dune test` fails on an unused key. The visitor's language is their choice in the session, else `Accept-Language`, else English.
+- `lang/`: one JSON file per language, named by its tag, holding ICU messages grouped one level deep by area. `tools/lang` generates `Language` and `Lang` from them, failing the build when the files disagree; `dune test` fails on an unused key. A file's `this_language` is its language's own name, generated as `Language.name` rather than into `Lang`, so code that knows only the language can name it. The visitor's language is their choice in the session, else `Accept-Language`, else English.
 - `static/`: tokens, reset, element defaults, scripts, fonts and images. Component CSS belongs with its component.
 
 ## Constraints

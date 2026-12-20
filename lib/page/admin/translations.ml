@@ -2,8 +2,6 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let named language = (Lang.get language).this_language
-
 let cell (ctx : Common.Context.t)
     ({ id; text = t } : (D.Localised.id, D.Text.t) D.Localised.text) language =
   let source, written = t.source in
@@ -27,7 +25,7 @@ let cell (ctx : Common.Context.t)
 
 let table ctx ~empty texts =
   Table.view ~empty
-    ~headers:(List.map named Language.all)
+    ~headers:(List.map Language.name Language.all)
     ~row:(fun t -> List.map (cell ctx t) Language.all)
     texts
 
@@ -58,7 +56,7 @@ let edit suggestions
   let others =
     List.filter_map
       (fun language ->
-        let name = named language in
+        let name = Language.name language in
         match
           ( List.assoc_opt language suggested,
             List.assoc_opt language t.translations )
@@ -107,7 +105,7 @@ let edit suggestions
             Forms.form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_translation id)
               ~submit:[ txt ctx.lang.words.save ]
-              (Details.view [ (named source, D.Text.to_string written) ]
+              (Details.view [ (Language.name source, D.Text.to_string written) ]
               :: List.map
                    (fun (language, label, _) ->
                      Widget.render ~words:ctx.lang.words

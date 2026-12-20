@@ -13,8 +13,7 @@ let household =
 
 let instructions (use : Localised.use) ~source ~target =
   let named language =
-    Printf.sprintf "%s (%s)" (Lang.get language).this_language
-      (Language.tag language)
+    Printf.sprintf "%s (%s)" (Language.name language) (Language.tag language)
   in
   let text, readers =
     match use with

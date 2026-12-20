@@ -25,7 +25,7 @@ include Spec.Make (struct
     | Language ->
         Choice
           (List.map
-             (fun language -> (language, (Lang.get language).this_language))
+             (fun language -> (language, Language.name language))
              Language.all)
 
   let show : type a. Lang.t -> a field -> a -> string =
@@ -34,5 +34,5 @@ include Spec.Make (struct
     | LastName -> Domain.Text.to_string
     | Email -> Spec.optional Domain.Contact.email_to_string
     | Mobile -> Spec.optional Domain.Contact.mobile_to_string
-    | Language -> fun language -> (Lang.get language).this_language
+    | Language -> Language.name
 end)
