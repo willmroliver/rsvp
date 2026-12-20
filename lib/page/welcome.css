@@ -95,7 +95,20 @@
 
     &:not([open]) { display: none; }
 
-    & button {
+    & [data-languages] {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--gap-sm);
+
+      & button {
+        --tone: var(--print-ink);
+
+        &[aria-current] { border-color: var(--print-ink); }
+      }
+    }
+
+    & > form button {
       --tone: var(--print-ink);
 
       font-family: var(--font-display);

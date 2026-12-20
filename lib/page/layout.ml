@@ -76,7 +76,25 @@ let flag language =
   Path.link Path.static
     (match (language : Language.t) with En_gb -> "gb.svg" | It -> "it.svg")
 
-let flag_image language = img ~src:(Path.to_string (flag language)) ~alt:"" ()
+let flag_image language =
+  img
+    ~a:[ a_user_data "flag" "" ]
+    ~src:(Path.to_string (flag language))
+    ~alt:"" ()
+
+let languages ?(a = []) (ctx : Context.t) =
+  List.map
+    (fun l ->
+      Forms.button_form ~csrf:ctx.csrf
+        ~action:(Path.link Path.language ())
+        ~fields:[ (language, Language.tag l); (back, Path.to_string ctx.path) ]
+        ~a:
+          ((a_lang (Language.tag l) :: a)
+          @
+          if l = ctx.lang.language then [ a_aria "current" [ "true" ] ] else []
+          )
+        [ flag_image l; txt (Language.name l) ])
+    Language.all
 
 let language_switch (ctx : Context.t) =
   [
@@ -88,21 +106,7 @@ let language_switch (ctx : Context.t) =
           a_aria "label" [ ctx.lang.nav.language ];
         ]
       [ flag_image ctx.lang.language; Icon.view ChevronDown ];
-    div
-      ~a:[ a_id language; a_popover `Auto ]
-      (List.map
-         (fun l ->
-           Forms.button_form ~csrf:ctx.csrf
-             ~action:(Path.link Path.language ())
-             ~fields:
-               [ (language, Language.tag l); (back, Path.to_string ctx.path) ]
-             ~a:
-               (a_lang (Language.tag l)
-               ::
-               (if l = ctx.lang.language then [ a_aria "current" [ "true" ] ]
-                else []))
-             [ flag_image l; txt (Language.name l) ])
-         Language.all);
+    div ~a:[ a_id language; a_popover `Auto ] (languages ctx);
   ]
 
 let theme_marker = function

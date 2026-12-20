@@ -128,11 +128,20 @@ let moved = function
   | Moved (Next | Send) -> [ a_user_data "moved" "next" ]
   | Moved (Back | Change _) -> [ a_user_data "moved" "back" ]
 
-let cover (l : Lang.t) =
+let cover (ctx : Common.Context.t) =
+  let l = ctx.lang in
   dialog
     ~a:[ Css.cls style; a_user_data "cover" ""; a_open () ]
     [
       Part.Art.view ~alt:l.home.house Poster;
+      div
+        ~a:
+          [
+            a_user_data "languages" "";
+            a_role [ "group" ];
+            a_aria "label" [ l.nav.language ];
+          ]
+        (Layout.languages ~a:[ a_class [ Forms.Class.quiet ] ] ctx);
       form
         ~a:[ a_method `Dialog ]
         [
@@ -149,9 +158,7 @@ let cover (l : Lang.t) =
 
 let page ~title ?(progress = []) mode arrival (ctx : Common.Context.t) content =
   Layout.page ~title ctx
-    ((match arrival with
-       | Opened -> [ cover ctx.lang ]
-       | Moved _ | Stayed -> [])
+    ((match arrival with Opened -> [ cover ctx ] | Moved _ | Stayed -> [])
     @ (match mode with
       | Live -> []
       | Preview -> [ Notice.view Warning ctx.lang.preview.banner ])

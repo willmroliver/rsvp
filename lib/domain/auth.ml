@@ -46,6 +46,14 @@ let rescope h ~links l users =
 let user l id =
   List.find_opt (fun (u : _ User.t) -> u.id = id) (Lists.to_list l.users)
 
+let language l =
+  match
+    List.sort_uniq compare
+      (List.map (fun (u : _ User.t) -> u.language) (Lists.to_list l.users))
+  with
+  | [ language ] -> Some language
+  | _ -> None
+
 let with_id id l = { l with id }
 
 let stored id household users =

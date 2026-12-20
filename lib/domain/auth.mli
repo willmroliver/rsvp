@@ -22,5 +22,6 @@ val rescope :
   'id link option
 
 val user : _ link -> User.id -> User.id User.t option
+val language : _ link -> Language.t option
 val with_id : 'id -> _ link -> 'id link
 val stored : 'id -> Household.id -> User.id User.t list -> 'id link option

@@ -6,10 +6,14 @@ let home = Path.link Path.home ()
 
 let enter config ?user path (l : link) req =
   let%lwt () =
-    match (user, Dream.session_field req Page.Layout.language) with
-    | Some ((u : _ Domain.User.t), _), None ->
-        Dream.set_session_field req Page.Layout.language
-          (Language.tag u.language)
+    match
+      ( Option.fold ~none:(Domain.Auth.language l)
+          ~some:(fun ((u : _ Domain.User.t), _) -> Some u.language)
+          user,
+        Dream.session_field req Page.Layout.language )
+    with
+    | Some language, None ->
+        Dream.set_session_field req Page.Layout.language (Language.tag language)
     | Some _, Some _ | None, _ -> Lwt.return_unit
   in
   let%lwt response = Dream.redirect req (Path.to_string path) in
