@@ -11,6 +11,7 @@
   yojson
   base64
   cohttp-lwt-unix)
+ (library_flags (-linkall))
  (preprocess
   (pps lwt_ppx)))
 
