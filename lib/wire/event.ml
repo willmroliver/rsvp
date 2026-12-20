@@ -60,38 +60,39 @@ let response_name u e =
 
 let responses users fields =
   let open Decode in
-  Result.bind
-    (let+ () =
-       only
-         (List.concat_map
-            (fun r ->
-              response_name r.user.id r.event.id
-              :: Form.Answer.names r.user.id
-                   (Domain.Form.questions r.event.forms))
-            users)
-         fields
-     and+ users =
-       all
-         (List.map
-            (fun r ->
-              let+ response =
-                one response_codec fields (response_name r.user.id r.event.id)
-              in
-              { r with response = Some response })
-            users)
-     in
-     users)
-    (fun users ->
-      let+ answers =
-        all
-          (List.concat_map
-             (fun r ->
-               List.map
-                 (Form.Answer.decode fields r.user.id)
-                 (Domain.Form.questions (forms [ r ])))
-             users)
-      in
-      (users, answers))
+  let ( let* ) = Result.bind in
+  let* users =
+    let+ () =
+      only
+        (List.concat_map
+           (fun r ->
+             response_name r.user.id r.event.id
+             :: Form.Answer.names r.user.id
+                  (Domain.Form.questions r.event.forms))
+           users)
+        fields
+    and+ users =
+      all
+        (List.map
+           (fun r ->
+             let+ response =
+               one response_codec fields (response_name r.user.id r.event.id)
+             in
+             { r with response = Some response })
+           users)
+    in
+    users
+  in
+  let+ answers =
+    all
+      (List.concat_map
+         (fun r ->
+           List.map
+             (Form.Answer.decode fields r.user.id)
+             (Domain.Form.questions (forms [ r ])))
+         users)
+  in
+  (users, answers)
 
 let encode_responses users answers =
   List.filter_map

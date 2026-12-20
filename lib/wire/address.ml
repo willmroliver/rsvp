@@ -35,12 +35,15 @@ let missing =
   Platform.Proof.Lists.map (fun (Any f) ->
       Error.{ field = Model.name f; reason = Missing })
 
+let ( let* ) = Result.bind
+
 let parse_complete fields =
-  Result.bind (parse fields) (fun a -> complete a |> Result.map_error missing)
+  let* addr = parse fields in
+  complete addr |> Result.map_error missing
 
 let parse_optional fields =
-  Result.bind (parse fields) (fun a ->
-      Domain.Address.all_or_nothing a |> Result.map_error missing)
+  let* addr = parse fields in
+  Domain.Address.all_or_nothing addr |> Result.map_error missing
 
 let encode_optional a =
   Option.fold

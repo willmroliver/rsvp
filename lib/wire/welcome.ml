@@ -79,14 +79,16 @@ let at profile fields t =
 
 let move profile fields (t : Welcome.t) =
   let here = at profile fields t in
-  Result.bind (Field.one action_codec fields action_name) (function
-    | Next -> next profile fields here |> Result.map (fun t -> (Next, t))
-    | Back -> Ok (Back, Option.value ~default:here (Welcome.back here))
-    | Change stage ->
-        Ok
-          ( Change stage,
-            named stage (Welcome.earlier here) |> Option.value ~default:here )
-    | Send -> (
-        match here.stage with
-        | Replied { step = Confirm _; _ } -> Ok (Send, here)
-        | _ -> Error (Error.one action_name (Invalid "not ready to send"))))
+  let ( let* ) = Result.bind in
+  let* action = Field.one action_codec fields action_name in
+  match action with
+  | Next -> next profile fields here |> Result.map (fun t -> (Next, t))
+  | Back -> Ok (Back, Option.value ~default:here (Welcome.back here))
+  | Change stage ->
+      Ok
+        ( Change stage,
+          named stage (Welcome.earlier here) |> Option.value ~default:here )
+  | Send -> (
+      match here.stage with
+      | Replied { step = Confirm _; _ } -> Ok (Send, here)
+      | _ -> Error (Error.one action_name (Invalid "not ready to send")))

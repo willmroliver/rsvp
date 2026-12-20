@@ -164,8 +164,9 @@ let edit_codec events =
         (fun s ->
           match String.split_on_char ':' s with
           | [ "add"; path; node ] ->
-              Result.bind (path_codec.decode path) (fun path ->
-                  Result.map (fun node -> Add (path, node)) (blank.decode node))
+              let ( let* ) = Result.bind in
+              let* path = path_codec.decode path in
+              Result.map (fun node -> Add (path, node)) (blank.decode node)
           | [ "remove"; path ] ->
               Result.map (fun path -> Remove path) (path_codec.decode path)
           | [ "up"; path ] ->
