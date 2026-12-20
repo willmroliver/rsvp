@@ -22,6 +22,6 @@ Letterpress: ink on paper. Traditional through type and ornament, modern through
 - **Guest pages.** Centred titles over the ❦ ornament, the faint static `--wash`, art fixed behind the content, a frosted sticky header.
 - **Admin pages.** Plain paper, compact titles with actions on the same row, dense hairline tables with actions right-aligned.
 - **Links.** A thing's name is the link to it; no separate icon-only "view" buttons.
-- **Buttons.** Tones via `--tone` (`.danger`); `.quiet` for secondary actions. Destructive actions are quiet until confirmed through a CSS toggle (`Delete`).
+- **Buttons.** Tones via `--tone` (`.danger`); `.quiet` for secondary actions. Destructive actions are quiet until confirmed through a CSS toggle (`Delete`). A form's primary submit ends in its arrow; every other action carries an icon for what it does, before its label, or after it for an action that moves onward, and an action has the same icon wherever it appears.
 - **Feedback.** A notice after each action; on invalid input, a summary above the form and a message on each field, worded per widget. The server validates every form (`novalidate`); `required` marks only what a widget's type requires, so CSS can follow progress.
 - **Motion.** A short fade-up on load and a spring pop on ticking a choice. A journey of steps slides between its pages, forwards or back, through view transitions; other pages change instantly. Art moves only to arrive or to leave. Nothing loops, and every motion has a reduced-motion form.

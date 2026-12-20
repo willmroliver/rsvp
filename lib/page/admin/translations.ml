@@ -92,7 +92,7 @@ let edit suggestions
             Forms.button_form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_translation_suggest id)
               ~a:[ a_class [ Forms.Class.quiet ] ]
-              [ txt ctx.lang.translations.suggest ];
+              [ Icon.(view AutoFix); txt ctx.lang.translations.suggest ];
           ]
       | Off, _ | On _, Translated -> [])
     ctx

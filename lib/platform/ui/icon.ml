@@ -20,6 +20,25 @@ type t =
   | CalendarPlusOutline
   | MapOutline
   | Menu
+  | Text
+  | FormatHeaderPound
+  | CalendarOutline
+  | EmailOpenOutline
+  | AccountCheckOutline
+  | Minus
+  | ViewColumnOutline
+  | RectangleOutline
+  | SendOutline
+  | ClipboardTextOutline
+  | EmailOutline
+  | FilterRemoveOutline
+  | AutoFix
+  | ChevronLeft
+  | ChevronRight
+  | ArrowLeft
+  | ShieldAccountOutline
+  | ShieldOffOutline
+  | KeyRemove
 
 let all =
   [
@@ -44,6 +63,25 @@ let all =
     CalendarPlusOutline;
     MapOutline;
     Menu;
+    Text;
+    FormatHeaderPound;
+    CalendarOutline;
+    EmailOpenOutline;
+    AccountCheckOutline;
+    Minus;
+    ViewColumnOutline;
+    RectangleOutline;
+    SendOutline;
+    ClipboardTextOutline;
+    EmailOutline;
+    FilterRemoveOutline;
+    AutoFix;
+    ChevronLeft;
+    ChevronRight;
+    ArrowLeft;
+    ShieldAccountOutline;
+    ShieldOffOutline;
+    KeyRemove;
   ]
 
 let id = function
@@ -68,6 +106,25 @@ let id = function
   | CalendarPlusOutline -> "icon-calendar-plus-outline"
   | MapOutline -> "icon-map-outline"
   | Menu -> "icon-menu"
+  | Text -> "icon-text"
+  | FormatHeaderPound -> "icon-format-header-pound"
+  | CalendarOutline -> "icon-calendar-outline"
+  | EmailOpenOutline -> "icon-email-open-outline"
+  | AccountCheckOutline -> "icon-account-check-outline"
+  | Minus -> "icon-minus"
+  | ViewColumnOutline -> "icon-view-column-outline"
+  | RectangleOutline -> "icon-rectangle-outline"
+  | SendOutline -> "icon-send-outline"
+  | ClipboardTextOutline -> "icon-clipboard-text-outline"
+  | EmailOutline -> "icon-email-outline"
+  | FilterRemoveOutline -> "icon-filter-remove-outline"
+  | AutoFix -> "icon-auto-fix"
+  | ChevronLeft -> "icon-chevron-left"
+  | ChevronRight -> "icon-chevron-right"
+  | ArrowLeft -> "icon-arrow-left"
+  | ShieldAccountOutline -> "icon-shield-account-outline"
+  | ShieldOffOutline -> "icon-shield-off-outline"
+  | KeyRemove -> "icon-key-remove"
 
 let style = Css.icon
 let sprite = Http.Route.link Http.Route.static "icons.svg"

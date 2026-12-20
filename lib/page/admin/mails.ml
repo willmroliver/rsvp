@@ -51,10 +51,20 @@ let named (l : Lang.t) events = function
   | Row _ -> l.mails.columns
   | Col _ -> l.mails.column
 
+let icon = function
+  | D.Mail.Text _ -> Icon.Text
+  | Header _ -> FormatHeaderPound
+  | Divider -> Minus
+  | Event _ -> CalendarOutline
+  | Invite -> EmailOpenOutline
+  | Replies -> AccountCheckOutline
+  | Row _ -> ViewColumnOutline
+  | Col _ -> RectangleOutline
+
 let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
   let l = ctx.lang in
   let ids = List.map (fun (e : _ D.Event.t) -> e.id) events in
-  let button change label =
+  let button change icon label =
     Tyxml.Html.button
       ~a:
         [
@@ -63,7 +73,7 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
           a_text_value ((W.edit_codec ids).encode change);
           a_class [ Forms.Class.quiet ];
         ]
-      [ txt label ]
+      [ Icon.view icon; txt label ]
   in
   let controls =
     match List.rev path with
@@ -72,12 +82,14 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
         [
           div
             ~a:[ a_user_data "controls" "" ]
-            ((if i > 0 then [ button (Up path) l.mails.up ] else [])
-            @ (if i < siblings - 1 then [ button (Down path) l.mails.down ]
+            ((if i > 0 then [ button (Up path) ChevronUp l.mails.up ] else [])
+            @ (if i < siblings - 1 then
+                 [ button (Down path) ChevronDown l.mails.down ]
                else [])
             @
-            if siblings > 1 then [ button (Remove path) l.mails.remove ] else []
-            );
+            if siblings > 1 then
+              [ button (Remove path) TrashCanOutline l.mails.remove ]
+            else []);
         ]
   in
   let text widget label =
@@ -119,7 +131,9 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
                 div
                   (List.map
                      (fun blank ->
-                       button (Add (path, blank)) (named l events blank))
+                       button
+                         (Add (path, blank))
+                         (icon blank) (named l events blank))
                      (W.blanks ids));
               ];
           ]
@@ -128,9 +142,9 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
     ~a:[ a_user_data "part" "" ]
     ~legend:
       (legend
-         [
-           txt (match path with [] -> l.mails.content | _ -> named l events e);
-         ])
+         (match path with
+         | [] -> [ txt l.mails.content ]
+         | _ -> [ Icon.view (icon e); txt (named l events e) ]))
     (controls @ body)
 
 let editor (ctx : Common.Context.t) ~action ~events tree entry =
@@ -213,7 +227,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
     ~actions:
       (Forms.button_link
          (Path.link Path.admin_mail_send mail.id)
-         [ txt l.mails.send ]
+         [ Icon.(view SendOutline); txt l.mails.send ]
       ::
       (match hooked with
       | [] ->
@@ -250,7 +264,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
                         ~action:(Path.link Path.admin_mail_hook mail.id)
                         ~fields:[ (W.hook, W.hook_codec.encode h) ]
                         ~a:[ a_class [ Forms.Class.quiet ] ]
-                        [ txt l.mails.use ]);
+                        [ Icon.(view Check); txt l.mails.use ]);
                 ])
             D.Mail.hooks);
       Card.view

@@ -72,12 +72,12 @@ let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
           (Path.with_query
              (Wire.Selection.for_event e.id)
              (Path.link Path.admin_responses ()))
-          [ txt ctx.lang.nav.responses ];
+          [ Icon.(view AccountCheckOutline); txt ctx.lang.nav.responses ];
         Forms.button_link
           (Path.with_query
              (Wire.Selection.for_event e.id)
              (Path.link Path.admin_answers ()))
-          [ txt ctx.lang.forms.answers ];
+          [ Icon.(view ClipboardTextOutline); txt ctx.lang.forms.answers ];
         Delete.standalone ~label:ctx.lang.events.delete
           (Delete.make ~id:"event" (Path.link Path.admin_event_delete e.id))
           ~csrf:ctx.csrf;

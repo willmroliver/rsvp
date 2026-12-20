@@ -161,7 +161,7 @@ let links sign_in focus (v : Core.Admin.Households.view)
             Forms.button_form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_household_links_email h.id)
               ~a:[ a_class [ Forms.Class.quiet ] ]
-              [ txt ctx.lang.households.email_links ];
+              [ Icon.(view EmailOutline); txt ctx.lang.households.email_links ];
           ])
     @ [
         hr ();
@@ -179,11 +179,11 @@ let links sign_in focus (v : Core.Admin.Households.view)
 
 let user focus (ctx : Common.Context.t) questions
     (((g : D.User.id D.User.t), _) as person) =
-  let switch path label =
+  let switch path icon label =
     [
       Forms.button_form ~csrf:ctx.csrf ~action:(Path.link path g.id)
         ~a:[ a_class [ Forms.Class.quiet ] ]
-        [ txt label ];
+        [ Icon.view icon; txt label ];
     ]
   in
   Part.User.card ctx questions person ~key:(User g.id) ~focus
@@ -191,10 +191,13 @@ let user focus (ctx : Common.Context.t) questions
       (match (ctx.user, g.admin) with
       | Some me, _ when me.id = g.id -> []
       | _, true ->
-          switch Path.admin_user_demote ctx.lang.households.demote
-          @ switch Path.admin_user_passkeys_delete
+          switch Path.admin_user_demote ShieldOffOutline
+            ctx.lang.households.demote
+          @ switch Path.admin_user_passkeys_delete KeyRemove
               ctx.lang.households.reset_passkeys
-      | _, false -> switch Path.admin_user_promote ctx.lang.households.promote)
+      | _, false ->
+          switch Path.admin_user_promote ShieldAccountOutline
+            ctx.lang.households.promote)
     ~delete:
       (Delete.make ~id:(Part.User.anchor g.id)
          (Path.link Path.admin_user_delete g.id))

@@ -62,7 +62,7 @@ let view ((s : Core.Admin.Responses.overview), filter) (ctx : Common.Context.t)
            [
              Forms.button_link
                (Path.link Path.admin_responses ())
-               [ txt ctx.lang.responses.all ];
+               [ Icon.(view FilterRemoveOutline); txt ctx.lang.responses.all ];
            ])
          filter)
     ctx

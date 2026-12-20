@@ -38,6 +38,9 @@
     border-radius: var(--r-md);
 
     & > legend {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-xs);
       padding: 0 var(--p-xs);
     }
   }

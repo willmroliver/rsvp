@@ -13,7 +13,7 @@ let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
       [
         Forms.button_link
           (Path.link Path.admin_form f.id)
-          [ txt l.answers.edit_form ];
+          [ Icon.(view Pencil); txt l.answers.edit_form ];
       ])
     x.form
   @ Option.fold ~none:[]
@@ -21,11 +21,11 @@ let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
         [
           Forms.button_link
             (Path.link Path.admin_event e.id)
-            [ txt l.answers.edit_event ];
+            [ Icon.(view Pencil); txt l.answers.edit_event ];
           Forms.button_link
             (Path.with_query (Selection.for_event e.id)
                (Path.link Path.admin_responses ()))
-            [ txt l.nav.responses ];
+            [ Icon.(view AccountCheckOutline); txt l.nav.responses ];
         ])
       x.event
 

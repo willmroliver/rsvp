@@ -110,7 +110,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
             (Wire.Selection.encode
                { scope = Form f.id; question = None; option = None })
             (Path.link Path.admin_answers ()))
-         [ txt ctx.lang.forms.answers ]
+         [ Icon.(view ClipboardTextOutline); txt ctx.lang.forms.answers ]
       ::
       (match f.builtin with
       | None ->
@@ -194,7 +194,7 @@ let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
               [
                 Forms.button_link
                   (Path.link Path.admin_form form)
-                  [ txt ctx.lang.forms.cancel ];
+                  [ Icon.(view Close); txt ctx.lang.forms.cancel ];
               ]
             ~submit:[ txt ctx.lang.forms.save_dropping ]
             (List.map Forms.hidden

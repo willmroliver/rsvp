@@ -6,8 +6,8 @@ let shift (args : args) by =
     (fun off -> { args with off })
     (Offset.of_int (Offset.to_int args.off + (by * Limit.to_int args.lim)))
 
-let link path (args : args) text =
-  Forms.button_link (Http.Route.with_query (encode args) path) [ txt text ]
+let link path (args : args) content =
+  Forms.button_link (Http.Route.with_query (encode args) path) content
 
 let view ~(words : Words.t) path (page : _ page) =
   let prev = shift page.args (-1) in
@@ -18,7 +18,9 @@ let view ~(words : Words.t) path (page : _ page) =
   Stack.view ~dir:Row ~end_:true
     (List.filter_map Fun.id
        [
-         Option.map (fun a -> link path a words.previous) prev;
+         Option.map
+           (fun a -> link path a [ Icon.view ChevronLeft; txt words.previous ])
+           prev;
          Some
            (span
               [
@@ -28,5 +30,7 @@ let view ~(words : Words.t) path (page : _ page) =
                      ~last:(Offset.to_int page.args.off + List.length page.items)
                      ~total:page.total);
               ]);
-         Option.map (fun a -> link path a words.next) next;
+         Option.map
+           (fun a -> link path a [ txt words.next; Icon.view ChevronRight ])
+           next;
        ])
