@@ -5,6 +5,16 @@ module Codes = Core.Codes.Make (Context) (Persistence.Sqlite3.Stores)
 
 let home = Path.link Path.home ()
 
+let write config ?user response req (l : link) =
+  Platform.Auth.Session.write ~secure:(Config.secure config)
+    ?user:
+      (Option.map
+         (fun ((u : _ Domain.User.t), proof) ->
+           (Domain.User.id_to_int u.id, Wire.Auth.proof.encode proof))
+         user)
+    response req
+    (Domain.Auth.id_to_int l.id)
+
 let enter config ?user path (l : link) req =
   let%lwt () =
     match
@@ -18,14 +28,7 @@ let enter config ?user path (l : link) req =
     | Some _, Some _ | None, _ -> Lwt.return_unit
   in
   let%lwt response = Dream.redirect req (Path.to_string path) in
-  Platform.Auth.Session.write ~secure:(Config.secure config)
-    ?user:
-      (Option.map
-         (fun ((u : _ Domain.User.t), proof) ->
-           (Domain.User.id_to_int u.id, Wire.Auth.proof.encode proof))
-         user)
-    response req
-    (Domain.Auth.id_to_int l.id);
+  write config ?user response req l;
   Lwt.return response
 
 let protected =
@@ -77,12 +80,32 @@ let digest (config : Config.t) email user code =
     (Domain.User.id_to_int user)
 
 let fresh config email user =
-  let bound = int_of_float (10. ** float_of_int Domain.Code.digits) in
-  let n =
-    String.fold_left (fun n c -> (n * 256) + Char.code c) 0 (Dream.random 4)
-  in
-  let code = Printf.sprintf "%0*d" Domain.Code.digits (n mod bound) in
+  let code = Platform.Auth.Code.fresh ~digits:Domain.Code.digits in
   (code, digest config email user code)
+
+let mail (config : Config.t) req email codes =
+  match codes with
+  | [] -> ()
+  | _ :: _ ->
+      Lwt.async (fun () ->
+          match%lwt
+            deliver config
+              (Page.Mail.code (lang req) ~origin:config.origin email
+                 (List.map
+                    (fun ((u : _ Domain.User.t), code) ->
+                      (Domain.Text.to_string u.first_name, code))
+                    codes))
+          with
+          | Ok () -> Lwt.return_unit
+          | Error reason ->
+              Dream.log "sign-in codes for users %s not sent: %s"
+                (String.concat ", "
+                   (List.map
+                      (fun ((u : _ Domain.User.t), _) ->
+                        string_of_int (Domain.User.id_to_int u.id))
+                      codes))
+                reason;
+              Lwt.return_unit)
 
 let page (config : Config.t) req =
   match config.passkeys with
@@ -93,10 +116,7 @@ let page (config : Config.t) req =
 
 let prove config (s : session) proof inner req =
   let%lwt response = inner req in
-  Platform.Auth.Session.write ~secure:(Config.secure config)
-    ~user:(Domain.User.id_to_int s.user.id, Wire.Auth.proof.encode proof)
-    response req
-    (Domain.Auth.id_to_int s.link.id);
+  write config ~user:(s.user, proof) response req s.link;
   Lwt.return response
 
 let email config =
@@ -110,18 +130,8 @@ let email config =
       with
       | Error err -> respond req (Failed err)
       | Ok codes ->
-          Lwt.async (fun () ->
-              match codes with
-              | [] -> Lwt.return_unit
-              | _ :: _ ->
-                  Lwt.map ignore
-                    (deliver config
-                       (Page.Mail.code (lang req) ~origin:config.origin e
-                          (List.map
-                             (fun ((u : _ Domain.User.t), code) ->
-                               (Domain.Text.to_string u.first_name, code))
-                             codes))));
-          Out.html (Page.Sign_in.code None) e req)
+          mail config req e codes;
+          Out.html (Page.Sign_in.code ?notice:None) e req)
 
 let code config =
   In.form @@ fun fields req ->
@@ -139,7 +149,7 @@ let code config =
       | Ok (u, l) -> enter config ~user:(u, Email) home l req
       | Error Core_error.Not_found ->
           Out.html
-            (Page.Sign_in.code (Some (fun l -> l.notice.code_wrong)))
+            (Page.Sign_in.code ~notice:(fun l -> l.notice.code_wrong))
             e req
       | Error err -> respond req (Failed err))
 

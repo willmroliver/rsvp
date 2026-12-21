@@ -16,37 +16,40 @@ let save config webauthn =
   Auth.prove config s (Passkey id)
     (Out.to_route ~notice:(fun l -> l.notice.passkey_registered) Path.home ())
 
-let sign_in config webauthn =
-  challenged @@ fun c ->
-  In.form @@ fun fields req ->
-  let owner =
+let owner fields =
+  let open Option.Syntax in
+  let* response =
     Result.to_option
       (Platform.Encoding.Field.one Platform.Encoding.Codec.identity fields
          Page.Part.Passkey.response)
-    |> Fun.flip Option.bind (fun r ->
-        Option.map (fun handle -> (r, handle)) (Platform.Auth.Passkey.owner r))
-    |> Fun.flip Option.bind (fun (r, handle) ->
-        Option.map
-          (fun u -> (r, u))
-          (Result.to_option (Wire.User.id_codec.decode handle)))
   in
-  match owner with
+  let* handle = Platform.Auth.Passkey.owner response in
+  let+ user = Result.to_option (Wire.User.id_codec.decode handle) in
+  (response, user)
+
+let sign_in config webauthn =
+  challenged @@ fun c ->
+  In.form @@ fun fields req ->
+  match owner fields with
   | None -> respond req Signed_out
-  | Some (r, user) -> (
-      match%lwt sql req (fun ctx -> Service.owned ctx user) with
-      | Error _ -> respond req Signed_out
-      | Ok ((u, l), passkeys) -> (
-          match
-            Platform.Auth.Passkey.verify webauthn c
-              (List.map
-                 (fun (p : _ Domain.Passkey.t) -> (p, p.key, p.counter))
-                 passkeys)
-              r
-          with
-          | Error _ -> respond req Signed_out
-          | Ok (p, counter) -> (
-              match%lwt
-                sql req (fun ctx -> Service.update ctx { p with counter })
-              with
-              | Ok id -> Auth.enter config ~user:(u, Passkey id) Auth.home l req
-              | Error e -> respond req (Failed e))))
+  | Some (response, user) -> (
+      match%lwt
+        sql req (fun ctx ->
+            let open Lwt_result.Syntax in
+            let* person, passkeys = Service.owned ctx user in
+            let* p, counter =
+              Lwt.return
+                (Platform.Auth.Passkey.verify webauthn c
+                   (List.map
+                      (fun (p : _ Domain.Passkey.t) -> (p, p.key, p.counter))
+                      passkeys)
+                   response
+                |> Result.map_error (Fun.const Core_error.Not_found))
+            in
+            let+ id = Service.update ctx { p with counter } in
+            (person, id))
+      with
+      | Ok ((u, l), id) ->
+          Auth.enter config ~user:(u, Passkey id) Auth.home l req
+      | Error Core_error.Not_found -> respond req Signed_out
+      | Error e -> respond req (Failed e))

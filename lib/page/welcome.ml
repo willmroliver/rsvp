@@ -209,22 +209,15 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
               ];
           ] )
     | Checking email ->
-        let address = D.Contact.email_to_string email in
         ( l.welcome.check_title,
-          [
-            p
-              [
-                txt
-                  (l.welcome.check_prompt ~email:address
-                     ~minutes:(string_of_int (D.Code.lifetime / 60)));
-              ];
-            Forms.hidden (Wire.Auth.address, address);
-            Widget.render ~words:l.words ~name:Wire.Auth.code
-              ~label:l.sign_in.code
-              ~encode:(fun s -> [ s ])
-              (Input { kind = Code; placeholder = "" })
-              entry;
-          ],
+          p
+            [
+              txt
+                (l.welcome.check_prompt
+                   ~email:(D.Contact.email_to_string email)
+                   ~minutes:Part.Code.minutes);
+            ]
+          :: Part.Code.inputs l email entry,
           [
             submit
               ~a:[ a_user_data "primary" "" ]

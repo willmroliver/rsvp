@@ -28,84 +28,90 @@ let journey (s : session) arrival =
   | None -> Out.to_route Path.responses ()
 
 let get =
-  In.session @@ fun s req ->
+  In.session @@ fun s ->
+  In.unit
+  @@ pipe Result.ok (fun ctx () -> load s ctx)
+  @@ fun v req ->
   let arrival : Page.Welcome.arrival =
     match s.link.users with
     | { tail = []; _ } -> Opened
     | { tail = _ :: _; _ } -> Moved Next
   in
-  match (s.user.sign_in, Dream.session_field req skipped) with
-  | Link, None -> Out.html (Page.Welcome.contact Asking arrival) (address s) req
-  | Link, Some _ | (Email | Passkey), _ -> journey s arrival req
+  match (start s v, s.user.sign_in, Dream.session_field req skipped) with
+  | None, _, _ -> Out.to_route Path.responses () req
+  | Some _, Link, None ->
+      Out.html (Page.Welcome.contact Asking arrival) (address s) req
+  | Some t, _, _ ->
+      Out.html (Page.Welcome.view v Live arrival t) (prefill v) req
+
+let skip (s : session) req =
+  let%lwt () = Dream.set_session_field req skipped "skipped" in
+  journey s (Moved Next) req
+
+let ask (config : Config.t) (s : session) fields req =
+  let shown ?notice c arrival entry =
+    Out.html (Page.Welcome.contact ?notice c arrival) entry req
+  in
+  match
+    Platform.Encoding.Field.one Wire.Contact.email_codec fields
+      Wire.Auth.address
+  with
+  | Error errors -> shown Asking Stayed (Entry.invalid fields errors)
+  | Ok e -> (
+      match%lwt
+        sql req (fun ctx ->
+            Auth.Codes.create_for ctx ~now:(Auth.now ())
+              ~fresh:(Auth.fresh config e) s.user)
+      with
+      | Error err -> respond req (Failed err)
+      | Ok None ->
+          shown
+            ~notice:(fun l -> l.notice.codes_capped)
+            Asking Stayed (Entry.of_values fields)
+      | Ok (Some sent) ->
+          Auth.mail config req e [ sent ];
+          shown (Checking e) (Moved Next) (Entry.of_values fields))
+
+let confirm (config : Config.t) (s : session) e fields req =
+  let shown ?notice entry =
+    Out.html (Page.Welcome.contact ?notice (Checking e) Stayed) entry req
+  in
+  match
+    Platform.Encoding.Field.one Wire.Auth.code_codec fields Wire.Auth.code
+  with
+  | Error errors -> shown (Entry.invalid fields errors)
+  | Ok code -> (
+      match%lwt
+        sql req (fun ctx ->
+            Auth.Codes.confirm ctx ~now:(Auth.now ())
+              ~matches:(fun (c : _ Domain.Code.t) ->
+                Platform.Auth.Signed.equal c.digest
+                  (Auth.digest config e c.user code))
+              s.user e)
+      with
+      | Ok user ->
+          Auth.prove config { s with user } Email
+            (journey { s with user } (Moved Next))
+            req
+      | Error Core_error.Not_found ->
+          shown ~notice:(fun l -> l.notice.code_wrong) (Entry.of_values fields)
+      | Error err -> respond req (Failed err))
 
 let contact (config : Config.t) =
   In.session @@ fun s ->
   In.form @@ fun fields req ->
-  let entry = Entry.of_values fields in
-  let shown ?notice c arrival =
-    Out.html (Page.Welcome.contact ?notice c arrival) entry req
-  in
   match
     ( Wire.Welcome.contact fields,
       Platform.Encoding.Field.one Wire.Welcome.action_codec fields
         Wire.Welcome.action_name )
   with
-  | Ok _, Ok Skip ->
-      let%lwt () = Dream.set_session_field req skipped "skipped" in
-      journey s (Moved Next) req
-  | Ok (Checking _), Ok Back -> shown Asking (Moved Back)
-  | Ok Asking, Ok Next -> (
-      match
-        Platform.Encoding.Field.one Wire.Contact.email_codec fields
-          Wire.Auth.address
-      with
-      | Error errors ->
-          Out.html
-            (Page.Welcome.contact Asking Stayed)
-            (Entry.invalid fields errors)
-            req
-      | Ok e -> (
-          match%lwt
-            sql req (fun ctx ->
-                Auth.Codes.create_for ctx ~now:(Auth.now ())
-                  ~fresh:(Auth.fresh config e) s.user)
-          with
-          | Error err -> respond req (Failed err)
-          | Ok sent ->
-              Lwt.async (fun () ->
-                  match sent with
-                  | None -> Lwt.return_unit
-                  | Some ((u : _ Domain.User.t), code) ->
-                      Lwt.map ignore
-                        (deliver config
-                           (Page.Mail.code (lang req) ~origin:config.origin e
-                              [ (Domain.Text.to_string u.first_name, code) ])));
-              shown (Checking e) (Moved Next)))
-  | Ok (Checking e), Ok Next -> (
-      match
-        Platform.Encoding.Field.one Wire.Auth.code_codec fields Wire.Auth.code
-      with
-      | Error errors ->
-          Out.html
-            (Page.Welcome.contact (Checking e) Stayed)
-            (Entry.invalid fields errors)
-            req
-      | Ok code -> (
-          match%lwt
-            sql req (fun ctx ->
-                Auth.Codes.confirm ctx ~now:(Auth.now ())
-                  ~matches:(fun (c : _ Domain.Code.t) ->
-                    Platform.Auth.Signed.equal c.digest
-                      (Auth.digest config e c.user code))
-                  s.user e)
-          with
-          | Ok user ->
-              Auth.prove config { s with user } Email
-                (journey { s with user } (Moved Next))
-                req
-          | Error Core_error.Not_found ->
-              shown ~notice:(fun l -> l.notice.code_wrong) (Checking e) Stayed
-          | Error err -> respond req (Failed err)))
+  | Ok _, Ok Skip -> skip s req
+  | Ok (Checking _), Ok Back ->
+      Out.html
+        (Page.Welcome.contact Asking (Moved Back))
+        (Entry.of_values fields) req
+  | Ok Asking, Ok Next -> ask config s fields req
+  | Ok (Checking e), Ok Next -> confirm config s e fields req
   | Ok _, Ok (Back | Change _ | Send) | Error _, _ | _, Error _ ->
       Out.to_route Path.welcome () req
 

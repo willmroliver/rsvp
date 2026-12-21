@@ -76,7 +76,8 @@
     "mail_sending": "{count, plural, =0 {Nobody was chosen to send to} one {Sending to # guest} other {Sending to # guests}}",
     "sign_in_code": "Your invitation is protected, so we'll email you a code to sign in.",
     "code_wrong": "That code didn't work. Check it, or ask for a new one.",
-    "sign_in_reset": "Sign-in reset"
+    "sign_in_reset": "Sign-in reset",
+    "codes_capped": "You've asked for a few codes already. Please try again in an hour."
   },
   "home": {
     "title": "We're getting married!",

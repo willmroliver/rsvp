@@ -26,9 +26,8 @@ let email ?passkey (ctx : Common.Context.t) =
           ];
       ])
 
-let code notice email (ctx : Common.Context.t) =
+let code ?notice email (ctx : Common.Context.t) =
   let l = ctx.lang in
-  let address = D.Contact.email_to_string email in
   Layout.page ~title:l.sign_in.check ctx
     (Option.fold ~none:[]
        ~some:(fun say -> [ Notice.view Warning (say l) ])
@@ -39,20 +38,14 @@ let code notice email (ctx : Common.Context.t) =
             p
               [
                 txt
-                  (l.sign_in.sent ~email:address
-                     ~minutes:(string_of_int (D.Code.lifetime / 60)));
+                  (l.sign_in.sent
+                     ~email:(D.Contact.email_to_string email)
+                     ~minutes:Part.Code.minutes);
               ];
             Forms.form ~csrf:ctx.csrf
               ~action:(Path.link Path.auth_code ())
               ~submit:[ txt l.sign_in.title ]
-              [
-                Forms.hidden (Wire.Auth.address, address);
-                Widget.render ~words:l.words ~name:Wire.Auth.code
-                  ~label:l.sign_in.code
-                  ~encode:(fun s -> [ s ])
-                  (Input { kind = Code; placeholder = "" })
-                  Entry.blank;
-              ];
+              (Part.Code.inputs l email Entry.blank);
             Forms.link (Path.link Path.auth_email ()) [ txt l.sign_in.again ];
           ];
       ])

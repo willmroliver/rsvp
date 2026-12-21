@@ -76,7 +76,8 @@
     "mail_sending": "{count, plural, =0 {Nessuno scelto a cui inviare} one {Invio a # ospite} other {Invio a # ospiti}}",
     "sign_in_code": "Il tuo invito è protetto: ti invieremo un codice via email per accedere.",
     "code_wrong": "Il codice non ha funzionato. Controllalo o richiedine uno nuovo.",
-    "sign_in_reset": "Accesso reimpostato"
+    "sign_in_reset": "Accesso reimpostato",
+    "codes_capped": "Hai già chiesto alcuni codici. Riprova tra un’ora."
   },
   "home": {
     "title": "Ci sposiamo!",
