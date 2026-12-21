@@ -2,6 +2,9 @@
   "this_language": "English",
   "words": {
     "save": "Save",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "remove": "Remove",
     "delete": "Delete",
     "copy": "Copy",
     "copied": "Copied",
@@ -291,6 +294,7 @@
     "prompt": "Question",
     "kind": "Answer",
     "options": "Options, one per line",
+    "option_example": "Add an option",
     "prompt_example": "e.g. Would you like a seat on the coach?",
     "answers": "{count, plural, one {# answer} other {# answers}}"
   },

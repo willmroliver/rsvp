@@ -34,7 +34,7 @@ val revise :
 val update :
   Language.t ->
   ('id, Choice.id) t ->
-  (_, Choice.draft) t ->
+  (_, Choice.id option) t ->
   ('id, Choice.id option) t
 
 val with_id : 'id -> (_, 'c) t -> ('id, 'c) t

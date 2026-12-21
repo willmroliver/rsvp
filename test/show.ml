@@ -9,7 +9,10 @@ let span s = String.concat " to " (W.Calendar.span_codec.encode s)
 let user g = fields @@ W.User.encode g
 let settings s = fields @@ W.Household.encode s
 let event e = fields @@ W.Event.encode Language.En_gb e
-let question q = fields @@ W.Form.Question.encode Language.En_gb q
+
+let question q =
+  fields @@ W.Form.Question.encode Language.En_gb ~key:(Fun.const "") q
+
 let expr text = (W.Mail.expr_codec text).encode
 let errors = Encoding.Error.errors_to_string
 

@@ -2,6 +2,9 @@
   "this_language": "Italiano",
   "words": {
     "save": "Salva",
+    "move_up": "Sposta su",
+    "move_down": "Sposta giù",
+    "remove": "Rimuovi",
     "delete": "Elimina",
     "copy": "Copia",
     "copied": "Copiato",
@@ -291,6 +294,7 @@
     "prompt": "Domanda",
     "kind": "Tipo di risposta",
     "options": "Opzioni, una per riga",
+    "option_example": "Aggiungi un’opzione",
     "prompt_example": "es. Vorresti un posto sulla navetta?",
     "answers": "{count, plural, one {# risposta} other {# risposte}}"
   },

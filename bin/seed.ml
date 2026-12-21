@@ -40,11 +40,8 @@ let event title (starts, ends) venue description =
   ]
 
 let question prompt kind options =
-  [
-    (N.prompt, prompt);
-    (N.kind, W.Form.Question.Kind.codec.encode kind);
-    (N.options, String.concat "\n" options);
-  ]
+  [ (N.prompt, prompt); (N.kind, W.Form.Question.Kind.codec.encode kind) ]
+  @ List.concat_map (fun o -> [ (N.choice, ""); (N.options, o) ]) options
 
 type person = {
   fields : (string * string) list;

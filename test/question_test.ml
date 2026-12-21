@@ -39,7 +39,8 @@ let answered =
 let edit (Form.Question.Question q as question) kind =
   Form.Question.update english question (Form.Question.make q.prompt kind)
 
-let draft cs = Lists.map (fun (c : _ Form.Choice.t) -> { c with id = () }) cs
+let draft cs =
+  Lists.map (fun (c : _ Form.Choice.t) -> { c with id = Some c.id }) cs
 
 let unchanged (Form.Question.Question q as question) =
   match q.kind with
@@ -56,7 +57,7 @@ let without_first (Form.Question.Question q as question) =
       | Some rest, Many _ -> Some (first, edit question (Many (draft rest)))
       | _ -> None)
 
-let lines =
+let rows =
   let open G in
   let* (Form.Question.Question q as question) =
     Gen.question (Form.Question.Id 1)
@@ -65,13 +66,18 @@ let lines =
     flatten_list
       (List.map
          (fun (c : _ Form.Choice.t) ->
-           map
-             (fun keep ->
-               if keep then [ Localised.get english c.label ] else [])
-             bool)
+           map2
+             (fun keep label -> if keep then [ (Some c.id, label) ] else [])
+             bool
+             (oneof [ pure (Localised.get english c.label); Gen.text ]))
          (Form.Question.choices q.kind))
   in
-  let+ added = list_size (int_range 0 3) Gen.text in
+  let+ added =
+    list_size (int_range 0 3)
+      (pair
+         (option (map (fun i -> Form.Choice.Id (i + 100)) nat_small))
+         Gen.text)
+  in
   (question, List.concat kept @ added)
 
 let form =
@@ -116,33 +122,34 @@ let suite =
           let codec = Wire.Form.Question.answer_codec a.kind in
           codec.decode (codec.encode a.value) = Ok a.value);
       property
-        "an edit keeps the choice of every unchanged line, and only those" lines
-        (fun ((Form.Question.Question q as question), lines) ->
-          match
-            Wire.Form.Question.decode english
-              Wire.Form.Question.Name.
-                [
-                  (prompt, "Edited");
-                  ( kind,
-                    Wire.Form.Question.(Kind.codec.encode (Kind.tag q.kind)) );
-                  (options, String.concat "\n" (List.map Text.to_string lines));
-                ]
-          with
-          | Error _ -> lines = [] || Form.Question.choices q.kind = []
-          | Ok draft ->
+        "an edit keeps the choice of every row naming one of the question's \
+         own, renamed or not, and gives the rest new ones"
+        rows (fun ((Form.Question.Question q as question), rows) ->
+          match Lists.of_list rows with
+          | None -> true
+          | Some rows ->
               let (Form.Question.Question edited) =
-                Form.Question.update english question draft
+                Form.Question.update english question
+                  (Form.Question.make q.prompt
+                     (One
+                        (Lists.map
+                           (fun (id, label) ->
+                             ({ id; key = None; label = Gen.english label }
+                               : _ Form.Choice.t))
+                           rows)))
               in
-              let label (c : _ Form.Choice.t) = Localised.get english c.label in
-              List.for_all
-                (fun (c : _ Form.Choice.t) ->
-                  c.id
-                  = Option.map
-                      (fun (o : _ Form.Choice.t) -> o.id)
-                      (List.find_opt
-                         (fun o -> label o = label c)
-                         (Form.Question.choices q.kind)))
-                (Form.Question.choices edited.kind));
+              List.for_all2
+                (fun (c : _ Form.Choice.t) (id, label) ->
+                  Localised.get english c.label = label
+                  && c.id
+                     = Option.bind id (fun id ->
+                         Option.map
+                           (fun (o : _ Form.Choice.t) -> o.id)
+                           (List.find_opt
+                              (fun (o : _ Form.Choice.t) -> o.id = id)
+                              (Form.Question.choices q.kind))))
+                (Form.Question.choices edited.kind)
+                (Lists.to_list rows));
       property "an answer carries over an unchanged edit" answered
         (fun (question, answer) ->
           Form.Answer.carry answer (unchanged question) = Some answer);

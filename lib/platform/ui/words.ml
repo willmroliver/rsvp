@@ -1,5 +1,8 @@
 type t = {
   save : string;
+  move_up : string;
+  move_down : string;
+  remove : string;
   delete : string;
   copy : string;
   copied : string;

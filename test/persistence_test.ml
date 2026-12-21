@@ -143,6 +143,22 @@ let options l =
       { c with key = Some (D.Text.local Language.En_gb c.label) })
     (Gen.choices (fun _ -> ()) (List.map text l))
 
+let rows (D.Form.Question.Question old) labels =
+  Proof.Lists.map
+    (fun (c : _ D.Form.Choice.t) ->
+      {
+        c with
+        id =
+          Option.map
+            (fun (o : _ D.Form.Choice.t) -> o.id)
+            (List.find_opt
+               (fun (o : _ D.Form.Choice.t) ->
+                 D.Localised.get Language.En_gb o.label
+                 = D.Localised.get Language.En_gb c.label)
+               (D.Form.Question.choices old.kind));
+      })
+    (options labels)
+
 let form db e =
   Repo.Forms.insert ~db (Some e)
     { id = (); builtin = None; title = prompt "Dinner"; questions = [] }
@@ -350,10 +366,15 @@ let suite =
                 (List.map
                    (fun q ->
                      ( D.Form.Question.id q,
-                       Wire.Form.Question.encode Language.En_gb q ))
+                       Wire.Form.Question.encode Language.En_gb
+                         ~key:(Fun.const "") q ))
                    got.questions
-                = [ (id, Wire.Form.Question.encode Language.En_gb question) ])));
-      case "an edit keeps the choices of unchanged lines and adds the rest"
+                = [
+                    ( id,
+                      Wire.Form.Question.encode Language.En_gb
+                        ~key:(Fun.const "") question );
+                  ])));
+      case "an edit keeps the choices of the rows it keeps and adds the rest"
         (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -369,7 +390,7 @@ let suite =
                 Repo.Questions.update ~db
                   (D.Form.Question.update Language.En_gb old
                      (D.Form.Question.make (prompt "Coach?")
-                        (One (options [ "Maybe"; "Yes" ]))))
+                        (One (rows old [ "Maybe"; "Yes" ]))))
               in
               let* edited = Repo.Questions.get ~db id in
               let ids (D.Form.Question.Question q) =
@@ -781,7 +802,7 @@ let suite =
               let (D.Form.Question.Question d) = q in
               let revised =
                 D.Form.Question.update Language.En_gb q
-                  (D.Form.Question.make d.prompt (One (options [ "Beef" ])))
+                  (D.Form.Question.make d.prompt (One (rows q [ "Beef" ])))
               in
               let* answers = Repo.Answers.of_question ~db q in
               let _, lost = D.Form.Answer.migrate answers revised in
@@ -793,8 +814,10 @@ let suite =
                    [
                      Check.equal
                        ~expected:
-                         (Wire.Form.Question.encode Language.En_gb revised)
-                       (Wire.Form.Question.encode Language.En_gb stored);
+                         (Wire.Form.Question.encode Language.En_gb
+                            ~key:(Fun.const "") revised)
+                       (Wire.Form.Question.encode Language.En_gb
+                          ~key:(Fun.const "") stored);
                      Check.equal ~expected:[ beef ]
                        (List.map (fun (D.Form.Answer.Answer a) -> a.user) left);
                    ])));

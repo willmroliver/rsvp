@@ -2,16 +2,22 @@ open Persistence.Sqlite3
 open Common
 module Service = Core.Admin.Questions.Make (Context) (Stores)
 
+let edited load page continue fields req =
+  match Wire.Form.Question.edited fields with
+  | Error errors -> respond req (Invalid errors)
+  | Ok None -> continue fields req
+  | Ok (Some fields) -> (
+      match%lwt sql req load with
+      | Ok v -> render req (page v (Entry.of_values fields))
+      | Error e -> respond req (Failed e))
+
 let create =
   In.param Path.admin_form_questions @@ fun id ->
   In.language @@ fun language ->
-  In.form
-  @@ pipe
-       ~invalid:
-         (Invalid.load
-            (fun ctx -> Forms.Service.get ctx id)
-            (fun v s -> Page.Admin.Forms.view (Open (Asking, s)) v))
-       (Wire.Form.Question.decode language)
+  let load ctx = Forms.Service.get ctx id
+  and page v s = Page.Admin.Forms.view (Open (Asking, s)) v in
+  In.form @@ edited load page
+  @@ pipe ~invalid:(Invalid.load load page) (Wire.Form.Question.decode language)
        (fun ctx question -> Service.create ctx id question)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.question_added)
@@ -23,18 +29,17 @@ let update =
   In.form
   @@ In.load (fun ctx -> Service.form ctx id)
   @@ fun owner ->
-  pipe
-    ~invalid:
-      (Invalid.load
-         (fun ctx -> Forms.Service.get ctx owner)
-         (fun v s -> Page.Admin.Forms.view (Open (Revising id, s)) v))
-    (fun fields ->
-      Result.bind (Wire.Localised.pinned language fields)
-        (fun (pinned, fields) ->
-          Result.map
-            (fun revision -> (pinned, revision))
-            (Wire.Form.Question.revision pinned fields)))
-    (fun ctx (pinned, revision) -> Service.update ctx pinned id revision)
+  let load ctx = Forms.Service.get ctx owner
+  and page v s = Page.Admin.Forms.view (Open (Revising id, s)) v in
+  edited load page
+  @@ pipe ~invalid:(Invalid.load load page)
+       (fun fields ->
+         Result.bind (Wire.Localised.pinned language fields)
+           (fun (pinned, fields) ->
+             Result.map
+               (fun revision -> (pinned, revision))
+               (Wire.Form.Question.revision pinned fields)))
+       (fun ctx (pinned, revision) -> Service.update ctx pinned id revision)
   @@ fun revision req ->
   match revision with
   | Saved f ->

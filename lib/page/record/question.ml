@@ -15,22 +15,22 @@ include Spec.Make (struct
   let words (l : Lang.t) = l.words
 
   let label : type a. Lang.t -> a field -> string =
-   fun l -> function
-    | Prompt -> l.question.prompt
-    | Kind -> l.question.kind
-    | Options -> l.question.options
+   fun l -> function Prompt -> l.question.prompt | Kind -> l.question.kind
 
   let widget : type a. Lang.t -> a field -> a Widget.t =
    fun l -> function
     | Prompt -> Input { kind = Text; placeholder = l.question.prompt_example }
     | Kind -> Choice (List.map (fun s -> (s, kind l s)) Kind.all)
-    | Options -> Area { placeholder = "" }
 
   let show : type a. Lang.t -> a field -> a -> string =
-   fun l -> function
-    | Prompt -> Domain.Text.to_string
-    | Kind -> kind l
-    | Options -> Fun.id
+   fun l -> function Prompt -> Domain.Text.to_string | Kind -> kind l
 end)
+
+let options (l : Lang.t) ~scope entry =
+  let name = Wire.Form.Question.Name.options in
+  Rows.view ~words:l.words
+    ~id:(Forms.field_id (scope ^ "-" ^ name))
+    ~action:Wire.Form.Question.Name.row ~key:Wire.Form.Question.Name.choice
+    ~name ~label:l.question.options ~placeholder:l.question.option_example entry
 
 let answers (l : Lang.t) n = l.question.answers ~count:n

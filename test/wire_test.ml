@@ -63,7 +63,45 @@ let suite =
         Gen.draft_question
         (decodes
            (Form.Question.decode Language.En_gb)
-           (Form.Question.encode Language.En_gb));
+           (Form.Question.encode Language.En_gb ~key:(Fun.const "")));
+      property "a question's options come back with the choices they name"
+        ~print:Show.question (Gen.question (Domain.Form.Question.Id 1))
+        (fun (Domain.Form.Question.Question q as question) ->
+          match
+            Form.Question.revision Language.En_gb
+              (Form.Question.encode Language.En_gb
+                 ~key:Form.Question.choice_codec.encode question)
+          with
+          | Ok (Domain.Form.Question.Question read, false) ->
+              List.map
+                (fun (c : _ Domain.Form.Choice.t) ->
+                  (Some c.id, Domain.Localised.get Language.En_gb c.label))
+                (Domain.Form.Question.choices q.kind)
+              = List.map
+                  (fun (c : _ Domain.Form.Choice.t) ->
+                    (c.id, Domain.Localised.get Language.En_gb c.label))
+                  (Domain.Form.Question.choices read.kind)
+          | _ -> false);
+      property "rows read back as written"
+        G.(list_size (int_range 0 5) (pair Gen.lower Gen.lower))
+        (fun rows ->
+          Encoding.Rows.(
+            read ~key:"k" ~value:"v" (write ~key:"k" ~value:"v" rows))
+          = Ok rows);
+      property "a row moved down and back up gives the rows back"
+        G.(pair (list_size (int_range 2 5) (pair Gen.lower Gen.lower)) nat)
+        (fun (rows, n) ->
+          let i = n mod (List.length rows - 1) in
+          Encoding.Rows.(apply (Up (i + 1)) (apply (Down i) rows)) = rows);
+      property "every edit of a row round-trips through its button"
+        G.(
+          oneof
+            [
+              map (fun i -> Encoding.Rows.Remove i) nat;
+              map (fun i -> Encoding.Rows.Up i) nat;
+              map (fun i -> Encoding.Rows.Down i) nat;
+            ])
+        (round_trips Encoding.Rows.edit_codec);
       property "mail content round-trips, however deeply nested"
         ~print:(Show.expr Text.codec)
         (Gen.expr ~event:Gen.event_id ~form:Gen.form_id Gen.text)
@@ -152,7 +190,8 @@ let suite =
                [
                  (Form.Question.Name.prompt, "Main?");
                  (Form.Question.Name.kind, Form.Question.Kind.codec.encode One);
-                 (Form.Question.Name.options, " \n ");
+                 (Form.Question.Name.choice, "");
+                 (Form.Question.Name.options, " ");
                ]
                (Form.Question.decode Language.En_gb)));
       case "decode errors name only the offending fields" (fun () ->

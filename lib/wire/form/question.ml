@@ -27,22 +27,14 @@ module Kind = struct
 end
 
 module Draft = struct
-  type 'k t = { prompt : Domain.Text.t; kind : Kind.t; options : string }
-
-  type _ field =
-    | Prompt : Domain.Text.t field
-    | Kind : Kind.t field
-    | Options : string field
-
+  type 'k t = { prompt : Domain.Text.t; kind : Kind.t }
+  type _ field = Prompt : Domain.Text.t field | Kind : Kind.t field
   type any = Any : _ field -> any
 
-  let all = [ Any Prompt; Any Kind; Any Options ]
+  let all = [ Any Prompt; Any Kind ]
 
   let get : type a. _ t -> a field -> a =
-   fun f -> function
-    | Prompt -> f.prompt
-    | Kind -> f.kind
-    | Options -> f.options
+   fun f -> function Prompt -> f.prompt | Kind -> f.kind
 end
 
 module Model =
@@ -52,38 +44,63 @@ module Model =
       let name : type a. a Draft.field -> string = function
         | Prompt -> "prompt"
         | Kind -> "kind"
-        | Options -> "options"
 
       let wire : type a. a Draft.field -> a GADT.wire = function
         | Prompt -> One Text.codec
         | Kind -> One Kind.codec
-        | Options -> One Encoding.Codec.identity
     end)
 
 module Name = struct
   let prompt = Model.name Prompt
   let kind = Model.name Kind
-  let options = Model.name Options
+  let options = "options"
+  let choice = "choice"
+  let row = "row"
 end
 
-let lines s =
-  List.fold_left
-    (fun kept line -> if List.mem line kept then kept else kept @ [ line ])
-    []
-    (List.filter_map Domain.Text.parse (String.split_on_char '\n' s))
+let names = Model.names @ [ Name.options; Name.choice ]
 
 let draft language (Question q) : _ Draft.t =
-  {
-    prompt = Domain.Localised.get language q.prompt;
-    kind = Kind.tag q.kind;
-    options =
-      String.concat "\n"
-        (List.map
-           (fun (c : _ Choice.t) -> Domain.Text.local language c.label)
-           (choices q.kind));
-  }
+  { prompt = Domain.Localised.get language q.prompt; kind = Kind.tag q.kind }
 
-let encode language q = Model.encode (draft language q)
+let encode language ~key (Question q as question) =
+  Model.encode (draft language question)
+  @ Rows.write ~key:Name.choice ~value:Name.options
+      (List.map
+         (fun (c : _ Choice.t) ->
+           (key c.id, Domain.Text.local language c.label))
+         (choices q.kind))
+
+let options choice fields =
+  Result.bind (Rows.read ~key:Name.choice ~value:Name.options fields)
+    (fun rows ->
+      Decode.all
+        (List.map
+           (fun (key, label) ->
+             choice key
+             |> Result.map (fun id -> (id, label))
+             |> Result.map_error (fun e -> Error.one Name.choice (Invalid e)))
+           (List.fold_left
+              (fun kept (key, label) ->
+                if List.exists (fun (_, l) -> l = label) kept then kept
+                else kept @ [ (key, label) ])
+              []
+              (List.filter_map
+                 (fun (key, label) ->
+                   Option.map
+                     (fun label -> (key, label))
+                     (Domain.Text.parse label))
+                 rows))))
+
+let edited fields =
+  Result.bind
+    (one ~missing:"" (optional Rows.edit_codec) fields Name.row)
+    (function
+      | None -> Ok None
+      | Some change ->
+          Result.map Option.some
+            (Rows.edit ~key:Name.choice ~value:Name.options change
+               (List.remove_assoc Name.row fields)))
 
 let make ?builtin prompt kind choices =
   match (kind, Lists.of_list choices) with
@@ -92,31 +109,27 @@ let make ?builtin prompt kind choices =
   | Kind.Free, _ -> Ok (make ?builtin prompt Free)
   | (Kind.One | Kind.Many), None -> Error (Error.one Name.options Missing)
 
-let parse language fields =
+let parse choice language fields =
   Result.join
     (let open Decode in
      let+ prompt = Model.field fields Prompt
      and+ kind = Model.field fields Kind
-     and+ options = Model.field fields Options in
+     and+ options = options choice fields in
      make
        (Domain.Localised.make language prompt)
        kind
        (List.map
-          (fun label ->
-            ({
-               id = ();
-               key = None;
-               label = Domain.Localised.make language label;
-             }
+          (fun (id, label) ->
+            ({ id; key = None; label = Domain.Localised.make language label }
               : _ Choice.t))
-          (lines options)))
+          options))
 
-let decode language = strict Model.names (parse language)
+let decode language = strict names (parse (fun _ -> Ok ()) language)
 let confirm = "confirm"
 
 let revision language =
-  strict (confirm :: Model.names) (fun fields ->
-      parse language fields
+  strict (confirm :: names) (fun fields ->
+      parse (optional choice_codec).decode language fields
       |> Result.map (fun q -> (q, List.mem_assoc confirm fields)))
 
 let refusal = function

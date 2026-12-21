@@ -87,10 +87,8 @@ let revise (Question old) (Question q) =
 
 let update language (Question old) (Question q) =
   let same (c : _ Choice.t) =
-    List.find_opt
-      (fun (o : _ Choice.t) ->
-        Localised.get language o.label = Localised.get language c.label)
-      (choices old.kind)
+    Option.bind c.id (fun id ->
+        List.find_opt (fun (o : _ Choice.t) -> o.id = id) (choices old.kind))
   in
   Question
     {
@@ -100,9 +98,17 @@ let update language (Question old) (Question q) =
         Localised.update language (Localised.get language q.prompt) old.prompt;
       kind =
         map
-          (fun c ->
+          (fun (c : _ Choice.t) ->
             Option.fold ~none:{ c with id = None }
-              ~some:(fun (o : _ Choice.t) -> { o with id = Some o.id })
+              ~some:(fun (o : _ Choice.t) ->
+                {
+                  o with
+                  id = Some o.id;
+                  label =
+                    Localised.update language
+                      (Localised.get language c.label)
+                      o.label;
+                })
               (same c))
           q.kind;
     }

@@ -109,7 +109,9 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
   | Some _ -> Editable.locked ~controls shown
   | None ->
       Editable.view ~id ~controls ~editing:(Panel.editing (Revising q.id) focus)
-        ~values:(Wire.Form.Question.encode ctx.lang.language question) shown
+        ~values:
+          (Wire.Form.Question.encode ctx.lang.language
+             ~key:Wire.Form.Question.choice_codec.encode question) shown
         (fun entry ->
           Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
             ~a:[ Css.cls Css.forms_question ]
@@ -118,7 +120,8 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
               (Delete.make ?impact:(drops ctx.lang given) ~id
                  (Path.link Path.admin_question_delete q.id))
             entry
-            (Record.Question.inputs ctx.lang ~scope:id entry))
+            (Record.Question.inputs ctx.lang ~scope:id entry
+            @ [ Record.Question.options ctx.lang ~scope:id entry ]))
 
 let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
     (ctx : Common.Context.t) =
@@ -185,7 +188,8 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
                ~a:[ Css.cls Css.forms_question ]
                ~action:(Path.link Path.admin_form_questions f.id)
                entry
-               (Record.Question.inputs ctx.lang ~scope:"ask" entry)
+               (Record.Question.inputs ctx.lang ~scope:"ask" entry
+               @ [ Record.Question.options ctx.lang ~scope:"ask" entry ])
                ~csrf:ctx.csrf);
           ]);
     ]
@@ -220,6 +224,9 @@ let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
             (List.map Forms.hidden
                ((Wire.Form.Question.confirm, "yes")
                :: (Wire.Localised.pin, Wire.Localised.language.encode language)
-               :: Wire.Form.Question.encode language question));
+               :: Wire.Form.Question.encode language
+                    ~key:
+                      (Encoding.Field.optional Wire.Form.Question.choice_codec)
+                        .encode question));
         ];
     ]
