@@ -38,6 +38,7 @@ let attached body =
   | _ -> None
 
 let url = "https://wedding.example/auth/1-0123456789abcdef0123456789abcdef"
+let onward = function None -> url | Some p -> url ^ "?to=" ^ Path.to_string p
 
 let link (h : Domain.Household.t) =
   Domain.Auth.with_id (Domain.Auth.Id 1)
@@ -60,10 +61,10 @@ let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
     joined = [];
   }
 
-let part = Gen.expr ~event:Gen.event_id Gen.text
+let part = Gen.expr ~event:Gen.event_id ~form:Gen.form_id Gen.text
 
-let compose ?(l = Lang.en_gb) ?(events = []) r m =
-  Page.Mail.compose l ~origin ~now:0. ~url ~events r m
+let compose ?(l = Lang.en_gb) ?(events = []) ?(forms = []) r m =
+  Page.Mail.compose l ~origin ~now:0. ~url:onward ~events ~forms r m
 
 let suite =
   suite "Platform.Cloudflare.Email"
@@ -138,6 +139,24 @@ let suite =
           in
           contains m.text (Domain.Text.local Language.En_gb e.title)
           && List.length m.attachments = 1);
+      property
+        "a mail links each form it names through the guest's own sign-in, \
+         landing on the form"
+        G.(triple Gen.household Gen.email Gen.localised)
+        (fun (h, email, title) ->
+          let f : _ Domain.Form.t =
+            { id = Domain.Form.Id 4; builtin = None; title; questions = [] }
+          in
+          let m =
+            compose ~forms:[ f ] (recipient h email)
+              {
+                invited with
+                content = Col (Proof.Lists.singleton (Domain.Mail.Form f.id));
+              }
+          in
+          let link = onward (Some (Path.link Path.answers f.id)) in
+          contains m.text link
+          && contains m.text (Domain.Text.local Language.En_gb title));
       property "a part added to a mail can be removed, giving it back"
         G.(triple part (list_size (int_range 0 3) part) part)
         (fun (first, rest, added) ->

@@ -18,6 +18,7 @@ type 'text expr =
   | Text of 'text
   | Header of level * 'text
   | Event of Event.id
+  | Form of Form.id
   | Invite
   | Replies
   | Row of 'text expr Lists.non_empty
@@ -28,6 +29,7 @@ let rec map f = function
   | Text t -> Text (f t)
   | Header (level, t) -> Header (level, f t)
   | Event id -> Event id
+  | Form id -> Form id
   | Invite -> Invite
   | Replies -> Replies
   | Row l -> Row (Lists.map (map f) l)
@@ -38,20 +40,31 @@ let rec nodes e =
   ::
   (match e with
   | Row l | Col l -> List.concat_map nodes (Lists.to_list l)
-  | Divider | Text _ | Header _ | Event _ | Invite | Replies -> [])
+  | Divider | Text _ | Header _ | Event _ | Form _ | Invite | Replies -> [])
 
 let texts e =
   List.filter_map
     (function
       | Text t | Header (_, t) -> Some t
-      | Divider | Event _ | Invite | Replies | Row _ | Col _ -> None)
+      | Divider | Event _ | Form _ | Invite | Replies | Row _ | Col _ -> None)
     (nodes e)
 
 let events e =
   List.filter_map
     (function
       | Event id -> Some id
-      | Divider | Text _ | Header _ | Invite | Replies | Row _ | Col _ -> None)
+      | Divider | Text _ | Header _ | Form _ | Invite | Replies | Row _ | Col _
+        ->
+          None)
+    (nodes e)
+
+let forms e =
+  List.filter_map
+    (function
+      | Form id -> Some id
+      | Divider | Text _ | Header _ | Event _ | Invite | Replies | Row _ | Col _
+        ->
+          None)
     (nodes e)
 
 type ('id, 't) t = {
@@ -126,7 +139,7 @@ let rec within path f e =
   match e with
   | Row l -> container l (fun l -> Row l)
   | Col l -> container l (fun l -> Col l)
-  | Divider | Text _ | Header _ | Event _ | Invite | Replies -> None
+  | Divider | Text _ | Header _ | Event _ | Form _ | Invite | Replies -> None
 
 let swap i j items =
   match (nth items i, nth items j) with

@@ -10,6 +10,7 @@ let rec traverse f = function
   | Header (level, t) ->
       Lwt_result.map (fun t -> D.Mail.Header (level, t)) (f t)
   | Event e -> Lwt_result.return (D.Mail.Event e)
+  | Form f -> Lwt_result.return (D.Mail.Form f)
   | Invite -> Lwt_result.return D.Mail.Invite
   | Replies -> Lwt_result.return D.Mail.Replies
   | Row l -> Lwt_result.map (fun l -> D.Mail.Row l) (children f l)
@@ -53,7 +54,8 @@ let get ~db m =
 
 let references ~db m body =
   let* () = Mail_text.replace ~db m (D.Mail.texts body) in
-  Mail_event.replace ~db m (D.Mail.events body)
+  let* () = Mail_event.replace ~db m (D.Mail.events body) in
+  Mail_form.replace ~db m (D.Mail.forms body)
 
 let insert ~db (m : (D.Mail.draft, unit) D.Mail.t) =
   transaction db (fun () ->

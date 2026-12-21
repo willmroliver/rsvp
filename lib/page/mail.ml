@@ -410,7 +410,8 @@ let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
                  answers r.user.id)))
        (Lists.to_list rows)
 
-let rec content (l : Lang.t) ~url ~events (r : Core.Mails.recipient) = function
+let rec content (l : Lang.t) ~url ~events ~forms (r : Core.Mails.recipient) =
+  function
   | D.Mail.Divider -> ([ Divider ], [])
   | Text (t : (_, D.Text.t) D.Localised.text) ->
       ( [
@@ -423,16 +424,26 @@ let rec content (l : Lang.t) ~url ~events (r : Core.Mails.recipient) = function
       match List.find_opt (fun (e : _ D.Event.t) -> e.id = id) events with
       | Some e -> ([ card l e ], [ e ])
       | None -> ([], []))
-  | Invite -> (Button (l.mail.enter, url) :: shared l r.link, [])
+  | Form id -> (
+      match List.find_opt (fun (f : _ D.Form.t) -> f.id = id) forms with
+      | Some f ->
+          ( [
+              Button
+                ( l.mail.answer ~title:(D.Text.local l.language f.title),
+                  url (Some (Path.link Path.answers id)) );
+            ],
+            [] )
+      | None -> ([], []))
+  | Invite -> (Button (l.mail.enter, url None) :: shared l r.link, [])
   | Replies ->
       (List.concat_map (event l r.replies.answers) r.replies.events, r.joined)
   | Row children ->
-      let parts = Lists.map (content l ~url ~events r) children in
+      let parts = Lists.map (content l ~url ~events ~forms r) children in
       ( [ Columns (Lists.map fst parts) ],
         List.concat_map snd (Lists.to_list parts) )
   | Col children ->
       let parts =
-        List.map (content l ~url ~events r) (Lists.to_list children)
+        List.map (content l ~url ~events ~forms r) (Lists.to_list children)
       in
       (List.concat_map fst parts, List.concat_map snd parts)
 
@@ -460,9 +471,9 @@ let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
     attachments = [];
   }
 
-let compose (l : Lang.t) ~origin ~now ~url ~events (r : Core.Mails.recipient)
-    (m : (_, _) D.Mail.t) : Platform.Mail.t =
-  let blocks, attached = content l ~url ~events r m.content in
+let compose (l : Lang.t) ~origin ~now ~url ~events ~forms
+    (r : Core.Mails.recipient) (m : (_, _) D.Mail.t) : Platform.Mail.t =
+  let blocks, attached = content l ~url ~events ~forms r m.content in
   let attachments, note =
     match
       List.sort_uniq (fun (a : _ D.Event.t) b -> compare a.id b.id) attached

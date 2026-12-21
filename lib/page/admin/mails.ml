@@ -36,7 +36,7 @@ let list mails (ctx : Common.Context.t) =
         mails;
     ]
 
-let named (l : Lang.t) events = function
+let named (l : Lang.t) ~events ~forms = function
   | D.Mail.Text _ -> l.mails.paragraph
   | Header _ -> l.mails.heading
   | Divider -> l.mails.divider
@@ -46,6 +46,12 @@ let named (l : Lang.t) events = function
           (Option.fold ~none:""
              ~some:(fun (e : _ D.Event.t) -> D.Text.local l.language e.title)
              (List.find_opt (fun (e : _ D.Event.t) -> e.id = id) events))
+  | Form id ->
+      l.mails.form
+        ~title:
+          (Option.fold ~none:""
+             ~some:(fun (f : _ D.Form.t) -> D.Text.local l.language f.title)
+             (List.find_opt (fun (f : _ D.Form.t) -> f.id = id) forms))
   | Invite -> l.mails.invitation
   | Replies -> l.mails.replies
   | Row _ -> l.mails.columns
@@ -56,21 +62,26 @@ let icon = function
   | Header _ -> FormatHeaderPound
   | Divider -> Minus
   | Event _ -> CalendarOutline
+  | Form _ -> ClipboardTextOutline
   | Invite -> EmailOpenOutline
   | Replies -> AccountCheckOutline
   | Row _ -> ViewColumnOutline
   | Col _ -> RectangleOutline
 
-let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
+let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
   let l = ctx.lang in
-  let ids = List.map (fun (e : _ D.Event.t) -> e.id) events in
+  let ids =
+    ( List.map (fun (e : _ D.Event.t) -> e.id) events,
+      List.map (fun (f : _ D.Form.t) -> f.id) forms )
+  in
   let button ?(tone = Forms.Class.quiet) change icon label =
     Tyxml.Html.button
       ~a:
         [
           a_button_type `Submit;
           a_name W.action;
-          a_text_value ((W.edit_codec ids).encode change);
+          a_text_value
+            ((W.edit_codec ~events:(fst ids) ~forms:(snd ids)).encode change);
           a_class [ tone ];
         ]
       [ Icon.view icon; txt label ]
@@ -118,13 +129,14 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
           text (Input { kind = Text; placeholder = "" }) l.mails.heading;
         ]
     | Event _ -> note l.mails.event_note
+    | Form _ -> note l.mails.form_note
     | Invite -> note l.mails.invitation_note
     | Replies -> note l.mails.replies_note
     | Divider -> []
     | Row children | Col children ->
         List.mapi
           (fun i child ->
-            part ctx ~events entry ~siblings:(Lists.length children)
+            part ctx ~events ~forms entry ~siblings:(Lists.length children)
               (path @ [ i ]) child)
           (Lists.to_list children)
         @ [
@@ -137,8 +149,9 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
                      (fun blank ->
                        button
                          (Add (path, blank))
-                         (icon blank) (named l events blank))
-                     (W.blanks ids));
+                         (icon blank)
+                         (named l ~events ~forms blank))
+                     (W.blanks ~events:(fst ids) ~forms:(snd ids)));
               ];
           ]
   in
@@ -148,10 +161,10 @@ let rec part (ctx : Common.Context.t) ~events entry ~siblings path e =
       (legend
          (match path with
          | [] -> [ txt l.mails.content ]
-         | _ -> [ Icon.view (icon e); txt (named l events e) ]))
+         | _ -> [ Icon.view (icon e); txt (named l ~events ~forms e) ]))
     (controls @ body)
 
-let editor (ctx : Common.Context.t) ~action ~events tree entry =
+let editor (ctx : Common.Context.t) ~action ~events ~forms tree entry =
   let l = ctx.lang in
   let content = W.Model.name D.Mail.Content in
   Forms.form
@@ -178,15 +191,17 @@ let editor (ctx : Common.Context.t) ~action ~events tree entry =
           (Input { kind = Text; placeholder = "" })
           entry;
         Forms.hidden (content, Entry.value entry content);
-        part ctx ~events entry ~siblings:1 [] tree;
+        part ctx ~events ~forms entry ~siblings:1 [] tree;
       ])
 
-let create ~events tree entry (ctx : Common.Context.t) =
+let create ~events ~forms tree entry (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.mails.add ctx
     [
       Card.view
         [
-          editor ctx ~action:(Path.link Path.admin_mails ()) ~events tree entry;
+          editor ctx
+            ~action:(Path.link Path.admin_mails ())
+            ~events ~forms tree entry;
         ];
     ]
 
@@ -248,7 +263,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
         [
           editor ctx
             ~action:(Path.link Path.admin_mail mail.id)
-            ~events:v.letter.events tree entry;
+            ~events:v.letter.events ~forms:v.letter.forms tree entry;
         ];
       Card.view
         (h2 [ txt l.mails.sending ]

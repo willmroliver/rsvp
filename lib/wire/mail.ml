@@ -31,6 +31,7 @@ let rec expr_encode (text : ('t, string, string) Codec.t) e =
   | Text t -> part "t" (text.encode t)
   | Header (level, t) -> part "h" (level_codec.encode level ^ text.encode t)
   | Event id -> part "e" (Event.id_codec.encode id)
+  | Form id -> part "f" (Form.id_codec.encode id)
   | Row l -> part "r" (parts l)
   | Col l -> part "c" (parts l)
 
@@ -59,6 +60,8 @@ let rec of_part (text : ('t, string, string) Codec.t) = function
       Header (level, t)
   | "e", contents ->
       Result.map (fun id -> Event id) (Event.id_codec.decode contents)
+  | "f", contents ->
+      Result.map (fun id -> Form id) (Form.id_codec.decode contents)
   | "r", contents -> Result.map (fun l -> Row l) (parts text contents)
   | "c", contents -> Result.map (fun l -> Col l) (parts text contents)
   | tag, _ -> Error ("not a part: " ^ tag)
@@ -126,7 +129,7 @@ let text_name = named "text"
 let level_name = named "level"
 let blank = Text (None, "")
 
-let blanks events =
+let blanks ~events ~forms =
   [
     blank;
     Header (H2, (None, ""));
@@ -137,9 +140,10 @@ let blanks events =
     Col (Lists.singleton blank);
   ]
   @ List.map (fun e -> Event e) events
+  @ List.map (fun f -> Form f) forms
 
-let blank_codec events =
-  Codec.enum ~all:(blanks events) (function
+let blank_codec ~events ~forms =
+  Codec.enum ~all:(blanks ~events ~forms) (function
     | Text _ -> "text"
     | Header _ -> "header"
     | Divider -> "divider"
@@ -147,10 +151,11 @@ let blank_codec events =
     | Replies -> "replies"
     | Row _ -> "row"
     | Col _ -> "column"
-    | Event e -> "event-" ^ Event.id_codec.encode e)
+    | Event e -> "event-" ^ Event.id_codec.encode e
+    | Form f -> "form-" ^ Form.id_codec.encode f)
 
-let edit_codec events =
-  let blank = blank_codec events in
+let edit_codec ~events ~forms =
+  let blank = blank_codec ~events ~forms in
   Codec.
     {
       encode =
@@ -176,8 +181,8 @@ let edit_codec events =
           | _ -> Error ("not an edit: " ^ s));
     }
 
-let edit events fields =
-  one ~missing:"" (optional (edit_codec events)) fields action
+let edit ~events ~forms fields =
+  one ~missing:"" (optional (edit_codec ~events ~forms)) fields action
 
 let chosen fields = one hook_codec fields hook
 
@@ -191,6 +196,7 @@ let rec fill (text : ('t, string, string) Codec.t) make fields path = function
       and+ t = one text fields (text_name path) in
       Header (level, make id t)
   | Event e -> Ok (Event e)
+  | Form f -> Ok (Form f)
   | Invite -> Ok Invite
   | Replies -> Ok Replies
   | Row l -> Result.map (fun l -> Row l) (children text make fields path l)
@@ -232,7 +238,7 @@ let rec inputs path = function
   | Row l | Col l ->
       List.concat
         (List.mapi (fun i e -> inputs (path @ [ i ]) e) (Lists.to_list l))
-  | Divider | Event _ | Invite | Replies -> []
+  | Divider | Event _ | Form _ | Invite | Replies -> []
 
 let encode subject tree =
   (Model.name Subject, subject)

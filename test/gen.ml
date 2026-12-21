@@ -160,8 +160,9 @@ let household =
        (List.mapi (fun i g -> with_id (i + 1) g) users))
 
 let event_id = map (fun i -> Event.Id i) id
+let form_id = map (fun i -> Form.Id i) id
 
-let expr ~event text =
+let expr ~event ~form text =
   let terminal =
     oneof
       [
@@ -171,6 +172,7 @@ let expr ~event text =
           (fun level t -> Mail.Header (level, t))
           (oneof_list Mail.levels) text;
         map (fun e -> Mail.Event e) event;
+        map (fun f -> Mail.Form f) form;
         pure Mail.Invite;
         pure Mail.Replies;
       ]

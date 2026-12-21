@@ -6,6 +6,7 @@ open Lwt_result.Syntax
 type letter = {
   mail : (Mail.id, Localised.id) Mail.t;
   events : Event.id Event.t list;
+  forms : Form.id Form.t list;
 }
 
 type recipient = {
@@ -41,6 +42,7 @@ module Make
       module Mails : Stores.Mails with type db = Context.db
       module Hooks : Stores.Hooks with type db = Context.db
       module Events : Stores.Events with type db = Context.db
+      module Forms : Stores.Forms with type db = Context.db
       module Event_users : Stores.Event_users with type db = Context.db
       module Answers : Stores.Answers with type db = Context.db
       module Households : Stores.Households with type db = Context.db
@@ -51,11 +53,16 @@ struct
   open Context
   module Responses = Responses.Make (Context) (S)
 
+  let available ctx =
+    let* events = S.Events.list ~db:ctx.db in
+    let+ forms = S.Forms.list ~db:ctx.db in
+    (events, forms)
+
   let of_hook ctx hook =
     let* id = S.Hooks.get ~db:ctx.db hook in
     let* mail = S.Mails.get ~db:ctx.db id in
-    let* events = S.Events.list ~db:ctx.db in
-    Lwt_result.return { mail; events }
+    let+ events, forms = available ctx in
+    { mail; events; forms }
 
   let hooked ctx =
     all
@@ -85,9 +92,9 @@ struct
 
   let get ctx id =
     let* mail = S.Mails.get ~db:ctx.db id in
-    let* events = S.Events.list ~db:ctx.db in
+    let* events, forms = available ctx in
     let* hooks = S.Hooks.list ~db:ctx.db in
-    Lwt_result.return { letter = { mail; events }; hooks }
+    Lwt_result.return { letter = { mail; events; forms }; hooks }
 
   let create ctx (m : (Mail.draft, Localised.id option) Mail.t) =
     S.Mails.insert ~db:ctx.db
@@ -134,7 +141,7 @@ struct
   let send ctx id chosen =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
-    let* events = S.Events.list ~db in
+    let* events, forms = available ctx in
     let* households = S.Households.list ~db in
     let* links = S.Links.list ~db in
     let addressed, unaddressed =
@@ -161,7 +168,7 @@ struct
     in
     let* recipients = recipients ctx targets in
     Lwt_result.return
-      { letter = { mail; events }; recipients; unaddressed; unlinked }
+      { letter = { mail; events; forms }; recipients; unaddressed; unlinked }
 
   let record ctx (letter : letter) (r : recipient) =
     S.Mail_users.insert ~db:ctx.db letter.mail.id r.user.id

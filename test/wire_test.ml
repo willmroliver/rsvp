@@ -66,13 +66,13 @@ let suite =
            (Form.Question.encode Language.En_gb));
       property "mail content round-trips, however deeply nested"
         ~print:(Show.expr Text.codec)
-        (Gen.expr ~event:Gen.event_id Gen.text)
+        (Gen.expr ~event:Gen.event_id ~form:Gen.form_id Gen.text)
         (round_trips (Mail.expr_codec Text.codec));
       case "a mail's encoding is a tag, a length and a payload for each part"
         (fun () ->
           let text s = Option.get (Domain.Text.parse s) in
           Check.equal ~pp:Show.string
-            ~expected:"c31:h3:2Hit6:a: <b>r7:e1:3d0:i0:a0:"
+            ~expected:"c36:h3:2Hit6:a: <b>r11:e1:3d0:f1:4i0:a0:"
             ((Mail.expr_codec Text.codec).encode
                (Col
                   (Proof.Lists.make
@@ -81,13 +81,14 @@ let suite =
                        Text (text "a: <b>");
                        Row
                          (Proof.Lists.make
-                            (Domain.Mail.Event (Domain.Event.Id 3)) [ Divider ]);
+                            (Domain.Mail.Event (Domain.Event.Id 3))
+                            [ Divider; Form (Domain.Form.Id 4) ]);
                        Invite;
                        Replies;
                      ]))));
       property "no part of a mail's encoding cut short decodes"
         ~print:(fun (tree, _) -> Show.expr Text.codec tree)
-        G.(pair (Gen.expr ~event:Gen.event_id Gen.text) nat)
+        G.(pair (Gen.expr ~event:Gen.event_id ~form:Gen.form_id Gen.text) nat)
         (fun (tree, n) ->
           let codec = Mail.expr_codec Text.codec in
           let s = codec.encode tree in
@@ -95,12 +96,12 @@ let suite =
             (codec.decode (String.sub s 0 (n mod String.length s))));
       property "mail content round-trips with its texts' ids, new or stored"
         ~print:Mail.content_codec.encode
-        (Gen.expr ~event:Gen.event_id
+        (Gen.expr ~event:Gen.event_id ~form:Gen.form_id
            (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id)))
         (round_trips Mail.content_codec);
       property "a mail editor's fields decode to the tree they encode"
         ~print:(fun tree -> Show.fields (Mail.encode "" tree))
-        (Gen.expr ~event:Gen.event_id
+        (Gen.expr ~event:Gen.event_id ~form:Gen.form_id
            (G.pair
               (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id))
               G.string))
@@ -119,19 +120,23 @@ let suite =
             ])
         (fun a -> Mail.audience (Mail.audience_query a) = Ok a);
       property "every edit of a mail round-trips through its button"
-        (let events = [ Domain.Event.Id 1; Domain.Event.Id 2 ] in
+        (let events = [ Domain.Event.Id 1; Domain.Event.Id 2 ]
+         and forms = [ Domain.Form.Id 3 ] in
          let path = G.(list_size (int_range 0 3) (int_range 0 5)) in
          G.oneof
            [
              G.map2
                (fun p node -> Domain.Mail.Add (p, node))
                path
-               (G.oneof_list (Mail.blanks events));
+               (G.oneof_list (Mail.blanks ~events ~forms));
              G.map (fun p -> Domain.Mail.Remove p) path;
              G.map (fun p -> Domain.Mail.Up p) path;
              G.map (fun p -> Domain.Mail.Down p) path;
            ])
-        (round_trips (Mail.edit_codec [ Domain.Event.Id 1; Domain.Event.Id 2 ]));
+        (round_trips
+           (Mail.edit_codec
+              ~events:[ Domain.Event.Id 1; Domain.Event.Id 2 ]
+              ~forms:[ Domain.Form.Id 3 ]));
       case "an event needs a complete address" (fun () ->
           let fields =
             Event.encode Language.En_gb (QCheck2.Gen.generate1 Gen.event)

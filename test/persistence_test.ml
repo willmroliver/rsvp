@@ -25,7 +25,10 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let sign_in = [ "DROP TABLE code"; "ALTER TABLE user DROP COLUMN sign_in" ] in
+  let forms = [ "DROP TABLE mail_form" ] in
+  let sign_in =
+    forms @ [ "DROP TABLE code"; "ALTER TABLE user DROP COLUMN sign_in" ]
+  in
   let log = sign_in @ [ "DROP TABLE mail_user" ] in
   let mails =
     log
@@ -36,6 +39,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.6", forms);
     ("1.0.5", sign_in);
     ("1.0.4", log);
     ("1.0.3", mails);
@@ -397,6 +401,7 @@ let suite =
           pair Gen.localised
             (Gen.expr
                ~event:(map (fun i -> D.Event.Id i) (int_range 1 2))
+               ~form:(map (fun i -> D.Form.Id i) (int_range 1 2))
                (map
                   (fun text -> ({ id = (); text } : (_, _) D.Localised.text))
                   Gen.localised)))
@@ -405,6 +410,15 @@ let suite =
           @@ with_db (fun db ->
               let* _ = event db in
               let* _ = event db in
+              let* _ =
+                Repo.Forms.insert ~db None
+                  {
+                    id = ();
+                    builtin = None;
+                    title = prompt "Songs";
+                    questions = [];
+                  }
+              in
               let* id = Repo.Mails.insert ~db { id = (); subject; content } in
               let* got = Repo.Mails.get ~db id in
               Lwt_result.return
@@ -966,6 +980,9 @@ let suite =
       case
         "a 1.0.5 database gains sign-in methods and codes, in the schema of a \
          new one" (fun () -> gains "1.0.5");
+      case
+        "a 1.0.6 database gains the forms its mails link to, in the schema of \
+         a new one" (fun () -> gains "1.0.6");
       property ~count:10 "a 1.0.5 database's users all sign in by link"
         ~print:Show.(list user)
         G.(list_size (int_range 1 4) Gen.user)

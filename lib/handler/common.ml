@@ -49,17 +49,24 @@ let auth_link =
     of_int = (fun n -> Domain.Auth.Id n);
   }
 
-let sign_in (config : Config.t) id =
+let sign_in (config : Config.t) ?path id =
+  let link =
+    Path.absolute config.origin
+      (Path.link Path.auth (token config auth_link id))
+  in
   Uri.to_string
-    (Path.absolute config.origin
-       (Path.link Path.auth (token config auth_link id)))
+    (Option.fold ~none:link
+       ~some:(fun p ->
+         Uri.add_query_param' link (Wire.Auth.destination, Path.to_string p))
+       path)
 
 module Mails = Core.Mails.Make (Context) (Persistence.Sqlite3.Stores)
 
 let compose (config : Config.t) l (letter : Core.Mails.letter)
     (r : Core.Mails.recipient) =
   Page.Mail.compose l ~origin:config.origin ~now:(Unix.gettimeofday ())
-    ~url:(sign_in config r.link.id) ~events:letter.events r letter.mail
+    ~url:(fun path -> sign_in config ?path r.link.id)
+    ~events:letter.events ~forms:letter.forms r letter.mail
 
 let calendar_user =
   {
