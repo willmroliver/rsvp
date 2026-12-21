@@ -77,16 +77,14 @@ let group (l : Lang.t) = function
 
 let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
   let l = ctx.lang in
-  let ids =
-    ( List.map (fun (e : _ D.Event.t) -> e.id) events,
-      List.map (fun (f : _ D.Form.t) -> f.id) forms )
-  in
+  let event_ids = List.map (fun (e : _ D.Event.t) -> e.id) events
+  and form_ids = List.map (fun (f : _ D.Form.t) -> f.id) forms in
   let action ?(tone = Forms.Class.quiet) change =
     [
       a_button_type `Submit;
       a_name W.action;
       a_text_value
-        ((W.edit_codec ~events:(fst ids) ~forms:(snd ids)).encode change);
+        ((W.edit_codec ~events:event_ids ~forms:form_ids).encode change);
       a_class [ tone ];
     ]
   in
@@ -179,7 +177,7 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
                               (named l ~events ~forms blank))
                           (Lists.to_list blanks)))
                    (Lists.group (group l)
-                      (W.blanks ~events:(fst ids) ~forms:(snd ids))));
+                      (W.blanks ~events:event_ids ~forms:form_ids)));
             ];
         ]
   in
