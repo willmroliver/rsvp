@@ -68,23 +68,35 @@ let icon = function
   | Row _ -> ViewColumnOutline
   | Col _ -> RectangleOutline
 
+let group (l : Lang.t) = function
+  | D.Mail.Text _ | Header _ | Divider -> l.mails.writing
+  | Invite | Replies -> l.mails.guest
+  | Row _ | Col _ -> l.mails.layout
+  | Event _ -> l.nav.events
+  | Form _ -> l.nav.forms
+
 let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
   let l = ctx.lang in
   let ids =
     ( List.map (fun (e : _ D.Event.t) -> e.id) events,
       List.map (fun (f : _ D.Form.t) -> f.id) forms )
   in
-  let button ?(tone = Forms.Class.quiet) change icon label =
+  let action ?(tone = Forms.Class.quiet) change =
+    [
+      a_button_type `Submit;
+      a_name W.action;
+      a_text_value
+        ((W.edit_codec ~events:(fst ids) ~forms:(snd ids)).encode change);
+      a_class [ tone ];
+    ]
+  in
+  let button ?tone change icon label =
+    Tyxml.Html.button ~a:(action ?tone change) [ Icon.view icon; txt label ]
+  in
+  let tool change icon label =
     Tyxml.Html.button
-      ~a:
-        [
-          a_button_type `Submit;
-          a_name W.action;
-          a_text_value
-            ((W.edit_codec ~events:(fst ids) ~forms:(snd ids)).encode change);
-          a_class [ tone ];
-        ]
-      [ Icon.view icon; txt label ]
+      ~a:(a_aria "label" [ label ] :: a_title label :: action change)
+      [ Icon.view icon ]
   in
   let controls =
     match List.rev path with
@@ -93,9 +105,9 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
         [
           div
             ~a:[ a_user_data "controls" "" ]
-            ((if i > 0 then [ button (Up path) ChevronUp l.mails.up ] else [])
+            ((if i > 0 then [ tool (Up path) ChevronUp l.mails.up ] else [])
             @ (if i < siblings - 1 then
-                 [ button (Down path) ChevronDown l.mails.down ]
+                 [ tool (Down path) ChevronDown l.mails.down ]
                else [])
             @
             if siblings > 1 then
@@ -139,21 +151,37 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
             part ctx ~events ~forms entry ~siblings:(Lists.length children)
               (path @ [ i ]) child)
           (Lists.to_list children)
-        @ [
-            details
-              ~a:[ a_user_data "add" "" ]
-              (summary [ txt l.mails.add_part ])
-              [
-                div
-                  (List.map
-                     (fun blank ->
-                       button
-                         (Add (path, blank))
-                         (icon blank)
-                         (named l ~events ~forms blank))
-                     (W.blanks ~events:(fst ids) ~forms:(snd ids)));
-              ];
-          ]
+        @
+        let menu = W.named "add" path in
+        [
+          div
+            ~a:[ a_user_data "add" "" ]
+            [
+              Tyxml.Html.button
+                ~a:
+                  [
+                    a_button_type `Button;
+                    a_class [ Forms.Class.quiet ];
+                    a_popovertarget menu;
+                  ]
+                [ Icon.view Plus; txt l.mails.add_part ];
+              div
+                ~a:[ a_id menu; a_popover `Auto ]
+                (List.map
+                   (fun (blanks : _ Lists.non_empty) ->
+                     fieldset
+                       ~legend:(legend [ txt (group l blanks.head) ])
+                       (List.map
+                          (fun blank ->
+                            button
+                              (Add (path, blank))
+                              (icon blank)
+                              (named l ~events ~forms blank))
+                          (Lists.to_list blanks)))
+                   (Lists.group (group l)
+                      (W.blanks ~events:(fst ids) ~forms:(snd ids))));
+            ];
+        ]
   in
   fieldset
     ~a:[ a_user_data "part" "" ]
@@ -161,7 +189,7 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
       (legend
          (match path with
          | [] -> [ txt l.mails.content ]
-         | _ -> [ Icon.view (icon e); txt (named l ~events ~forms e) ]))
+         | _ -> [ Icon.view (icon e); span [ txt (named l ~events ~forms e) ] ]))
     (controls @ body)
 
 let editor (ctx : Common.Context.t) ~action ~events ~forms tree entry =
