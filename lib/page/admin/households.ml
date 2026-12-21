@@ -91,8 +91,8 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
             ~submit:[ txt ctx.lang.households.save_invitations ]
             [
               (let value = Wire.Event.id_codec.encode in
-               Choices.view ~kind:`Checkbox ~name:Wire.Household.invited
-                 ~id:"invitations" ~legend:ctx.lang.households.invited_to
+               Switches.view ~name:Wire.Household.invited ~id:"invitations"
+                 ~legend:ctx.lang.households.invited_to
                  ~chosen:(List.map value v.invited)
                  (List.map
                     (fun (e : _ D.Event.t) ->
