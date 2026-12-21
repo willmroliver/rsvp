@@ -49,8 +49,9 @@ let render : type a.
   let text ?(a = []) kind placeholder =
     input ~a:((a_input_type kind :: a_value value :: a) @ attrs placeholder) ()
   in
-  let choices kind options =
-    Choices.view ~kind ~name ~id ~legend:label ?error ~chosen:current options
+  let choices ?look kind options =
+    Choices.view ?look ~kind ~name ~id ~legend:label ?error ~chosen:current
+      options
   in
   match widget with
   | Input { kind; placeholder } ->
@@ -74,7 +75,7 @@ let render : type a.
   | Choice options ->
       choices `Radio (List.map (fun (v, t) -> (wire v, t)) options)
   | Segments options ->
-      Segments.view ~name ~id ~legend:label ?error ~chosen:current
+      choices ~look:Segments `Radio
         (List.map (fun (v, t) -> (wire v, t)) options)
   | Checks options ->
       choices `Checkbox (List.map (fun (e, t) -> (wire [ e ], t)) options)

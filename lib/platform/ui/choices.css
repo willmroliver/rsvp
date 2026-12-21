@@ -1,0 +1,107 @@
+.choices {
+  &[data-look="segments"] {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-self: start;
+    gap: 2px;
+    padding: 2px;
+    border: var(--bw) solid var(--field-border);
+    border-radius: var(--field-r);
+    background: var(--field-bg);
+
+    & label:has(> [type="radio"]:not([hidden])) {
+      position: relative;
+      flex: 1 1 auto;
+      justify-content: center;
+      min-block-size: calc(var(--field-h) - 6px);
+      padding: var(--p-xs) var(--p-md);
+      border: 0;
+      border-radius: calc(var(--field-r) - 2px);
+      background: transparent;
+      font-size: var(--fs-sm);
+
+      &:hover { background: color-mix(in oklch, var(--accent) 6%, transparent); }
+
+      &:has(:checked) {
+        background: color-mix(in oklch, var(--accent) 14%, var(--surface));
+        box-shadow: none;
+        color: var(--accent);
+      }
+
+      &:has(:focus-visible) { box-shadow: var(--ring); }
+
+      & > input {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+    }
+  }
+
+  &[data-look="switches"] {
+    display: grid;
+
+    & label:has(> [type="checkbox"]:not([hidden])) {
+      flex-direction: row-reverse;
+      justify-content: space-between;
+      padding-inline: 0;
+      border: 0;
+      border-block-end: var(--bw) solid var(--border);
+      border-radius: 0;
+      background: transparent;
+
+      &:hover { border-color: var(--border); }
+
+      &:has(:checked) {
+        border-color: var(--border);
+        background: transparent;
+        box-shadow: none;
+      }
+
+      &:has(:focus-visible) { box-shadow: none; }
+    }
+
+    & [type="checkbox"] {
+      appearance: none;
+      position: relative;
+      flex: none;
+      inline-size: 2.6em;
+      block-size: 1.5em;
+      border: var(--bw) solid var(--field-border);
+      border-radius: var(--r-sm);
+      background: var(--field-bg);
+      cursor: pointer;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset-block: 0.2em;
+        inset-inline-start: 0.2em;
+        inline-size: 1em;
+        border-radius: 2px;
+        background: var(--text-muted);
+      }
+
+      &:checked {
+        border-color: var(--accent);
+        background: var(--accent);
+
+        &::before {
+          translate: 1.1em 0;
+          background: var(--on-accent);
+        }
+      }
+
+      &:focus-visible { box-shadow: var(--ring); }
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: background var(--dur-fast) var(--ease-out);
+
+        &::before { transition: translate var(--dur-fast) var(--ease-out); }
+      }
+    }
+  }
+}

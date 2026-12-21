@@ -1,5 +1,9 @@
 open Tyxml.Html
 
+let style = Css.choices
+
+type look = Tiles | Segments | Switches
+
 let options ~kind ~name ~id ~chosen options =
   List.map
     (fun (v, text) ->
@@ -19,5 +23,13 @@ let options ~kind ~name ~id ~chosen options =
         ])
     options
 
-let view ~kind ~name ~id ~legend ?error ~chosen choices =
-  Field.fieldset ~legend ~id ?error (options ~kind ~name ~id ~chosen choices)
+let view ?(look = Tiles) ~kind ~name ~id ~legend ?error ~chosen choices =
+  let options = options ~kind ~name ~id ~chosen choices in
+  let styled look =
+    [ div ~a:[ Css.cls style; a_user_data "look" look ] options ]
+  in
+  Field.fieldset ~legend ~id ?error
+    (match look with
+    | Tiles -> options
+    | Segments -> styled "segments"
+    | Switches -> styled "switches")
