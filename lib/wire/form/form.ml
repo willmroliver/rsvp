@@ -1,11 +1,11 @@
 module Question = Question
 module Answer = Answer
 open Domain.Form
-open Platform.Encoding
+open Encoding
 open Field
 open Field.GADT
 
-let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make
@@ -33,7 +33,7 @@ let decode language fields =
         : draft t))
 
 let direction_codec =
-  Platform.Encoding.Codec.enum
+  Encoding.Codec.enum
     ~all:Domain.Form.[ Up; Down ]
     (function Domain.Form.Up -> "up" | Down -> "down")
 

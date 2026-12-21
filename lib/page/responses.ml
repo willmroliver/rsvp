@@ -1,7 +1,7 @@
 open Tyxml.Html
 open Platform.Ui
 module D = Domain
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 let style = Css.responses
 

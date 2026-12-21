@@ -1,5 +1,4 @@
 open Harness
-open Rsvp
 module G = QCheck2.Gen
 module Ai = Platform.Cloudflare.Ai
 module Api = Platform.Cloudflare.Api

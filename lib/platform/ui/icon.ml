@@ -127,11 +127,12 @@ let id = function
   | KeyRemove -> "icon-key-remove"
 
 let style = Css.icon
-let sprite = Http.Route.link Http.Route.static "icons.svg"
+let file = Digest.to_hex (Digest.string Sprite.svg) ^ ".svg"
+let sprite = Http.Route.link Http.Route.sprite file
 
 let view t =
   let class_name = Css.name style
-  and href = Http.Route.(to_string (with_fragment (id t) sprite)) in
+  and href = Http.Route.to_string (Http.Route.with_fragment (id t) sprite) in
   let open Tyxml.Svg in
   Tyxml.Html.svg
     ~a:[ a_class [ class_name ]; Unsafe.string_attrib "aria-hidden" "true" ]

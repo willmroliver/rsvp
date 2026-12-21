@@ -4,7 +4,7 @@ module D = Domain
 type db = Caqti_lwt.connection
 
 let ids (l : _ D.Auth.link) =
-  List.map (fun (u : _ D.User.t) -> u.id) (Platform.Proof.Lists.to_list l.users)
+  List.map (fun (u : _ D.User.t) -> u.id) (Proof.Lists.to_list l.users)
 
 let assemble ~db rows =
   let* users = Link_user.users ~db (List.map fst rows) in

@@ -17,7 +17,7 @@ val default : settings
 type t = private {
   id : id;
   settings : settings;
-  users : User.id User.t Platform.Proof.Lists.non_empty;
+  users : User.id User.t Proof.Lists.non_empty;
 }
 
 val make : id -> settings -> User.id User.t list -> t option

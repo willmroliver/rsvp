@@ -53,6 +53,14 @@ let stylesheet =
       Page.Stylesheet.css
   else Dream.empty `Not_Found
 
+let sprite =
+  In.param Path.sprite @@ fun file _ ->
+  if file = Platform.Ui.Icon.file then
+    Dream.respond
+      ~headers:(immutable :: Dream.mime_lookup file)
+      Platform.Ui.Sprite.svg
+  else Dream.empty `Not_Found
+
 let serve cache file =
   Option.fold ~none:(Dream.empty `Not_Found)
     ~some:(Dream.respond ~headers:(cache :: Dream.mime_lookup file))

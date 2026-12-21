@@ -1,7 +1,7 @@
 open Harness
-open Rsvp.Domain.Calendar
+open Domain.Calendar
 module G = QCheck2.Gen
-module W = Rsvp.Wire.Calendar
+module W = Wire.Calendar
 
 let ints { date; time } =
   ( Year.to_int date.year,
@@ -35,8 +35,7 @@ let utf_8_text =
   in
   let word = G.map (String.concat "") (G.list_size (G.int_range 1 12) char) in
   G.map
-    (fun words ->
-      Option.get (Rsvp.Domain.Text.parse (String.concat "\n " words)))
+    (fun words -> Option.get (Domain.Text.parse (String.concat "\n " words)))
     (G.list_size (G.int_range 1 12) word)
 
 let events =
@@ -49,14 +48,14 @@ let events =
       and+ description = option utf_8_text in
       ({
          e with
-         id = Rsvp.Domain.Event.Id id;
+         id = Domain.Event.Id id;
          title = Gen.english title;
          venue;
          description = Option.map Gen.english description;
        }
-        : Rsvp.Domain.Event.id Rsvp.Domain.Event.t))
+        : Domain.Event.id Domain.Event.t))
 
-let print_events = Show.list (fun (e : _ Rsvp.Domain.Event.t) -> Show.event e)
+let print_events = Show.list (fun (e : _ Domain.Event.t) -> Show.event e)
 
 let wedding title =
   let at hour minute =
@@ -64,15 +63,15 @@ let wedding title =
   in
   {
     (G.generate1 Gen.event) with
-    id = Rsvp.Domain.Event.Id 1;
-    title = Gen.english (Option.get (Rsvp.Domain.Text.parse title));
+    id = Domain.Event.Id 1;
+    title = Gen.english (Option.get (Domain.Text.parse title));
     schedule = make_span (at 14 30) (at 23 0);
   }
 
-let text t = Rsvp.Domain.Text.local En_gb t
+let text t = Domain.Text.local En_gb t
 
 let ics =
-  Rsvp.Page.Calendar.file Rsvp.Lang.en_gb Rsvp.Page.Calendar.london
+  Page.Calendar.file Lang.en_gb Page.Calendar.london
     ~origin:(Uri.of_string "https://wedding.example")
     ~now:0.
 
@@ -227,9 +226,9 @@ let suite =
               (value "SUMMARY" b, value "LOCATION" b, value "DESCRIPTION" b))
             (vevents (unfold (ics es)))
           = List.map
-              (fun (e : _ Rsvp.Domain.Event.t) ->
+              (fun (e : _ Domain.Event.t) ->
                 ( Some (text e.title),
-                  Some (Rsvp.Page.Record.Event.location e),
+                  Some (Page.Record.Event.location e),
                   Option.map text e.description ))
               es);
       property "every event has a UID, a start, an end and a summary"

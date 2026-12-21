@@ -20,7 +20,7 @@ let owner fields =
   let open Option.Syntax in
   let* response =
     Result.to_option
-      (Platform.Encoding.Field.one Platform.Encoding.Codec.identity fields
+      (Encoding.Field.one Encoding.Codec.identity fields
          Page.Part.Passkey.response)
   in
   let* handle = Platform.Auth.Passkey.owner response in

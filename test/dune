@@ -1,8 +1,23 @@
 (test
  (name main)
  (libraries
+  app
+  core
+  domain
+  encoding
+  handler
+  lang
+  language
+  page
+  persistence
+  platform
+  port
+  proof
   rsvp
+  wire
   qcheck-core
+  dream
+  tyxml
   lwt
   lwt.unix
   caqti
@@ -10,8 +25,12 @@
   caqti-lwt.unix
   petrol
   uri
-  tyxml
   yojson
-  base64)
+  base64
+  webauthn
+  mirage-crypto-ec
+  digestif
+  cbor
+  x509)
  (action
   (run %{test})))

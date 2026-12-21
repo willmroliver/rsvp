@@ -1,4 +1,3 @@
-open Platform.Service
 open Port
 open Domain
 open Lwt_result.Syntax

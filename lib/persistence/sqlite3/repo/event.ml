@@ -48,7 +48,7 @@ let decode texts
       (L.name PostCode, code);
     ]
   in
-  let open Platform.Encoding.Decode in
+  let open Encoding.Decode in
   let+ title = Texts.find texts heading
   and+ description =
     Option.fold ~none:(Ok None)

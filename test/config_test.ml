@@ -1,8 +1,7 @@
 open Harness
-open Rsvp
 module G = QCheck2.Gen
 module D = Domain
-module Error = Platform.Encoding.Error
+module Error = Encoding.Error
 
 let env =
   [
@@ -17,7 +16,7 @@ let config = Result.get_ok (Config.decode env)
 let missing es =
   List.filter_map
     (fun (e : Error.t) -> if e.reason = Missing then Some e.field else None)
-    (Platform.Proof.Lists.to_list es)
+    (Proof.Lists.to_list es)
 
 let absent =
   G.map

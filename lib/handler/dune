@@ -1,0 +1,25 @@
+(library
+ (name handler)
+ (libraries
+  app
+  core
+  domain
+  wire
+  page
+  persistence
+  lang
+  language
+  platform
+  encoding
+  port
+  proof
+  dream
+  tyxml
+  uri
+  unix
+  webauthn
+  lwt)
+ (preprocess
+  (pps lwt_ppx)))
+
+(include_subdirs qualified)

@@ -3,7 +3,7 @@ open Petrol.Sqlite3
 open Sql
 open Table.Question
 module D = Domain
-module Errors = Platform.Encoding.Error
+module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 
@@ -12,7 +12,7 @@ let select () =
   @@ Query.select Expr.[ form_id; prompt; id; nullable named; kind ] ~from:table
 
 let decode texts choices (f, (asked, (key, (builtin, (shape, ()))))) =
-  let open Platform.Encoding.Decode in
+  let open Encoding.Decode in
   Result.join
     (let+ prompt = Texts.find texts asked
      and+ kind =

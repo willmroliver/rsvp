@@ -1,0 +1,9 @@
+(library
+ (name language))
+
+(rule
+ (target language.ml)
+ (deps
+  (glob_files ../../lang/*.json))
+ (action
+  (run %{exe:../../tools/lang/lang.exe} language %{deps})))

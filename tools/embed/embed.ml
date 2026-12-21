@@ -64,21 +64,31 @@ let rec unique = function
       if List.mem_assoc name rest then fail "class %S is defined twice" name;
       unique rest
 
+let embed header files =
+  let all = List.concat_map classes files in
+  unique all;
+  print_string header;
+  List.iter
+    (fun (name, css) ->
+      Printf.printf "let %s = { name = %S; css = {css|%s|css} }\n" (ident name)
+        name css)
+    all;
+  List.map (fun (name, _) -> ident name) all
+
 let () =
   match Array.to_list Sys.argv with
+  | _ :: arg :: files when String.starts_with ~prefix:"base=" arg ->
+      let base = String.sub arg 5 (String.length arg - 5) in
+      Printf.printf "let all = %s.all @ [ %s ]\n" base
+        (String.concat "; " (embed ("include " ^ base ^ "\n") files))
   | _ :: files ->
-      let all = List.concat_map classes files in
-      unique all;
-      print_string
-        "type t = { name : string; css : string }\n\
-         let name t = t.name\n\
-         let cls t = Tyxml.Html.a_class [ t.name ]\n\
-         let sheet ts = String.concat \"\\n\" (List.map (fun t -> t.css) ts)\n";
-      List.iter
-        (fun (name, css) ->
-          Printf.printf "let %s = { name = %S; css = {css|%s|css} }\n"
-            (ident name) name css)
-        all;
       Printf.printf "let all = [ %s ]\n"
-        (String.concat "; " (List.map (fun (name, _) -> ident name) all))
-  | _ -> fail "usage: embed FILE.css..."
+        (String.concat "; "
+           (embed
+              "type t = { name : string; css : string }\n\
+               let name t = t.name\n\
+               let cls t = Tyxml.Html.a_class [ t.name ]\n\
+               let sheet ts = String.concat \"\\n\" (List.map (fun t -> t.css) \
+               ts)\n"
+              files))
+  | _ -> fail "usage: embed [base=MODULE] FILE.css..."

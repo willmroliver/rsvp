@@ -1,4 +1,3 @@
-open Platform.Service
 open Port
 open Domain
 open Lwt_result.Syntax
@@ -6,7 +5,7 @@ open Lwt_result.Syntax
 type view = {
   untranslated : (Localised.id, Text.t) Localised.text list;
   stale : (Localised.id, Text.t) Localised.text list;
-  translated : (Localised.id, Text.t) Localised.text Listing.page;
+  translated : (Localised.id, Text.t) Localised.text Encoding.Listing.page;
 }
 
 module Make
@@ -30,7 +29,11 @@ struct
               | Translated -> (untranslated, stale, t :: translated))
             texts ([], [], [])
         in
-        { untranslated; stale; translated = Listing.of_list args translated })
+        {
+          untranslated;
+          stale;
+          translated = Encoding.Listing.of_list args translated;
+        })
       (S.Texts.list ~db:ctx.db)
 
   let get ctx id = S.Texts.get ~db:ctx.db id

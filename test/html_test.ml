@@ -1,5 +1,4 @@
 open Harness
-open Rsvp
 module G = QCheck2.Gen
 
 let render el = Format.asprintf "%a" (Tyxml.Html.pp_elt ()) el
@@ -18,22 +17,28 @@ let suite =
       case "the question form's styles name what the form renders" (fun () ->
           let module Q = Wire.Form.Question in
           mentions
-            (Css.sheet [ Css.forms_question ])
+            (Page.Css.sheet [ Page.Css.forms_question ])
             [
               Printf.sprintf "[name=%S]" Q.Name.kind;
               Printf.sprintf "[value=%S]" (Q.Kind.codec.encode One);
               Printf.sprintf "[value=%S]" (Q.Kind.codec.encode Many);
-              "." ^ Css.name Platform.Ui.Field.style;
+              "." ^ Page.Css.name Platform.Ui.Field.style;
               Printf.sprintf "[name=%S]" Q.Name.options;
             ]);
       case "the rsvp page's styles name the reply that shows its questions"
         (fun () ->
           mentions
-            (Css.sheet [ Css.responses ])
+            (Page.Css.sheet [ Page.Css.responses ])
             [
               Printf.sprintf "[value=%S]"
                 (Wire.Event.response_codec.encode Domain.Event.Accepted);
             ]);
+      case "every class is defined once, the platform's and the pages'"
+        (fun () ->
+          let names = List.map Page.Css.name Page.Css.all in
+          Check.equal ~pp:(Show.list Fun.id)
+            ~expected:(List.sort_uniq String.compare names)
+            (List.sort String.compare names));
       case "the form styles define every class Forms names" (fun () ->
           mentions
             (List.assoc "form.css" Static.files)

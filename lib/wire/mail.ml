@@ -1,4 +1,4 @@
-open Platform.Encoding
+open Encoding
 open Field
 open GADT
 open Domain.Mail

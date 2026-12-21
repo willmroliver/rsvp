@@ -2,6 +2,7 @@ include module type of struct
   include Platform.Http.Route
 end
 
+val static : string route
 val home : unit route
 val responses : unit route
 val welcome : unit route

@@ -2,7 +2,7 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 module Selection = Wire.Selection
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 let filtered e = Path.with_query (Selection.for_event e)
 

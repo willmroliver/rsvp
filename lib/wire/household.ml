@@ -1,9 +1,9 @@
 open Domain.Household
-open Platform.Encoding
+open Encoding
 open Field
 open Field.GADT
 
-let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 module Model =
   Make

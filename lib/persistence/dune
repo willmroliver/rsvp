@@ -1,0 +1,19 @@
+(library
+ (name persistence)
+ (libraries
+  domain
+  wire
+  encoding
+  port
+  proof
+  language
+  petrol
+  caqti
+  caqti-lwt
+  caqti-lwt.unix
+  caqti-driver-sqlite3
+  lwt
+  unix)
+ (library_flags (-linkall)))
+
+(include_subdirs qualified)

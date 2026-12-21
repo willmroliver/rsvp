@@ -1,9 +1,9 @@
 open Domain.User
-open Platform.Encoding
+open Encoding
 open Field
 open Field.GADT
 
-let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 let sign_in_codec =
   Codec.enum ~all:sign_ins (fun (s : sign_in) ->

@@ -1,4 +1,3 @@
-open Encoding
 module Offset = Proof.Ints.Natural
 
 module Limit =

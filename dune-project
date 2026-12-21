@@ -1,5 +1,7 @@
 (lang dune 3.24)
 
+(implicit_transitive_deps false)
+
 (name rsvp)
 
 (generate_opam_files true)

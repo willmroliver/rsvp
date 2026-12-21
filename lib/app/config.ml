@@ -1,4 +1,4 @@
-open Platform.Encoding
+open Encoding
 
 type t = {
   port : int;

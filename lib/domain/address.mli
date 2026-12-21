@@ -29,10 +29,9 @@ val partial :
   post_code:Text.t option ->
   partial t
 
-val complete :
-  partial t -> (complete t, any Platform.Proof.Lists.non_empty) result
+val complete : partial t -> (complete t, any Proof.Lists.non_empty) result
 
 val all_or_nothing :
-  partial t -> (complete t option, any Platform.Proof.Lists.non_empty) result
+  partial t -> (complete t option, any Proof.Lists.non_empty) result
 
 val lines : _ t -> Text.t list

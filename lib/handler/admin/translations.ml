@@ -6,7 +6,7 @@ let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 let list =
   In.query
-  @@ pipe Platform.Service.Listing.decode Service.list
+  @@ pipe Encoding.Listing.decode Service.list
   @@ Out.html Page.Admin.Translations.view
 
 let show (config : Config.t) =

@@ -34,7 +34,7 @@ let names users =
     | [ a; b ] -> a ^ " & " ^ b
     | a :: rest -> a ^ ", " ^ listed rest
   in
-  listed (List.map Domain.User.full_name (Platform.Proof.Lists.to_list users))
+  listed (List.map Domain.User.full_name (Proof.Lists.to_list users))
 
 let title (h : t) =
   Option.fold ~none:(names h.users) ~some:Domain.Text.to_string h.settings.name

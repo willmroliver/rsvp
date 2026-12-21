@@ -1,1 +1,1 @@
-let () = Rsvp.Routes.start (Rsvp.Config.local ())
+let () = Rsvp.Routes.start (Config.local ())

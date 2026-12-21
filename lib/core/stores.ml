@@ -1,11 +1,12 @@
-open Platform.Service
 open Port
 open Domain
 
 module type Households = sig
   type db
 
-  val page : db:db -> Listing.args -> Household.t Listing.page io
+  val page :
+    db:db -> Encoding.Listing.args -> Household.t Encoding.Listing.page io
+
   val list : db:db -> Household.t list io
   val get : db:db -> Household.id -> Household.t io
   val of_user : db:db -> User.id -> Household.t io

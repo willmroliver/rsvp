@@ -2,20 +2,45 @@
  (public_name rsvp)
  (name main)
  (modules main)
- (libraries rsvp))
+ (libraries app rsvp))
 
 (executable
  (name dev)
  (modules dev)
- (libraries rsvp))
+ (libraries app rsvp))
 
 (executable
  (public_name rsvp-admin)
  (name admin)
  (modules admin)
- (libraries rsvp))
+ (libraries
+  app
+  core
+  domain
+  encoding
+  handler
+  persistence
+  port
+  wire
+  lwt
+  lwt.unix))
 
 (executable
  (name seed)
  (modules seed)
- (libraries rsvp caqti-lwt.unix petrol uri))
+ (libraries
+  app
+  rsvp
+  domain
+  encoding
+  handler
+  language
+  persistence
+  port
+  proof
+  wire
+  lwt
+  lwt.unix
+  caqti-lwt.unix
+  petrol
+  uri))

@@ -1,5 +1,5 @@
 open Harness
-open Rsvp.Platform.Proof.Strings
+open Proof.Strings
 module G = QCheck2.Gen
 
 let print = Show.string
@@ -17,7 +17,7 @@ let chars =
     string_size ~gen:(oneof [ Gen.alpha; Gen.digit; printable ]) (int_range 0 8))
 
 let suite =
-  suite "Platform.Proof.Strings"
+  suite "Proof.Strings"
     [
       property "to_string inverts of_string" ~print G.string_printable (fun s ->
           to_string (of_string s) = s);
@@ -30,7 +30,7 @@ let suite =
            (String.for_all (fun c -> is_alpha c || is_digit c)));
     ]
 
-module Lists = Rsvp.Platform.Proof.Lists
+module Lists = Proof.Lists
 
 let elements =
   G.map2 Lists.make G.nat_small (G.list_size (G.int_range 0 6) G.nat_small)
@@ -49,7 +49,7 @@ let rec visit z =
   Lists.here z :: Option.fold ~none:[] ~some:visit (Lists.next z)
 
 let lists =
-  Harness.suite "Platform.Proof.Lists"
+  Harness.suite "Proof.Lists"
     [
       property "first and last put the whole list back" elements (fun l ->
           Lists.all (Lists.first l) = l && Lists.all (Lists.last l) = l);

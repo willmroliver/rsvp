@@ -55,7 +55,7 @@ let forms users =
       | Some Accepted ->
           List.filter_map
             (fun (f : _ Form.t) ->
-              Option.map (fun _ -> f) (Platform.Proof.Lists.of_list f.questions))
+              Option.map (fun _ -> f) (Proof.Lists.of_list f.questions))
             r.event.forms
       | Some Declined | None -> [])
     users

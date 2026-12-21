@@ -1,6 +1,6 @@
 open Tyxml.Html
 module D = Domain
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 type block =
   | Heading of string * string list

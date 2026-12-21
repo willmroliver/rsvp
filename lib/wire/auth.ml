@@ -1,8 +1,8 @@
 open Domain.Auth
-open Platform.Encoding
+open Encoding
 open Field
 
-let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 let proof =
   Codec.
@@ -58,7 +58,7 @@ let entered =
 let encode (l : _ link) =
   List.map
     (fun (u : _ Domain.User.t) -> (users, User.id_codec.encode u.id))
-    (Platform.Proof.Lists.to_list l.users)
+    (Proof.Lists.to_list l.users)
 
 let decode =
   strict [ users ] (fun fields ->

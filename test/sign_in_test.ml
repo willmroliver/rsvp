@@ -1,10 +1,9 @@
 open Harness
-open Rsvp
 open Persistence.Sqlite3
 module G = QCheck2.Gen
 module D = Domain
-module Lists = Platform.Proof.Lists
-module Error = Platform.Service.Error
+module Lists = Proof.Lists
+module Error = Port.Error
 module Codes = Core.Codes.Make (Migrate.Context) (Stores)
 open Lwt_result.Syntax
 
@@ -219,7 +218,7 @@ let suite =
           @@ Auth_test.with_db (fun db ->
               let* ctx, _, _, email = shared db in
               let* sent =
-                Platform.Service.Port.all
+                Port.all
                   (fun _ -> Codes.create ctx ~now ~fresh email)
                   (List.init (D.Code.hourly + 1) Fun.id)
               in

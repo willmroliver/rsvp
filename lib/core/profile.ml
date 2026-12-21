@@ -1,4 +1,3 @@
-open Platform.Service
 open Port
 open Domain
 open Lwt_result.Syntax
@@ -33,7 +32,7 @@ struct
   let questions ctx = Lwt_result.map Form.questions (S.Forms.profile ~db:ctx.db)
 
   let get ctx (link : _ Auth.link) =
-    let users = Platform.Proof.Lists.to_list link.users in
+    let users = Proof.Lists.to_list link.users in
     let* household = S.Households.get ~db:ctx.db link.household in
     let* questions = questions ctx in
     let* answers =

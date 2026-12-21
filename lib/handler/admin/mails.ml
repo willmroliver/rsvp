@@ -5,8 +5,7 @@ module Service = Core.Mails.Make (Context) (Stores)
 let ids events = List.map (fun (e : _ Domain.Event.t) -> e.id) events
 
 let blank =
-  Domain.Mail.Col
-    (Platform.Proof.Lists.make Wire.Mail.blank [ Domain.Mail.Invite ])
+  Domain.Mail.Col (Proof.Lists.make Wire.Mail.blank [ Domain.Mail.Invite ])
 
 let framed handler req =
   let%lwt res = handler req in

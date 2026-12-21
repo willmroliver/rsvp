@@ -26,5 +26,5 @@ let view mode arrival people (ctx : Common.Context.t) =
       p [ txt ctx.lang.choose.prompt ];
       div
         ~a:[ a_user_data "people" "" ]
-        (List.map (person mode ctx) (Platform.Proof.Lists.to_list people));
+        (List.map (person mode ctx) (Proof.Lists.to_list people));
     ]

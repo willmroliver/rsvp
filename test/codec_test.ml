@@ -1,22 +1,20 @@
 open Harness
-open Rsvp
-module Codec = Platform.Encoding.Codec
+module Codec = Encoding.Codec
 module G = QCheck2.Gen
 
 let round_trips (c : (_, _, _) Codec.t) v = c.decode (c.encode v) = Ok v
-let int_codec = Platform.Encoding.Field.int_codec
+let int_codec = Encoding.Field.int_codec
 
 let non_empty_codec : (_, string, string) Codec.t =
   {
-    encode = Platform.Proof.Strings.to_string;
+    encode = Proof.Strings.to_string;
     decode =
       (fun s ->
-        Platform.Proof.Strings.(non_empty @@ of_string s)
-        |> Option.to_result ~none:s);
+        Proof.Strings.(non_empty @@ of_string s) |> Option.to_result ~none:s);
   }
 
 let suite =
-  suite "Platform.Encoding.Codec"
+  suite "Encoding.Codec"
     [
       property "identity round-trips" G.string_printable
         (round_trips Codec.identity);
@@ -40,7 +38,7 @@ let suite =
           | Error es ->
               Check.equal ~pp:(Show.list Fun.id)
                 ~expected:[ "not a number: x"; "not a number: y" ]
-                (Platform.Proof.Lists.to_list es)
+                (Proof.Lists.to_list es)
           | Ok _ -> Fail "expected Error");
       case "const accepts only its constant" (fun () ->
           let c = Codec.const Codec.identity "action" Fun.id in

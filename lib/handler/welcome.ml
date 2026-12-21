@@ -53,8 +53,7 @@ let ask (config : Config.t) (s : session) fields req =
     Out.html (Page.Welcome.contact ?notice c arrival) entry req
   in
   match
-    Platform.Encoding.Field.one Wire.Contact.email_codec fields
-      Wire.Auth.address
+    Encoding.Field.one Wire.Contact.email_codec fields Wire.Auth.address
   with
   | Error errors -> shown Asking Stayed (Entry.invalid fields errors)
   | Ok e -> (
@@ -76,9 +75,7 @@ let confirm (config : Config.t) (s : session) e fields req =
   let shown ?notice entry =
     Out.html (Page.Welcome.contact ?notice (Checking e) Stayed) entry req
   in
-  match
-    Platform.Encoding.Field.one Wire.Auth.code_codec fields Wire.Auth.code
-  with
+  match Encoding.Field.one Wire.Auth.code_codec fields Wire.Auth.code with
   | Error errors -> shown (Entry.invalid fields errors)
   | Ok code -> (
       match%lwt
@@ -102,7 +99,7 @@ let contact (config : Config.t) =
   In.form @@ fun fields req ->
   match
     ( Wire.Welcome.contact fields,
-      Platform.Encoding.Field.one Wire.Welcome.action_codec fields
+      Encoding.Field.one Wire.Welcome.action_codec fields
         Wire.Welcome.action_name )
   with
   | Ok _, Ok Skip -> skip s req
@@ -122,7 +119,7 @@ let onward (s : session) =
 
 let calendar ?passkey mode ~onward ?notice (config : Config.t) (s : session)
     event_users =
-  match Platform.Proof.Lists.of_list (Domain.Event.calendar event_users) with
+  match Proof.Lists.of_list (Domain.Event.calendar event_users) with
   | Some events ->
       Out.html
         (Page.Welcome.calendar ?passkey mode ~onward
@@ -141,7 +138,7 @@ let out (config : Config.t) (s : session) (v : Core.Welcome.view) fields =
       Responses.confirm config s ~notice
         (match
            Domain.Event.calendar
-             (Platform.Proof.Lists.to_list (Domain.Welcome.event_users t))
+             (Proof.Lists.to_list (Domain.Welcome.event_users t))
          with
         | [] -> onward
         | _ :: _ -> Path.welcome_calendar)

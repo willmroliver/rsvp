@@ -1,0 +1,13 @@
+(library
+ (name app)
+ (wrapped false)
+ (libraries domain wire encoding platform uri unix webauthn))
+
+(rule
+ (target static.ml)
+ (deps
+  (glob_files_rec ../../static/**))
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{exe:../../tools/assets/assets.exe} %{deps}))))

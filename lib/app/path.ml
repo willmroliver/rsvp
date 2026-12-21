@@ -1,5 +1,7 @@
 include Platform.Http.Route
 
+let static = static Static.digest
+
 let household =
   id_param ~to_int:Domain.Household.id_to_int ~of_int:(fun i ->
       Domain.Household.Id i)

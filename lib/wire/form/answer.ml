@@ -1,7 +1,7 @@
 module Questions = Question
 module Users = User
 open Domain.Form
-open Platform.Encoding
+open Encoding
 
 let name g q =
   Printf.sprintf "answer-%d-%d" (Domain.User.id_to_int g) (Question.id_to_int q)

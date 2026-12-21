@@ -1,5 +1,5 @@
 open Harness
-open Rsvp.Domain.Contact
+open Domain.Contact
 module G = QCheck2.Gen
 
 let print = Show.string

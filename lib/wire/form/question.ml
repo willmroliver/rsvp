@@ -1,13 +1,13 @@
 open Domain.Form.Question
-open Platform.Encoding
+open Encoding
 open Field
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 module Choice = Domain.Form.Choice
 
-let id_codec = Platform.Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 
 let choice_codec =
-  Platform.Encoding.Codec.map Choice.id_to_int (fun v -> Choice.Id v) int_codec
+  Encoding.Codec.map Choice.id_to_int (fun v -> Choice.Id v) int_codec
 
 module Kind = struct
   type t = One | Many | Free
@@ -15,7 +15,7 @@ module Kind = struct
   let all = [ One; Many; Free ]
 
   let codec =
-    Platform.Encoding.Codec.enum ~all (function
+    Encoding.Codec.enum ~all (function
       | One -> "one"
       | Many -> "many"
       | Free -> "free")
@@ -57,7 +57,7 @@ module Model =
       let wire : type a. a Draft.field -> a GADT.wire = function
         | Prompt -> One Text.codec
         | Kind -> One Kind.codec
-        | Options -> One Platform.Encoding.Codec.identity
+        | Options -> One Encoding.Codec.identity
     end)
 
 module Name = struct

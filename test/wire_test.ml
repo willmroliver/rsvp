@@ -1,15 +1,14 @@
 open Harness
-open Rsvp
 open Wire
 module G = QCheck2.Gen
-module E = Platform.Encoding.Error
+module E = Encoding.Error
 
-let round_trips (c : (_, _, _) Platform.Encoding.Codec.t) v =
+let round_trips (c : (_, _, _) Encoding.Codec.t) v =
   c.decode (c.encode v) = Ok v
 
 let decodes decode encode v = decode (encode v) = Ok v
 
-let injective name (c : (_, string, _) Platform.Encoding.Codec.t) all =
+let injective name (c : (_, string, _) Encoding.Codec.t) all =
   case (name ^ " is injective and round-trips") (fun () ->
       let encoded = List.map c.encode all in
       Check.all
@@ -23,10 +22,9 @@ let injective name (c : (_, string, _) Platform.Encoding.Codec.t) all =
 let errors_for fields decode =
   match decode fields with
   | Ok _ -> []
-  | Error es ->
-      List.map (fun (e : E.t) -> e.field) (Platform.Proof.Lists.to_list es)
+  | Error es -> List.map (fun (e : E.t) -> e.field) (Proof.Lists.to_list es)
 
-let listing = Platform.Service.Listing.decode
+let listing = Encoding.Listing.decode
 let line_1 = Address.Model.name Line1
 let post_code = Address.Model.name PostCode
 let email = User.Model.name Email
@@ -45,17 +43,15 @@ let suite =
           Localised.pinned current fields = Ok (pinned, [ ("x", "y") ])
           && Localised.pinned current [ ("x", "y") ]
              = Ok (current, [ ("x", "y") ]));
-      property "int round-trips" G.int
-        (round_trips Platform.Encoding.Field.int_codec);
+      property "int round-trips" G.int (round_trips Encoding.Field.int_codec);
       property "int rejects non-numerals" ~print:Show.string
         (Gen.between 1 8 Gen.lower) (fun s ->
-          Result.is_error (Platform.Encoding.Field.int_codec.decode s));
+          Result.is_error (Encoding.Field.int_codec.decode s));
       injective "response" Event.response_codec Domain.Event.responses;
       injective "question kind" Form.Question.Kind.codec Form.Question.Kind.all;
       property "optional text treats blank as absent" ~print:Show.string
         G.(map (fun n -> String.make n ' ') (int_range 0 5))
-        (fun s ->
-          (Platform.Encoding.Field.optional Text.codec).decode s = Ok None);
+        (fun s -> (Encoding.Field.optional Text.codec).decode s = Ok None);
       property "guest round-trips" ~print:Show.user Gen.user
         (decodes User.decode User.encode);
       property "household settings round-trip with their address"
@@ -79,12 +75,12 @@ let suite =
             ~expected:"c31:h3:2Hit6:a: <b>r7:e1:3d0:i0:a0:"
             ((Mail.expr_codec Text.codec).encode
                (Col
-                  (Platform.Proof.Lists.make
+                  (Proof.Lists.make
                      (Domain.Mail.Header (H2, text "Hi"))
                      [
                        Text (text "a: <b>");
                        Row
-                         (Platform.Proof.Lists.make
+                         (Proof.Lists.make
                             (Domain.Mail.Event (Domain.Event.Id 3)) [ Divider ]);
                        Invite;
                        Replies;
@@ -171,11 +167,9 @@ let suite =
           let fields =
             [ ("from", string_of_int off); ("size", string_of_int lim) ]
           in
-          Result.map Platform.Service.Listing.encode (listing fields)
-          = Ok fields);
+          Result.map Encoding.Listing.encode (listing fields) = Ok fields);
       case "listing defaults when absent" (fun () ->
-          Check.equal ~expected:(Ok Platform.Service.Listing.default)
-            (listing []));
+          Check.equal ~expected:(Ok Encoding.Listing.default) (listing []));
       case "listing rejects out-of-range and unknown parameters" (fun () ->
           Check.all
             [

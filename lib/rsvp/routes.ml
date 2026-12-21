@@ -113,6 +113,7 @@ let router config =
       get Path.favicon Handler.Site.favicon;
       get Path.mail_signature Handler.Site.mail_signature;
       get Path.stylesheet Handler.Site.stylesheet;
+      get Path.sprite Handler.Site.sprite;
       pages config;
     ]
 
@@ -121,8 +122,7 @@ let start (config : Config.t) =
      Lwt_main.run
        (let open Lwt_result.Syntax in
         let* db = Persistence.Sqlite3.Migrate.connect config.db in
-        Builtin.ensure db
-        |> Lwt_result.map_error Platform.Service.Error.to_string)
+        Builtin.ensure db |> Lwt_result.map_error Port.Error.to_string)
    with
   | Ok () -> ()
   | Error e -> failwith e);

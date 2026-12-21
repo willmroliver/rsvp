@@ -1,0 +1,14 @@
+(library
+ (name lang)
+ (libraries language platform))
+
+(rule
+ (target lang.ml)
+ (deps
+  (glob_files ../../lang/*.json))
+ (action
+  (run
+   %{exe:../../tools/lang/lang.exe}
+   lang
+   words=Platform.Ui.Words.t
+   %{deps})))

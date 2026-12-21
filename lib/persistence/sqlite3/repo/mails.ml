@@ -1,6 +1,6 @@
 open Sql
 module D = Domain
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 type db = Caqti_lwt.connection
 

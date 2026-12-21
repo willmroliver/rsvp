@@ -1,8 +1,8 @@
 open Domain
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 let text (message : Lang.t -> string) =
-  let open Platform.Encoding.Codec.Syntax in
+  let open Encoding.Codec.Syntax in
   let parse language =
     let m = message (Lang.get language) in
     Option.to_result ~none:("not text: " ^ m) (Text.parse m)
@@ -22,7 +22,7 @@ let text (message : Lang.t -> string) =
     translations
 
 module Profile = struct
-  open Platform.Encoding.Codec.Syntax
+  open Encoding.Codec.Syntax
 
   let choices keyed =
     Result.bind
@@ -74,7 +74,7 @@ module Profile = struct
 end
 
 module Mails = struct
-  open Platform.Encoding.Codec.Syntax
+  open Encoding.Codec.Syntax
 
   let paragraph text = Mail.Text ({ id = (); text } : (unit, _) Localised.text)
 
@@ -101,7 +101,7 @@ module Mails = struct
 end
 
 let content =
-  let open Platform.Encoding.Codec.Syntax in
+  let open Encoding.Codec.Syntax in
   let+ title = Profile.title
   and+ questions = Profile.questions
   and+ invited = Mails.invited
@@ -117,4 +117,4 @@ module Service =
 let ensure db =
   match content with
   | Ok c -> Service.ensure (Persistence.Sqlite3.Migrate.context db) c
-  | Error e -> Lwt_result.fail (Platform.Service.Error.Backend e)
+  | Error e -> Lwt_result.fail (Port.Error.Backend e)

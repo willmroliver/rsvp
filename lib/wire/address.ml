@@ -1,5 +1,5 @@
 open Domain.Address
-open Platform.Encoding
+open Encoding
 open Decode
 open Field
 open Field.GADT
@@ -32,7 +32,7 @@ let parse fields =
   partial ~line_1 ~line_2 ~city ~country ~post_code
 
 let missing =
-  Platform.Proof.Lists.map (fun (Any f) ->
+  Proof.Lists.map (fun (Any f) ->
       Error.{ field = Model.name f; reason = Missing })
 
 let parse_complete fields =

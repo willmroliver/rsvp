@@ -1,5 +1,4 @@
 open Harness
-open Rsvp
 module G = QCheck2.Gen
 module Mail = Platform.Mail
 module Email = Platform.Cloudflare.Email
@@ -46,11 +45,11 @@ let link (h : Domain.Household.t) =
        (Domain.Auth.make h ~links:[]
           (List.map
              (fun (u : _ Domain.User.t) -> u.id)
-             (Platform.Proof.Lists.to_list h.users))))
+             (Proof.Lists.to_list h.users))))
 
 let origin = Uri.of_string "https://wedding.example"
-let invited = Result.get_ok Builtin.Mails.invited
-let replied = Result.get_ok Builtin.Mails.replied
+let invited = Result.get_ok Rsvp.Builtin.Mails.invited
+let replied = Result.get_ok Rsvp.Builtin.Mails.replied
 
 let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
   {
@@ -98,7 +97,7 @@ let suite =
         (fun (h, email, e) ->
           let l = Lang.en_gb in
           let rows =
-            Platform.Proof.Lists.map
+            Proof.Lists.map
               (fun user ->
                 Domain.Event.
                   {
@@ -115,7 +114,7 @@ let suite =
                 replies =
                   {
                     users = h.users;
-                    event_users = Platform.Proof.Lists.to_list rows;
+                    event_users = Proof.Lists.to_list rows;
                     events = [ rows ];
                     answers = [];
                   };
@@ -127,7 +126,7 @@ let suite =
                (fun u ->
                  contains m.text (Domain.User.full_name u)
                  && contains m.text l.reply.accepted)
-               (Platform.Proof.Lists.to_list h.users));
+               (Proof.Lists.to_list h.users));
       property "a mail shows the events it names, and attaches each once"
         G.(triple Gen.household Gen.email Gen.event)
         (fun (h, email, e) ->
@@ -135,17 +134,14 @@ let suite =
           let shown = Domain.Mail.Event e.id in
           let m =
             compose ~events:[ e ] (recipient h email)
-              {
-                invited with
-                content = Col (Platform.Proof.Lists.make shown [ shown ]);
-              }
+              { invited with content = Col (Proof.Lists.make shown [ shown ]) }
           in
           contains m.text (Domain.Text.local Language.En_gb e.title)
           && List.length m.attachments = 1);
       property "a part added to a mail can be removed, giving it back"
         G.(triple part (list_size (int_range 0 3) part) part)
         (fun (first, rest, added) ->
-          let tree = Domain.Mail.Col (Platform.Proof.Lists.make first rest) in
+          let tree = Domain.Mail.Col (Proof.Lists.make first rest) in
           Option.bind
             (Domain.Mail.edit (Add ([], added)) tree)
             (Domain.Mail.edit (Remove [ 1 + List.length rest ]))
@@ -153,7 +149,7 @@ let suite =
       property "a part moved down and back up gives the mail back"
         G.(triple part (list_size (int_range 1 3) part) nat)
         (fun (first, rest, n) ->
-          let tree = Domain.Mail.Col (Platform.Proof.Lists.make first rest) in
+          let tree = Domain.Mail.Col (Proof.Lists.make first rest) in
           let i = n mod List.length rest in
           Option.bind
             (Domain.Mail.edit (Down [ i ]) tree)
@@ -161,8 +157,7 @@ let suite =
           = Some tree);
       property "the only part of a row or column can't be removed" part
         (fun only ->
-          Domain.Mail.edit (Remove [ 0 ])
-            (Col (Platform.Proof.Lists.singleton only))
+          Domain.Mail.edit (Remove [ 0 ]) (Col (Proof.Lists.singleton only))
           = None);
       property "saving a mail unchanged keeps its texts and their translations"
         G.(
@@ -176,7 +171,7 @@ let suite =
               content =
                 Col
                   (Option.get
-                     (Platform.Proof.Lists.of_list
+                     (Proof.Lists.of_list
                         (List.mapi
                            (fun i text ->
                              Domain.Mail.Text

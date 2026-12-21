@@ -1,6 +1,5 @@
-open Rsvp
 open Persistence.Sqlite3
-module Error = Platform.Service.Error
+module Error = Port.Error
 module W = Wire
 module D = Domain
 module E = W.Event.Model
@@ -20,7 +19,7 @@ let parse decode fields =
   Lwt.return
     (decode fields
     |> Result.map_error (fun es ->
-        Error.Backend (Platform.Encoding.Error.errors_to_string es)))
+        Error.Backend (Encoding.Error.errors_to_string es)))
 
 let lift = function
   | Some v -> Lwt_result.return v
@@ -88,8 +87,7 @@ let preferences questions (g : _ D.User.t) m =
           | Free -> []))
       questions
   in
-  Platform.Encoding.Decode.all
-    (List.map (W.Form.Answer.decode fields g.id) questions)
+  Encoding.Decode.all (List.map (W.Form.Answer.decode fields g.id) questions)
 
 type plan = {
   name : string;
@@ -169,7 +167,7 @@ let reply i events =
        else []))
 
 let seed db =
-  let* page = Repo.Households.page ~db Platform.Service.Listing.default in
+  let* page = Repo.Households.page ~db Encoding.Listing.default in
   if page.total > 0 then
     Lwt_result.fail
       (Error.Conflict "database already has guests; delete it to reseed")
@@ -265,12 +263,12 @@ let seed db =
               (fun ((g : _ D.User.t), m) ->
                 let* answers = parse (preferences profile g) m in
                 Repo.Answers.save_profile ~db g.id answers)
-              (List.combine (Platform.Proof.Lists.to_list h.users) p.people)
+              (List.combine (Proof.Lists.to_list h.users) p.people)
           in
           let users =
             List.map
               (fun (u : _ D.User.t) -> u.id)
-              (Platform.Proof.Lists.to_list h.users)
+              (Proof.Lists.to_list h.users)
           in
           let* () =
             Repo.Event_users.replace ~db users
@@ -288,15 +286,13 @@ let seed db =
     let* () =
       each
         (fun (u : _ D.User.t) -> Repo.User.promote ~db u.id)
-        (Platform.Proof.Lists.to_list couple.users)
+        (Proof.Lists.to_list couple.users)
     in
     let* households = Repo.Households.list ~db in
     each
       (fun (h : D.Household.t) ->
         let users =
-          List.map
-            (fun (u : _ D.User.t) -> u.id)
-            (Platform.Proof.Lists.to_list h.users)
+          List.map (fun (u : _ D.User.t) -> u.id) (Proof.Lists.to_list h.users)
         in
         let* link = lift (D.Auth.make h ~links:[] users) in
         Lwt_result.map ignore (Repo.Links.insert ~db link))
@@ -310,7 +306,7 @@ let () =
          Migrate.connect config.db
          |> Lwt_result.map_error (fun e -> Error.Backend e)
        in
-       let* () = Builtin.ensure db in
+       let* () = Rsvp.Builtin.ensure db in
        seed db)
   with
   | Ok () ->

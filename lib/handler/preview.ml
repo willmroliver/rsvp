@@ -38,7 +38,7 @@ let show =
   | { tail = _ :: _; _ } as users ->
       Out.html
         (Page.Choose.view Preview Opened)
-        (Platform.Proof.Lists.map (fun u -> (u, [])) users)
+        (Proof.Lists.map (fun u -> (u, [])) users)
 
 let person =
   In.session @@ fun s ->
@@ -62,7 +62,7 @@ let post (config : Config.t) =
               Welcome.calendar Preview ~onward:Path.admin_households
                 ~notice:(fun l -> l.preview.finished)
                 config s
-                (Platform.Proof.Lists.to_list (Domain.Welcome.event_users t))
+                (Proof.Lists.to_list (Domain.Welcome.event_users t))
           | Ok (((Next | Back | Change _ | Skip) as action), t) ->
               Out.html
                 (Page.Welcome.view v Preview (Moved action) t)

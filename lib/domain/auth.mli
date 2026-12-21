@@ -6,7 +6,7 @@ val id_to_int : id -> int
 type 'id link = private {
   id : 'id;
   household : Household.id;
-  users : User.id User.t Platform.Proof.Lists.non_empty;
+  users : User.id User.t Proof.Lists.non_empty;
 }
 
 val unlinked :

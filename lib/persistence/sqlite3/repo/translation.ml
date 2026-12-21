@@ -3,12 +3,12 @@ open Petrol.Sqlite3
 open Sql
 open Table.Translation
 module D = Domain
-module Errors = Platform.Encoding.Error
+module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 
 let decode (key, (tag, (written, (outdated, ())))) =
-  let open Platform.Encoding.Decode in
+  let open Encoding.Decode in
   let invalid field r =
     Result.map_error (fun m -> Errors.one field (Invalid m)) r
   in

@@ -1,4 +1,3 @@
-open Platform.Service
 open Port
 open Domain
 
@@ -44,9 +43,7 @@ struct
         | None -> Lwt_result.return Responses.Outdated
         | Some _ ->
             let* () =
-              S.Event_users.update ~db
-                (Platform.Proof.Lists.to_list event_users)
-                answers
+              S.Event_users.update ~db (Proof.Lists.to_list event_users) answers
             in
             let* () = S.Answers.save_profile ~db user.id profile in
             let* h = S.Households.get ~db link.household in

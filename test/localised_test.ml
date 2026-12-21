@@ -1,5 +1,5 @@
 open Harness
-open Rsvp.Domain
+open Domain
 module G = QCheck2.Gen
 
 let edit = G.triple Gen.localised Gen.language Gen.text
@@ -35,7 +35,7 @@ let suite =
                      (fun (l', (found : _ Localised.translation)) ->
                        l' = l && not found.stale)
                      t.translations)
-              Rsvp.Language.all);
+              Language.all);
       property "a stored text reads back unchanged" Gen.localised (fun t ->
           Localised.stored (fst t.source)
             ((fst t.source, { Localised.text = snd t.source; stale = false })

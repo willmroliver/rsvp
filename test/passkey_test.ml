@@ -1,5 +1,4 @@
 open Harness
-open Rsvp
 open Persistence.Sqlite3
 module G = QCheck2.Gen
 module D = Domain
@@ -113,7 +112,7 @@ let admin ?passkeys proof =
   let users =
     List.map
       (fun (u : _ D.User.t) -> { u with admin = true })
-      (Platform.Proof.Lists.to_list h.users)
+      (Proof.Lists.to_list h.users)
   in
   let l = Option.get (D.Auth.stored (D.Auth.Id 1) h.id users) in
   let req = Dream.request "" in

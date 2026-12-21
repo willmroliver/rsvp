@@ -15,7 +15,7 @@ let connect uri =
   in
   let* _ =
     Sql.value conn Caqti_type.string "PRAGMA journal_mode = WAL"
-    |> Lwt_result.map_error Platform.Service.Error.to_string
+    |> Lwt_result.map_error Port.Error.to_string
   in
   let+ () =
     VersionedSchema.initialise Version.schema conn

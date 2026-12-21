@@ -1,4 +1,4 @@
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 type contact = Asking | Checking of Contact.email
 

@@ -1,11 +1,11 @@
 open Harness
-module Lists = Rsvp.Platform.Proof.Lists
-open Rsvp.Domain
+module Lists = Proof.Lists
+open Domain
 module G = QCheck2.Gen
 
 let text s = Option.get (Text.parse s)
 let builtins = Result.get_ok Rsvp.Builtin.Profile.questions
-let english = Rsvp.Language.En_gb
+let english = Language.En_gb
 
 let value : type a. (Form.Choice.id, a) Form.Question.kind -> a G.t =
  fun kind ->
@@ -113,19 +113,18 @@ let suite =
           Form.Question.id (edit question Free) = Form.Question.id question);
       property "an answer's wire form reads back unchanged" answered
         (fun (_, Form.Answer.Answer a) ->
-          let codec = Rsvp.Wire.Form.Question.answer_codec a.kind in
+          let codec = Wire.Form.Question.answer_codec a.kind in
           codec.decode (codec.encode a.value) = Ok a.value);
       property
         "an edit keeps the choice of every unchanged line, and only those" lines
         (fun ((Form.Question.Question q as question), lines) ->
           match
-            Rsvp.Wire.Form.Question.decode english
-              Rsvp.Wire.Form.Question.Name.
+            Wire.Form.Question.decode english
+              Wire.Form.Question.Name.
                 [
                   (prompt, "Edited");
                   ( kind,
-                    Rsvp.Wire.Form.Question.(
-                      Kind.codec.encode (Kind.tag q.kind)) );
+                    Wire.Form.Question.(Kind.codec.encode (Kind.tag q.kind)) );
                   (options, String.concat "\n" (List.map Text.to_string lines));
                 ]
           with

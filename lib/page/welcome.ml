@@ -2,7 +2,7 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 module W = Wire.Welcome
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 type mode = Live | Preview
 type arrival = Opened | Moved of W.action | Stayed

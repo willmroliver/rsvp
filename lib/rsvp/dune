@@ -1,0 +1,17 @@
+(library
+ (name rsvp)
+ (libraries
+  app
+  handler
+  core
+  domain
+  persistence
+  lang
+  language
+  encoding
+  port
+  proof
+  dream
+  lwt
+  lwt.unix
+  uri))

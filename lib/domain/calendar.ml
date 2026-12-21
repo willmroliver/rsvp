@@ -1,5 +1,5 @@
 module Year =
-  Platform.Proof.Ints.Bounded
+  Proof.Ints.Bounded
     (struct
       let min = 1
       let max = 9999
@@ -7,7 +7,7 @@ module Year =
     ()
 
 module Month =
-  Platform.Proof.Ints.Bounded
+  Proof.Ints.Bounded
     (struct
       let min = 1
       let max = 12
@@ -15,7 +15,7 @@ module Month =
     ()
 
 module Hour =
-  Platform.Proof.Ints.Bounded
+  Proof.Ints.Bounded
     (struct
       let min = 0
       let max = 23
@@ -23,7 +23,7 @@ module Hour =
     ()
 
 module Minute =
-  Platform.Proof.Ints.Bounded
+  Proof.Ints.Bounded
     (struct
       let min = 0
       let max = 59

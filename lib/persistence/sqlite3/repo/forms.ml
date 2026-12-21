@@ -12,8 +12,7 @@ let assemble ~db rows =
   in
   let* forms =
     Lwt.return
-      (corrupt
-         (Platform.Encoding.Decode.all (List.map (Form.decode texts) rows)))
+      (corrupt (Encoding.Decode.all (List.map (Form.decode texts) rows)))
   in
   Lwt_result.map
     (fun questions -> List.map (fill questions) forms)

@@ -16,8 +16,7 @@ let assemble ~db rows =
   let* texts = Texts.of_ids ~db (List.concat_map Event.texts rows) in
   let* events =
     Lwt.return
-      (corrupt
-         (Platform.Encoding.Decode.all (List.map (Event.decode texts) rows)))
+      (corrupt (Encoding.Decode.all (List.map (Event.decode texts) rows)))
   in
   Lwt_result.map
     (fun forms -> List.map (fill forms) events)

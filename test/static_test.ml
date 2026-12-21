@@ -1,5 +1,4 @@
 open Harness
-open Rsvp
 
 let embedded p =
   List.mem_assoc (Filename.basename (Path.to_string p)) Static.files
@@ -31,13 +30,7 @@ let suite =
                   (String.split_on_char '"'
                      (List.assoc "fonts.css" Static.files)))));
       case "every icon has a symbol in the sprite" (fun () ->
-          let symbols =
-            String.split_on_char '"'
-              (Option.value ~default:""
-                 (List.assoc_opt
-                    (Filename.basename (Path.to_string Platform.Ui.Icon.sprite))
-                    Static.files))
-          in
+          let symbols = String.split_on_char '"' Platform.Ui.Sprite.svg in
           Check.all
             (List.map
                (fun icon ->

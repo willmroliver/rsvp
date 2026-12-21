@@ -3,7 +3,7 @@ open Petrol.Sqlite3
 open Sql
 open Table.Text
 module D = Domain
-module Errors = Platform.Encoding.Error
+module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 

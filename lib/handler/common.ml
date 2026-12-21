@@ -1,5 +1,5 @@
-module Wire_error = Platform.Encoding.Error
-module Core_error = Platform.Service.Error
+module Wire_error = Encoding.Error
+module Core_error = Port.Error
 module Entry = Platform.Ui.Entry
 module Theme = Page.Common.Theme
 
@@ -305,7 +305,7 @@ module Out = struct
     Option.map
       (fun users (l : Lang.t) ->
         say l ~names:(Page.Record.Household.names users))
-      (Platform.Proof.Lists.of_list users)
+      (Proof.Lists.of_list users)
 end
 
 let pipe ?invalid decode core out : _ pipeline =

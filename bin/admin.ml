@@ -1,11 +1,10 @@
-open Rsvp
 open Persistence.Sqlite3
-module Error = Platform.Service.Error
+module Error = Port.Error
 module Admins = Core.Admin.Admins.Make (Migrate.Context) (Stores)
 open Lwt_result.Syntax
 
 let parse args =
-  let fields = List.map Platform.Encoding.Field.pair args in
+  let fields = List.map Encoding.Field.pair args in
   Wire.User.decode
     (fields
     @ List.filter
@@ -13,7 +12,7 @@ let parse args =
         Wire.User.defaults)
   |> Result.map_error (fun es ->
       Error.Conflict
-        ("the first admin needs " ^ Platform.Encoding.Error.errors_to_string es))
+        ("the first admin needs " ^ Encoding.Error.errors_to_string es))
 
 let admit ctx = function
   | [] -> Lwt_result.return ()

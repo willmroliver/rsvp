@@ -1,7 +1,6 @@
-open Platform.Service
 open Port
 open Domain
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 type outcome = Sent | Outdated
 

@@ -21,7 +21,8 @@ val parse : 'a route -> (string -> string) -> 'a option
 val of_target : string -> t
 val local : string -> t option
 val within : t -> t -> bool
-val static : string route
+val sprite : string route
+val static : string -> string route
 
 val id_param :
   to_int:('a -> int) ->

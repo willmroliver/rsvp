@@ -32,7 +32,7 @@ let list page (ctx : Common.Context.t) =
             ];
             [ txt (Record.Household.names h.users) ];
           ])
-        page.Platform.Service.Listing.items;
+        page.Encoding.Listing.items;
       Pager.view ~words:ctx.lang.words (Path.link Path.admin_households ()) page;
     ]
 

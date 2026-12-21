@@ -4,10 +4,8 @@ type draft = unit
 val id_to_int : id -> int
 
 type ('c, _) kind =
-  | One : 'c Choice.t Platform.Proof.Lists.non_empty -> ('c, Choice.id) kind
-  | Many :
-      'c Choice.t Platform.Proof.Lists.non_empty
-      -> ('c, Choice.id list) kind
+  | One : 'c Choice.t Proof.Lists.non_empty -> ('c, Choice.id) kind
+  | Many : 'c Choice.t Proof.Lists.non_empty -> ('c, Choice.id list) kind
   | Free : ('c, Text.t option) kind
 
 val choices : ('c, _) kind -> 'c Choice.t list

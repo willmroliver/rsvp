@@ -46,9 +46,7 @@ let email config =
                | None -> Either.Right u)
              (List.concat_map
                 (fun (l : link) ->
-                  List.map
-                    (fun u -> (u, l))
-                    (Platform.Proof.Lists.to_list l.users))
+                  List.map (fun u -> (u, l)) (Proof.Lists.to_list l.users))
                 v.links)
          in
          let* letter = Mails.of_hook ctx Invited in

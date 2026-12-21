@@ -4,7 +4,7 @@ open Sql
 open Table.User
 module D = Domain
 module W = Wire.User.Model
-module Errors = Platform.Encoding.Error
+module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 
@@ -25,7 +25,7 @@ let select () =
 
 let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
     =
-  let open Platform.Encoding.Decode in
+  let open Encoding.Decode in
   let+ (u : _ D.User.t) =
     Wire.User.decode
       [

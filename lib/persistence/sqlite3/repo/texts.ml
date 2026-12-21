@@ -1,6 +1,6 @@
 open Sql
 module D = Domain
-module Errors = Platform.Encoding.Error
+module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 

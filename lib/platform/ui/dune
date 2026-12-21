@@ -1,0 +1,6 @@
+(rule
+ (target sprite.ml)
+ (action
+  (with-stdout-to
+   %{target}
+   (echo "let svg = {svg|%{read:icons.svg}|svg}\n"))))

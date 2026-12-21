@@ -20,7 +20,5 @@ let challenged pipeline =
 
 let decode ceremony fields =
   let name = Page.Part.Passkey.response in
-  Result.bind
-    (Platform.Encoding.Field.one Platform.Encoding.Codec.identity fields name)
-    (fun r ->
+  Result.bind (Encoding.Field.one Encoding.Codec.identity fields name) (fun r ->
       Result.map_error (fun m -> Wire_error.one name (Invalid m)) (ceremony r))

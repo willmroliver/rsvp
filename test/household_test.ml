@@ -1,7 +1,7 @@
 open Harness
-module Lists = Rsvp.Platform.Proof.Lists
-module Address_wire = Rsvp.Wire.Address
-open Rsvp.Domain
+module Lists = Proof.Lists
+module Address_wire = Wire.Address
+open Domain
 module G = QCheck2.Gen
 
 let users n = List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))

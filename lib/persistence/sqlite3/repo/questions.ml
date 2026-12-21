@@ -16,8 +16,7 @@ let assemble ~db rows =
   in
   Lwt.return
     (corrupt
-       (Platform.Encoding.Decode.all
-          (List.map (Question.decode texts choices) rows)))
+       (Encoding.Decode.all (List.map (Question.decode texts choices) rows)))
 
 let get ~db q =
   let* row = Question.get ~db q in

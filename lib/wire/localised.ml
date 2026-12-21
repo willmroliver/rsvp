@@ -1,4 +1,4 @@
-open Platform.Encoding
+open Encoding
 
 let id_codec =
   Codec.map Domain.Localised.id_to_int

@@ -170,9 +170,12 @@ let agree files =
               (String.concat ", " (List.map fst (missing @ extra))))
         others
 
-let generate groups paths =
+let parse paths =
   let files = List.map (fun p -> (p, read p)) paths in
   agree files;
+  files
+
+let language files =
   let tags = List.map (fun (p, _) -> tag p) files in
   Out_channel.with_open_text "language.ml" (fun oc ->
       Printf.fprintf oc "type t = %s\n"
@@ -194,7 +197,10 @@ let generate groups paths =
                 | Some (Message m) ->
                     Printf.sprintf "| %s -> %S" (constructor (tag path)) m
                 | _ -> fail "%s: %s is not a message" path name_key)
-              files)));
+              files)))
+
+let lang groups files =
+  let tags = List.map (fun (p, _) -> tag p) files in
   let files =
     List.map (fun (p, e) -> (p, List.remove_assoc name_key e)) files
   in
@@ -291,7 +297,8 @@ let check json sources =
 
 let () =
   match Array.to_list Sys.argv with
-  | _ :: "generate" :: rest ->
+  | _ :: "language" :: paths -> language (parse paths)
+  | _ :: "lang" :: rest ->
       let groups, paths =
         List.partition_map
           (fun a ->
@@ -303,9 +310,9 @@ let () =
             | None -> Either.Right a)
           rest
       in
-      generate groups paths
+      lang groups (parse paths)
   | _ :: "check" :: json :: sources -> check json sources
   | _ ->
       fail
-        "usage: lang generate GROUP=TYPE... FILE.json... | lang check \
-         FILE.json SOURCE.ml..."
+        "usage: lang language FILE.json... | lang lang GROUP=TYPE... \
+         FILE.json... | lang check FILE.json SOURCE.ml..."

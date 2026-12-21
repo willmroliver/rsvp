@@ -1,7 +1,6 @@
-open Platform.Service
 open Port
 open Domain
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 open Lwt_result.Syntax
 
 module Make

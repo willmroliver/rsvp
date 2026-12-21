@@ -1,6 +1,6 @@
 open Harness
-module Lists = Rsvp.Platform.Proof.Lists
-open Rsvp.Domain
+module Lists = Proof.Lists
+open Domain
 module G = QCheck2.Gen
 
 let replies =

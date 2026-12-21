@@ -3,12 +3,12 @@ open Petrol.Sqlite3
 open Sql
 open Table.Event_user
 module D = Domain
-module Errors = Platform.Encoding.Error
+module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 
 let decode (event, (answer, user)) =
-  let open Platform.Encoding.Decode in
+  let open Encoding.Decode in
   let+ user = User.decode user
   and+ response =
     Option.fold ~none:(Ok None)

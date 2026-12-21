@@ -1,10 +1,9 @@
 open Harness
-open Rsvp
 open Persistence.Sqlite3
 module G = QCheck2.Gen
 module D = Domain
-module Lists = Platform.Proof.Lists
-module Error = Platform.Service.Error
+module Lists = Proof.Lists
+module Error = Port.Error
 open Lwt_result.Syntax
 module Users = Core.Admin.Users.Make (Migrate.Context) (Stores)
 

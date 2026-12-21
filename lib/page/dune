@@ -1,0 +1,26 @@
+(library
+ (name page)
+ (libraries
+  app
+  core
+  domain
+  wire
+  lang
+  language
+  platform
+  encoding
+  proof
+  tyxml
+  uri
+  unix))
+
+(include_subdirs qualified)
+
+(rule
+ (target css.ml)
+ (deps
+  (glob_files_rec *.css))
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{exe:../../tools/embed/embed.exe} base=Platform.Css %{deps}))))

@@ -3,7 +3,7 @@ open Petrol.Sqlite3
 open Sql
 open Table.Answer
 module D = Domain
-module Errors = Platform.Encoding.Error
+module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 
@@ -19,10 +19,10 @@ let read ~db questions where =
         Wire.Form.Question.choice_codec.encode (D.Form.Choice.Id c))
       chosen
   in
-  let decode (rows : _ Platform.Proof.Lists.non_empty) =
+  let decode (rows : _ Proof.Lists.non_empty) =
     let u, (q, _) = rows.head in
     Wire.Form.Answer.read questions (D.User.Id u) (D.Form.Question.Id q)
-      (List.map encode (Platform.Proof.Lists.to_list rows))
+      (List.map encode (Proof.Lists.to_list rows))
     |> Result.map_error (fun m -> Errors.one "value" (Invalid m))
   in
   let* rows =
@@ -32,9 +32,9 @@ let read ~db questions where =
     |> where |> collect db Result.ok
   in
   Lwt.return
-    (Platform.Encoding.Decode.all
+    (Encoding.Decode.all
        (List.map decode
-          (Platform.Proof.Lists.group
+          (Proof.Lists.group
              (fun (u, (q, _)) -> (u, q))
              (List.filter asked rows)))
     |> corrupt)

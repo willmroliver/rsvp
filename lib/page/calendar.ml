@@ -1,5 +1,5 @@
 module D = Domain
-module Icalendar = Platform.Encoding.Icalendar
+module Icalendar = Encoding.Icalendar
 
 type zone = { name : string; rules : string list }
 

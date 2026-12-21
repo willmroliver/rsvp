@@ -4,7 +4,7 @@ module Addresses = Address
 module Contacts = Contact
 module Auths = Auth
 open Domain
-open Platform.Encoding
+open Encoding
 open Decode
 
 let stage_name = "stage"
@@ -13,8 +13,7 @@ let action_name = "action"
 let name (t : Welcome.t) =
   match t.stage with
   | Attending focus ->
-      "attending-"
-      ^ Events.id_codec.encode (Platform.Proof.Lists.here focus).event.id
+      "attending-" ^ Events.id_codec.encode (Proof.Lists.here focus).event.id
   | Replied { step = Event_forms _; _ } -> "event-forms"
   | Replied { step = Profile _; _ } -> "profile"
   | Replied { step = Address _; _ } -> "address"
@@ -48,9 +47,9 @@ let names profile (t : Welcome.t) =
   let user = t.user.id in
   match t.stage with
   | Attending focus ->
-      [ Events.response_name user (Platform.Proof.Lists.here focus).event.id ]
+      [ Events.response_name user (Proof.Lists.here focus).event.id ]
   | Replied { step = Event_forms { forms }; _ } ->
-      Answers.names user (Form.questions (Platform.Proof.Lists.to_list forms))
+      Answers.names user (Form.questions (Proof.Lists.to_list forms))
   | Replied { step = Profile _; _ } -> Answers.names user profile
   | Replied { step = Address _; _ } -> Addresses.Model.names
   | Replied { step = Confirm _; _ } -> []

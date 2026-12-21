@@ -1,7 +1,7 @@
-module S = Rsvp.Platform.Proof.Strings
-module Lists = Rsvp.Platform.Proof.Lists
+module S = Proof.Strings
+module Lists = Proof.Lists
 open QCheck2.Gen
-open Rsvp.Domain
+open Domain
 
 let lower = char_range 'a' 'z'
 let digit = char_range '0' '9'
@@ -19,8 +19,8 @@ let text_string =
   String.concat " " words
 
 let text = map (fun s -> Option.get @@ Text.parse s) text_string
-let language = oneof_list Rsvp.Language.all
-let english = Localised.make Rsvp.Language.En_gb
+let language = oneof_list Language.all
+let english = Localised.make Language.En_gb
 
 let localised =
   let* source = language and* first = text in

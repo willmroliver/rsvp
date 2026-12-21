@@ -1,16 +1,15 @@
 open Harness
-open Rsvp
 open Persistence.Sqlite3
 module G = QCheck2.Gen
 module D = Domain
-module Error = Platform.Service.Error
+module Error = Port.Error
 open Lwt_result.Syntax
 
 let connect uri =
   let* db =
     Migrate.connect uri |> Lwt_result.map_error (fun e -> Error.Backend e)
   in
-  let+ () = Builtin.ensure db in
+  let+ () = Rsvp.Builtin.ensure db in
   db
 
 let with_db f =
@@ -135,7 +134,7 @@ let text s = Option.get (D.Text.parse s)
 let prompt s = Gen.english (text s)
 
 let options l =
-  Platform.Proof.Lists.map
+  Proof.Lists.map
     (fun (c : _ D.Form.Choice.t) ->
       { c with key = Some (D.Text.local Language.En_gb c.label) })
     (Gen.choices (fun _ -> ()) (List.map text l))
@@ -155,15 +154,12 @@ let written e = D.Mail.map (fun (t : (_, _) D.Localised.text) -> t.text) e
 let decoded = function
   | Ok v -> Lwt_result.return v
   | Error es ->
-      Lwt_result.fail
-        (Error.Backend (Platform.Encoding.Error.errors_to_string es))
+      Lwt_result.fail (Error.Backend (Encoding.Error.errors_to_string es))
 
 let members db p =
   let* h = Repo.Households.get ~db p in
   Lwt_result.return
-    (List.map
-       (fun (u : _ D.User.t) -> u.id)
-       (Platform.Proof.Lists.to_list h.users))
+    (List.map (fun (u : _ D.User.t) -> u.id) (Proof.Lists.to_list h.users))
 
 let invite db p events =
   let* users = members db p in
@@ -199,12 +195,12 @@ let answer g (D.Form.Question.Question q as question) keys =
           (List.filter_map (chose question) keys))
        g question)
 
-let title = (Result.get_ok Builtin.content).title
+let title = (Result.get_ok Rsvp.Builtin.content).title
 
 let builtin db name kind =
-  let* f = Builtin.Service.form (Migrate.context db) title in
+  let* f = Rsvp.Builtin.Service.form (Migrate.context db) title in
   let* () =
-    Builtin.Service.question (Migrate.context db) f
+    Rsvp.Builtin.Service.question (Migrate.context db) f
       (D.Form.Question.make ~builtin:name (prompt "Main") kind)
   in
   let* q = Repo.Questions.builtin ~db f name in
@@ -220,7 +216,7 @@ let suite =
               let* p = found db g in
               let* h = Repo.Households.get ~db p in
               Lwt_result.return
-                (List.map data (Platform.Proof.Lists.to_list h.users) = [ g ]
+                (List.map data (Proof.Lists.to_list h.users) = [ g ]
                 && h.settings = D.Household.default)));
       property ~count "household settings and address round-trip"
         ~print:Show.settings Gen.settings (fun s ->
@@ -248,8 +244,7 @@ let suite =
               in
               let* h = Repo.Households.get ~db id in
               Lwt_result.return
-                (List.map data (List.tl (Platform.Proof.Lists.to_list h.users))
-                = joining)));
+                (List.map data (List.tl (Proof.Lists.to_list h.users)) = joining)));
       property ~count "guest update round-trips"
         ~print:Show.(pair user user)
         G.(pair Gen.user Gen.user)
@@ -258,9 +253,7 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db a in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.t =
-                Platform.Proof.Lists.to_list h.users |> List.hd
-              in
+              let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
               let* () = Repo.User.update ~db { b with id = g.id } in
               let* got = Repo.User.get ~db g.id in
               Lwt_result.return (data got = b)));
@@ -425,9 +418,7 @@ let suite =
               let* id =
                 Repo.Mails.insert ~db
                   (mail
-                     (Col
-                        (Platform.Proof.Lists.make (leaf "Kept")
-                           [ leaf "Dropped" ])))
+                     (Col (Proof.Lists.make (leaf "Kept") [ leaf "Dropped" ])))
               in
               let* m = Repo.Mails.get ~db id in
               let* kept, dropped =
@@ -452,7 +443,7 @@ let suite =
                     m with
                     content =
                       Row
-                        (Platform.Proof.Lists.make
+                        (Proof.Lists.make
                            (D.Mail.Text { kept with id = Some kept.id })
                            [ D.Mail.Text { id = None; text = prompt "Added" } ]);
                   }
@@ -518,10 +509,7 @@ let suite =
               let* before = Repo.Texts.list ~db in
               let* id =
                 Repo.Mails.insert ~db
-                  (mail
-                     (Col
-                        (Platform.Proof.Lists.make (leaf "Hello")
-                           [ leaf "Bye" ])))
+                  (mail (Col (Proof.Lists.make (leaf "Hello") [ leaf "Bye" ])))
               in
               let* () = Repo.Mails.delete ~db id in
               let* after = Repo.Texts.list ~db in
@@ -662,10 +650,9 @@ let suite =
               let* _ = found db (one Gen.user) in
               let* _ = found db (one Gen.user) in
               let* _ = found db (one Gen.user) in
-              let lim = Option.get @@ Platform.Service.Listing.Limit.of_int 3 in
+              let lim = Option.get @@ Encoding.Listing.Limit.of_int 3 in
               let* page =
-                Repo.Households.page ~db
-                  { Platform.Service.Listing.default with lim }
+                Repo.Households.page ~db { Encoding.Listing.default with lim }
               in
               Lwt_result.return
                 (Check.all
@@ -694,7 +681,7 @@ let suite =
               let* qs =
                 Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
               in
-              let* () = Builtin.ensure db in
+              let* () = Rsvp.Builtin.ensure db in
               let* again =
                 Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
               in
@@ -731,9 +718,7 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.t =
-                Platform.Proof.Lists.to_list h.users |> List.hd
-              in
+              let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
               let* () = Repo.Answers.save_profile ~db g.id [ a ] in
@@ -753,9 +738,7 @@ let suite =
           with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.t =
-                Platform.Proof.Lists.to_list h.users |> List.hd
-              in
+              let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
               let* () = Repo.Answers.save_profile ~db g.id [ a ] in
@@ -764,7 +747,7 @@ let suite =
       case "revising a question drops only the answers it is told to" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* f = Builtin.Service.form (Migrate.context db) title in
+              let* f = Rsvp.Builtin.Service.form (Migrate.context db) title in
               let draft =
                 D.Form.Question.make (prompt "Main?")
                   (One (options [ "Fish"; "Beef" ]))
@@ -774,9 +757,7 @@ let suite =
               let user choice =
                 let* p = found db (one Gen.user) in
                 let* h = Repo.Households.get ~db p in
-                let g : _ D.User.t =
-                  Platform.Proof.Lists.to_list h.users |> List.hd
-                in
+                let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
                 let* a = answer g.id q [ choice ] in
                 let* () = Repo.Answers.save_profile ~db g.id [ a ] in
                 Lwt_result.return g.id
@@ -908,9 +889,7 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let u : _ D.User.t =
-                Platform.Proof.Lists.to_list h.users |> List.hd
-              in
+              let u : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
               let* () = Repo.User.promote ~db u.id in
               let* () =
                 Repo.User.update ~db { (one Gen.user) with id = u.id }
@@ -1029,5 +1008,5 @@ let suite =
                 (Check.holds "nobody is an admin"
                    (List.for_all
                       (fun (u : _ D.User.t) -> not u.admin)
-                      (Platform.Proof.Lists.to_list h.users)))));
+                      (Proof.Lists.to_list h.users)))));
     ]

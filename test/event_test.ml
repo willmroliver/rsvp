@@ -1,9 +1,8 @@
 open Harness
-open Rsvp
 open Domain
 module G = QCheck2.Gen
 module W = Wire
-module Lists = Platform.Proof.Lists
+module Lists = Proof.Lists
 
 let form e questions : Form.id Form.t =
   {
@@ -270,7 +269,7 @@ let suite =
             (option (map (fun i -> Form.Question.Id i) Gen.id))
             (option
                (map
-                  (fun n -> Option.get (Platform.Proof.Ints.Positive.of_int n))
+                  (fun n -> Option.get (Proof.Ints.Positive.of_int n))
                   (int_range 1 20))))
         (fun (scope, question, option) ->
           let t : Wire.Selection.t = { scope; question; option } in

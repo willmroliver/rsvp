@@ -1,6 +1,6 @@
 open Petrol
 open Petrol.Sqlite3
-module Error = Platform.Service.Error
+module Error = Port.Error
 include Lwt_result.Syntax
 
 let of_caqti e =
@@ -15,8 +15,7 @@ let of_caqti e =
 let corrupt r =
   Result.map_error
     (fun es ->
-      Error.Backend
-        ("corrupt row: " ^ Platform.Encoding.Error.errors_to_string es))
+      Error.Backend ("corrupt row: " ^ Encoding.Error.errors_to_string es))
     r
 
 let one_of column ids =
@@ -68,8 +67,8 @@ let count db table =
   |> Lwt_result.map_error of_caqti
   |> Lwt_result.map (fun (n, ()) -> n)
 
-let page db table select decode (args : Platform.Service.Listing.args) =
-  let module L = Platform.Service.Listing in
+let page db table select decode (args : Encoding.Listing.args) =
+  let module L = Encoding.Listing in
   let* total = count db table in
   let* items =
     select

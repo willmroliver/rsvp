@@ -1,4 +1,4 @@
-open Platform.Encoding
+open Encoding
 open Field
 module Scope = Domain.Event.Scope
 
@@ -9,7 +9,7 @@ module Name = struct
   let option = "option"
 end
 
-module Ordinal = Platform.Proof.Ints.Positive
+module Ordinal = Proof.Ints.Positive
 
 type t = {
   scope : Scope.t;

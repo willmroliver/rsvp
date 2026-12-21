@@ -1,7 +1,7 @@
 open Harness
-module Lists = Rsvp.Platform.Proof.Lists
-open Rsvp.Domain
-module Wire_name = Rsvp.Wire.Welcome
+module Lists = Proof.Lists
+open Domain
+module Wire_name = Wire.Welcome
 module G = QCheck2.Gen
 
 let form id questions : Form.id Form.t =
