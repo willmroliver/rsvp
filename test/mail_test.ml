@@ -237,8 +237,19 @@ let suite =
           let row (u : _ Domain.User.t) response : Domain.Event.user =
             { user = u; event = e; response }
           in
+          let f : _ Domain.Form.t =
+            {
+              id = Domain.Form.Id 1;
+              builtin = None;
+              title = Gen.english (Option.get (Domain.Text.parse "Songs"));
+              questions = [];
+            }
+          in
+          let alone = { f with id = Domain.Form.Id 2 } in
           let chosen audience received =
-            Domain.Mail.chosen audience ~received [ a.id; b.id; c.id ]
+            Domain.Mail.chosen audience ~received ~answered:[ c.id ]
+              ~events:[ { e with forms = [ f ] } ]
+              [ a.id; b.id; c.id ]
               [ row a (Some Accepted); row b (Some Declined); row c None ]
           in
           Check.all
@@ -249,6 +260,9 @@ let suite =
               Check.equal ~expected:[ a.id ]
                 (chosen (Responded (e.id, Accepted)) []);
               Check.equal ~expected:[ c.id ] (chosen (Unreplied e.id) []);
+              Check.equal ~expected:[ a.id ] (chosen (Unanswered f.id) []);
+              Check.equal ~expected:[ a.id; b.id ]
+                (chosen (Unanswered alone.id) []);
             ]);
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)

@@ -155,6 +155,7 @@ let suite =
                 Gen.event_id
                 (oneof_list Domain.Event.responses);
               map (fun e -> Domain.Mail.Unreplied e) Gen.event_id;
+              map (fun f -> Domain.Mail.Unanswered f) Gen.form_id;
             ])
         (fun a -> Mail.audience (Mail.audience_query a) = Ok a);
       property "every edit of a mail round-trips through its button"

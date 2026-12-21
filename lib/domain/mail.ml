@@ -171,8 +171,10 @@ type audience =
   | Invitees of Event.id
   | Responded of Event.id * Event.response
   | Unreplied of Event.id
+  | Unanswered of Form.id
 
-let chosen audience ~received users (event_users : Event.user list) =
+let chosen audience ~received ~answered ~events users
+    (event_users : Event.user list) =
   let at event reply =
     List.filter_map
       (fun (r : Event.user) ->
@@ -185,4 +187,10 @@ let chosen audience ~received users (event_users : Event.user list) =
     | Everyone -> users
     | Invitees e -> at e (Fun.const true)
     | Responded (e, response) -> at e (( = ) (Some response))
-    | Unreplied e -> at e Option.is_none)
+    | Unreplied e -> at e Option.is_none
+    | Unanswered f ->
+        List.filter
+          (fun u -> not (List.mem u answered))
+          (match Event.locate events f with
+          | Some (e, _) -> at e.id (( = ) (Some Event.Accepted))
+          | None -> users))

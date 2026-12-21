@@ -357,18 +357,26 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
     [
       Card.view
         (h2 [ txt l.mails.choose ]
-        :: Stack.view ~dir:Row [ choice l.mails.everyone Everyone ]
-        :: List.map
-             (fun (e : _ D.Event.t) ->
-               Stack.view ~dir:Row
-                 [
-                   strong [ txt (D.Text.local l.language e.title) ];
-                   choice l.mails.invitees (Invitees e.id);
-                   choice l.mails.accepted (Responded (e.id, Accepted));
-                   choice l.mails.declined (Responded (e.id, Declined));
-                   choice l.mails.unreplied (Unreplied e.id);
-                 ])
-             v.events);
+         :: Stack.view ~dir:Row [ choice l.mails.everyone Everyone ]
+         :: List.map
+              (fun (e : _ D.Event.t) ->
+                Stack.view ~dir:Row
+                  [
+                    strong [ txt (D.Text.local l.language e.title) ];
+                    choice l.mails.invitees (Invitees e.id);
+                    choice l.mails.accepted (Responded (e.id, Accepted));
+                    choice l.mails.declined (Responded (e.id, Declined));
+                    choice l.mails.unreplied (Unreplied e.id);
+                  ])
+              v.events
+        @ List.map
+            (fun (f : _ D.Form.t) ->
+              Stack.view ~dir:Row
+                [
+                  strong [ txt (D.Text.local l.language f.title) ];
+                  choice l.mails.unanswered (Unanswered f.id);
+                ])
+            v.forms);
       Card.view
         [
           Forms.form ~csrf:ctx.csrf

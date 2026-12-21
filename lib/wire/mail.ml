@@ -259,21 +259,23 @@ let audience_codec =
     {
       encode =
         (function
-        | Everyone -> ("everyone", None)
-        | Invitees e -> ("invited", Some e)
+        | Everyone -> ("everyone", None, None)
+        | Invitees e -> ("invited", Some e, None)
         | Responded (e, response) ->
-            (Event.response_codec.encode response, Some e)
-        | Unreplied e -> ("unreplied", Some e));
+            (Event.response_codec.encode response, Some e, None)
+        | Unreplied e -> ("unreplied", Some e, None)
+        | Unanswered f -> ("unanswered", None, Some f));
       decode =
         (function
-        | "everyone", None -> Ok Everyone
-        | "invited", Some e -> Ok (Invitees e)
-        | "unreplied", Some e -> Ok (Unreplied e)
-        | kind, Some e ->
+        | "everyone", None, None -> Ok Everyone
+        | "invited", Some e, None -> Ok (Invitees e)
+        | "unreplied", Some e, None -> Ok (Unreplied e)
+        | "unanswered", None, Some f -> Ok (Unanswered f)
+        | kind, Some e, None ->
             Result.map
               (fun response -> Responded (e, response))
               (Event.response_codec.decode kind)
-        | kind, None -> Error ("no event for " ^ kind));
+        | kind, _, _ -> Error ("not an audience: " ^ kind));
     }
 
 let audience fields =
@@ -281,19 +283,23 @@ let audience fields =
   Result.join
     (let+ kind = one ~missing:"everyone" Codec.identity fields audience_name
      and+ event =
-       one ~missing:"" (optional Event.id_codec) fields Selection.Name.event
+       one ~missing:"" Selection.event_codec fields Selection.Name.event
+     and+ form =
+       one ~missing:"" Selection.form_codec fields Selection.Name.form
      in
      Result.map_error
        (fun e -> Error.one audience_name (Invalid e))
-       (audience_codec.decode (kind, event)))
+       (audience_codec.decode (kind, event, form)))
 
 let audience_query a =
-  let kind, event = audience_codec.encode a in
+  let kind, event, form = audience_codec.encode a in
   (audience_name, kind)
   :: Option.to_list
        (Option.map
           (fun e -> (Selection.Name.event, Event.id_codec.encode e))
           event)
+  @ Option.to_list
+      (Option.map (fun f -> (Selection.Name.form, Form.id_codec.encode f)) form)
 
 let guests fields =
   (many User.id_codec).decode (Decode.values fields guest)

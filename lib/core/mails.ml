@@ -23,6 +23,7 @@ type sending = {
   mail : (Mail.id, Localised.id) Mail.t;
   audience : Mail.audience;
   events : Event.id Event.t list;
+  forms : Form.id Form.t list;
   households : Household.t list;
   links : Auth.id Auth.link list;
   received : User.id list;
@@ -119,21 +120,31 @@ struct
   let sending ctx id audience =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
-    let* events = S.Events.list ~db in
+    let* events, forms = available ctx in
     let* households = S.Households.list ~db in
     let* links = S.Links.list ~db in
     let* event_users = S.Event_users.list ~db in
     let* received = S.Mail_users.of_mail ~db id in
+    let* answered =
+      match audience with
+      | Mail.Unanswered f ->
+          let* (form : _ Form.t) = S.Forms.get ~db f in
+          let+ answers = S.Answers.list ~db form.questions in
+          List.sort_uniq compare (List.map Form.Answer.user answers)
+      | Everyone | Invitees _ | Responded _ | Unreplied _ ->
+          Lwt_result.return []
+    in
     Lwt_result.return
       {
         mail;
         audience;
         events;
+        forms;
         households;
         links;
         received;
         chosen =
-          Mail.chosen audience ~received
+          Mail.chosen audience ~received ~answered ~events
             (List.map (fun (u : _ User.t) -> u.id) (users households))
             event_users;
       }
