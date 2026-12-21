@@ -12,7 +12,7 @@ let show =
   @@ Out.html (Page.Profile.view Viewing)
 
 let update =
-  In.session @@ fun { link; _ } ->
+  In.session @@ fun { link; user = me; _ } ->
   In.param Path.profile_user @@ fun id ->
   In.form @@ In.load Service.questions
   @@ fun questions ->
@@ -21,7 +21,7 @@ let update =
       (Invalid.load (load link) (fun h s ->
            Page.Profile.view (Open (User id, s)) h))
     (Wire.Form.Answer.profile id questions)
-    (fun ctx user -> Service.update ctx link id user)
+    (fun ctx user -> Service.update ctx link ~by:me.id id user)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
        (Path.with_fragment (Page.Part.User.anchor id) page)

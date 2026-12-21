@@ -5,8 +5,13 @@ module D = Domain
 type key = Address | User of D.User.id
 type focus = key Panel.focus
 
-let user focus ctx questions (((g : D.User.id D.User.t), _) as person) =
+let user focus (ctx : Common.Context.t) questions
+    (((g : D.User.id D.User.t), _) as person) =
   Part.User.card ctx questions person ~key:(User g.id) ~focus
+    ~fields:
+      (Option.fold ~none:[]
+         ~some:(fun (me : _ D.User.t) -> D.User.editable ~by:me.id g)
+         ctx.user)
     ~action:(Path.link Path.profile_user g.id)
 
 let address focus (h : D.Household.t) (ctx : Common.Context.t) =

@@ -42,11 +42,17 @@ struct
     in
     Lwt_result.return (view household questions users answers)
 
-  let update ctx (link : _ Auth.link) id ((user : User.draft User.t), answers) =
+  let update ctx (link : _ Auth.link) ~by id
+      ((user : User.draft User.t), answers) =
     match Auth.user link id with
-    | Some u ->
-        let* () = S.Users.update ~db:ctx.db { user with id = u.id } in
-        S.Answers.save_profile ~db:ctx.db u.id answers
+    | Some current -> (
+        match User.revise ~by current user with
+        | Some revised ->
+            let* () = S.Users.update ~db:ctx.db revised in
+            S.Answers.save_profile ~db:ctx.db revised.id answers
+        | None ->
+            Lwt_result.fail
+              (Error.Conflict "only they can change their own details"))
     | None -> Lwt_result.fail Error.Not_found
 
   let update_language ctx (user : User.id User.t) language =

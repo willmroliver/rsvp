@@ -37,4 +37,25 @@ let get : type a. _ t -> a field -> a =
   | Mobile -> user.mobile
   | Language -> user.language
 
+let editable ~by u =
+  match u.sign_in with
+  | Link -> all
+  | (Email | Passkey) when by = u.id ->
+      List.filter (fun f -> f <> Any Email) all
+  | Email | Passkey -> []
+
+let revise ~by current (draft : draft t) =
+  match editable ~by current with
+  | [] -> None
+  | fields ->
+      Some
+        {
+          draft with
+          id = current.id;
+          admin = current.admin;
+          sign_in = current.sign_in;
+          email =
+            (if List.mem (Any Email) fields then draft.email else current.email);
+        }
+
 let full_name g = Text.to_string g.first_name ^ " " ^ Text.to_string g.last_name

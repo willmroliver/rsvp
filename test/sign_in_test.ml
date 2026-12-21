@@ -61,6 +61,28 @@ let suite =
           | None, Link, (Email | Passkey) -> true
           | Some admitted, _, _ -> admitted = u && (p <> Link || sign_in = Link)
           | None, _, _ -> false);
+      property
+        "anyone may change a link member's details, but only the member \
+         themselves a protected one's, and never their email"
+        G.(triple Gen.user Gen.user (oneof_list D.User.sign_ins))
+        (fun (current, draft, sign_in) ->
+          let current = { (Gen.with_id 1 current) with sign_in } in
+          let draft = { draft with id = () } in
+          let self = D.User.revise ~by:(D.User.Id 1) current draft
+          and other = D.User.revise ~by:(D.User.Id 2) current draft in
+          let as_drafted email =
+            Some
+              {
+                draft with
+                id = current.id;
+                admin = current.admin;
+                sign_in;
+                email;
+              }
+          in
+          match sign_in with
+          | Link -> self = as_drafted draft.email && other = self
+          | Email | Passkey -> self = as_drafted current.email && other = None);
       property "a session's proof reads back as written" proof (fun p ->
           Wire.Auth.proof.decode (Wire.Auth.proof.encode p) = Ok p);
       case "an older session's key reads as a passkey" (fun () ->
