@@ -359,7 +359,9 @@
     "nobody": "Nobody yet",
     "answer": "Answer",
     "everyone": "Show everyone",
-    "no_questions": "No questions here yet."
+    "no_questions": "No questions here yet.",
+    "for_them": "Answer for {name} too",
+    "change_theirs": "Change {name}’s answers"
   },
   "responses": {
     "waiting": "Awaiting",

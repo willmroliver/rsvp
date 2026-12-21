@@ -359,7 +359,9 @@
     "nobody": "Ancora nessuno",
     "answer": "Risposta",
     "everyone": "Mostra tutti",
-    "no_questions": "Ancora nessuna domanda qui."
+    "no_questions": "Ancora nessuna domanda qui.",
+    "for_them": "Rispondi anche per {name}",
+    "change_theirs": "Modifica le risposte di {name}"
   },
   "responses": {
     "waiting": "In attesa",
