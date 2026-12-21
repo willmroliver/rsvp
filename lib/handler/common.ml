@@ -222,14 +222,26 @@ let send (config : Config.t) req (letter : Core.Mails.letter)
       Dream.log "mail %d to user %d not sent: %s" mail user reason;
       Lwt.return_error r.user
 
+let set_destination req path =
+  Dream.set_session_field req Wire.Auth.destination (Path.to_string path)
+
+let remember req =
+  match (Dream.method_ req, Path.local (Dream.target req)) with
+  | `GET, Some path -> set_destination req path
+  | _ -> Lwt.return_unit
+
 let admin ?(passkeys : Webauthn.t option) inner req =
   match (Dream.field req session, Dream.field req link, passkeys) with
   | Some { user = { admin = true; _ }; proof = Link | Email; _ }, _, Some _ ->
       respond req Unverified
   | Some { user = { admin = true; _ }; _ }, _, _ -> inner req
   | Some _, _, _ -> respond req Forbidden
-  | None, Some _, _ -> respond req Unidentified
-  | None, None, _ -> respond req Signed_out
+  | None, Some _, _ ->
+      let%lwt () = remember req in
+      respond req Unidentified
+  | None, None, _ ->
+      let%lwt () = remember req in
+      respond req Signed_out
 
 module In = struct
   let source get (pipeline : _ pipeline) req =
@@ -263,11 +275,14 @@ module In = struct
   let session pipeline =
     source
       (fun req ->
-        Lwt.return
-          (match (Dream.field req session, Dream.field req link) with
-          | Some s, _ -> Ok s
-          | None, Some _ -> Error Unidentified
-          | None, None -> Error Signed_out))
+        match (Dream.field req session, Dream.field req link) with
+        | Some s, _ -> Lwt.return_ok s
+        | None, Some _ ->
+            let%lwt () = remember req in
+            Lwt.return_error Unidentified
+        | None, None ->
+            let%lwt () = remember req in
+            Lwt.return_error Signed_out)
       pipeline
 
   let language pipeline =
@@ -276,7 +291,11 @@ module In = struct
   let link pipeline =
     source
       (fun req ->
-        Lwt.return (Option.to_result ~none:Signed_out (Dream.field req link)))
+        match Dream.field req link with
+        | Some l -> Lwt.return_ok l
+        | None ->
+            let%lwt () = remember req in
+            Lwt.return_error Signed_out)
       pipeline
 
   let load f continue input req =

@@ -48,8 +48,7 @@ let sign_in config =
   In.param Path.auth @@ fun token req ->
   let%lwt () =
     match Option.bind (Dream.query req Wire.Auth.destination) Path.local with
-    | Some path ->
-        Dream.set_session_field req Wire.Auth.destination (Path.to_string path)
+    | Some path -> set_destination req path
     | None -> Lwt.return_unit
   in
   match of_token config auth_link token with
