@@ -49,7 +49,6 @@ let sign_in config webauthn =
             let+ id = Service.update ctx { p with counter } in
             (person, id))
       with
-      | Ok ((u, l), id) ->
-          Auth.enter config ~user:(u, Passkey id) Auth.home l req
+      | Ok ((u, l), id) -> Auth.enter config ~user:(u, Passkey id) l req
       | Error Core_error.Not_found -> respond req Signed_out
       | Error e -> respond req (Failed e))

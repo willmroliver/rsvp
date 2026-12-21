@@ -15,7 +15,14 @@ let write config ?user response req (l : link) =
     response req
     (Domain.Auth.id_to_int l.id)
 
-let enter config ?user path (l : link) req =
+let onward req =
+  let path =
+    Option.bind (Dream.session_field req Wire.Auth.destination) Path.local
+  in
+  let%lwt () = Dream.drop_session_field req Wire.Auth.destination in
+  Lwt.return (Option.value ~default:home path)
+
+let enter config ?user ?path (l : link) req =
   let%lwt () =
     match
       ( Option.fold ~none:(Domain.Auth.language l)
@@ -27,6 +34,9 @@ let enter config ?user path (l : link) req =
         Dream.set_session_field req Page.Layout.language (Language.tag language)
     | Some _, Some _ | None, _ -> Lwt.return_unit
   in
+  let%lwt path =
+    match path with Some p -> Lwt.return p | None -> onward req
+  in
   let%lwt response = Dream.redirect req (Path.to_string path) in
   write config ?user response req l;
   Lwt.return response
@@ -36,6 +46,12 @@ let protected =
 
 let sign_in config =
   In.param Path.auth @@ fun token req ->
+  let%lwt () =
+    match Option.bind (Dream.query req Wire.Auth.destination) Path.local with
+    | Some path ->
+        Dream.set_session_field req Wire.Auth.destination (Path.to_string path)
+    | None -> Lwt.return_unit
+  in
   match of_token config auth_link token with
   | None -> respond req Signed_out
   | Some id -> (
@@ -43,10 +59,11 @@ let sign_in config =
       | Ok ({ users = { head; tail = [] }; _ } as l) -> (
           match (Dream.field req session, Domain.Auth.admit Link head) with
           | Some s, _ when s.user.id = head.id ->
-              Dream.redirect req (Path.to_string home)
-          | _, Some u -> enter config ~user:(u, Link) home l req
+              let%lwt path = onward req in
+              Dream.redirect req (Path.to_string path)
+          | _, Some u -> enter config ~user:(u, Link) l req
           | _, None -> protected req)
-      | Ok l -> enter config (Path.link Path.choose ()) l req
+      | Ok l -> enter config ~path:(Path.link Path.choose ()) l req
       | Error _ -> respond req Signed_out)
 
 let people =
@@ -67,7 +84,7 @@ let choose config =
         (Domain.Auth.user l user |> Option.to_result ~none:Core_error.Not_found))
   @@ fun (user : _ Domain.User.t) ->
   match Domain.Auth.admit Link user with
-  | Some u -> enter config ~user:(u, Link) home l
+  | Some u -> enter config ~user:(u, Link) l
   | None -> protected
 
 let now () = int_of_float (Unix.time ())
@@ -146,7 +163,7 @@ let code config =
                   (digest config e c.user code))
               e)
       with
-      | Ok (u, l) -> enter config ~user:(u, Email) home l req
+      | Ok (u, l) -> enter config ~user:(u, Email) l req
       | Error Core_error.Not_found ->
           Out.html
             (Page.Sign_in.code ~notice:(fun l -> l.notice.code_wrong))

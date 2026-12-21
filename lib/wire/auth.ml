@@ -33,6 +33,7 @@ let email =
   strict [ address ] (fun fields -> one Contact.email_codec fields address)
 
 let code = "code"
+let destination = "to"
 
 let code_codec =
   Codec.

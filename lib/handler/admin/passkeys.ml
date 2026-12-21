@@ -20,7 +20,7 @@ let enter config notice (s : session) id req =
   Out.notice req (Some notice);
   Auth.enter config
     ~user:(s.user, Domain.Auth.Passkey id)
-    (Path.link Path.admin_households ())
+    ~path:(Path.link Path.admin_households ())
     s.link req
 
 let create config webauthn =
