@@ -422,7 +422,7 @@
     "invitation_note": "Un pulsante per il loro invito, e per chi è quando è condiviso.",
     "replies": "Le loro risposte",
     "replies_note": "Cosa ha risposto il loro nucleo familiare, evento per evento; gli eventi a cui partecipano vengono allegati, per il loro calendario.",
-    "columns": "Colonne",
+    "row": "Riga",
     "column": "Colonna",
     "add_part": "Aggiungi",
     "writing": "Testo",

@@ -54,7 +54,7 @@ let named (l : Lang.t) ~events ~forms = function
              (List.find_opt (fun (f : _ D.Form.t) -> f.id = id) forms))
   | Invite -> l.mails.invitation
   | Replies -> l.mails.replies
-  | Row _ -> l.mails.columns
+  | Row _ -> l.mails.row
   | Col _ -> l.mails.column
 
 let icon = function

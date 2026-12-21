@@ -422,7 +422,7 @@
     "invitation_note": "A button to their own invitation, and who it's for when it's shared.",
     "replies": "Their replies",
     "replies_note": "What their household has replied, event by event; the events they're joining are attached, for their calendar.",
-    "columns": "Columns",
+    "row": "Row",
     "column": "Column",
     "add_part": "Add",
     "writing": "Writing",
