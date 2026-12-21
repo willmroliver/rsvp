@@ -35,6 +35,10 @@ let of_forms ~db forms =
 let ids_of_forms forms =
   Query.select Expr.[ id ] ~from:table |> Query.where Expr.(in_ form_id forms)
 
+let ids_of_form form =
+  Query.select Expr.[ id ] ~from:table
+  |> Query.where Expr.(form_id = i (D.Form.id_to_int form))
+
 let form ~db q =
   Query.select Expr.[ form_id ] ~from:table
   |> Query.where (by_id q)

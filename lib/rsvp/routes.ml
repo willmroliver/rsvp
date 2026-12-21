@@ -24,6 +24,8 @@ let pages (config : Config.t) =
        get Path.profile Handler.Profile.show;
        post Path.profile_address Handler.Profile.readdress;
        post Path.profile_user Handler.Profile.update;
+       get Path.answers Handler.Answers.show;
+       post Path.answers Handler.Answers.update;
        Dream.scope "/" []
          (Option.fold ~none:[]
             ~some:(fun webauthn ->
@@ -84,8 +86,10 @@ let pages (config : Config.t) =
            get Path.admin_event Handler.Admin.Events.show;
            post Path.admin_event Handler.Admin.Events.update;
            post Path.admin_event_delete Handler.Admin.Events.delete;
-           post Path.admin_event_forms Handler.Admin.Forms.create;
+           post Path.admin_event_forms Handler.Admin.Forms.create_for_event;
            get Path.admin_forms Handler.Admin.Forms.list;
+           post Path.admin_forms Handler.Admin.Forms.create;
+           get Path.admin_form_new Handler.Admin.Forms.new_;
            get Path.admin_form Handler.Admin.Forms.show;
            post Path.admin_form Handler.Admin.Forms.update;
            post Path.admin_form_delete Handler.Admin.Forms.delete;

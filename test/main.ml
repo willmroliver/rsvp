@@ -21,6 +21,7 @@ let () =
       Auth_test.suite;
       Passkey_test.suite;
       Sign_in_test.suite;
+      Answers_test.suite;
       Lookup_test.suite;
       Welcome_test.suite;
     ]

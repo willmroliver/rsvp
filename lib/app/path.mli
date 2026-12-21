@@ -15,6 +15,7 @@ val passkey_sign_in : unit route
 val profile : unit route
 val profile_address : unit route
 val profile_user : Domain.User.id route
+val answers : Domain.Form.id route
 val theme : unit route
 val language : unit route
 val auth : string route
@@ -56,6 +57,7 @@ val admin_event : Domain.Event.id route
 val admin_event_delete : Domain.Event.id route
 val admin_event_forms : Domain.Event.id route
 val admin_forms : unit route
+val admin_form_new : unit route
 val admin_form : Domain.Form.id route
 val admin_form_delete : Domain.Form.id route
 val admin_form_questions : Domain.Form.id route

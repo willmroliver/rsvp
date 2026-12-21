@@ -20,7 +20,7 @@ let get ~db form = select () |> Query.where (by_id form) |> find db Result.ok
 let list ~db = select () |> collect db Result.ok
 
 let profile ~db =
-  select () |> Query.where (Expr.is_null event_id) |> collect db Result.ok
+  select () |> Query.where (Expr.is_not_null named) |> collect db Result.ok
 
 let builtin ~db name =
   select () |> Query.where Expr.(named = s name) |> collect db Result.ok
@@ -38,7 +38,7 @@ let ids_of_other_events events =
   |> Query.where Expr.(is_not_null event_id && not (event_in events))
 
 let ids_of_profile () =
-  Query.select Expr.[ id ] ~from:table |> Query.where (Expr.is_null event_id)
+  Query.select Expr.[ id ] ~from:table |> Query.where (Expr.is_not_null named)
 
 let insert ~db event (form : D.Form.draft D.Form.t) heading =
   Query.insert ~table

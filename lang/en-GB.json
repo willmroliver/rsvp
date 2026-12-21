@@ -295,7 +295,7 @@
     "answers": "{count, plural, one {# answer} other {# answers}}"
   },
   "forms": {
-    "intro": "Forms hold the questions guests answer. Add a form from an event’s page; the questions in “{title}” appear on every guest’s details.",
+    "intro": "Forms hold the questions guests answer. A form added here has its own page, which a mail can link to; one added from an event’s page is asked of those who accept; the questions in “{title}” appear on every guest’s details.",
     "empty": "No forms yet",
     "form": "Form",
     "shown_on": "Shown on",
@@ -312,7 +312,9 @@
     "lossy": "This change to “{prompt}” drops {answers} that no longer fit the question.",
     "dropped": "Answer being dropped",
     "cancel": "Cancel",
-    "save_dropping": "Save and drop answers"
+    "save_dropping": "Save and drop answers",
+    "add": "New form",
+    "own_page": "Its own page"
   },
   "table": {
     "guest": "Guest"

@@ -6,7 +6,14 @@ type key = Renaming | Asking | Revising of D.Form.Question.id
 type focus = key Panel.focus
 
 let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.nav.forms ctx
+  Layout.admin ~title:ctx.lang.nav.forms
+    ~actions:
+      [
+        Forms.button_link
+          (Path.link Path.admin_form_new ())
+          [ Icon.(view Plus); txt ctx.lang.forms.add ];
+      ]
+    ctx
     [
       p [ txt (ctx.lang.forms.intro ~title:ctx.lang.profile.title) ];
       Table.view ~empty:ctx.lang.forms.empty
@@ -23,10 +30,23 @@ let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
                 (Path.link Path.admin_form f.id)
                 [ txt (D.Text.local ctx.lang.language f.title) ];
             ];
-            [ Record.Form.shown_on ctx.lang event ];
+            [ Record.Form.shown_on ctx.lang event f ];
             [ txt (string_of_int (List.length f.questions)) ];
           ])
         forms;
+    ]
+
+let create entry (ctx : Common.Context.t) =
+  Layout.admin ~title:ctx.lang.forms.add ctx
+    [
+      Card.view
+        [
+          Editor.view ~words:ctx.lang.words
+            ~action:(Path.link Path.admin_forms ())
+            entry
+            (Record.Form.inputs ctx.lang entry)
+            ~csrf:ctx.csrf;
+        ];
     ]
 
 let describe (l : Lang.t) (D.Form.Question.Question q) =
@@ -130,7 +150,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
                [
                  (ctx.lang.form.title, [ txt title ]);
                  ( ctx.lang.forms.shown_on,
-                   [ Record.Form.shown_on ctx.lang event ] );
+                   [ Record.Form.shown_on ctx.lang event f ] );
                ]
            in
            match f.builtin with

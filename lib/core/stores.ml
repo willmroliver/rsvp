@@ -146,6 +146,7 @@ module type Answers = sig
     dropping:Form.Answer.t list ->
     unit io
 
+  val save : db:db -> User.id list -> Form.id -> Form.Answer.t list -> unit io
   val save_profile : db:db -> User.id -> Form.Answer.t list -> unit io
 end
 

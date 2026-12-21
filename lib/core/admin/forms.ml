@@ -25,12 +25,11 @@ struct
 
   let list ctx () : item list io =
     let* events = S.Events.list ~db:ctx.db in
-    let* profile = S.Forms.profile ~db:ctx.db in
+    let* forms = S.Forms.list ~db:ctx.db in
     Lwt_result.return
-      (List.concat_map
-         (fun (e : _ Event.t) -> List.map (fun f -> (Some e, f)) e.forms)
-         events
-      @ List.map (fun f -> (None, f)) profile)
+      (List.map
+         (fun (f : _ Form.t) -> (Option.map fst (Event.locate events f.id), f))
+         forms)
 
   let locate ctx id =
     let* events = S.Events.list ~db:ctx.db in
@@ -49,7 +48,7 @@ struct
     | None -> Lwt_result.return (event, form)
     | Some _ -> builtin
 
-  let create ctx event form = S.Forms.insert ~db:ctx.db (Some event) form
+  let create ctx event form = S.Forms.insert ~db:ctx.db event form
 
   let update ctx language id title =
     let* _, form = custom ctx id in

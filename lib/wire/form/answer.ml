@@ -31,6 +31,13 @@ let read questions user question values =
           Answer.Answer { user; question; kind = q.kind; value })
   | None -> Error "unknown question"
 
+let form users questions =
+  Field.strict
+    (List.concat_map (fun u -> names u questions) users)
+    (fun fields ->
+      Decode.all
+        (List.concat_map (fun u -> List.map (decode fields u) questions) users))
+
 let profile id questions =
   Field.strict
     (Users.Model.names @ names id questions)

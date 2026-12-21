@@ -295,7 +295,7 @@
     "answers": "{count, plural, one {# risposta} other {# risposte}}"
   },
   "forms": {
-    "intro": "I moduli contengono le domande a cui rispondono gli ospiti. Aggiungi un modulo dalla pagina di un evento; le domande in “{title}” compaiono nei dati di ogni ospite.",
+    "intro": "I moduli contengono le domande a cui rispondono gli ospiti. Un modulo aggiunto qui ha una pagina sua, a cui un’email può rimandare; uno aggiunto dalla pagina di un evento viene chiesto a chi partecipa; le domande in “{title}” compaiono nei dati di ogni ospite.",
     "empty": "Ancora nessun modulo",
     "form": "Modulo",
     "shown_on": "Mostrato in",
@@ -312,7 +312,9 @@
     "lossy": "Questa modifica a “{prompt}” scarta {answers} non più compatibili con la domanda.",
     "dropped": "Risposta scartata",
     "cancel": "Annulla",
-    "save_dropping": "Salva e scarta le risposte"
+    "save_dropping": "Salva e scarta le risposte",
+    "add": "Nuovo modulo",
+    "own_page": "Una pagina sua"
   },
   "table": {
     "guest": "Ospite"

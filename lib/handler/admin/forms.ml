@@ -9,7 +9,16 @@ let show =
   In.param Path.admin_form @@ pipe Result.ok Service.get
   @@ Out.html (Page.Admin.Forms.view Viewing)
 
+let new_ = Out.static (Page.Admin.Forms.create Entry.blank)
+
 let create =
+  In.language @@ fun language ->
+  In.form
+  @@ pipe ~invalid:(Invalid.page Page.Admin.Forms.create)
+       (Wire.Form.decode language) (fun ctx f -> Service.create ctx None f)
+  @@ Out.to_route ~notice:(fun l -> l.notice.form_added) Path.admin_form
+
+let create_for_event =
   In.param Path.admin_event_forms @@ fun id ->
   In.language @@ fun language ->
   In.form
@@ -19,7 +28,7 @@ let create =
             (fun ctx -> Events.Service.get ctx id)
             (fun v s -> Page.Admin.Events.view (Open (Adding, s)) v))
        (Wire.Form.decode language)
-       (fun ctx f -> Service.create ctx id f)
+       (fun ctx f -> Service.create ctx (Some id) f)
   @@ Out.to_route ~notice:(fun l -> l.notice.form_added) Path.admin_form
 
 let update =

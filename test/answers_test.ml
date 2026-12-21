@@ -1,0 +1,153 @@
+open Harness
+open Persistence.Sqlite3
+module G = QCheck2.Gen
+module D = Domain
+module Lists = Proof.Lists
+module Error = Port.Error
+module Answers = Core.Answers.Make (Migrate.Context) (Stores)
+open Lwt_result.Syntax
+
+let text s = Gen.english (Option.get (D.Text.parse s))
+
+let asking db event =
+  let* f =
+    Repo.Forms.insert ~db event
+      { id = (); builtin = None; title = text "Songs"; questions = [] }
+  in
+  let* _ =
+    Repo.Questions.insert ~db f (D.Form.Question.make (text "Which song?") Free)
+  in
+  Repo.Forms.get ~db f
+
+let couple db =
+  let* h = Auth_test.household db 2 in
+  let a, b =
+    match Lists.to_list h.users with
+    | [ a; b ] -> (a, b)
+    | _ -> failwith "expected two users"
+  in
+  let* l =
+    Repo.Links.insert ~db (Option.get (D.Auth.make h ~links:[] [ a.id; b.id ]))
+  in
+  let* link = Repo.Links.get ~db l in
+  Lwt_result.return (Migrate.context db, link, a, b)
+
+let ids people =
+  List.sort compare (List.map (fun ((u : _ D.User.t), _) -> u.id) people)
+
+let answer (form : _ D.Form.t) user value =
+  match form.questions with
+  | [ q ] ->
+      Result.get_ok
+        (Wire.Form.Answer.form [ user ] form.questions
+           [ (Wire.Form.Answer.name user (D.Form.Question.id q), value) ])
+  | _ -> failwith "expected one question"
+
+let refused = function
+  | Error Error.Not_found -> Lwt_result.return true
+  | Error e -> Lwt_result.fail e
+  | Ok _ -> Lwt_result.return false
+
+let conflicted = function
+  | Error (Error.Conflict _) -> Lwt_result.return true
+  | Error e -> Lwt_result.fail e
+  | Ok _ -> Lwt_result.return false
+
+let suite =
+  suite "Forms on their own page"
+    [
+      case
+        "a form added on its own is asked of everyone on the link, and is no \
+         part of anyone's details" (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let* ctx, link, a, b = couple db in
+              let* form = asking db None in
+              let* _, answering, others =
+                Answers.get ctx link ~by:a.id form.id
+              in
+              let* profile = Repo.Forms.profile ~db in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal
+                       ~expected:(List.sort compare [ a.id; b.id ])
+                       (ids answering);
+                     Check.equal ~expected:[] (ids others);
+                     Check.equal ~expected:[]
+                       (List.map (fun (f : _ D.Form.t) -> f.id) profile);
+                   ])));
+      case
+        "an event's form is asked only of those on the link who accepted the \
+         event" (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let* ctx, link, a, b = couple db in
+              let* e = Repo.Events.insert ~db (G.generate1 Gen.event) in
+              let* form = asking db (Some e) in
+              let* () = Repo.Event_users.replace ~db [ a.id; b.id ] [ e ] in
+              let* unasked =
+                Lwt.bind (Answers.get ctx link ~by:a.id form.id) refused
+              in
+              let* events = Repo.Event_users.of_users ~db [ a.id; b.id ] in
+              let* replies, answers =
+                Lwt.return
+                  (Result.map_error
+                     (fun es ->
+                       Error.Backend (Encoding.Error.errors_to_string es))
+                     (Wire.Event.responses events
+                        [
+                          (Wire.Event.response_name a.id e, "accepted");
+                          (Wire.Event.response_name b.id e, "declined");
+                        ]))
+              in
+              let* () = Repo.Event_users.update ~db replies answers in
+              let* _, answering, others =
+                Answers.get ctx link ~by:b.id form.id
+              in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "nobody is asked before anyone accepts" unasked;
+                     Check.equal ~expected:[ a.id ] (ids answering);
+                     Check.equal ~expected:[] (ids others);
+                   ])));
+      case
+        "a member who signs in by email answers only for themselves, and \
+         saving replaces what was given" (fun () ->
+          Auth_test.outcome
+          @@ Auth_test.with_db (fun db ->
+              let* ctx, link, a, b = couple db in
+              let* () = Repo.User.update_sign_in ~db b.id Email in
+              let* link = Repo.Links.get ~db link.id in
+              let* form = asking db None in
+              let* _, answering, others =
+                Answers.get ctx link ~by:a.id form.id
+              in
+              let* forged =
+                Lwt.bind
+                  (Answers.update ctx link ~by:a.id form.id
+                     (answer form b.id "mine now"))
+                  conflicted
+              in
+              let* () =
+                Answers.update ctx link ~by:a.id form.id
+                  (answer form a.id "first")
+              in
+              let* () =
+                Answers.update ctx link ~by:a.id form.id
+                  (answer form a.id "second")
+              in
+              let* _, saved, _ = Answers.get ctx link ~by:a.id form.id in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:[ a.id ] (ids answering);
+                     Check.equal ~expected:[ b.id ] (ids others);
+                     Check.holds "answering for them is refused" forged;
+                     Check.equal ~pp:Show.fields
+                       ~expected:
+                         (Wire.Form.Answer.encode (answer form a.id "second"))
+                       (Wire.Form.Answer.encode (List.concat_map snd saved));
+                   ])));
+    ]

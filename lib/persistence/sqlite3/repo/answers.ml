@@ -16,10 +16,13 @@ let revise ~db q ~dropping =
       in
       Questions.update ~db q)
 
-let save_profile ~db u answers =
+let replace ~db users questions answers =
   transaction db (fun () ->
-      let* () =
-        Answer.delete_within ~db [ u ]
-          (Question.ids_of_forms (Form.ids_of_profile ()))
-      in
+      let* () = Answer.delete_within ~db users questions in
       Answer.insert ~db answers)
+
+let save ~db users form answers =
+  replace ~db users (Question.ids_of_form form) answers
+
+let save_profile ~db u answers =
+  replace ~db [ u ] (Question.ids_of_forms (Form.ids_of_profile ())) answers
