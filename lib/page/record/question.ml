@@ -20,7 +20,7 @@ include Spec.Make (struct
   let widget : type a. Lang.t -> a field -> a Widget.t =
    fun l -> function
     | Prompt -> Input { kind = Text; placeholder = l.question.prompt_example }
-    | Kind -> Choice (List.map (fun s -> (s, kind l s)) Kind.all)
+    | Kind -> Segments (List.map (fun s -> (s, kind l s)) Kind.all)
 
   let show : type a. Lang.t -> a field -> a -> string =
    fun l -> function Prompt -> Domain.Text.to_string | Kind -> kind l

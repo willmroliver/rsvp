@@ -133,7 +133,7 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
           Widget.render ~words:l.words ~name:(W.level_name path)
             ~label:l.mails.level
             ~encode:(fun level -> [ W.level_codec.encode level ])
-            (Choice
+            (Segments
                (List.map
                   (fun level -> (level, W.level_codec.encode level))
                   D.Mail.levels))

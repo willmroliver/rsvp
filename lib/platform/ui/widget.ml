@@ -8,13 +8,14 @@ type _ t =
   | Input : { kind : input; placeholder : string } -> 'a t
   | Area : { placeholder : string } -> 'a t
   | Choice : ('a * string) list -> 'a t
+  | Segments : ('a * string) list -> 'a t
   | Checks : ('e * string) list -> 'e list t
   | Span : { from : string; until : string } -> 'a t
 
 let message : type a. Words.t -> a t -> Error.reason -> string =
  fun words widget reason ->
   match (widget, reason) with
-  | (Choice _ | Checks _), _ -> words.choose
+  | (Choice _ | Segments _ | Checks _), _ -> words.choose
   | Input { kind = Email; _ }, Invalid _ -> words.email
   | Input { kind = Tel; _ }, Invalid _ -> words.phone
   | Input { kind = Number; _ }, Invalid _ -> words.number
@@ -72,6 +73,9 @@ let render : type a.
         (textarea ~a:(attrs placeholder) (txt value))
   | Choice options ->
       choices `Radio (List.map (fun (v, t) -> (wire v, t)) options)
+  | Segments options ->
+      Segments.view ~name ~id ~legend:label ?error ~chosen:current
+        (List.map (fun (v, t) -> (wire v, t)) options)
   | Checks options ->
       choices `Checkbox (List.map (fun (e, t) -> (wire [ e ], t)) options)
   | Span { from; until } ->

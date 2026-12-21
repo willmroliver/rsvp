@@ -23,7 +23,7 @@ include Spec.Make (struct
     | Email -> Input { kind = Email; placeholder = l.user.email_example }
     | Mobile -> Input { kind = Tel; placeholder = l.user.mobile_example }
     | Language ->
-        Choice
+        Segments
           (List.map
              (fun language -> (language, Language.name language))
              Language.all)
