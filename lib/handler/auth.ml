@@ -22,7 +22,7 @@ let onward req =
   let%lwt () = Dream.drop_session_field req Wire.Auth.destination in
   Lwt.return (Option.value ~default:home path)
 
-let enter config ?user ?path (l : link) req =
+let arrive config user path (l : link) req =
   let%lwt () =
     match
       ( Option.fold ~none:(Domain.Auth.language l)
@@ -34,12 +34,18 @@ let enter config ?user ?path (l : link) req =
         Dream.set_session_field req Page.Layout.language (Language.tag language)
     | Some _, Some _ | None, _ -> Lwt.return_unit
   in
-  let%lwt path =
-    match path with Some p -> Lwt.return p | None -> onward req
-  in
   let%lwt response = Dream.redirect req (Path.to_string path) in
   write config ?user response req l;
   Lwt.return response
+
+let enter config ?path ~user l req =
+  let%lwt path =
+    match path with Some p -> Lwt.return p | None -> onward req
+  in
+  arrive config (Some user) path l req
+
+let enter_shared config l req =
+  arrive config None (Path.link Path.choose ()) l req
 
 let protected =
   Out.to_route ~notice:(fun l -> l.notice.sign_in_code) Path.auth_email ()
@@ -62,7 +68,7 @@ let sign_in config =
               Dream.redirect req (Path.to_string path)
           | _, Some u -> enter config ~user:(u, Link) l req
           | _, None -> protected req)
-      | Ok l -> enter config ~path:(Path.link Path.choose ()) l req
+      | Ok l -> enter_shared config l req
       | Error _ -> respond req Signed_out)
 
 let people =
