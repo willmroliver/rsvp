@@ -29,8 +29,8 @@ struct
         let* () = S.Forms.rename ~db:ctx.db f.id title in
         Lwt_result.return f.id
     | None ->
-        S.Forms.insert ~db:ctx.db None
-          { id = (); builtin = Some profile; title; questions = [] }
+        S.Forms.insert ~db:ctx.db
+          { id = (); place = Builtin profile; title; questions = [] }
 
   let question ctx form (Form.Question.Question d as draft) =
     let name = Option.value ~default:"" d.builtin in

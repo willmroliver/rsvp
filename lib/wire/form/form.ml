@@ -21,12 +21,12 @@ module Model =
 
 let title = strict Model.names (fun fields -> Model.field fields Title)
 
-let decode language fields =
+let decode language place fields =
   title fields
   |> Result.map (fun title ->
       ({
          id = ();
-         builtin = None;
+         place;
          title = Domain.Localised.make language title;
          questions = [];
        }

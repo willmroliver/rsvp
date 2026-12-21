@@ -21,7 +21,7 @@ type view = { letter : letter; hooks : (Mail.hook * Mail.id) list }
 
 type sending = {
   mail : (Mail.id, Localised.id) Mail.t;
-  audience : Mail.audience;
+  audience : Form.id Mail.audience;
   events : Event.id Event.t list;
   forms : Form.id Form.t list;
   households : Household.t list;
@@ -125,14 +125,16 @@ struct
     let* links = S.Links.list ~db in
     let* event_users = S.Event_users.list ~db in
     let* received = S.Mail_users.of_mail ~db id in
-    let* answered =
+    let* resolved =
       match audience with
       | Mail.Unanswered f ->
           let* (form : _ Form.t) = S.Forms.get ~db f in
           let+ answers = S.Answers.list ~db form.questions in
-          List.sort_uniq compare (List.map Form.Answer.user answers)
-      | Everyone | Invitees _ | Responded _ | Unreplied _ ->
-          Lwt_result.return []
+          Mail.Unanswered (form, answers)
+      | Everyone -> Lwt_result.return Mail.Everyone
+      | Invitees e -> Lwt_result.return (Mail.Invitees e)
+      | Responded (e, r) -> Lwt_result.return (Mail.Responded (e, r))
+      | Unreplied e -> Lwt_result.return (Mail.Unreplied e)
     in
     Lwt_result.return
       {
@@ -144,7 +146,7 @@ struct
         links;
         received;
         chosen =
-          Mail.chosen audience ~received ~answered ~events
+          Mail.chosen resolved ~received
             (List.map (fun (u : _ User.t) -> u.id) (users households))
             event_users;
       }

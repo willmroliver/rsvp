@@ -5,7 +5,7 @@ module D = Domain
 let card ((u : D.User.id D.User.t), _) body =
   Card.view (h3 [ txt (D.User.full_name u) ] :: body)
 
-let view ((f : D.Form.id D.Form.t), answering, others) entry
+let view ({ form = f; yours; others; locked } : Core.Answers.view) entry
     (ctx : Common.Context.t) =
   let l = ctx.lang in
   let inputs (u : _ D.User.t) =
@@ -16,15 +16,7 @@ let view ((f : D.Form.id D.Form.t), answering, others) entry
       (fun (((u : _ D.User.t), answers) as person) ->
         card person
           [ Details.view (Part.Question.display l f.questions answers u.id) ])
-      others
-  in
-  let mine, theirs =
-    List.partition_map
-      (fun (((u : _ D.User.t), _) as person) ->
-        match ctx.user with
-        | Some (me : _ D.User.t) when me.id = u.id -> Either.Left person
-        | Some _ | None -> Right person)
-      answering
+      locked
   in
   let for_them (((u : _ D.User.t), answers) as person) =
     let name = D.Text.to_string u.first_name in
@@ -40,9 +32,9 @@ let view ((f : D.Form.id D.Form.t), answering, others) entry
       [
         details
           ~a:
-            (match (mine, wrong) with
-            | [], _ | _, true -> [ a_open () ]
-            | _ -> [])
+            (match (yours, wrong) with
+            | None, _ | _, true -> [ a_open () ]
+            | Some _, false -> [])
           (summary
              [
                Icon.view Pencil;
@@ -57,9 +49,9 @@ let view ((f : D.Form.id D.Form.t), answering, others) entry
   Layout.page
     ~title:(D.Text.local l.language f.title)
     ctx
-    (match answering with
-    | [] -> shown
-    | _ :: _ ->
+    (match (yours, others) with
+    | None, [] -> shown
+    | Some _, _ | None, _ :: _ ->
         [
           Forms.form ~csrf:ctx.csrf
             ~action:(Path.link Path.answers f.id)
@@ -68,6 +60,6 @@ let view ((f : D.Form.id D.Form.t), answering, others) entry
             @ List.map
                 (fun (((u : _ D.User.t), _) as person) ->
                   card person (inputs u))
-                mine
-            @ List.map for_them theirs @ shown);
+                (Option.to_list yours)
+            @ List.map for_them others @ shown);
         ])

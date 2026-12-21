@@ -160,8 +160,8 @@ let rows (D.Form.Question.Question old) labels =
     (options labels)
 
 let form db e =
-  Repo.Forms.insert ~db (Some e)
-    { id = (); builtin = None; title = prompt "Dinner"; questions = [] }
+  Repo.Forms.insert ~db
+    { id = (); place = Event e; title = prompt "Dinner"; questions = [] }
 
 let leaf s =
   D.Mail.Text ({ id = (); text = prompt s } : (_, _) D.Localised.text)
@@ -374,6 +374,25 @@ let suite =
                       Wire.Form.Question.encode Language.En_gb
                         ~key:(Fun.const "") question );
                   ])));
+      case "a form keeps where it lives: built in, an event's or on its own"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* e = event db in
+              let placed place =
+                let* f =
+                  Repo.Forms.insert ~db
+                    { id = (); place; title = prompt "Songs"; questions = [] }
+                in
+                let+ (got : _ D.Form.t) = Repo.Forms.get ~db f in
+                got.place
+              in
+              let* at_event = placed (Event e) in
+              let* alone = placed Alone in
+              let+ built_in = placed (Builtin "songs") in
+              Check.equal
+                ~expected:[ D.Form.Event e; Alone; Builtin "songs" ]
+                [ at_event; alone; built_in ]));
       case "an edit keeps the choices of the rows it keeps and adds the rest"
         (fun () ->
           outcome
@@ -432,10 +451,10 @@ let suite =
               let* _ = event db in
               let* _ = event db in
               let* _ =
-                Repo.Forms.insert ~db None
+                Repo.Forms.insert ~db
                   {
                     id = ();
-                    builtin = None;
+                    place = Alone;
                     title = prompt "Songs";
                     questions = [];
                   }

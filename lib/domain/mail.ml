@@ -166,15 +166,14 @@ let edit change e =
   | Up path -> parent path (fun i -> swap i (i - 1))
   | Down path -> parent path (fun i -> swap i (i + 1))
 
-type audience =
+type 'form audience =
   | Everyone
   | Invitees of Event.id
   | Responded of Event.id * Event.response
   | Unreplied of Event.id
-  | Unanswered of Form.id
+  | Unanswered of 'form
 
-let chosen audience ~received ~answered ~events users
-    (event_users : Event.user list) =
+let chosen audience ~received users (event_users : Event.user list) =
   let at event reply =
     List.filter_map
       (fun (r : Event.user) ->
@@ -188,9 +187,10 @@ let chosen audience ~received ~answered ~events users
     | Invitees e -> at e (Fun.const true)
     | Responded (e, response) -> at e (( = ) (Some response))
     | Unreplied e -> at e Option.is_none
-    | Unanswered f ->
-        List.filter
-          (fun u -> not (List.mem u answered))
-          (match Event.locate events f with
-          | Some (e, _) -> at e.id (( = ) (Some Event.Accepted))
-          | None -> users))
+    | Unanswered (form, answers) ->
+        List.filter_map
+          (fun u ->
+            match List.find_opt (fun a -> Form.Answer.user a = u) answers with
+            | Some _ -> None
+            | None -> Some u)
+          (Event.asked form event_users Fun.id users))

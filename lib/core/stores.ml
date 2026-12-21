@@ -88,7 +88,7 @@ module type Forms = sig
   val list : db:db -> Form.id Form.t list io
   val profile : db:db -> Form.id Form.t list io
   val builtin : db:db -> string -> Form.id Form.t option io
-  val insert : db:db -> Event.id option -> Form.draft Form.t -> Form.id io
+  val insert : db:db -> Form.draft Form.t -> Form.id io
   val rename : db:db -> Form.id -> Text.t Localised.t -> unit io
   val delete : db:db -> Form.id -> unit io
 end

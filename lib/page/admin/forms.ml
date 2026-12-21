@@ -135,15 +135,15 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
             (Path.link Path.admin_answers ()))
          [ Icon.(view ClipboardTextOutline); txt ctx.lang.forms.answers ]
       ::
-      (match f.builtin with
-      | None ->
+      (match f.place with
+      | Event _ | Alone ->
           [
             Delete.standalone ~label:ctx.lang.forms.delete
               (Delete.make ?impact:(drops ctx.lang answers) ~id:"form"
                  (Path.link Path.admin_form_delete f.id))
               ~csrf:ctx.csrf;
           ]
-      | Some _ -> []))
+      | Builtin _ -> []))
     ctx
     [
       Card.view
@@ -156,9 +156,9 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
                    [ Record.Form.shown_on ctx.lang event f ] );
                ]
            in
-           match f.builtin with
-           | Some _ -> Editable.locked shown
-           | None ->
+           match f.place with
+           | Builtin _ -> Editable.locked shown
+           | Event _ | Alone ->
                Editable.view ~id:"form"
                  ~editing:(Panel.editing Renaming focus)
                  ~values:(Wire.Form.Model.encode (ctx.lang.language, f))

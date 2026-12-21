@@ -1,4 +1,4 @@
-type id = Id of int
+type id = Event_id.t = Id of int
 type draft = unit
 
 let id_to_int (Id id) = id
@@ -96,13 +96,21 @@ let tally users =
         List.length (List.filter (fun r -> r.response = response) users) ))
     (List.map Option.some responses @ [ None ])
 
-let locate events id =
-  List.find_map
-    (fun e ->
-      Option.map
-        (fun f -> (e, f))
-        (List.find_opt (fun (f : _ Form.t) -> f.id = id) e.forms))
-    events
+let asked (form : _ Form.t) event_users id people =
+  match form.place with
+  | Form.Event e ->
+      List.filter_map
+        (fun person ->
+          Option.map
+            (fun _ -> person)
+            (List.find_opt
+               (fun r ->
+                 r.event.id = e
+                 && r.user.id = id person
+                 && r.response = Some Accepted)
+               event_users))
+        people
+  | Builtin _ | Alone -> people
 
 module Scope = struct
   type t = Event of id | Form of Form.id

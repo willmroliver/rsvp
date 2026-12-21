@@ -14,8 +14,10 @@ let new_ = Out.static (Page.Admin.Forms.create Entry.blank)
 let create =
   In.language @@ fun language ->
   In.form
-  @@ pipe ~invalid:(Invalid.page Page.Admin.Forms.create)
-       (Wire.Form.decode language) (fun ctx f -> Service.create ctx None f)
+  @@ pipe
+       ~invalid:(Invalid.page Page.Admin.Forms.create)
+       (Wire.Form.decode language Alone)
+       Service.create
   @@ Out.to_route ~notice:(fun l -> l.notice.form_added) Path.admin_form
 
 let create_for_event =
@@ -27,8 +29,8 @@ let create_for_event =
          (Invalid.load
             (fun ctx -> Events.Service.get ctx id)
             (fun v s -> Page.Admin.Events.view (Open (Adding, s)) v))
-       (Wire.Form.decode language)
-       (fun ctx f -> Service.create ctx (Some id) f)
+       (Wire.Form.decode language (Event id))
+       Service.create
   @@ Out.to_route ~notice:(fun l -> l.notice.form_added) Path.admin_form
 
 let update =

@@ -7,7 +7,7 @@ module Lists = Proof.Lists
 let form e questions : Form.id Form.t =
   {
     id = Form.Id (Event.id_to_int e);
-    builtin = None;
+    place = Alone;
     title = Gen.english (Option.get (Text.parse "Questions"));
     questions;
   }

@@ -54,12 +54,12 @@ struct
         let* profile = S.Forms.profile ~db in
         Lwt_result.return (Some e, None, profile @ e.forms)
     | Form id -> (
-        let* events = S.Events.list ~db in
-        match Event.locate events id with
-        | Some (e, f) -> Lwt_result.return (Some e, Some f, [ f ])
-        | None ->
-            let* f = S.Forms.get ~db id in
-            Lwt_result.return (None, Some f, [ f ]))
+        let* (f : _ Form.t) = S.Forms.get ~db id in
+        match f.place with
+        | Event e ->
+            let* e = S.Events.get ~db e in
+            Lwt_result.return (Some e, Some f, [ f ])
+        | Builtin _ | Alone -> Lwt_result.return (None, Some f, [ f ]))
 
   let answers ctx selected question =
     let db = ctx.db in

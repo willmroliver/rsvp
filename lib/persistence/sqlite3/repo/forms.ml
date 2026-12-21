@@ -27,20 +27,22 @@ let list ~db = Lwt_result.bind (Form.list ~db) (assemble ~db)
 let profile ~db = Lwt_result.bind (Form.profile ~db) (assemble ~db)
 
 let of_events ~db events =
-  let* rows = Form.of_events ~db events in
-  Lwt_result.map
-    (List.combine (List.map (fun (e, _) -> D.Event.Id e) rows))
-    (assemble ~db (List.map snd rows))
+  Lwt_result.bind (Form.of_events ~db events) (assemble ~db)
+  |> Lwt_result.map
+       (List.filter_map (fun (f : _ D.Form.t) ->
+            match f.place with
+            | Event e -> Some (e, f)
+            | Builtin _ | Alone -> None))
 
 let builtin ~db name =
   Lwt_result.map
     (fun forms -> List.nth_opt forms 0)
     (Lwt_result.bind (Form.builtin ~db name) (assemble ~db))
 
-let insert ~db event (form : D.Form.draft D.Form.t) =
+let insert ~db (form : D.Form.draft D.Form.t) =
   transaction db (fun () ->
       let* title = Texts.insert ~db form.title in
-      Form.insert ~db event form title)
+      Form.insert ~db form title)
 
 let rename ~db form name =
   let* title, _ = Form.get ~db form in

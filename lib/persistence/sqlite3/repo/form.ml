@@ -6,13 +6,22 @@ module D = Domain
 
 type db = Caqti_lwt.connection
 
-let select () = Query.select Expr.[ title; id; nullable named ] ~from:table
+let select () =
+  Query.select Expr.[ title; id; nullable named; nullable event_id ] ~from:table
 
-let decode texts (heading, (key, (builtin, ()))) =
-  Result.map
-    (fun title ->
-      ({ id = D.Form.Id key; builtin; title; questions = [] } : _ D.Form.t))
-    (Texts.find texts heading)
+let place builtin event =
+  match (builtin, event) with
+  | Some name, None -> Ok (D.Form.Builtin name)
+  | None, Some e -> Ok (D.Form.Event (D.Event.Id e))
+  | None, None -> Ok D.Form.Alone
+  | Some _, Some _ ->
+      Error
+        (Encoding.Error.one "event_id" (Invalid "a built-in form has no event"))
+
+let decode texts (heading, (key, (builtin, (event, ())))) =
+  let open Encoding.Decode in
+  let+ title = Texts.find texts heading and+ place = place builtin event in
+  ({ id = D.Form.Id key; place; title; questions = [] } : _ D.Form.t)
 
 let by_id form = Expr.(id = i (D.Form.id_to_int form))
 let event_in events = one_of event_id (List.map D.Event.id_to_int events)
@@ -26,9 +35,7 @@ let builtin ~db name =
   select () |> Query.where Expr.(named = s name) |> collect db Result.ok
 
 let of_events ~db events =
-  Query.select Expr.[ event_id; title; id; nullable named ] ~from:table
-  |> Query.where (event_in events)
-  |> collect db Result.ok
+  select () |> Query.where (event_in events) |> collect db Result.ok
 
 let ids_of_events events =
   Query.select Expr.[ id ] ~from:table |> Query.where (event_in events)
@@ -40,15 +47,15 @@ let ids_of_other_events events =
 let ids_of_profile () =
   Query.select Expr.[ id ] ~from:table |> Query.where (Expr.is_not_null named)
 
-let insert ~db event (form : D.Form.draft D.Form.t) heading =
+let insert ~db (form : D.Form.draft D.Form.t) heading =
   Query.insert ~table
     ~values:
       (Expr.(title := i (D.Localised.id_to_int heading))
-      :: maybe named form.builtin
-      :: Option.to_list
-           (Option.map
-              (fun e -> Expr.(event_id := i (D.Event.id_to_int e)))
-              event))
+      ::
+      (match form.place with
+      | Builtin name -> [ Expr.(named := s name) ]
+      | Event e -> [ Expr.(event_id := i (D.Event.id_to_int e)) ]
+      | Alone -> []))
   |> Sql.insert db
   |> Lwt_result.map (fun i -> D.Form.Id i)
 

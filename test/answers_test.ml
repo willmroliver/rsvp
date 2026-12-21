@@ -11,8 +11,8 @@ let text s = Gen.english (Option.get (D.Text.parse s))
 
 let asking db event =
   let* f =
-    Repo.Forms.insert ~db event
-      { id = (); builtin = None; title = text "Songs"; questions = [] }
+    Repo.Forms.insert ~db
+      { id = (); place = event; title = text "Songs"; questions = [] }
   in
   let* _ =
     Repo.Questions.insert ~db f (D.Form.Question.make (text "Which song?") Free)
@@ -62,10 +62,10 @@ let suite =
           Auth_test.outcome
           @@ Auth_test.with_db (fun db ->
               let* ctx, link, a, b = couple db in
-              let* form = asking db None in
-              let* _, answering, others =
-                Answers.get ctx link ~by:a.id form.id
-              in
+              let* form = asking db Alone in
+              let* v = Answers.get ctx link ~by:a.id form.id in
+              let answering = Option.to_list v.yours @ v.others
+              and others = v.locked in
               let* profile = Repo.Forms.profile ~db in
               Lwt_result.return
                 (Check.all
@@ -84,7 +84,7 @@ let suite =
           @@ Auth_test.with_db (fun db ->
               let* ctx, link, a, b = couple db in
               let* e = Repo.Events.insert ~db (G.generate1 Gen.event) in
-              let* form = asking db (Some e) in
+              let* form = asking db (Event e) in
               let* () = Repo.Event_users.replace ~db [ a.id; b.id ] [ e ] in
               let* unasked =
                 Lwt.bind (Answers.get ctx link ~by:a.id form.id) refused
@@ -102,9 +102,9 @@ let suite =
                         ]))
               in
               let* () = Repo.Event_users.update ~db replies answers in
-              let* _, answering, others =
-                Answers.get ctx link ~by:b.id form.id
-              in
+              let* v = Answers.get ctx link ~by:b.id form.id in
+              let answering = Option.to_list v.yours @ v.others
+              and others = v.locked in
               Lwt_result.return
                 (Check.all
                    [
@@ -120,10 +120,10 @@ let suite =
               let* ctx, link, a, b = couple db in
               let* () = Repo.User.update_sign_in ~db b.id Email in
               let* link = Repo.Links.get ~db link.id in
-              let* form = asking db None in
-              let* _, answering, others =
-                Answers.get ctx link ~by:a.id form.id
-              in
+              let* form = asking db Alone in
+              let* v = Answers.get ctx link ~by:a.id form.id in
+              let answering = Option.to_list v.yours @ v.others
+              and others = v.locked in
               let* forged =
                 Lwt.bind
                   (Answers.update ctx link ~by:a.id form.id
@@ -138,7 +138,7 @@ let suite =
                 Answers.update ctx link ~by:a.id form.id
                   (answer form a.id "second")
               in
-              let* _, saved, _ = Answers.get ctx link ~by:a.id form.id in
+              let* saved = Answers.get ctx link ~by:a.id form.id in
               Lwt_result.return
                 (Check.all
                    [
@@ -148,6 +148,7 @@ let suite =
                      Check.equal ~pp:Show.fields
                        ~expected:
                          (Wire.Form.Answer.encode (answer form a.id "second"))
-                       (Wire.Form.Answer.encode (List.concat_map snd saved));
+                       (Wire.Form.Answer.encode
+                          (List.concat_map snd (Option.to_list saved.yours)));
                    ])));
     ]

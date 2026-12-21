@@ -7,7 +7,7 @@ module G = QCheck2.Gen
 let form id questions : Form.id Form.t =
   {
     id = Form.Id id;
-    builtin = None;
+    place = Alone;
     title = Gen.english (Option.get (Text.parse "Dinner"));
     questions;
   }

@@ -90,7 +90,7 @@ let form =
   let+ pick = int_range 1 n and+ direction = oneof_list Form.[ Up; Down ] in
   ( ({
        id = Form.Id 1;
-       builtin = None;
+       place = Alone;
        title = Gen.english (text "Form");
        questions;
      }

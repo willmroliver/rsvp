@@ -28,14 +28,19 @@ struct
     let* forms = S.Forms.list ~db:ctx.db in
     Lwt_result.return
       (List.map
-         (fun (f : _ Form.t) -> (Option.map fst (Event.locate events f.id), f))
+         (fun (f : _ Form.t) ->
+           ( (match f.place with
+             | Event e -> List.find_opt (fun (x : _ Event.t) -> x.id = e) events
+             | Builtin _ | Alone -> None),
+             f ))
          forms)
 
   let locate ctx id =
-    let* events = S.Events.list ~db:ctx.db in
-    match Event.locate events id with
-    | Some (e, f) -> Lwt_result.return (Some e, f)
-    | None -> Lwt_result.map (fun f -> (None, f)) (S.Forms.get ~db:ctx.db id)
+    let* (form : _ Form.t) = S.Forms.get ~db:ctx.db id in
+    match form.place with
+    | Event e ->
+        Lwt_result.map (fun e -> (Some e, form)) (S.Events.get ~db:ctx.db e)
+    | Builtin _ | Alone -> Lwt_result.return (None, form)
 
   let get ctx id =
     let* event, form = locate ctx id in
@@ -44,11 +49,11 @@ struct
 
   let custom ctx id =
     let* event, (form : _ Form.t) = locate ctx id in
-    match form.builtin with
-    | None -> Lwt_result.return (event, form)
-    | Some _ -> builtin
+    match form.place with
+    | Event _ | Alone -> Lwt_result.return (event, form)
+    | Builtin _ -> builtin
 
-  let create ctx event form = S.Forms.insert ~db:ctx.db event form
+  let create ctx form = S.Forms.insert ~db:ctx.db form
 
   let update ctx language id title =
     let* _, form = custom ctx id in

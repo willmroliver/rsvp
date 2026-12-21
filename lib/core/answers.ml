@@ -2,10 +2,18 @@ open Port
 open Domain
 open Lwt_result.Syntax
 
+type person = User.id User.t * Form.Answer.t list
+
+type view = {
+  form : Form.id Form.t;
+  yours : person option;
+  others : person list;
+  locked : person list;
+}
+
 module Make
     (Context : Context)
     (S : sig
-      module Events : Stores.Events with type db = Context.db
       module Event_users : Stores.Event_users with type db = Context.db
       module Forms : Stores.Forms with type db = Context.db
       module Answers : Stores.Answers with type db = Context.db
@@ -14,18 +22,16 @@ struct
   open Context
 
   let asked ctx (link : _ Auth.link) id =
-    let* events = S.Events.list ~db:ctx.db in
-    match Event.locate events id with
-    | Some (e, form) ->
-        let* event_users = S.Event_users.of_event ~db:ctx.db e.id in
-        Lwt_result.return
-          ( form,
-            List.filter_map
-              (fun (u : _ User.t) -> Auth.user link u.id)
-              (Event.accepted event_users) )
-    | None ->
-        let* form = S.Forms.get ~db:ctx.db id in
-        Lwt_result.return (form, Proof.Lists.to_list link.users)
+    let* (form : _ Form.t) = S.Forms.get ~db:ctx.db id in
+    let+ event_users =
+      match form.place with
+      | Event e -> S.Event_users.of_event ~db:ctx.db e
+      | Builtin _ | Alone -> Lwt_result.return []
+    in
+    ( form,
+      Event.asked form event_users
+        (fun (u : _ User.t) -> u.id)
+        (Proof.Lists.to_list link.users) )
 
   let split ~by people =
     List.partition_map
@@ -34,7 +40,7 @@ struct
       people
 
   let get ctx link ~by id =
-    let* (form : _ Form.t), people = asked ctx link id in
+    let* form, people = asked ctx link id in
     match people with
     | [] -> Lwt_result.fail Error.Not_found
     | _ :: _ ->
@@ -45,13 +51,25 @@ struct
         let paired =
           List.map (fun (u : _ User.t) -> (u, Form.Answer.of_user u.id answers))
         in
-        let answering, others = split ~by people in
-        Lwt_result.return (form, paired answering, paired others)
+        let answerable, locked = split ~by people in
+        let yours, others =
+          List.partition_map
+            (fun (u : _ User.t) ->
+              match u.id with id when id = by -> Either.Left u | _ -> Right u)
+            answerable
+        in
+        Lwt_result.return
+          {
+            form;
+            yours = List.nth_opt (paired yours) 0;
+            others = paired others;
+            locked = paired locked;
+          }
 
   let update ctx link ~by id answers =
     let* _, people = asked ctx link id in
-    let answering, _ = split ~by people in
-    let mine = List.map (fun (u : _ User.t) -> u.id) answering in
+    let answerable, _ = split ~by people in
+    let mine = List.map (fun (u : _ User.t) -> u.id) answerable in
     match
       ( mine,
         List.partition_map

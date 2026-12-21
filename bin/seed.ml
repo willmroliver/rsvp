@@ -189,9 +189,9 @@ let seed db =
     let form title =
       Lwt_result.bind
         (parse
-           (W.Form.decode Language.En_gb)
+           (W.Form.decode Language.En_gb (Event reception))
            [ (W.Form.Model.name Title, title) ])
-        (Repo.Forms.insert ~db (Some reception))
+        (Repo.Forms.insert ~db)
     in
     let* travel = form "Travel" in
     let* dinner = form "Dinner" in

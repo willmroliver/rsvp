@@ -7,9 +7,11 @@ type draft = unit
 
 let id_to_int (Id id) = id
 
+type place = Builtin of string | Event of Event_id.t | Alone
+
 type 'id t = {
   id : 'id;
-  builtin : string option;
+  place : place;
   title : Text.t Localised.t;
   questions : (Question.id, Choice.id) Question.t list;
 }
