@@ -468,7 +468,6 @@
     "send_explained": "Each chosen guest is sent their own copy, in their language, as soon as you send. Guests who've had this email start unchosen.",
     "send_to_chosen": "Send to the chosen guests",
     "photo": "Photo: {name}",
-    "photo_note": "In the email, it’s shown as wide as it fits; attached, it comes at full size, for them to keep.",
     "album": "Album: {title}",
     "album_note": "A button to the album, signing them in on the way, and asking them to add their own while it takes photos; it's left out while the album is hidden.",
     "placement": "Where",

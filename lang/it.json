@@ -468,7 +468,6 @@
     "send_explained": "Ogni ospite scelto riceve la sua copia, nella sua lingua, appena invii. Chi ha già ricevuto questa email parte non selezionato.",
     "send_to_chosen": "Invia agli ospiti scelti",
     "photo": "Foto: {name}",
-    "photo_note": "Nell’email si vede larga quanto ci sta; allegata, arriva a grandezza piena, da conservare.",
     "album": "Album: {title}",
     "album_note": "Un pulsante per l’album, che li fa accedere strada facendo e li invita ad aggiungere le loro foto finché l’album le accetta; non compare finché l’album è nascosto.",
     "placement": "Dove",

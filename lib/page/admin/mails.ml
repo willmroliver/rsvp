@@ -201,7 +201,6 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
               entry;
             chooser ctx ~grouped path id;
           ]
-        @ note l.mails.photo_note
     | Album _ -> note l.mails.album_note
     | Invite -> note l.mails.invitation_note
     | Replies -> note l.mails.replies_note
