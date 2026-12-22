@@ -10,5 +10,20 @@
     padding-block: var(--p-md);
     border-style: dashed;
     cursor: pointer;
+
+    &::file-selector-button {
+      margin-inline-end: var(--gap-md);
+      padding: var(--p-sm) var(--p-lg);
+      border: var(--bw) solid color-mix(in oklch, var(--accent) 40%, transparent);
+      border-radius: var(--r-sm);
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-strong);
+      letter-spacing: var(--eyebrow);
+      text-transform: uppercase;
+      cursor: pointer;
+    }
   }
 }

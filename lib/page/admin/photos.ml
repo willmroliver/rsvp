@@ -43,7 +43,7 @@ let guests (o : Core.Photos.overview) (l : Lang.t) =
   | [] -> []
   | uploads ->
       [
-        h2 [ txt l.photos.by_guest ];
+        strong [ txt l.photos.by_guest ];
         Details.rich
           (List.map
              (fun ((h : D.Household.t), counts) ->

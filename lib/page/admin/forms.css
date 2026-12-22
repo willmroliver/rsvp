@@ -7,13 +7,8 @@
 
 .forms-description {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5ch;
-
-  & > :first-child {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
 
   & > :last-child {
     flex: none;

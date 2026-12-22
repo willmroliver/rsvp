@@ -24,7 +24,7 @@ let cell (ctx : Common.Context.t)
   | None -> [ txt "—" ]
 
 let table ctx ~empty texts =
-  Table.view ~empty
+  Table.view ~wrap:true ~empty
     ~headers:(List.map Language.name Language.all)
     ~row:(fun t -> List.map (cell ctx t) Language.all)
     texts

@@ -354,18 +354,22 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
          | _ :: _ -> [ p [ small [ txt l.mails.cant_delete_while_sent ] ] ])
         @ List.map
             (fun h ->
-              Stack.view ~dir:Row ~spread:true
+              div
+                ~a:[ Css.cls Css.mails_hook ]
                 [
-                  span [ txt (hook l h) ];
-                  (match List.assoc_opt h v.hooks with
-                  | Some id when id = mail.id ->
-                      small [ txt l.mails.this_email ]
-                  | Some _ | None ->
-                      Forms.button_form ~csrf:ctx.csrf
-                        ~action:(Path.link Path.admin_mail_hook mail.id)
-                        ~fields:[ (W.hook, W.hook_codec.encode h) ]
-                        ~a:[ a_class [ Forms.Class.quiet ] ]
-                        [ Icon.(view Check); txt l.mails.use_this_one ]);
+                  Stack.view ~dir:Row ~spread:true
+                    [
+                      span [ txt (hook l h) ];
+                      (match List.assoc_opt h v.hooks with
+                      | Some id when id = mail.id ->
+                          small [ txt l.mails.this_email ]
+                      | Some _ | None ->
+                          Forms.button_form ~csrf:ctx.csrf
+                            ~action:(Path.link Path.admin_mail_hook mail.id)
+                            ~fields:[ (W.hook, W.hook_codec.encode h) ]
+                            ~a:[ a_class [ Forms.Class.quiet ] ]
+                            [ Icon.(view Check); txt l.mails.use_this_one ]);
+                    ];
                 ])
             D.Mail.hooks);
       Card.view
@@ -407,9 +411,7 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
     (u.id, String.concat " · " (D.User.full_name u :: notes))
   in
   let chosen = List.map Wire.User.id_codec.encode v.chosen in
-  Layout.admin
-    ~title:
-      (l.mails.send_title ~subject:(D.Text.local l.language v.mail.subject))
+  Layout.admin ~title:l.mails.send
     ~crumbs:
       [
         (l.nav.mails, Path.link Path.admin_mails ());

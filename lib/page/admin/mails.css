@@ -3,6 +3,9 @@
 
   & [data-part] > img {
     inline-size: 8rem;
+    block-size: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
     border-radius: var(--field-r);
   }
 
@@ -80,6 +83,10 @@
       &:hover { color: var(--text); }
     }
   }
+}
+
+.mails-hook {
+  & button { white-space: nowrap; }
 }
 
 .mails-audiences {

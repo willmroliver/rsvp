@@ -454,7 +454,6 @@
     "plain_text": "Testo semplice",
     "add_email_to_preview": "Aggiungi un indirizzo email alla tua scheda ospite per vedere l’anteprima di questa email.",
     "send": "Invia",
-    "send_title": "Invia: {subject}",
     "choose": "Scegli",
     "chosen": "Scelti",
     "everyone": "Tutti",
@@ -505,7 +504,7 @@
     "albums": "Album"
   },
   "albums": {
-    "intro": "Negli album gli ospiti vedono le foto e aggiungono le proprie. Un album è per tutti, a meno che tu non scelga qui sotto per chi: ospiti, nuclei familiari, tutti gli invitati a un evento o tutti quelli a cui si chiede un modulo.",
+    "intro": "Negli album gli ospiti vedono le foto e aggiungono le proprie. Un album è per tutti, a meno che tu non scelga per chi è: ospiti, nuclei familiari, tutti gli invitati a un evento o tutti quelli a cui si chiede un modulo.",
     "new_album": "Nuovo album",
     "no_albums_yet": "Ancora nessun album",
     "album": "Album",
@@ -528,6 +527,8 @@
     "nothing_yet": "Non ci sono ancora foto da vedere. Torna il giorno del matrimonio!",
     "add_existing": "Aggiungi foto già caricate",
     "add_chosen": "Aggiungi le foto scelte",
-    "not_in_album": "Non in un album"
+    "not_in_album": "Non in un album",
+    "all_added": "Tutte le foto sono già in questo album.",
+    "add_photos": "Aggiungi foto"
   }
 }

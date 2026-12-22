@@ -258,6 +258,11 @@ let trail (ctx : Context.t) ?current crumbs =
     ]
 
 let headline ~area ~actions ~intro ~crumbs ctx title =
+  let actions =
+    match actions with
+    | [] -> []
+    | actions -> [ div ~a:[ a_user_data "actions" "" ] actions ]
+  in
   match (area, crumbs) with
   | Admin, _ :: _ ->
       [

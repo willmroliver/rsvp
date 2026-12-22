@@ -454,7 +454,6 @@
     "plain_text": "Plain text",
     "add_email_to_preview": "Add an email address to your guest card to preview this email.",
     "send": "Send",
-    "send_title": "Send: {subject}",
     "choose": "Choose",
     "chosen": "Chosen",
     "everyone": "Everyone",
@@ -505,7 +504,7 @@
     "albums": "Albums"
   },
   "albums": {
-    "intro": "Albums are where guests see the photos and add their own. An album is for everyone, unless you choose who below: guests, households, everyone invited to an event, or everyone asked a form.",
+    "intro": "Albums are where guests see the photos and add their own. An album is for everyone, unless you choose who it’s for: guests, households, everyone invited to an event, or everyone asked a form.",
     "new_album": "New album",
     "no_albums_yet": "No albums yet",
     "album": "Album",
@@ -528,6 +527,8 @@
     "nothing_yet": "There are no photos to see yet. Come back on the day!",
     "add_existing": "Add photos already uploaded",
     "add_chosen": "Add the chosen photos",
-    "not_in_album": "Not in an album"
+    "not_in_album": "Not in an album",
+    "all_added": "Every photo is already in this album.",
+    "add_photos": "Add photos"
   }
 }

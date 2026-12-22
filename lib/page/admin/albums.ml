@@ -63,7 +63,7 @@ let choose ((a : A.id A.t), (others : _ Encoding.Listing.page))
     [
       Card.view
         (match others.items with
-        | [] -> [ p [ txt ctx.lang.photos.no_photos_yet ] ]
+        | [] -> [ p [ txt ctx.lang.albums.all_added ] ]
         | items ->
             [
               Forms.form ~csrf:ctx.csrf
@@ -85,7 +85,7 @@ let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
       [
         Forms.button_link
           (Path.link Path.admin_album_choose a.id)
-          [ Icon.(view Plus); txt ctx.lang.albums.add_existing ];
+          [ Icon.(view Plus); txt ctx.lang.albums.add_photos ];
         Delete.standalone ~label:ctx.lang.albums.delete_album
           (Delete.make ~id:"album" (Path.link Path.admin_album_delete a.id))
           ~csrf:ctx.csrf;
