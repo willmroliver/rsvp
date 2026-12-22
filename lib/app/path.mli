@@ -86,3 +86,4 @@ val admin_album : Domain.Photo.Album.id route
 val admin_album_delete : Domain.Photo.Album.id route
 val admin_album_photos : Domain.Photo.Album.id route
 val admin_album_chosen : Domain.Photo.Album.id route
+val admin_album_choose : Domain.Photo.Album.id route

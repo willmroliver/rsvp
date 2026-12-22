@@ -19,8 +19,9 @@ type listed = {
 }
 
 type edited = {
-  listed : listed;
-  others : Photo.id Photo.t list;
+  album : Album.id Album.t;
+  audience : member list;
+  photos : Photo.id Photo.t Encoding.Listing.page;
   choices : choices;
 }
 
@@ -98,12 +99,21 @@ struct
     let+ photos = S.Album_photos.of_albums ~db:ctx.db [ album.id ] in
     List.map snd photos
 
-  let get ctx id =
+  let get ctx id args =
     let* album = S.Albums.get ~db:ctx.db id in
     let* choices = choices ctx () in
-    let* photos = photos_of ctx album in
+    let+ photos = photos_of ctx album in
+    {
+      album;
+      audience = (listed choices (album, photos)).audience;
+      photos = Encoding.Listing.of_list args photos;
+      choices;
+    }
+
+  let others ctx id args =
+    let* album = S.Albums.get ~db:ctx.db id in
     let+ others = S.Photos.outside ~db:ctx.db id in
-    { listed = listed choices (album, photos); others; choices }
+    (album, Encoding.Listing.of_list args others)
 
   let update ctx language id album =
     let* old = S.Albums.get ~db:ctx.db id in
@@ -143,12 +153,12 @@ struct
     let* albums = reachable ctx person in
     with_photos ctx albums
 
-  let view ctx person id =
+  let view ctx person id args =
     let* album = S.Albums.get ~db:ctx.db id in
     match Album.reaches person album with
     | Some album ->
         let+ photos = photos_of ctx album in
-        (album, photos)
+        (album, Encoding.Listing.of_list args photos)
     | None -> Lwt_result.fail Error.Not_found
 
   let share ctx ~bucket ~file person id uploads =

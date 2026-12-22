@@ -74,7 +74,7 @@ let guests (o : Core.Photos.overview) (l : Lang.t) =
       ]
 
 let add (o : Core.Photos.overview) (ctx : Common.Context.t) =
-  match (o.photos, o.albums) with
+  match (o.photos.items, o.albums) with
   | [], _ | _, [] -> []
   | _ :: _, albums ->
       [
@@ -101,9 +101,13 @@ let list (o : Core.Photos.overview) (ctx : Common.Context.t) =
       Card.view [ Part.Photo.upload ctx (Path.link Path.admin_photos ()) ];
       Card.view (filters o ctx.lang @ guests o ctx.lang);
       Card.view
-        ((match o.photos with
+        ((match o.photos.items with
          | [] -> p [ txt ctx.lang.photos.no_photos_yet ]
          | photos -> Part.Photo.grid ctx ~link:(photo o.selection) photos)
+        :: Part.Photo.pages
+             (Path.link Path.admin_photos ())
+             ~keep:(Wire.Photo.selection_query o.selection)
+             ctx o.photos
         :: add o ctx);
     ]
 

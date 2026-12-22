@@ -22,7 +22,9 @@ let create =
   @@ Out.to_route ~notice:(fun l -> l.notice.album_added) Path.admin_album
 
 let show =
-  In.param Path.admin_album @@ pipe Result.ok Service.get
+  In.param Path.admin_album @@ fun id ->
+  In.query
+  @@ pipe paged (fun ctx args -> Service.get ctx id args)
   @@ Out.html (Page.Admin.Albums.view Viewing)
 
 let update =
@@ -32,7 +34,7 @@ let update =
   @@ pipe
        ~invalid:
          (Invalid.load
-            (fun ctx -> Service.get ctx id)
+            (fun ctx -> Service.get ctx id Encoding.Listing.default)
             (fun v s -> Page.Admin.Albums.view (Open ((), s)) v))
        (Wire.Photo.Album.decode language)
        (fun ctx a -> Service.update ctx language id a)
@@ -65,3 +67,9 @@ let chosen =
   @@ Out.to_path
        ~notice:(fun l -> l.notice.photos_added)
        (Path.link Path.admin_album id)
+
+let choose =
+  In.param Path.admin_album_choose @@ fun id ->
+  In.query
+  @@ pipe paged (fun ctx args -> Service.others ctx id args)
+  @@ Out.html Page.Admin.Albums.choose

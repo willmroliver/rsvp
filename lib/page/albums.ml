@@ -45,7 +45,8 @@ let list albums (ctx : Common.Context.t) =
     | [] -> [ Card.view [ p [ txt ctx.lang.albums.nothing_yet ] ] ]
     | albums -> List.map (card ctx) albums)
 
-let view ((a : A.id A.t), photos) (ctx : Common.Context.t) =
+let view ((a : A.id A.t), (photos : _ Encoding.Listing.page))
+    (ctx : Common.Context.t) =
   Layout.page
     ~title:(D.Text.local ctx.lang.language a.title)
     ~crumbs:[ (ctx.lang.nav.photos, Path.link Path.albums ()) ]
@@ -64,4 +65,7 @@ let view ((a : A.id A.t), photos) (ctx : Common.Context.t) =
              ];
          ])
        (A.sharing a)
-    @ [ Part.Photo.grid ctx ~link:(photo_link a) photos ])
+    @ [
+        Part.Photo.grid ctx ~link:(photo_link a) photos.items;
+        Part.Photo.pages (Path.link Path.album_view a.id) ctx photos;
+      ])

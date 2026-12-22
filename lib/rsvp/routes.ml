@@ -112,6 +112,7 @@ let pages (config : Config.t) =
            post Path.admin_album Handler.Admin.Albums.update;
            post Path.admin_album_delete Handler.Admin.Albums.delete;
            post Path.admin_album_photos (Handler.Admin.Albums.add config);
+           get Path.admin_album_choose Handler.Admin.Albums.choose;
            post Path.admin_album_chosen Handler.Admin.Albums.chosen;
            get Path.admin_photos Handler.Admin.Photos.list;
            post Path.admin_photos (Handler.Admin.Photos.create config);

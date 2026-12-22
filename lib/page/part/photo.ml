@@ -115,5 +115,10 @@ let steps (ctx : Common.Context.t) ~link before after =
       div (step ctx ~link ChevronRight ctx.lang.words.next after);
     ]
 
+let size = Encoding.Listing.limit 60
+
+let pages path ?keep (ctx : Common.Context.t) page =
+  Platform.Ui.Pager.view ?keep ~words:ctx.lang.words path page
+
 let within selection path =
   Path.with_query (Wire.Photo.selection_query selection) path

@@ -51,28 +51,41 @@ let create choices state (ctx : Common.Context.t) =
         ];
     ]
 
-let library (ctx : Common.Context.t) (v : Core.Albums.edited) =
-  match v.others with
-  | [] -> []
-  | others ->
+let choose ((a : A.id A.t), (others : _ Encoding.Listing.page))
+    (ctx : Common.Context.t) =
+  Layout.admin ~title:ctx.lang.albums.add_existing
+    ~crumbs:
       [
-        details
-          (summary [ txt ctx.lang.albums.add_existing ])
-          [
-            Forms.form ~csrf:ctx.csrf
-              ~action:(Path.link Path.admin_album_chosen v.listed.album.id)
-              ~submit:[ txt ctx.lang.albums.add_chosen ]
-              [ Part.Photo.pick ctx ~name:Wire.Photo.chosen others ];
-          ];
+        (ctx.lang.nav.albums, Path.link Path.admin_albums ());
+        (D.Text.local ctx.lang.language a.title, Path.link Path.admin_album a.id);
       ]
+    ctx
+    [
+      Card.view
+        (match others.items with
+        | [] -> [ p [ txt ctx.lang.photos.no_photos_yet ] ]
+        | items ->
+            [
+              Forms.form ~csrf:ctx.csrf
+                ~action:(Path.link Path.admin_album_chosen a.id)
+                ~submit:[ txt ctx.lang.albums.add_chosen ]
+                [ Part.Photo.pick ctx ~name:Wire.Photo.chosen items ];
+              Part.Photo.pages
+                (Path.link Path.admin_album_choose a.id)
+                ctx others;
+            ]);
+    ]
 
 let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
-  let a = v.listed.album in
+  let a = v.album in
   Layout.admin
     ~title:(D.Text.local ctx.lang.language a.title)
     ~crumbs:[ (ctx.lang.nav.albums, Path.link Path.admin_albums ()) ]
     ~actions:
       [
+        Forms.button_link
+          (Path.link Path.admin_album_choose a.id)
+          [ Icon.(view Plus); txt ctx.lang.albums.add_existing ];
         Delete.standalone ~label:ctx.lang.albums.delete_album
           (Delete.make ~id:"album" (Path.link Path.admin_album_delete a.id))
           ~csrf:ctx.csrf;
@@ -83,7 +96,7 @@ let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
         [
           Editable.view ~id:"album" ~editing:(Panel.editing () focus)
             ~values:(Wire.Photo.Album.encode ctx.lang.language a)
-            (Details.view (Record.Album.display ctx.lang v.listed))
+            (Details.view (Record.Album.display ctx.lang a v.audience))
             (fun entry ->
               Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
                 ~action:(Path.link Path.admin_album a.id)
@@ -91,13 +104,10 @@ let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
                 (Record.Album.inputs ctx.lang ~scope:"album" v.choices entry));
         ];
       Card.view
-        ([
-           h2
-             [
-               txt (ctx.lang.albums.photos ~count:(List.length v.listed.photos));
-             ];
-           Part.Photo.upload ctx (Path.link Path.admin_album_photos a.id);
-           Part.Photo.grid ctx ~link:(Photos.photo (Album a.id)) v.listed.photos;
-         ]
-        @ library ctx v);
+        [
+          h2 [ txt (ctx.lang.albums.photos ~count:v.photos.total) ];
+          Part.Photo.upload ctx (Path.link Path.admin_album_photos a.id);
+          Part.Photo.grid ctx ~link:(Photos.photo (Album a.id)) v.photos.items;
+          Part.Photo.pages (Path.link Path.admin_album a.id) ctx v.photos;
+        ];
     ]

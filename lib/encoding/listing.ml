@@ -36,12 +36,18 @@ let param fields name of_int default =
            ~none:(Error.one name (Invalid ("out of range: " ^ v)))
   | _ -> Error (Error.one name Duplicate)
 
+let read ?(lim = default.lim) fields =
+  let open Decode in
+  let+ off = param fields from Offset.of_int default.off
+  and+ lim = param fields size Limit.of_int lim in
+  { off; lim }
+
 let decode fields =
   let open Decode in
-  let+ () = only [ from; size ] fields
-  and+ off = param fields from Offset.of_int default.off
-  and+ lim = param fields size Limit.of_int default.lim in
-  { off; lim }
+  let+ () = only [ from; size ] fields and+ args = read fields in
+  args
+
+let limit n = Option.value ~default:default.lim (Limit.of_int n)
 
 let encode { off; lim } =
   [

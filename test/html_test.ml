@@ -180,10 +180,11 @@ let pages =
           let choices : Core.Albums.choices =
             { households = []; events = []; forms = [] }
           in
+          let paged = Encoding.Listing.of_list Encoding.Listing.default shown in
           let overview : Core.Photos.overview =
             {
               selection = Album a.id;
-              photos = shown;
+              photos = paged;
               uploads = [];
               events = [];
               albums = [ a ];
@@ -196,7 +197,8 @@ let pages =
                 (tags (page html context)))
             [
               Page.Albums.list [ (a, shown) ];
-              Page.Albums.view (a, shown);
+              Page.Albums.view (a, paged);
+              Page.Admin.Albums.choose (a, paged);
               Page.Photos.view Viewing (view (Some a));
               Page.Admin.Photos.list overview;
               Page.Admin.Photos.view Viewing
@@ -207,7 +209,8 @@ let pages =
                      chosen = [ a.id ];
                    });
               Page.Admin.Albums.list [ listed ];
-              Page.Admin.Albums.view Viewing { listed; others = shown; choices };
+              Page.Admin.Albums.view Viewing
+                { album = a; audience = []; photos = paged; choices };
               Page.Admin.Mails.create
                 ~available:
                   { events = []; forms = []; photos = shown; albums = [ a ] }
@@ -215,5 +218,37 @@ let pages =
                 (Domain.Mail.Col
                    (Proof.Lists.singleton (Domain.Mail.Photo (Attached, p.id))))
                 Platform.Ui.Entry.blank;
+            ]);
+      case "a page of photos links to the next, keeping what it shows"
+        (fun () ->
+          let shown = numbered (G.generate ~n:70 (Gen.photo None)) in
+          let a = G.generate1 album in
+          let html =
+            page
+              (Page.Admin.Photos.list
+                 {
+                   selection = Album a.id;
+                   photos =
+                     Encoding.Listing.of_list
+                       (Encoding.Listing.read ~lim:Page.Part.Photo.size []
+                       |> Result.get_ok)
+                       shown;
+                   uploads = [];
+                   events = [];
+                   albums = [ a ];
+                 })
+              context
+          in
+          Check.all
+            [
+              Check.holds "no link to the next page, within the album"
+                (contains html "selection=album-1&amp;from=60&amp;size=60");
+              Check.holds "more than a page of photos shown"
+                (List.length
+                   (List.filter
+                      (fun tag ->
+                        String.starts_with ~prefix:"a href=\"/admin/photos/" tag)
+                      (tags html))
+                = 60);
             ]);
     ]

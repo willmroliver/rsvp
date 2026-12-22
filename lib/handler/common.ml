@@ -360,6 +360,8 @@ module In = struct
     | Error e -> respond req (Failed e)
 end
 
+let paged q = Encoding.Listing.read ~lim:Page.Part.Photo.size q
+
 module Invalid = struct
   let page page fields errors _ =
     Lwt.return_ok (page (Entry.invalid fields errors))

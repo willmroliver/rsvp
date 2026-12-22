@@ -13,9 +13,11 @@ let list =
 
 let show =
   In.session @@ fun s ->
-  In.param Path.album_view
-  @@ pipe Result.ok (fun ctx id ->
-      Lwt_result.bind (person ctx s) (fun groups -> Service.view ctx groups id))
+  In.param Path.album_view @@ fun id ->
+  In.query
+  @@ pipe paged (fun ctx args ->
+      Lwt_result.bind (person ctx s) (fun groups ->
+          Service.view ctx groups id args))
   @@ Out.html Page.Albums.view
 
 let add (config : Config.t) =

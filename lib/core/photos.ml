@@ -15,7 +15,7 @@ let selection : subject -> Photo.selection = function
 
 type overview = {
   selection : Photo.selection;
-  photos : Photo.id Photo.t list;
+  photos : Photo.id Photo.t Encoding.Listing.page;
   uploads : (Household.t * (User.id User.t * int) list) list;
   events : Event.id Event.t list;
   albums : Album.id Album.t list;
@@ -115,7 +115,7 @@ struct
     in
     { within; photo; uploader; before; after }
 
-  let overview ctx selection =
+  let overview ctx selection args =
     let* all = S.Photos.list ~db:ctx.db in
     let* households = S.Households.list ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
@@ -124,7 +124,7 @@ struct
     let+ shown = photos ctx subject in
     {
       selection;
-      photos = Photo.chronological shown;
+      photos = Encoding.Listing.of_list args (Photo.chronological shown);
       uploads =
         List.filter_map
           (fun (h : Household.t) ->

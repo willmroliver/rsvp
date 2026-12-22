@@ -49,14 +49,14 @@ let audience (l : Lang.t) : Core.Albums.member list -> string = function
   | [] -> l.albums.everyone
   | members -> String.concat ", " (List.map (named l.language) members)
 
-let display (l : Lang.t) (v : Core.Albums.listed) =
+let display (l : Lang.t) album members =
   List.map2
     (fun (A.Any f) (label, shown) ->
       match f with
-      | Audience -> (label, audience l v.audience)
+      | Audience -> (label, audience l members)
       | Title | Description | Access -> (label, shown))
     A.all
-    (display l (l.language, v.album))
+    (display l (l.language, album))
 
 let groups (l : Lang.t) (c : Core.Albums.choices) =
   let of_kind make id items =

@@ -268,10 +268,12 @@ let service =
               let* () = Albums.add ctx album [ p1; p3 ] in
               let shown s =
                 Lwt_result.map
-                  (fun (o : Core.Photos.overview) -> ids o.photos)
-                  (Photos.overview ctx s)
+                  (fun (o : Core.Photos.overview) -> ids o.photos.items)
+                  (Photos.overview ctx s Encoding.Listing.default)
               in
-              let* everything = Photos.overview ctx Everything in
+              let* everything =
+                Photos.overview ctx Everything Encoding.Listing.default
+              in
               let* by_a = shown (Uploaded_by a) in
               let* household = shown (Household h.id) in
               let* during = shown (During e) in
@@ -280,7 +282,7 @@ let service =
                 (Check.all
                    [
                      Check.holds "not everything"
-                       (ids everything.photos = [ p1; p2; p3 ]);
+                       (ids everything.photos.items = [ p1; p2; p3 ]);
                      Check.holds "not by a guest" (by_a = [ p1 ]);
                      Check.holds "not by a household" (household = [ p1; p2 ]);
                      Check.holds "not during an event" (during = [ p2; p3 ]);

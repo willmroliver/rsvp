@@ -3,7 +3,10 @@ module Service = Core.Photos.Make (Context) (Uploads.Stores)
 
 let list =
   In.query
-  @@ pipe (fun q -> Ok (Wire.Photo.selection q)) Service.overview
+  @@ pipe
+       (fun q ->
+         Result.map (fun args -> (Wire.Photo.selection q, args)) (paged q))
+       (fun ctx (selection, args) -> Service.overview ctx selection args)
   @@ Out.html Page.Admin.Photos.list
 
 let create (config : Config.t) =
