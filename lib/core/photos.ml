@@ -10,6 +10,15 @@ type overview = {
   albums : Photo.Album.id Photo.Album.t list;
 }
 
+type shown = {
+  overview : overview;
+  photo : Photo.id Photo.t;
+  uploader : User.id User.t option;
+  before : Photo.id Photo.t option;
+  after : Photo.id Photo.t option;
+  chosen : Photo.Album.id list;
+}
+
 module Make
     (Context : Context)
     (S : sig
@@ -92,12 +101,22 @@ struct
       albums;
     }
 
-  let get ctx id =
-    let* p = S.Photos.get ~db:ctx.db id in
-    let* u = uploader ctx p in
-    let* albums = S.Albums.list ~db:ctx.db in
+  let get ctx selection id =
+    let* photo = S.Photos.get ~db:ctx.db id in
+    let* within = overview ctx selection in
+    let* overview =
+      match Photo.around within.photos id with
+      | Some _ -> Lwt_result.return within
+      | None -> overview ctx Everything
+    in
+    let before, after =
+      Option.fold ~none:(None, None)
+        ~some:(fun (before, _, after) -> (before, after))
+        (Photo.around overview.photos id)
+    in
+    let* uploader = uploader ctx photo in
     let+ chosen = S.Album_photos.of_photo ~db:ctx.db id in
-    ((p, u), (albums, chosen))
+    { overview; photo; uploader; before; after; chosen }
 
   let update_albums ctx id albums = S.Album_photos.replace ~db:ctx.db id albums
 

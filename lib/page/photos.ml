@@ -2,24 +2,6 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let step (ctx : Common.Context.t) album icon label = function
-  | Some (p : _ D.Photo.t) ->
-      [
-        Forms.button_link
-          ~a:
-            [
-              a_class [ Forms.Class.quiet ];
-              a_aria "label" [ label ];
-              a_title label;
-            ]
-          (Option.fold
-             ~none:(Path.link Path.photo_view p.id)
-             ~some:(fun a -> Albums.photo_link a p)
-             album)
-          [ Icon.view icon ];
-      ]
-  | None -> []
-
 let view focus (s : Core.Albums.shown) (ctx : Common.Context.t) =
   let p = s.photo in
   let yours =
@@ -38,11 +20,13 @@ let view focus (s : Core.Albums.shown) (ctx : Common.Context.t) =
     ctx
     ([
        Part.Photo.view ctx p;
-       Stack.view ~dir:Row ~spread:true
-         [
-           div (step ctx s.album ChevronLeft ctx.lang.words.previous s.before);
-           div (step ctx s.album ChevronRight ctx.lang.words.next s.after);
-         ];
+       Part.Photo.steps ctx
+         ~link:(fun p ->
+           Option.fold
+             ~none:(Path.link Path.photo_view p.id)
+             ~some:(fun a -> Albums.photo_link a p)
+             s.album)
+         s.before s.after;
        Card.view
          [
            Details.view (Record.Photo.credit ctx.lang p s.uploader);

@@ -287,4 +287,34 @@ let service =
                            (other, [ (List.hd others, 1) ]);
                          ]);
                    ])));
+      case
+        "a photo steps through the selection it was opened in, or through them \
+         all when that no longer holds it" (fun () ->
+          Persistence_test.outcome
+          @@ Persistence_test.with_db (fun db ->
+              let ctx = Persistence.Sqlite3.Migrate.context db in
+              let photo hour =
+                Repo.Photo.insert ~db
+                  { (G.generate1 (Gen.photo None)) with taken = at hour }
+              in
+              let* p1 = photo 10 in
+              let* p2 = photo 11 in
+              let* p3 = photo 12 in
+              let* album =
+                Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
+              in
+              let* () = Albums.add ctx album [ p1; p3 ] in
+              let id = Option.map (fun (p : _ P.t) -> p.id) in
+              let* inside = Photos.get ctx (Album album) p3 in
+              let* outside = Photos.get ctx (Album album) p2 in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "not stepping within the album"
+                       (id inside.before = Some p1 && id inside.after = None);
+                     Check.holds "not falling back to every photo"
+                       (outside.overview.selection = Everything
+                       && id outside.before = Some p1
+                       && id outside.after = Some p3);
+                   ])));
     ]

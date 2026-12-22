@@ -10,7 +10,12 @@ let show =
   In.param Path.photo_view @@ fun id ->
   In.query
   @@ pipe Result.ok (fun ctx query ->
-      shown ctx s ~album:(Wire.Photo.Album.of_query query) id)
+      shown ctx s
+        ~album:
+          (match Wire.Photo.selection query with
+          | Album a -> Some a
+          | Everything | Uploaded_by _ | Household _ | During _ -> None)
+        id)
   @@ Out.html (Page.Photos.view Viewing)
 
 let update =

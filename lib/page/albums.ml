@@ -6,7 +6,7 @@ module A = D.Photo.Album
 let style = Css.albums
 
 let photo_link (a : _ A.t) (p : _ D.Photo.t) =
-  Path.with_query (Wire.Photo.Album.query a.id) (Path.link Path.photo_view p.id)
+  Part.Photo.within (Album a.id) (Path.link Path.photo_view p.id)
 
 let card (ctx : Common.Context.t) ((a : A.id A.t), photos) =
   let link = Path.link Path.album_view a.id in

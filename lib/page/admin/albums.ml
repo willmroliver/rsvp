@@ -99,9 +99,7 @@ let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
         ([
            h2 [ txt (ctx.lang.albums.photos ~count:(List.length v.photos)) ];
            Part.Photo.upload ctx (Path.link Path.admin_album_photos a.id);
-           Part.Photo.grid ctx
-             ~link:(fun (p : _ D.Photo.t) -> Path.link Path.admin_photo p.id)
-             v.photos;
+           Part.Photo.grid ctx ~link:(Photos.photo (Album a.id)) v.photos;
          ]
         @ library ctx v);
     ]

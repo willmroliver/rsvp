@@ -93,3 +93,31 @@ let pick (ctx : Common.Context.t) ~name photos =
                ];
            ])
        photos)
+
+let step (ctx : Common.Context.t) ~link icon label = function
+  | Some (p : _ D.Photo.t) ->
+      [
+        Platform.Ui.Forms.link
+          ~a:
+            [
+              a_class
+                [
+                  Platform.Ui.Forms.Class.button; Platform.Ui.Forms.Class.quiet;
+                ];
+              a_aria "label" [ label ];
+              a_title label;
+            ]
+          (link p)
+          [ Platform.Ui.Icon.view icon ];
+      ]
+  | None -> []
+
+let steps (ctx : Common.Context.t) ~link before after =
+  Platform.Ui.Stack.view ~dir:Row ~spread:true
+    [
+      div (step ctx ~link ChevronLeft ctx.lang.words.previous before);
+      div (step ctx ~link ChevronRight ctx.lang.words.next after);
+    ]
+
+let within selection path =
+  Path.with_query (Wire.Photo.selection_query selection) path

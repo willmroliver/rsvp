@@ -242,23 +242,36 @@ let nav (ctx : Context.t) =
           (language_switch ctx @ [ theme_switch ctx ] @ account ctx);
       ])
 
-let trail (ctx : Context.t) = function
-  | [] -> []
-  | crumbs ->
+let trail (ctx : Context.t) ?current crumbs =
+  Tyxml.Html.nav
+    ~a:[ a_user_data "trail" ""; a_aria "label" [ ctx.lang.nav.breadcrumb ] ]
+    [
+      ol
+        (List.map
+           (fun (text, path) ->
+             li [ a ~a:[ a_href (Path.to_string path) ] [ txt text ] ])
+           crumbs
+        @ Option.fold ~none:[]
+            ~some:(fun heading ->
+              [ li ~a:[ a_aria "current" [ "page" ] ] [ heading ] ])
+            current);
+    ]
+
+let headline ~area ~actions ~intro ~crumbs ctx title =
+  match (area, crumbs) with
+  | Admin, _ :: _ ->
       [
-        Tyxml.Html.nav
-          ~a:
-            [
-              a_user_data "trail" ""; a_aria "label" [ ctx.lang.nav.breadcrumb ];
-            ]
-          [
-            ol
-              (List.map
-                 (fun (text, path) ->
-                   li [ a ~a:[ a_href (Path.to_string path) ] [ txt text ] ])
-                 crumbs);
-          ];
+        div
+          ~a:[ a_user_data "title" "" ]
+          ((trail ctx ~current:(h1 [ txt title ]) crumbs :: actions) @ intro);
       ]
+  | (Guest | Admin), _ ->
+      (match crumbs with [] -> [] | crumbs -> [ trail ctx crumbs ])
+      @ [
+          div
+            ~a:[ a_user_data "title" "" ]
+            ((h1 [ txt title ] :: actions) @ intro);
+        ]
 
 let page ?(area = Guest) ?(actions = []) ?(intro = []) ?(crumbs = [])
     ~title:heading (ctx : Context.t) content =
@@ -300,14 +313,8 @@ let page ?(area = Guest) ?(actions = []) ?(intro = []) ?(crumbs = [])
          | Admin -> [])
        @ [
            main
-             (trail ctx crumbs
-             @ div
-                 ~a:[ a_user_data "title" "" ]
-                 ((h1 [ txt heading ] :: actions) @ intro)
-               ::
-               (match area with
-               | Guest -> [ Ornament.view () ]
-               | Admin -> [])
+             (headline ~area ~actions ~intro ~crumbs ctx heading
+             @ (match area with Guest -> [ Ornament.view () ] | Admin -> [])
              @ List.map (Notice.view Success) ctx.notices
              @ content);
          ]))

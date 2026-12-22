@@ -15,23 +15,30 @@ let create (config : Config.t) =
     (Uploads.uploaded (Path.link Path.admin_photos ()) refused)
     uploads
 
+let within query path = Page.Part.Photo.within (Wire.Photo.selection query) path
+
 let show =
-  In.param Path.admin_photo @@ pipe Result.ok Service.get
+  In.param Path.admin_photo @@ fun id ->
+  In.query
+  @@ pipe
+       (fun q -> Ok (Wire.Photo.selection q))
+       (fun ctx selection -> Service.get ctx selection id)
   @@ Out.html (Page.Admin.Photos.view Viewing)
 
 let update =
   In.param Path.admin_photo @@ fun id ->
+  In.query @@ fun query ->
   In.form
   @@ pipe
        ~invalid:
          (Invalid.load
-            (fun ctx -> Service.get ctx id)
+            (fun ctx -> Service.get ctx (Wire.Photo.selection query) id)
             (fun v s -> Page.Admin.Photos.view (Open ((), s)) v))
        Wire.Photo.decode
        (fun ctx caption -> Service.update ctx id caption)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
-       (Path.link Path.admin_photo id)
+       (within query (Path.link Path.admin_photo id))
 
 let delete (config : Config.t) =
   In.param Path.admin_photo_delete @@ fun id ->
@@ -48,12 +55,13 @@ let delete (config : Config.t) =
 
 let albums =
   In.param Path.admin_photo_albums @@ fun id ->
+  In.query @@ fun query ->
   In.form
   @@ pipe Wire.Photo.chosen_albums (fun ctx albums ->
       Service.update_albums ctx id albums)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
-       (Path.link Path.admin_photo id)
+       (within query (Path.link Path.admin_photo id))
 
 module Albums = Core.Albums.Make (Context) (Uploads.Stores)
 

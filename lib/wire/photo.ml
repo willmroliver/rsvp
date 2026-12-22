@@ -183,11 +183,6 @@ module Album = struct
 
   let encode language a = Model.encode (language, a)
   let within = "album"
-  let query a = [ (within, id_codec.encode a) ]
-
-  let of_query q =
-    Option.bind (List.assoc_opt within q) (fun v ->
-        Result.to_option (id_codec.decode v))
 
   let parse language fields =
     let+ title = Model.field fields Title
