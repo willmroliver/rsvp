@@ -11,3 +11,9 @@ config:
     secure: AAABAB1gTI6wdz8u3gLw3EGdbTXakq54drio5QzZRV/ZhZcq86dQIPSAtSHTGCq9WyvApf12X8V/dcKur9dc4w==
   rsvp:backupKey:
     secure: AAABALBCFbZONEWU4fHYn/xao98X1TcTsNmr23FapHj+H7ZMunJpE9w2REvIA080GYBmHhDOaGm6L/a8Obq+EyVCo2o07E2Fu7i3cc2oCdF2JEf5ZbrIYzgkk/GXfhLb
+  rsvp:cacheToken:
+    secure: AAABAP+8cI1ypnEv/5vdYK64DtBBL8DN5/adaUIci8CgT/4lA79MmDwCgb3oN3sbtPr9yzMlILnFkCwD6XoKHOTQzn6t6+bMNLqiKJa+b0TuIaTiaw==
+  rsvp:photosKeyId:
+    secure: AAABAFVGhL8uJMEOd3+7Pj9PyOWtS6m1i6/A9+rJ4ZBDOTOsgK7a
+  rsvp:photosKey:
+    secure: AAABAALa0wI891VNg9HhMvORoYAuXojIBnfW8Yj7vsLjoYP5bt2t
