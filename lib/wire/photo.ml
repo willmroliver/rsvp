@@ -30,7 +30,7 @@ let of_name v =
 
 let file (p : _ t) = (p.digest, p.format)
 let key file = "originals/" ^ name file
-let stored p = (key (file p), kind p.format)
+let stored ((_, format) as file) = (key file, kind format)
 
 let brands =
   [
@@ -210,6 +210,8 @@ let selection_query = function
       [ (selection_name, Codec.tag Event.tag (Domain.Event.id_to_int e)) ]
   | Album a ->
       [ (selection_name, Codec.tag Album.tag (Domain.Photo.Album.id_to_int a)) ]
+  | Answered f ->
+      [ (selection_name, Codec.tag Form.tag (Domain.Form.id_to_int f)) ]
 
 let selection q =
   Option.fold ~none:Everything
@@ -221,6 +223,7 @@ let selection q =
              (Household.tag, fun n -> Household (Domain.Household.Id n));
              (Event.tag, fun n -> During (Domain.Event.Id n));
              (Album.tag, fun n -> Album (Domain.Photo.Album.Id n));
+             (Form.tag, fun n -> Answered (Domain.Form.Id n));
            ]
            v))
     (List.assoc_opt selection_name q)

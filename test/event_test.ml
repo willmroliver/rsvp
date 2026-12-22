@@ -25,6 +25,7 @@ let answer (Form.Question.Question q) =
         (fun keep -> List.filteri (fun i _ -> List.nth keep i) os)
         (G.list_size (G.return (List.length os)) G.bool)
   | Free -> G.oneof [ G.pure []; G.map (fun t -> [ t ]) Gen.text_string ]
+  | Photos -> G.pure []
 
 let ids (h : Household.t) =
   List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users)

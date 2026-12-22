@@ -7,6 +7,7 @@ type ('c, _) kind =
   | One : 'c Choice.t Proof.Lists.non_empty -> ('c, Choice.id) kind
   | Many : 'c Choice.t Proof.Lists.non_empty -> ('c, Choice.id list) kind
   | Free : ('c, Text.t option) kind
+  | Photos : ('c, Photo.id list) kind
 
 val choices : ('c, _) kind -> 'c Choice.t list
 val kept : (Choice.id option, 'a) kind -> (Choice.id, 'a) kind option

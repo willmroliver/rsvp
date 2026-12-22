@@ -96,7 +96,8 @@
     "photo_deleted": "Foto eliminata",
     "album_added": "Album aggiunto",
     "album_deleted": "Album eliminato",
-    "photos_added": "Aggiunte all’album"
+    "photos_added": "Aggiunte all’album",
+    "saved_but_refused": "Salvato, ma non è stato possibile leggere come foto: {names}"
   },
   "home": {
     "getting_married": "Ci sposiamo!",
@@ -312,7 +313,8 @@
     "options": "Opzioni",
     "option_example": "Aggiungi un’opzione",
     "prompt_example": "es. Vorresti un posto sulla navetta?",
-    "answers": "{count, plural, one {# risposta} other {# risposte}}"
+    "answers": "{count, plural, one {# risposta} other {# risposte}}",
+    "photos": "Foto"
   },
   "forms": {
     "intro": "I moduli contengono le domande a cui rispondono gli ospiti. Un modulo aggiunto qui ha una pagina sua, a cui un’email può rimandare; uno aggiunto dalla pagina di un evento viene chiesto a chi partecipa; le domande in “{title}” compaiono nei dati di ogni ospite.",
@@ -375,7 +377,8 @@
     "show_everyone": "Mostra tutti",
     "no_questions": "Ancora nessuna domanda qui.",
     "answer_for_them_too": "Rispondi anche per {name}",
-    "change_their_answers": "Modifica le risposte di {name}"
+    "change_their_answers": "Modifica le risposte di {name}",
+    "see_the_photos": "Guarda {count, plural, one {la foto} other {tutte le # foto}}"
   },
   "responses": {
     "awaiting": "In attesa",
@@ -500,7 +503,10 @@
     "by_guest": "Per ospite",
     "add_to_album": "Aggiungi queste a un album",
     "add": "Aggiungi",
-    "albums": "Album"
+    "albums": "Album",
+    "keep_these": "Togli la spunta da quelle che vuoi ritirare.",
+    "add_photos": "Aggiungi foto",
+    "from_forms": "Dai moduli"
   },
   "albums": {
     "intro": "Negli album gli ospiti vedono le foto e aggiungono le proprie. Un album è per tutti, a meno che tu non scelga per chi è: ospiti, nuclei familiari, tutti gli invitati a un evento o tutti quelli a cui si chiede un modulo.",

@@ -35,6 +35,7 @@ module Make
       module Events : Stores.Events with type db = Context.db
       module Event_users : Stores.Event_users with type db = Context.db
       module Forms : Stores.Forms with type db = Context.db
+      module Answers : Stores.Answers with type db = Context.db
       module Files : Files
     end) =
 struct

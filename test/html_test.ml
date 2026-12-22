@@ -188,6 +188,7 @@ let pages =
               uploads = [];
               events = [];
               albums = [ a ];
+              forms = [];
             }
           in
           List.for_all
@@ -236,6 +237,7 @@ let pages =
                    uploads = [];
                    events = [];
                    albums = [ a ];
+                   forms = [];
                  })
               context
           in

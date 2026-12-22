@@ -25,7 +25,7 @@ let pages (config : Config.t) =
        post Path.profile_address Handler.Profile.readdress;
        post Path.profile_user Handler.Profile.update;
        get Path.answers Handler.Answers.show;
-       post Path.answers Handler.Answers.update;
+       post Path.answers (Handler.Answers.update config);
        get Path.albums Handler.Albums.list;
        get Path.album_view Handler.Albums.show;
        post Path.album_photos (Handler.Albums.add config);

@@ -2,7 +2,7 @@ module Question = Question
 module Answer = Answer
 module Choice = Choice
 
-type id = Id of int
+type id = Form_id.t = Id of int
 type draft = unit
 
 let id_to_int (Id id) = id
@@ -34,3 +34,8 @@ let rec shift id direction = function
 
 let move id direction f = { f with questions = shift id direction f.questions }
 let questions forms = List.concat_map (fun f -> f.questions) forms
+
+let accepts place (Question.Question q as question) =
+  match (q.kind, place) with
+  | Photos, (Builtin _ | Event _) -> None
+  | (One _ | Many _ | Free), _ | Photos, Alone -> Some question

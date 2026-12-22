@@ -4,7 +4,12 @@ open Lwt_result.Syntax
 module Album = Photo.Album
 
 type subject =
-  (User.id User.t, Household.t, Event.id Event.t, Album.id Album.t) Photo.within
+  ( User.id User.t,
+    Household.t,
+    Event.id Event.t,
+    Album.id Album.t,
+    Form.id Form.t )
+  Photo.within
 
 let selection : subject -> Photo.selection = function
   | Everything -> Everything
@@ -12,6 +17,7 @@ let selection : subject -> Photo.selection = function
   | Household h -> Household h.id
   | During e -> During e.id
   | Album a -> Album a.id
+  | Answered f -> Answered f.id
 
 type overview = {
   selection : Photo.selection;
@@ -19,6 +25,7 @@ type overview = {
   uploads : (Household.t * (User.id User.t * int) list) list;
   events : Event.id Event.t list;
   albums : Album.id Album.t list;
+  forms : Form.id Form.t list;
 }
 
 type 'within view = {
@@ -43,6 +50,8 @@ module Make
       module Events : Stores.Events with type db = Context.db
       module Albums : Stores.Albums with type db = Context.db
       module Album_photos : Stores.Album_photos with type db = Context.db
+      module Forms : Stores.Forms with type db = Context.db
+      module Answers : Stores.Answers with type db = Context.db
       module Files : Files
     end) =
 struct
@@ -53,7 +62,7 @@ struct
     match existing with
     | Some found -> Lwt_result.return found.id
     | None ->
-        let key, kind = file p in
+        let key, kind = file (p.digest, p.format) in
         let* () = S.Files.put ~bucket ~kind key content in
         S.Photos.insert ~db:ctx.db p
 
@@ -94,6 +103,7 @@ struct
     | Household h -> found (fun h -> Photo.Household h) (S.Households.get ~db h)
     | During e -> found (fun e -> Photo.During e) (S.Events.get ~db e)
     | Album a -> found (fun a -> Photo.Album a) (S.Albums.get ~db a)
+    | Answered f -> found (fun f -> Photo.Answered f) (S.Forms.get ~db f)
 
   let photos ctx : subject -> _ = function
     | Everything -> S.Photos.list ~db:ctx.db
@@ -107,6 +117,9 @@ struct
     | Album a ->
         let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a.id ] in
         List.map snd photos
+    | Answered f ->
+        let* answers = S.Answers.list ~db:ctx.db f.questions in
+        S.Photos.of_ids ~db:ctx.db (List.concat_map Form.Answer.photos answers)
 
   let view ctx within photos (photo : _ Photo.t) =
     let+ uploader = uploader ctx photo in
@@ -120,6 +133,7 @@ struct
     let* households = S.Households.list ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
     let* albums = S.Albums.list ~db:ctx.db in
+    let* forms = S.Forms.list ~db:ctx.db in
     let* subject = resolve ctx selection in
     let+ shown = photos ctx subject in
     {
@@ -141,6 +155,16 @@ struct
           households;
       events;
       albums;
+      forms =
+        List.filter
+          (fun (f : _ Form.t) ->
+            List.exists
+              (fun (Form.Question.Question q) ->
+                match q.kind with
+                | Photos -> true
+                | One _ | Many _ | Free -> false)
+              f.questions)
+          forms;
     }
 
   let get ctx selection id =
@@ -176,6 +200,10 @@ struct
   let delete ?by ctx ~bucket ~file id =
     let* p = own ?by ctx id in
     let* () = S.Photos.delete ~db:ctx.db id in
-    let+ () = S.Files.delete ~bucket (fst (file p)) in
+    let+ () =
+      Lwt.map
+        (function Error Error.Not_found -> Ok () | r -> r)
+        (S.Files.delete ~bucket (fst (file (p.digest, p.format))))
+    in
     p
 end

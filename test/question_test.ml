@@ -20,6 +20,7 @@ let value : type a. (Form.Choice.id, a) Form.Question.kind -> a G.t =
         (fun keep -> List.filteri (fun i _ -> List.nth keep i) (ids cs))
         (list_size (pure (Lists.length cs)) bool)
   | Free -> option Gen.text
+  | Photos -> list_size (int_range 0 3) Gen.photo_id
 
 let answered =
   let open G in
@@ -47,6 +48,7 @@ let unchanged (Form.Question.Question q as question) =
   | One cs -> edit question (One (draft cs))
   | Many cs -> edit question (Many (draft cs))
   | Free -> edit question Free
+  | Photos -> edit question Photos
 
 let without_first (Form.Question.Question q as question) =
   match Form.Question.choices q.kind with

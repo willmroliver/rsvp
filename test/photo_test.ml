@@ -130,6 +130,19 @@ let albums =
                   (Proof.Lists.to_list gs));
       property "choosing nobody is everyone" album (fun a ->
           A.audience (A.groups a.audience) = a.audience);
+      property "photos are asked on a form of its own, and nowhere else"
+        G.(
+          pair
+            (Gen.question (Domain.Form.Question.Id 1))
+            (oneof_list
+               [
+                 Domain.Form.Alone; Builtin "profile"; Event (Domain.Event.Id 1);
+               ]))
+        (fun ((Domain.Form.Question.Question q as question), place) ->
+          match (q.kind, place) with
+          | Photos, (Builtin _ | Event _) ->
+              Domain.Form.accepts place question = None
+          | _ -> Domain.Form.accepts place question = Some question);
       property "only a sharing album takes photos" album (fun a ->
           A.sharing a <> None = (a.access = Sharing));
       property "a group round-trips" Gen.group (fun g ->
@@ -221,6 +234,7 @@ let service =
               map (fun n -> P.Household (Domain.Household.Id n)) Gen.id;
               map (fun n -> P.During (Domain.Event.Id n)) Gen.id;
               map (fun n -> P.Album (A.Id n)) Gen.id;
+              map (fun n -> P.Answered (Domain.Form.Id n)) Gen.id;
             ])
         (fun s -> Wire.Photo.selection (Wire.Photo.selection_query s) = s);
       property "a photo is taken during a span exactly when it falls within it"

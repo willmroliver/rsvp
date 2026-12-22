@@ -41,6 +41,7 @@ let blank user (Form.Question.Question q) =
     | One cs -> cs.head.id
     | Many _ -> []
     | Free -> None
+    | Photos -> []
   in
   Form.Answer.Answer
     { user; question = q.id; kind = q.kind; value = value q.kind }

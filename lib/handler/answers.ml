@@ -1,6 +1,6 @@
 open Persistence.Sqlite3
 open Common
-module Service = Core.Answers.Make (Context) (Stores)
+module Service = Core.Answers.Make (Context) (Uploads.Stores)
 
 let answering (v : Core.Answers.view) = Option.to_list v.yours @ v.others
 
@@ -14,16 +14,37 @@ let show =
     (Entry.of_values
        (Wire.Form.Answer.encode (List.concat_map snd (answering v))))
 
-let update =
+let update (config : Config.t) =
   In.session @@ fun { link; user = me; _ } ->
   In.param Path.answers @@ fun id ->
-  In.form
+  In.multipart
   @@ In.load (fun ctx -> Service.get ctx link ~by:me.id id)
-  @@ fun v ->
+  @@ fun v parts req ->
+  let%lwt uploads, refused =
+    Uploads.parse_all me.id
+      (List.filter_map
+         (fun (field, name, content) ->
+           Option.map
+             (fun key -> (key, name, content))
+             (Wire.Form.Answer.addressed field))
+         (Uploads.files parts))
+  in
   pipe
     ~invalid:(Invalid.page (Page.Answers.view v))
     (Wire.Form.Answer.form
        (List.map (fun ((u : _ Domain.User.t), _) -> u.id) (answering v))
        v.form.questions)
-    (fun ctx answers -> Service.update ctx link ~by:me.id id answers)
-  @@ Out.to_path ~notice:(fun l -> l.notice.saved) (Path.link Path.answers id)
+    (fun ctx answers ->
+      Service.update ctx link ~by:me.id ~bucket:config.files ~file:Uploads.file
+        id answers uploads)
+    (fun deleted req ->
+      let%lwt () = Lwt_list.iter_s (Uploads.purge config) deleted in
+      Out.to_path
+        ~notice:(fun l ->
+          match refused with
+          | [] -> l.notice.saved
+          | names ->
+              l.notice.saved_but_refused ~names:(String.concat ", " names))
+        (Path.link Path.answers id)
+        () req)
+    (Uploads.fields parts) req

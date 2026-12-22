@@ -2,8 +2,26 @@ open Tyxml.Html
 
 let style = Css.upload
 
-let view ~(words : Words.t) ~csrf ~action ~name ~label ~accept =
+let input ?(a = []) ~name ~label ~accept () =
   let id = Forms.field_id name in
+  div
+    ~a:[ Css.cls Css.upload_input ]
+    [
+      Field.labelled ~label ~id
+        (input
+           ~a:
+             ([
+                a_input_type `File;
+                a_name name;
+                a_id id;
+                a_multiple ();
+                a_accept accept;
+              ]
+             @ a)
+           ());
+    ]
+
+let view ~(words : Words.t) ~csrf ~action ~name ~label ~accept =
   Forms.post
     ~a:
       [
@@ -15,18 +33,7 @@ let view ~(words : Words.t) ~csrf ~action ~name ~label ~accept =
       ]
     ~csrf ~action
     [
-      Field.labelled ~label ~id
-        (input
-           ~a:
-             [
-               a_input_type `File;
-               a_name name;
-               a_id id;
-               a_multiple ();
-               a_required ();
-               a_accept accept;
-             ]
-           ());
+      input ~a:[ a_required () ] ~name ~label ~accept ();
       Stack.view ~dir:Row ~spread:true
         [
           button

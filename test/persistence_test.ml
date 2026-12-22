@@ -25,7 +25,8 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let mail_albums = [ "DROP TABLE mail_album" ] in
+  let answer_photos = [ "DROP TABLE answer_photo" ] in
+  let mail_albums = answer_photos @ [ "DROP TABLE mail_album" ] in
   let mail_photos = mail_albums @ [ "DROP TABLE mail_photo" ] in
   let albums =
     mail_photos
@@ -54,6 +55,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.11", answer_photos);
     ("1.0.10", mail_albums);
     ("1.0.9", mail_photos);
     ("1.0.8", albums);
@@ -1044,6 +1046,55 @@ let suite =
       case
         "a 1.0.6 database gains the forms its mails link to, in the schema of \
          a new one" (fun () -> gains "1.0.6");
+      case "a 1.0.11 database gains photos given as answers" (fun () ->
+          gains "1.0.11");
+      case "a photo taken out of the site leaves the answers it was in"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* h = found db (one Gen.user) in
+              let* users = members db h in
+              let u = List.hd users in
+              let* f =
+                Repo.Forms.insert ~db
+                  {
+                    id = ();
+                    place = Alone;
+                    title = prompt "Photos";
+                    questions = [];
+                  }
+              in
+              let* q =
+                Repo.Questions.insert ~db f
+                  (D.Form.Question.make (prompt "A photo?") Photos)
+              in
+              let* first = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
+              let* second = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
+              let* () =
+                Repo.Answers.save ~db [ u ] f
+                  [
+                    D.Form.Answer.Answer
+                      {
+                        user = u;
+                        question = q;
+                        kind = Photos;
+                        value = [ first; second ];
+                      };
+                  ]
+              in
+              let* form = Repo.Forms.get ~db f in
+              let* before = Repo.Answers.of_users ~db form.questions [ u ] in
+              let* () = Repo.Photo.delete ~db first in
+              let* after = Repo.Answers.of_users ~db form.questions [ u ] in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "not read back"
+                       (List.concat_map D.Form.Answer.photos before
+                       = [ first; second ]);
+                     Check.holds "not left"
+                       (List.concat_map D.Form.Answer.photos after = [ second ]);
+                   ])));
       case "a 1.0.10 database gains the albums its mails link to" (fun () ->
           gains "1.0.10");
       case "an album a mail links to is kept until the mail no longer does"

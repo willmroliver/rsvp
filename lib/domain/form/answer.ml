@@ -12,7 +12,10 @@ let question (Answer a) = a.question
 let chosen (Answer a) = Question.chosen a.kind a.value
 
 let wrote (Answer a) : Text.t option =
-  match a.kind with Free -> a.value | One _ | Many _ -> None
+  match a.kind with Free -> a.value | One _ | Many _ | Photos -> None
+
+let photos (Answer a) : Photo.id list =
+  match a.kind with Photos -> a.value | One _ | Many _ | Free -> []
 
 let find u q answers =
   List.find_opt (fun a -> user a = u && question a = q) answers
@@ -54,6 +57,7 @@ let carry (Answer a) (Question.Question q) =
    fun from v into ->
     match (from, into) with
     | Free, Free -> Some v
+    | Photos, Photos -> Some v
     | _ -> Result.to_option (Question.accept into (Question.chosen from v))
   in
   Option.bind (Question.kept q.kind) (fun kind ->

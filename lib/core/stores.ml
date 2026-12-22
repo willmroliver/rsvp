@@ -193,6 +193,7 @@ module type Photos = sig
   val of_digest : db:db -> Photo.digest -> Photo.id Photo.t option io
   val of_uploader : db:db -> User.id -> Photo.id Photo.t list io
   val outside : db:db -> Photo.Album.id -> Photo.id Photo.t list io
+  val of_ids : db:db -> Photo.id list -> Photo.id Photo.t list io
   val insert : db:db -> Photo.draft Photo.t -> Photo.id io
   val update : db:db -> Photo.id Photo.t -> unit io
   val delete : db:db -> Photo.id -> unit io

@@ -96,7 +96,8 @@
     "photo_deleted": "Photo deleted",
     "album_added": "Album added",
     "album_deleted": "Album deleted",
-    "photos_added": "Added to the album"
+    "photos_added": "Added to the album",
+    "saved_but_refused": "Saved, but couldn’t read these as photos: {names}"
   },
   "home": {
     "getting_married": "We're getting married!",
@@ -312,7 +313,8 @@
     "options": "Options",
     "option_example": "Add an option",
     "prompt_example": "e.g. Would you like a seat on the coach?",
-    "answers": "{count, plural, one {# answer} other {# answers}}"
+    "answers": "{count, plural, one {# answer} other {# answers}}",
+    "photos": "Photos"
   },
   "forms": {
     "intro": "Forms hold the questions guests answer. A form added here has its own page, which a mail can link to; one added from an event’s page is asked of those who accept; the questions in “{title}” appear on every guest’s details.",
@@ -375,7 +377,8 @@
     "show_everyone": "Show everyone",
     "no_questions": "No questions here yet.",
     "answer_for_them_too": "Answer for {name} too",
-    "change_their_answers": "Change {name}’s answers"
+    "change_their_answers": "Change {name}’s answers",
+    "see_the_photos": "See all {count, plural, one {# photo} other {# photos}}"
   },
   "responses": {
     "awaiting": "Awaiting",
@@ -500,7 +503,10 @@
     "by_guest": "By guest",
     "add_to_album": "Add these to an album",
     "add": "Add",
-    "albums": "Albums"
+    "albums": "Albums",
+    "keep_these": "Untick any you’d like to take back.",
+    "add_photos": "Add photos",
+    "from_forms": "From forms"
   },
   "albums": {
     "intro": "Albums are where guests see the photos and add their own. An album is for everyone, unless you choose who it’s for: guests, households, everyone invited to an event, or everyone asked a form.",

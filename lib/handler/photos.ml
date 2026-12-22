@@ -14,7 +14,8 @@ let show =
         ~album:
           (match Wire.Photo.selection query with
           | Album a -> Some a
-          | Everything | Uploaded_by _ | Household _ | During _ -> None)
+          | Everything | Uploaded_by _ | Household _ | During _ | Answered _ ->
+              None)
         id)
   @@ Out.html (Page.Photos.view Viewing)
 

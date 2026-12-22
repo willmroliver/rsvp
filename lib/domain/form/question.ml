@@ -9,16 +9,18 @@ type ('c, _) kind =
   | One : 'c Choice.t Lists.non_empty -> ('c, Choice.id) kind
   | Many : 'c Choice.t Lists.non_empty -> ('c, Choice.id list) kind
   | Free : ('c, Text.t option) kind
+  | Photos : ('c, Photo.id list) kind
 
 let choices : type c a. (c, a) kind -> c Choice.t list = function
   | One cs | Many cs -> Lists.to_list cs
-  | Free -> []
+  | Free | Photos -> []
 
 let map : type c d a. (c Choice.t -> d Choice.t) -> (c, a) kind -> (d, a) kind =
  fun f -> function
   | One cs -> One (Lists.map f cs)
   | Many cs -> Many (Lists.map f cs)
   | Free -> Free
+  | Photos -> Photos
 
 let kept : type a. (Choice.id option, a) kind -> (Choice.id, a) kind option =
  fun kind ->
@@ -32,6 +34,7 @@ let kept : type a. (Choice.id option, a) kind -> (Choice.id, a) kind option =
   | One cs -> Option.map (fun cs -> One cs) (saved cs)
   | Many cs -> Option.map (fun cs -> Many cs) (saved cs)
   | Free -> Some Free
+  | Photos -> Some Photos
 
 type refusal = Missing | Too_many | Unknown of Choice.id
 
@@ -50,10 +53,12 @@ let accept : type a.
   | One _, [], None -> Error Missing
   | Many _, ids, None -> Ok ids
   | Free, [], None -> Ok None
-  | (One _ | Free), _, None -> Error Too_many
+  | Photos, [], None -> Ok []
+  | (One _ | Free | Photos), _, None -> Error Too_many
 
 let chosen : type c a. (c, a) kind -> a -> Choice.id list =
- fun kind v -> match kind with One _ -> [ v ] | Many _ -> v | Free -> []
+ fun kind v ->
+  match kind with One _ -> [ v ] | Many _ -> v | Free | Photos -> []
 
 type ('id, 'c) t =
   | Question : {

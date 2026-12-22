@@ -5,7 +5,9 @@
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }
+}
 
+.upload-input {
   & input[type="file"] {
     padding-block: var(--p-md);
     border-style: dashed;

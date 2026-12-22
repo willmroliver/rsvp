@@ -36,22 +36,53 @@ let parse uploader content =
                 (Platform.Exiftool.strip ~groups:[ "gps"; "location" ] content))
       )
 
+let files parts =
+  List.concat_map
+    (fun (field, values) ->
+      List.filter_map
+        (fun (name, content) ->
+          match (name, content) with
+          | (None | Some ""), _ | _, "" -> None
+          | Some name, content -> Some (field, name, content))
+        values)
+    parts
+
+let fields parts =
+  List.concat_map
+    (fun (field, values) ->
+      List.filter_map
+        (fun (name, value) ->
+          match name with None -> Some (field, value) | Some _ -> None)
+        values)
+    parts
+
+let parse_all uploader files =
+  let%lwt parsed =
+    Lwt_list.map_s
+      (fun (key, name, content) ->
+        match%lwt parse uploader content with
+        | Ok upload -> Lwt.return (Either.Left (key, upload))
+        | Error e ->
+            Dream.log "upload %s refused: %s" name e;
+            Lwt.return (Either.Right name))
+      files
+  in
+  Lwt.return (List.partition_map Fun.id parsed)
+
 let uploads uploader pipeline =
   In.multipart @@ fun parts ->
   In.source
     (fun _ ->
-      let%lwt parsed =
-        Lwt_list.map_s
-          (fun (name, content) ->
-            let name = Option.value ~default:"?" name in
-            match%lwt parse uploader content with
-            | Ok upload -> Lwt.return (Either.Left upload)
-            | Error e ->
-                Dream.log "upload %s refused: %s" name e;
-                Lwt.return (Either.Right name))
-          (Option.value ~default:[] (List.assoc_opt Wire.Photo.field parts))
+      let%lwt parsed, refused =
+        parse_all uploader
+          (List.filter_map
+             (fun (field, name, content) ->
+               match field with
+               | f when f = Wire.Photo.field -> Some ((), name, content)
+               | _ -> None)
+             (files parts))
       in
-      Lwt.return_ok (List.partition_map Fun.id parsed))
+      Lwt.return_ok (List.map snd parsed, refused))
     pipeline
 
 let uploaded destination (refused : string list) (ids : D.Photo.id list) req =

@@ -34,5 +34,6 @@ let card ?delete ?controls ?(fields = D.User.all) ~key ~focus ~action
                    (fun (D.User.Any f) ->
                      Record.User.input ctx.lang ~scope:id entry f)
                    fields
-                @ List.map (Question.input ctx.lang entry g.id) questions)));
+                @ List.filter_map (Question.input ctx.lang entry g.id) questions
+                )));
     ]

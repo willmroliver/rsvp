@@ -81,7 +81,7 @@ let preferences questions (g : _ D.User.t) m =
           (match q.kind with
           | One _ -> keyed q.kind [ m.diet ]
           | Many _ -> keyed q.kind m.allergies
-          | Free -> []))
+          | Free | Photos -> []))
       questions
   in
   Encoding.Decode.all (List.map (W.Form.Answer.decode fields g.id) questions)
@@ -147,6 +147,7 @@ let answer i (D.Form.Question.Question q) =
   | One _ -> [ pick i os ]
   | Many _ -> List.filteri (fun j _ -> (i + j) mod 3 <> 0) os
   | Free -> pick i [ [ "September by Earth, Wind & Fire" ]; []; [] ]
+  | Photos -> []
 
 let reply i events =
   List.map (fun (r : D.Event.user) -> (r.event, r.user.id)) events

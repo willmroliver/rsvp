@@ -3,7 +3,7 @@ open Platform.Ui
 module D = Domain
 
 let widget : type a.
-    Lang.t -> (D.Form.Choice.id, a) D.Form.Question.kind -> a Widget.t =
+    Lang.t -> (D.Form.Choice.id, a) D.Form.Question.kind -> a Widget.t option =
  fun l kind ->
   let choices =
     List.map
@@ -11,24 +11,27 @@ let widget : type a.
       (D.Form.Question.choices kind)
   in
   match kind with
-  | One _ -> Choice choices
-  | Many _ -> Checks choices
-  | Free -> Area { placeholder = "" }
+  | One _ -> Some (Choice choices)
+  | Many _ -> Some (Checks choices)
+  | Free -> Some (Area { placeholder = "" })
+  | Photos -> None
 
 let input (l : Lang.t) entry user (D.Form.Question.Question q) =
-  Widget.render ~words:l.words
-    ~name:(Wire.Form.Answer.name user q.id)
-    ~label:(D.Text.local l.language q.prompt)
-    ~encode:(Wire.Form.Question.answer_codec q.kind).encode (widget l q.kind)
-    entry
+  Option.map
+    (Widget.render ~words:l.words
+       ~name:(Wire.Form.Answer.name user q.id)
+       ~label:(D.Text.local l.language q.prompt)
+       ~encode:(Wire.Form.Question.answer_codec q.kind).encode)
+    (widget l q.kind)
+  |> Option.map (fun render -> render entry)
 
 let inputs (l : Lang.t) entry user = function
-  | [ (f : _ D.Form.t) ] -> List.map (input l entry user) f.questions
+  | [ (f : _ D.Form.t) ] -> List.filter_map (input l entry user) f.questions
   | fs ->
       List.concat_map
         (fun (f : _ D.Form.t) ->
           h4 [ txt (D.Text.local l.language f.title) ]
-          :: List.map (input l entry user) f.questions)
+          :: List.filter_map (input l entry user) f.questions)
         fs
 
 let show : type a.
@@ -36,7 +39,8 @@ let show : type a.
  fun l kind v ->
   match kind with
   | Free -> Spec.optional D.Text.to_string v
-  | _ ->
+  | Photos -> l.albums.photos ~count:(List.length v)
+  | One _ | Many _ ->
       String.concat ", "
         (List.filter_map
            (fun (c : _ D.Form.Choice.t) ->

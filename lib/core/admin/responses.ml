@@ -15,6 +15,7 @@ type answers = {
   form : Form.id Form.t option;
   forms : Form.id Form.t list;
   audience : User.id User.t list;
+  photos : Photo.id Photo.t list;
   question :
     ((Form.Question.id, Form.Choice.id) Form.Question.t
     * (Form.Choice.id Form.Choice.t * User.id User.t list) list)
@@ -29,6 +30,7 @@ module Make
       module Event_users : Stores.Event_users with type db = Context.db
       module Forms : Stores.Forms with type db = Context.db
       module Answers : Stores.Answers with type db = Context.db
+      module Photos : Stores.Photos with type db = Context.db
     end) =
 struct
   open Context
@@ -86,6 +88,23 @@ struct
         | Some q -> Some q
         | None -> List.nth_opt asked 0)
     in
+    let* photos =
+      S.Photos.of_ids ~db
+        (Option.fold ~none:[]
+           ~some:(fun (q, _) ->
+             List.concat_map Form.Answer.photos
+               (Form.Answer.to_question q answers))
+           question)
+    in
     Lwt_result.return
-      { households; answers; event; form; forms; audience; question }
+      {
+        households;
+        answers;
+        event;
+        form;
+        forms;
+        audience;
+        question;
+        photos = Photo.chronological photos;
+      }
 end

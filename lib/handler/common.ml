@@ -84,7 +84,8 @@ let fetch (config : Config.t) (disposition, size, (p : _ Domain.Photo.t)) =
     | Direct ->
         Lwt.map
           (Result.map_error Core_error.to_string)
-          (Platform.Files.get ~bucket:config.files (fst (Wire.Photo.stored p)))
+          (Platform.Files.get ~bucket:config.files
+             (fst (Wire.Photo.stored (Wire.Photo.file p))))
     | Transformed ->
         Platform.Http.Client.get
           (Path.absolute config.origin (resized config size p))

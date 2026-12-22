@@ -5,11 +5,27 @@ module D = Domain
 let card ((u : D.User.id D.User.t), _) body =
   Card.view (h3 [ txt (D.User.full_name u) ] :: body)
 
-let view ({ form = f; yours; others; locked } : Core.Answers.view) entry
+let view ({ form = f; yours; others; locked; photos } : Core.Answers.view) entry
     (ctx : Common.Context.t) =
   let l = ctx.lang in
-  let inputs (u : _ D.User.t) =
-    List.map (Part.Question.input l entry u.id) f.questions
+  let inputs ((u : _ D.User.t), answers) =
+    List.filter_map
+      (fun (D.Form.Question.Question q as question) ->
+        match q.kind with
+        | Photos ->
+            let given =
+              Option.fold ~none:[] ~some:D.Form.Answer.photos
+                (D.Form.Answer.find u.id q.id answers)
+            in
+            Some
+              (Part.Photo.answered ctx
+                 ~label:(D.Text.local l.language q.prompt)
+                 ~name:(Wire.Form.Answer.name u.id q.id)
+                 (List.filter
+                    (fun (p : _ D.Photo.t) -> List.mem p.id given)
+                    photos))
+        | One _ | Many _ | Free -> Part.Question.input l entry u.id question)
+      f.questions
   in
   let shown =
     List.map
@@ -43,7 +59,7 @@ let view ({ form = f; yours; others; locked } : Core.Answers.view) entry
                  | [] -> l.answers.answer_for_them_too ~name
                  | _ :: _ -> l.answers.change_their_answers ~name);
              ])
-          (inputs u);
+          (inputs person);
       ]
   in
   Layout.page
@@ -54,12 +70,12 @@ let view ({ form = f; yours; others; locked } : Core.Answers.view) entry
     | Some _, _ | None, _ :: _ ->
         [
           Forms.form ~csrf:ctx.csrf
+            ~a:[ a_enctype "multipart/form-data" ]
             ~action:(Path.link Path.answers f.id)
             ~submit:[ txt l.words.save ]
             (Entry.problems l.words entry
             @ List.map
-                (fun (((u : _ D.User.t), _) as person) ->
-                  card person (inputs u))
+                (fun person -> card person (inputs person))
                 (Option.to_list yours)
             @ List.map for_them others @ shown);
         ])

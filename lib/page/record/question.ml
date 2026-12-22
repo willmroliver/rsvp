@@ -5,6 +5,7 @@ let kind (l : Lang.t) = function
   | Kind.One -> l.question.one_of_several
   | Many -> l.question.any_of_several
   | Free -> l.question.their_own_words
+  | Photos -> l.question.photos
 
 include Spec.Make (struct
   include Wire.Form.Question.Draft
@@ -25,6 +26,21 @@ include Spec.Make (struct
   let show : type a. Lang.t -> a field -> a -> string =
    fun l -> function Prompt -> Domain.Text.to_string | Kind -> kind l
 end)
+
+let inputs (l : Lang.t) ~(place : Domain.Form.place) ?scope entry =
+  [
+    input l ?scope entry Prompt;
+    Widget.render ~words:l.words ?scope ~name:Wire.Form.Question.Name.kind
+      ~label:l.question.kind
+      ~encode:(fun k -> [ Kind.codec.encode k ])
+      (Segments
+         (List.map
+            (fun s -> (s, kind l s))
+            (match place with
+            | Alone -> Kind.all
+            | Builtin _ | Event _ -> [ One; Many; Free ])))
+      entry;
+  ]
 
 let options (l : Lang.t) ~scope entry =
   let name = Wire.Form.Question.Name.options in

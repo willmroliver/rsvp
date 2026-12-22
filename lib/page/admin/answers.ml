@@ -35,6 +35,8 @@ let title (l : Lang.t) (x : Core.Admin.Responses.answers) =
   | None, Some e -> D.Text.local l.language e.title
   | None, None -> ""
 
+let preview = 12
+
 let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
     (ctx : Common.Context.t) =
   let answers = x.answers in
@@ -48,6 +50,32 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
           (List.map
              (fun (u, t) -> (D.User.full_name u, D.Text.to_string t))
              (D.Form.Answer.written question x.audience answers))
+    | Photos -> (
+        let selection =
+          Option.fold ~none:D.Photo.Everything
+            ~some:(fun (f : _ D.Form.t) -> D.Photo.Answered f.id)
+            x.form
+        in
+        match x.photos with
+        | [] -> p [ txt ctx.lang.answers.nobody_yet ]
+        | photos ->
+            Stack.view
+              [
+                Part.Photo.grid ctx ~link:(Photos.photo selection)
+                  (List.filteri (fun i _ -> i < preview) photos);
+                p
+                  [
+                    Forms.button_link
+                      (Part.Photo.within selection
+                         (Path.link Path.admin_photos ()))
+                      [
+                        Icon.(view ImageMultipleOutline);
+                        txt
+                          (ctx.lang.answers.see_the_photos
+                             ~count:(List.length photos));
+                      ];
+                  ];
+              ])
     | One _ | Many _ ->
         Bars.view ~out_of:(List.length x.audience)
           (List.mapi
@@ -92,7 +120,7 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
       (chart ?chosen:selection.option question groups
       ::
       (match (q.kind, chosen) with
-      | Free, _ -> []
+      | (Free | Photos), _ -> []
       | _, Some ((c : _ D.Form.Choice.t), users) ->
           [
             Stack.view ~dir:Row ~spread:true

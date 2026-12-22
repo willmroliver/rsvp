@@ -25,6 +25,17 @@ let filters (o : Core.Photos.overview) (l : Lang.t) =
                  tab o (D.Text.local l.language e.title) (During e.id))
                events);
         ])
+  @ (match o.forms with
+    | [] -> []
+    | forms ->
+        [
+          strong [ txt l.photos.from_forms ];
+          Tabs.view ~label:l.photos.from_forms
+            (List.map
+               (fun (f : _ D.Form.t) ->
+                 tab o (D.Text.local l.language f.title) (Answered f.id))
+               forms);
+        ])
   @
   match o.albums with
   | [] -> []
@@ -124,6 +135,7 @@ let crumbs (l : Lang.t) (subject : Core.Photos.subject) =
         (l.nav.albums, Path.link Path.admin_albums ());
         (D.Text.local l.language a.title, Path.link Path.admin_album a.id);
       ]
+  | Answered f -> within (D.Text.local l.language f.title)
 
 let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
   let filed = v.within in

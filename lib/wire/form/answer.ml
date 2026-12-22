@@ -3,10 +3,26 @@ module Users = User
 open Domain.Form
 open Encoding
 
+let prefix = "answer"
+
 let name g q =
-  Printf.sprintf "answer-%d-%d" (Domain.User.id_to_int g) (Question.id_to_int q)
+  String.concat "-"
+    [
+      prefix;
+      string_of_int (Domain.User.id_to_int g);
+      string_of_int (Question.id_to_int q);
+    ]
 
 let names id = List.map (fun q -> name id (Question.id q))
+
+let addressed v =
+  match String.split_on_char '-' v with
+  | [ p; u; q ] when p = prefix ->
+      Option.bind (int_of_string_opt u) (fun u ->
+          Option.map
+            (fun q -> (Domain.User.Id u, Question.Id q))
+            (int_of_string_opt q))
+  | _ -> None
 
 let decode fields user (Question.Question q) =
   let name = name user q.id in

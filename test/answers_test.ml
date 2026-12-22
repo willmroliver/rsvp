@@ -4,7 +4,15 @@ module G = QCheck2.Gen
 module D = Domain
 module Lists = Proof.Lists
 module Error = Port.Error
-module Answers = Core.Answers.Make (Migrate.Context) (Stores)
+module Answers = Core.Answers.Make (Migrate.Context) (Handler.Uploads.Stores)
+
+let bucket = Platform.Files.Folder (Filename.get_temp_dir_name ())
+
+let update ctx link ~by id answers =
+  Lwt_result.map ignore
+    (Answers.update ctx link ~by ~bucket ~file:Handler.Uploads.file id answers
+       [])
+
 open Lwt_result.Syntax
 
 let text s = Gen.english (Option.get (D.Text.parse s))
@@ -53,9 +61,83 @@ let conflicted = function
   | Error e -> Lwt_result.fail e
   | Ok _ -> Lwt_result.return false
 
+let photo db uploader =
+  Repo.Photo.insert ~db
+    { (G.generate1 (Gen.photo (Some uploader))) with taken = None }
+
 let suite =
   suite "Forms on their own page"
     [
+      case
+        "a photo answer keeps only the photos it had, adds those uploaded, and \
+         deletes those taken back unless an album has them" (fun () ->
+          Persistence_test.outcome
+          @@ Persistence_test.with_db (fun db ->
+              let* ctx, link, a, b = couple db in
+              let* f =
+                Repo.Forms.insert ~db
+                  {
+                    id = ();
+                    place = Alone;
+                    title = text "Photos";
+                    questions = [];
+                  }
+              in
+              let* q =
+                Repo.Questions.insert ~db f
+                  (D.Form.Question.make (text "A photo of us?") Photos)
+              in
+              let* kept = photo db a.id in
+              let* filed = photo db a.id in
+              let* dropped = photo db a.id in
+              let* forged = photo db b.id in
+              let* album =
+                Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
+              in
+              let* () = Repo.Album_photo.insert ~db album [ filed ] in
+              let answer photos =
+                [
+                  D.Form.Answer.Answer
+                    { user = a.id; question = q; kind = Photos; value = photos };
+                ]
+              in
+              let* () =
+                Repo.Answers.save ~db [ a.id ] f
+                  (answer [ kept; filed; dropped ])
+              in
+              let upload =
+                ((a.id, q), (G.generate1 (Gen.photo (Some a.id)), "bytes"))
+              in
+              let* deleted =
+                Answers.update ctx link ~by:a.id ~bucket
+                  ~file:Handler.Uploads.file f
+                  (answer [ kept; forged ])
+                  [ upload ]
+              in
+              let* v = Answers.get ctx link ~by:a.id f in
+              let given =
+                Option.fold ~none:[]
+                  ~some:(fun (_, answers) ->
+                    List.concat_map D.Form.Answer.photos answers)
+                  v.yours
+              in
+              let* remaining = Repo.Photo.list ~db in
+              let ids = List.map (fun (p : _ D.Photo.t) -> p.id) in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "not kept and added"
+                       (List.length given = 2
+                       && List.mem kept given
+                       && not (List.mem forged given));
+                     Check.holds
+                       "not deleting only the unfiled photo taken back"
+                       (ids deleted = [ dropped ]
+                       && List.mem filed (ids remaining)
+                       && not (List.mem dropped (ids remaining)));
+                     Check.holds "not showing the photos answered"
+                       (List.length v.photos = 2);
+                   ])));
       case
         "a form added on its own is asked of everyone on the link, and is no \
          part of anyone's details" (fun () ->
@@ -126,17 +208,15 @@ let suite =
               and others = v.locked in
               let* forged =
                 Lwt.bind
-                  (Answers.update ctx link ~by:a.id form.id
+                  (update ctx link ~by:a.id form.id
                      (answer form b.id "mine now"))
                   conflicted
               in
               let* () =
-                Answers.update ctx link ~by:a.id form.id
-                  (answer form a.id "first")
+                update ctx link ~by:a.id form.id (answer form a.id "first")
               in
               let* () =
-                Answers.update ctx link ~by:a.id form.id
-                  (answer form a.id "second")
+                update ctx link ~by:a.id form.id (answer form a.id "second")
               in
               let* saved = Answers.get ctx link ~by:a.id form.id in
               Lwt_result.return

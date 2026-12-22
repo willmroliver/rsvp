@@ -9,21 +9,28 @@ let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
 let choice_codec =
   Encoding.Codec.map Choice.id_to_int (fun v -> Choice.Id v) int_codec
 
-module Kind = struct
-  type t = One | Many | Free
+let photo_codec =
+  Encoding.Codec.map Domain.Photo.id_to_int
+    (fun v -> Domain.Photo.Id v)
+    int_codec
 
-  let all = [ One; Many; Free ]
+module Kind = struct
+  type t = One | Many | Free | Photos
+
+  let all = [ One; Many; Free; Photos ]
 
   let codec =
     Encoding.Codec.enum ~all (function
       | One -> "one"
       | Many -> "many"
-      | Free -> "free")
+      | Free -> "free"
+      | Photos -> "photos")
 
   let tag : type c a. (c, a) kind -> t = function
     | Domain.Form.Question.One _ -> One
     | Domain.Form.Question.Many _ -> Many
     | Domain.Form.Question.Free -> Free
+    | Domain.Form.Question.Photos -> Photos
 end
 
 module Draft = struct
@@ -107,6 +114,7 @@ let make ?builtin prompt kind choices =
   | Kind.One, Some cs -> Ok (make ?builtin prompt (One cs))
   | Kind.Many, Some cs -> Ok (make ?builtin prompt (Many cs))
   | Kind.Free, _ -> Ok (make ?builtin prompt Free)
+  | Kind.Photos, _ -> Ok (make ?builtin prompt Photos)
   | (Kind.One | Kind.Many), None -> Error (Error.one Name.options Missing)
 
 let parse choice language fields =
@@ -151,7 +159,8 @@ let answer_codec : type a.
             | [ v ] -> Ok (Some v)
             | _ -> Error (refusal Too_many));
       }
-  | _ ->
+  | Photos -> many photo_codec
+  | One _ | Many _ ->
       {
         encode = (fun v -> List.map choice_codec.encode (chosen kind v));
         decode =

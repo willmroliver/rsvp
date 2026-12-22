@@ -23,7 +23,19 @@ struct
   open Context
 
   let form ctx id = S.Questions.form ~db:ctx.db id
-  let create ctx form question = S.Questions.insert ~db:ctx.db form question
+
+  let placed ctx form question =
+    let* (f : _ Form.t) = S.Forms.get ~db:ctx.db form in
+    Option.fold
+      ~none:
+        (Lwt_result.fail
+           (Error.Conflict "photos are asked on a form of their own"))
+      ~some:Lwt_result.return
+      (Form.accepts f.place question)
+
+  let create ctx form question =
+    let* question = placed ctx form question in
+    S.Questions.insert ~db:ctx.db form question
 
   let custom ctx id =
     let* q = S.Questions.get ~db:ctx.db id in
@@ -33,9 +45,9 @@ struct
 
   let update ctx language id (draft, confirmed) =
     let* old = custom ctx id in
-    let revised = Form.Question.update language old draft in
-    let* answers = S.Answers.of_question ~db:ctx.db old in
     let* form = S.Questions.form ~db:ctx.db id in
+    let* revised = placed ctx form (Form.Question.update language old draft) in
+    let* answers = S.Answers.of_question ~db:ctx.db old in
     match Form.Answer.revise answers revised ~confirmed with
     | Lossy lost ->
         let* households = S.Households.list ~db:ctx.db in

@@ -102,7 +102,8 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
       ( l.welcome.how_can_we_look_after_you,
         [
           p [ txt l.welcome.anything_for_the_day ];
-          questions (List.map (Part.Question.input l entry t.user.id) v.profile);
+          questions
+            (List.filter_map (Part.Question.input l entry t.user.id) v.profile);
         ],
         [ next l; back l ] )
   | Replied { step = Address _; _ } ->

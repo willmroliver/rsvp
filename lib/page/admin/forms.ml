@@ -76,7 +76,7 @@ let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
       @ if available then [] else [ a_disabled () ])
     [ Icon.view icon ]
 
-let question focus (ctx : Common.Context.t) answers ~first ~last
+let question focus (ctx : Common.Context.t) ~place answers ~first ~last
     (D.Form.Question.Question q as question) =
   let id = "question-" ^ string_of_int (D.Form.Question.id_to_int q.id) in
   let given = D.Form.Answer.to_question question answers in
@@ -122,7 +122,7 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
               (Delete.make ?impact:(drops ctx.lang given) ~id
                  (Path.link Path.admin_question_delete q.id))
             entry
-            (Record.Question.inputs ctx.lang ~scope:id entry
+            (Record.Question.inputs ctx.lang ~place ~scope:id entry
             @ [ Record.Question.options ctx.lang ~scope:id entry ]))
 
 let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
@@ -180,7 +180,8 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
               let last = List.length qs - 1 in
               List.mapi
                 (fun n ->
-                  question focus ctx answers ~first:(n = 0) ~last:(n = last))
+                  question focus ctx ~place:f.place answers ~first:(n = 0)
+                    ~last:(n = last))
                 qs)
         @ [
             hr ();
@@ -191,7 +192,8 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
                ~a:[ Css.cls Css.forms_question ]
                ~action:(Path.link Path.admin_form_questions f.id)
                entry
-               (Record.Question.inputs ctx.lang ~scope:"ask" entry
+               (Record.Question.inputs ctx.lang ~place:f.place ~scope:"ask"
+                  entry
                @ [ Record.Question.options ctx.lang ~scope:"ask" entry ])
                ~csrf:ctx.csrf);
           ]);

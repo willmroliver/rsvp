@@ -145,6 +145,7 @@ let questions id choice =
   oneof
     [
       pure (pack Free prompt);
+      pure (pack Photos prompt);
       map (fun cs -> pack (One cs) prompt) options;
       map (fun cs -> pack (Many cs) prompt) options;
     ]

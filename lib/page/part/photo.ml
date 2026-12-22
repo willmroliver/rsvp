@@ -122,3 +122,23 @@ let pages path ?keep (ctx : Common.Context.t) page =
 
 let within selection path =
   Path.with_query (Wire.Photo.selection_query selection) path
+
+let answered (ctx : Common.Context.t) ~label ~name kept =
+  fieldset
+    ~legend:(legend [ txt label ])
+    ((match kept with
+       | [] -> []
+       | kept ->
+           [
+             p [ small [ txt ctx.lang.photos.keep_these ] ];
+             pick ctx ~name
+               ~chosen:
+                 (List.map
+                    (fun (p : _ D.Photo.t) -> Wire.Photo.id_codec.encode p.id)
+                    kept)
+               kept;
+           ])
+    @ [
+        Platform.Ui.Upload.input ~name ~label:ctx.lang.photos.add_photos ~accept
+          ();
+      ])

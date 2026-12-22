@@ -54,7 +54,7 @@ module Album : sig
     | Event of 'event
     | Form of 'form
 
-  type group = (User.id, Household.id, Event.id, Form.id) member
+  type group = (User.id, Household.id, Event_id.t, Form_id.t) member
   type audience = private Everyone | Only of group Proof.Lists.non_empty
 
   val audience : group list -> audience
@@ -83,19 +83,20 @@ module Album : sig
   val person :
     user:User.id ->
     household:Household.id ->
-    events:Event.id list ->
-    forms:Form.id list ->
+    events:Event_id.t list ->
+    forms:Form_id.t list ->
     group list
 
   val reaches : group list -> 'id t -> 'id t option
   val sharing : 'id t -> 'id t option
 end
 
-type ('user, 'household, 'event, 'album) within =
+type ('user, 'household, 'event, 'album, 'form) within =
   | Everything
   | Uploaded_by of 'user
   | Household of 'household
   | During of 'event
   | Album of 'album
+  | Answered of 'form
 
-type selection = (User.id, Household.id, Event.id, Album.id) within
+type selection = (User.id, Household.id, Event_id.t, Album.id, Form_id.t) within
