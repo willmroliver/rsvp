@@ -25,7 +25,8 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let mail_photos = [ "DROP TABLE mail_photo" ] in
+  let mail_albums = [ "DROP TABLE mail_album" ] in
+  let mail_photos = mail_albums @ [ "DROP TABLE mail_photo" ] in
   let albums =
     mail_photos
     @ List.map (( ^ ) "DROP TABLE ")
@@ -53,6 +54,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.10", mail_albums);
     ("1.0.9", mail_photos);
     ("1.0.8", albums);
     ("1.0.7", photos);
@@ -1042,6 +1044,15 @@ let suite =
       case
         "a 1.0.6 database gains the forms its mails link to, in the schema of \
          a new one" (fun () -> gains "1.0.6");
+      case "a 1.0.10 database gains the albums its mails link to" (fun () ->
+          gains "1.0.10");
+      case "an album a mail links to is kept until the mail no longer does"
+        (fun () ->
+          with_db (fun db ->
+              let* a = Repo.Albums.insert ~db (one (Gen.album (G.return []))) in
+              let* _ = Repo.Mails.insert ~db (mail (D.Mail.Album a)) in
+              Repo.Albums.delete ~db a)
+          |> expect_error conflict);
       case "a 1.0.9 database gains the photos its mails show" (fun () ->
           gains "1.0.9");
       case "a photo a mail shows is kept until the mail no longer shows it"

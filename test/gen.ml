@@ -162,14 +162,18 @@ let household =
 let event_id = map (fun i -> Event.Id i) id
 let form_id = map (fun i -> Form.Id i) id
 let photo_id = map (fun i -> Photo.Id i) id
+let album_id = map (fun i -> Photo.Album.Id i) id
 
-let expr ?photo ~event ~form text =
+let expr ?photo ?album ~event ~form text =
   let terminal =
     oneof
       (Option.fold ~none:[]
          ~some:(fun p ->
            [ map (fun p -> Mail.Photo p) p; map (fun p -> Mail.Attachment p) p ])
          photo
+      @ Option.fold ~none:[]
+          ~some:(fun a -> [ map (fun a -> Mail.Album a) a ])
+          album
       @ [
           pure Mail.Divider;
           map (fun t -> Mail.Text t) text;

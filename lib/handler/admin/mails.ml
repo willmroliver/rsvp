@@ -2,11 +2,12 @@ open Persistence.Sqlite3
 open Common
 module Service = Core.Mails.Make (Context) (Stores)
 
-let edit (events, forms, photos) =
+let edit (events, forms, photos, albums) =
   Wire.Mail.edit
     ~events:(List.map (fun (e : _ Domain.Event.t) -> e.id) events)
     ~forms:(List.map (fun (f : _ Domain.Form.t) -> f.id) forms)
     ~photos:(List.map (fun (p : _ Domain.Photo.t) -> p.id) photos)
+    ~albums:(List.map (fun (a : _ Domain.Photo.Album.t) -> a.id) albums)
 
 let blank =
   Domain.Mail.Col (Proof.Lists.make Wire.Mail.blank [ Domain.Mail.Invite ])
@@ -27,8 +28,8 @@ let list =
 let new_ =
   In.unit
   @@ pipe Result.ok (fun ctx () -> Service.available ctx)
-  @@ Out.html (fun (events, forms, photos) ->
-      Page.Admin.Mails.create ~events ~forms ~photos blank
+  @@ Out.html (fun (events, forms, photos, albums) ->
+      Page.Admin.Mails.create ~events ~forms ~photos ~albums blank
         (Entry.of_values (Wire.Mail.encode "" blank)))
 
 let changed page change fields req =
@@ -51,8 +52,8 @@ let invalid page fields errors _ =
 let create =
   In.language @@ fun language ->
   In.form @@ In.load Service.available
-  @@ fun ((events, forms, photos) as available) fields req ->
-  let page = Page.Admin.Mails.create ~events ~forms ~photos in
+  @@ fun ((events, forms, photos, albums) as available) fields req ->
+  let page = Page.Admin.Mails.create ~events ~forms ~photos ~albums in
   match edit available fields with
   | Error errors -> respond req (Invalid errors)
   | Ok (Some change) -> changed page change fields req
@@ -106,7 +107,11 @@ let update config =
   @@ In.load (load s id)
   @@ fun ((v, _) as loaded) fields req ->
   let view = page config req loaded in
-  match edit (v.letter.events, v.letter.forms, v.letter.photos) fields with
+  match
+    edit
+      (v.letter.events, v.letter.forms, v.letter.photos, v.letter.albums)
+      fields
+  with
   | Error errors -> respond req (Invalid errors)
   | Ok (Some change) -> changed view change fields req
   | Ok None ->

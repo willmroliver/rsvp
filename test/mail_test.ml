@@ -72,10 +72,10 @@ let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
 let part = Gen.expr ~event:Gen.event_id ~form:Gen.form_id Gen.text
 
 let compose ?(l = Lang.en_gb) ?(events = []) ?(forms = []) ?(photos = [])
-    ?(files = ([], [])) r m =
+    ?(albums = []) ?(files = ([], [])) r m =
   Page.Mail.compose l ~origin ~now:0. ~url:onward
     ~image:(fun p -> "cid:" ^ Page.Mail.cid p)
-    ~events ~forms ~photos ~files r m
+    ~events ~forms ~photos ~albums ~files r m
 
 let suite =
   suite "Platform.Cloudflare.Email"
@@ -199,6 +199,29 @@ let suite =
                ]
           && contains body "\"content_id\":\"photo-5\""
           && contains body "\"disposition\":\"inline\"");
+      property
+        "a mail links an album through the guest's own sign-in, asking for \
+         their photos only while it takes them, and not at all while hidden"
+        G.(triple Gen.household Gen.email (Gen.album (return [])))
+        (fun (h, email, a) ->
+          let a = { a with id = Domain.Photo.Album.Id 3 } in
+          let m =
+            compose ~albums:[ a ] (recipient h email)
+              {
+                invited with
+                content = Col (Proof.Lists.singleton (Domain.Mail.Album a.id));
+              }
+          in
+          let title = Domain.Text.local Language.En_gb a.title in
+          let link = onward (Some (Path.link Path.album_view a.id)) in
+          match a.access with
+          | Hidden -> not (contains m.text link)
+          | Viewing ->
+              contains m.text link
+              && contains m.text (Lang.en_gb.mail.see_the_photos ~title)
+          | Sharing ->
+              contains m.text link
+              && contains m.text (Lang.en_gb.mail.add_your_photos ~title));
       property "a part added to a mail can be removed, giving it back"
         G.(triple part (list_size (int_range 0 3) part) part)
         (fun (first, rest, added) ->

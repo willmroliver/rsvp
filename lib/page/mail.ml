@@ -442,7 +442,15 @@ let attached = D.Photo.Lg
 let photo_alt (l : Lang.t) (p : _ D.Photo.t) =
   Option.fold ~none:l.photos.photo ~some:D.Text.to_string p.caption
 
-let rec content (l : Lang.t) ~url ~image ~events ~forms ~photos
+let album (l : Lang.t) ~url (a : _ D.Photo.Album.t) =
+  let title = D.Text.local l.language a.title
+  and link = url (Some (Path.link Path.album_view a.id)) in
+  match a.access with
+  | Hidden -> []
+  | Viewing -> [ Button (l.mail.see_the_photos ~title, link) ]
+  | Sharing -> [ Button (l.mail.add_your_photos ~title, link) ]
+
+let rec content (l : Lang.t) ~url ~image ~events ~forms ~photos ~albums
     (r : Core.Mails.recipient) = function
   | D.Mail.Divider -> ([ Divider ], [])
   | Text (t : (_, D.Text.t) D.Localised.text) ->
@@ -480,20 +488,26 @@ let rec content (l : Lang.t) ~url ~image ~events ~forms ~photos
             [] )
       | None -> ([], []))
   | Attachment _ -> ([], [])
+  | Album id ->
+      ( Option.fold ~none:[] ~some:(album l ~url)
+          (List.find_opt (fun (a : _ D.Photo.Album.t) -> a.id = id) albums),
+        [] )
   | Invite ->
       (Button (l.mail.open_your_invitation, url None) :: shared l r.link, [])
   | Replies ->
       (List.concat_map (event l r.replies.answers) r.replies.events, r.joined)
   | Row children ->
       let parts =
-        Lists.map (content l ~url ~image ~events ~forms ~photos r) children
+        Lists.map
+          (content l ~url ~image ~events ~forms ~photos ~albums r)
+          children
       in
       ( [ Columns (Lists.map fst parts) ],
         List.concat_map snd (Lists.to_list parts) )
   | Col children ->
       let parts =
         List.map
-          (content l ~url ~image ~events ~forms ~photos r)
+          (content l ~url ~image ~events ~forms ~photos ~albums r)
           (Lists.to_list children)
       in
       (List.concat_map fst parts, List.concat_map snd parts)
@@ -555,16 +569,16 @@ let files ~files (m : (_, _) D.Mail.t) =
             (List.find_opt
                (fun ((p : _ D.Photo.t), _) -> p.id = id)
                (snd files))
-      | Divider | Text _ | Header _ | Event _ | Form _ | Invite | Replies
-      | Row _ | Col _ ->
+      | Divider | Text _ | Header _ | Event _ | Form _ | Album _ | Invite
+      | Replies | Row _ | Col _ ->
           None)
     (D.Mail.nodes m.content)
 
-let compose (l : Lang.t) ~origin ~now ~url ~image ~events ~forms ~photos
+let compose (l : Lang.t) ~origin ~now ~url ~image ~events ~forms ~photos ~albums
     ~files:fetched (r : Core.Mails.recipient) (m : (_, _) D.Mail.t) :
     Platform.Mail.t =
   let blocks, attached =
-    content l ~url ~image ~events ~forms ~photos r m.content
+    content l ~url ~image ~events ~forms ~photos ~albums r m.content
   in
   let attachments, note =
     match

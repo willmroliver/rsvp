@@ -405,7 +405,9 @@
     "rsvp_intro": "Thank you for replying! Here's what we have for your invitation. You can change it at any time.",
     "events_attached": "Your events are attached, to add to your calendar.",
     "calendar_file": "wedding.ics",
-    "sign_off": "With love,"
+    "sign_off": "With love,",
+    "see_the_photos": "See the photos in {title}",
+    "add_your_photos": "See the photos and add yours to {title}"
   },
   "mails": {
     "intro": "The emails the site sends. Each is composed for every guest, in their own language and with their own invitation.",
@@ -463,7 +465,9 @@
     "photo": "Photo: {name}",
     "photo_note": "Shown in the email, as wide as it fits.",
     "attachment": "Attached photo: {name}",
-    "attachment_note": "Attached to the email at full size, for them to keep."
+    "attachment_note": "Attached to the email at full size, for them to keep.",
+    "album": "Album: {title}",
+    "album_note": "A button to the album, signing them in on the way, and asking them to add their own while it takes photos; it's left out while the album is hidden."
   },
   "preview": {
     "nothing_saved_or_sent": "Preview: nothing you do here is saved or sent.",

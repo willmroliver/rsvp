@@ -104,8 +104,8 @@ let suite =
         (round_trips Encoding.Rows.edit_codec);
       property "mail content round-trips, however deeply nested"
         ~print:(Show.expr Text.codec)
-        (Gen.expr ~photo:Gen.photo_id ~event:Gen.event_id ~form:Gen.form_id
-           Gen.text)
+        (Gen.expr ~photo:Gen.photo_id ~album:Gen.album_id ~event:Gen.event_id
+           ~form:Gen.form_id Gen.text)
         (round_trips (Mail.expr_codec Text.codec));
       case "a mail's encoding is a tag, a length and a payload for each part"
         (fun () ->
@@ -129,8 +129,8 @@ let suite =
         ~print:(fun (tree, _) -> Show.expr Text.codec tree)
         G.(
           pair
-            (Gen.expr ~photo:Gen.photo_id ~event:Gen.event_id ~form:Gen.form_id
-               Gen.text)
+            (Gen.expr ~photo:Gen.photo_id ~album:Gen.album_id
+               ~event:Gen.event_id ~form:Gen.form_id Gen.text)
             nat)
         (fun (tree, n) ->
           let codec = Mail.expr_codec Text.codec in
@@ -139,12 +139,14 @@ let suite =
             (codec.decode (String.sub s 0 (n mod String.length s))));
       property "mail content round-trips with its texts' ids, new or stored"
         ~print:Mail.content_codec.encode
-        (Gen.expr ~photo:Gen.photo_id ~event:Gen.event_id ~form:Gen.form_id
+        (Gen.expr ~photo:Gen.photo_id ~album:Gen.album_id ~event:Gen.event_id
+           ~form:Gen.form_id
            (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id)))
         (round_trips Mail.content_codec);
       property "a mail editor's fields decode to the tree they encode"
         ~print:(fun tree -> Show.fields (Mail.encode "" tree))
-        (Gen.expr ~photo:Gen.photo_id ~event:Gen.event_id ~form:Gen.form_id
+        (Gen.expr ~photo:Gen.photo_id ~album:Gen.album_id ~event:Gen.event_id
+           ~form:Gen.form_id
            (G.pair
               (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id))
               G.string))
@@ -166,14 +168,15 @@ let suite =
       property "every edit of a mail round-trips through its button"
         (let events = [ Domain.Event.Id 1; Domain.Event.Id 2 ]
          and forms = [ Domain.Form.Id 3 ]
-         and photos = [ Domain.Photo.Id 4 ] in
+         and photos = [ Domain.Photo.Id 4 ]
+         and albums = [ Domain.Photo.Album.Id 5 ] in
          let path = G.(list_size (int_range 0 3) (int_range 0 5)) in
          G.oneof
            [
              G.map2
                (fun p node -> Domain.Mail.Add (p, node))
                path
-               (G.oneof_list (Mail.blanks ~events ~forms ~photos));
+               (G.oneof_list (Mail.blanks ~events ~forms ~photos ~albums));
              G.map (fun p -> Domain.Mail.Remove p) path;
              G.map (fun p -> Domain.Mail.Up p) path;
              G.map (fun p -> Domain.Mail.Down p) path;
@@ -181,7 +184,8 @@ let suite =
         (round_trips
            (Mail.edit_codec
               ~events:[ Domain.Event.Id 1; Domain.Event.Id 2 ]
-              ~forms:[ Domain.Form.Id 3 ] ~photos:[ Domain.Photo.Id 4 ]));
+              ~forms:[ Domain.Form.Id 3 ] ~photos:[ Domain.Photo.Id 4 ]
+              ~albums:[ Domain.Photo.Album.Id 5 ]));
       case "an event needs a complete address" (fun () ->
           let fields =
             Event.encode Language.En_gb (QCheck2.Gen.generate1 Gen.event)

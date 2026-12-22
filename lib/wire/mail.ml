@@ -34,6 +34,7 @@ let rec expr_encode (text : ('t, string, string) Codec.t) e =
   | Form id -> part "f" (Form.id_codec.encode id)
   | Photo id -> part "p" (Photo.id_codec.encode id)
   | Attachment id -> part "x" (Photo.id_codec.encode id)
+  | Album id -> part "g" (Photo.Album.id_codec.encode id)
   | Row l -> part "r" (parts l)
   | Col l -> part "c" (parts l)
 
@@ -68,6 +69,8 @@ let rec of_part (text : ('t, string, string) Codec.t) = function
       Result.map (fun id -> Photo id) (Photo.id_codec.decode contents)
   | "x", contents ->
       Result.map (fun id -> Attachment id) (Photo.id_codec.decode contents)
+  | "g", contents ->
+      Result.map (fun id -> Album id) (Photo.Album.id_codec.decode contents)
   | "r", contents -> Result.map (fun l -> Row l) (parts text contents)
   | "c", contents -> Result.map (fun l -> Col l) (parts text contents)
   | tag, _ -> Error ("not a part: " ^ tag)
@@ -135,7 +138,7 @@ let text_name = named "text"
 let level_name = named "level"
 let blank = Text (None, "")
 
-let blanks ~events ~forms ~photos =
+let blanks ~events ~forms ~photos ~albums =
   [
     blank;
     Header (H2, (None, ""));
@@ -149,9 +152,10 @@ let blanks ~events ~forms ~photos =
   @ List.map (fun f -> Form f) forms
   @ List.map (fun p -> Photo p) photos
   @ List.map (fun p -> Attachment p) photos
+  @ List.map (fun a -> Album a) albums
 
-let blank_codec ~events ~forms ~photos =
-  Codec.enum ~all:(blanks ~events ~forms ~photos) (function
+let blank_codec ~events ~forms ~photos ~albums =
+  Codec.enum ~all:(blanks ~events ~forms ~photos ~albums) (function
     | Text _ -> "text"
     | Header _ -> "header"
     | Divider -> "divider"
@@ -162,10 +166,11 @@ let blank_codec ~events ~forms ~photos =
     | Event e -> "event-" ^ Event.id_codec.encode e
     | Form f -> "form-" ^ Form.id_codec.encode f
     | Photo p -> "photo-" ^ Photo.id_codec.encode p
-    | Attachment p -> "attachment-" ^ Photo.id_codec.encode p)
+    | Attachment p -> "attachment-" ^ Photo.id_codec.encode p
+    | Album a -> "album-" ^ Photo.Album.id_codec.encode a)
 
-let edit_codec ~events ~forms ~photos =
-  let blank = blank_codec ~events ~forms ~photos in
+let edit_codec ~events ~forms ~photos ~albums =
+  let blank = blank_codec ~events ~forms ~photos ~albums in
   Codec.
     {
       encode =
@@ -191,8 +196,10 @@ let edit_codec ~events ~forms ~photos =
           | _ -> Error ("not an edit: " ^ s));
     }
 
-let edit ~events ~forms ~photos fields =
-  one ~missing:"" (optional (edit_codec ~events ~forms ~photos)) fields action
+let edit ~events ~forms ~photos ~albums fields =
+  one ~missing:""
+    (optional (edit_codec ~events ~forms ~photos ~albums))
+    fields action
 
 let chosen fields = one hook_codec fields hook
 
@@ -209,6 +216,7 @@ let rec fill (text : ('t, string, string) Codec.t) make fields path = function
   | Form f -> Ok (Form f)
   | Photo p -> Ok (Photo p)
   | Attachment p -> Ok (Attachment p)
+  | Album a -> Ok (Album a)
   | Invite -> Ok Invite
   | Replies -> Ok Replies
   | Row l -> Result.map (fun l -> Row l) (children text make fields path l)
@@ -250,7 +258,9 @@ let rec inputs path = function
   | Row l | Col l ->
       List.concat
         (List.mapi (fun i e -> inputs (path @ [ i ]) e) (Lists.to_list l))
-  | Divider | Event _ | Form _ | Photo _ | Attachment _ | Invite | Replies -> []
+  | Divider | Event _ | Form _ | Photo _ | Attachment _ | Album _ | Invite
+  | Replies ->
+      []
 
 let encode subject tree =
   (Model.name Subject, subject)

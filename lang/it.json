@@ -405,7 +405,9 @@
     "rsvp_intro": "Grazie per aver risposto! Ecco cosa abbiamo ricevuto per il tuo invito. Puoi modificarlo in qualsiasi momento.",
     "events_attached": "In allegato trovi i tuoi eventi, da aggiungere al calendario.",
     "calendar_file": "matrimonio.ics",
-    "sign_off": "Con affetto,"
+    "sign_off": "Con affetto,",
+    "see_the_photos": "Guarda le foto in {title}",
+    "add_your_photos": "Guarda le foto e aggiungi le tue in {title}"
   },
   "mails": {
     "intro": "Le email che il sito invia. Ognuna viene composta per ogni ospite, nella sua lingua e con il suo invito.",
@@ -463,7 +465,9 @@
     "photo": "Foto: {name}",
     "photo_note": "Mostrata nell’email, larga quanto ci sta.",
     "attachment": "Foto allegata: {name}",
-    "attachment_note": "Allegata all’email a grandezza piena, da conservare."
+    "attachment_note": "Allegata all’email a grandezza piena, da conservare.",
+    "album": "Album: {title}",
+    "album_note": "Un pulsante per l’album, che li fa accedere strada facendo e li invita ad aggiungere le loro foto finché l’album le accetta; non compare finché l’album è nascosto."
   },
   "preview": {
     "nothing_saved_or_sent": "Anteprima: niente di quello che fai qui viene salvato o inviato.",

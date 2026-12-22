@@ -70,7 +70,7 @@ let compose (config : Config.t) l (letter : Core.Mails.letter) ~image ~files
   Page.Mail.compose l ~origin:config.origin ~now:(Unix.gettimeofday ())
     ~url:(fun path -> sign_in config ?path r.link.id)
     ~image ~events:letter.events ~forms:letter.forms ~photos:letter.photos
-    ~files r letter.mail
+    ~albums:letter.albums ~files r letter.mail
 
 let resized (config : Config.t) size p =
   Platform.Cloudflare.Images.path ~format:"jpeg" config.images

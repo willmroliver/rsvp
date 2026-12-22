@@ -21,6 +21,7 @@ type 'text expr =
   | Form of Form.id
   | Photo of Photo.id
   | Attachment of Photo.id
+  | Album of Photo.Album.id
   | Invite
   | Replies
   | Row of 'text expr Lists.non_empty
@@ -34,6 +35,7 @@ let rec map f = function
   | Form id -> Form id
   | Photo id -> Photo id
   | Attachment id -> Attachment id
+  | Album id -> Album id
   | Invite -> Invite
   | Replies -> Replies
   | Row l -> Row (Lists.map (map f) l)
@@ -45,15 +47,15 @@ let rec nodes e =
   (match e with
   | Row l | Col l -> List.concat_map nodes (Lists.to_list l)
   | Divider | Text _ | Header _ | Event _ | Form _ | Photo _ | Attachment _
-  | Invite | Replies ->
+  | Album _ | Invite | Replies ->
       [])
 
 let texts e =
   List.filter_map
     (function
       | Text t | Header (_, t) -> Some t
-      | Divider | Event _ | Form _ | Photo _ | Attachment _ | Invite | Replies
-      | Row _ | Col _ ->
+      | Divider | Event _ | Form _ | Photo _ | Attachment _ | Album _ | Invite
+      | Replies | Row _ | Col _ ->
           None)
     (nodes e)
 
@@ -61,8 +63,8 @@ let events e =
   List.filter_map
     (function
       | Event id -> Some id
-      | Divider | Text _ | Header _ | Form _ | Photo _ | Attachment _ | Invite
-      | Replies | Row _ | Col _ ->
+      | Divider | Text _ | Header _ | Form _ | Photo _ | Attachment _ | Album _
+      | Invite | Replies | Row _ | Col _ ->
           None)
     (nodes e)
 
@@ -70,8 +72,8 @@ let forms e =
   List.filter_map
     (function
       | Form id -> Some id
-      | Divider | Text _ | Header _ | Event _ | Photo _ | Attachment _ | Invite
-      | Replies | Row _ | Col _ ->
+      | Divider | Text _ | Header _ | Event _ | Photo _ | Attachment _ | Album _
+      | Invite | Replies | Row _ | Col _ ->
           None)
     (nodes e)
 
@@ -79,8 +81,8 @@ let photos e =
   List.filter_map
     (function
       | Photo id | Attachment id -> Some id
-      | Divider | Text _ | Header _ | Event _ | Form _ | Invite | Replies
-      | Row _ | Col _ ->
+      | Divider | Text _ | Header _ | Event _ | Form _ | Album _ | Invite
+      | Replies | Row _ | Col _ ->
           None)
     (nodes e)
 
@@ -157,7 +159,7 @@ let rec within path f e =
   | Row l -> container l (fun l -> Row l)
   | Col l -> container l (fun l -> Col l)
   | Divider | Text _ | Header _ | Event _ | Form _ | Photo _ | Attachment _
-  | Invite | Replies ->
+  | Album _ | Invite | Replies ->
       None
 
 let swap i j items =
@@ -213,3 +215,12 @@ let chosen audience ~received users (event_users : Event.user list) =
             | Some _ -> None
             | None -> Some u)
           (Event.asked form event_users Fun.id users))
+
+let albums e =
+  List.filter_map
+    (function
+      | Album id -> Some id
+      | Divider | Text _ | Header _ | Event _ | Form _ | Photo _ | Attachment _
+      | Invite | Replies | Row _ | Col _ ->
+          None)
+    (nodes e)
