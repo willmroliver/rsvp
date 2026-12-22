@@ -32,6 +32,8 @@ let rec expr_encode (text : ('t, string, string) Codec.t) e =
   | Header (level, t) -> part "h" (level_codec.encode level ^ text.encode t)
   | Event id -> part "e" (Event.id_codec.encode id)
   | Form id -> part "f" (Form.id_codec.encode id)
+  | Photo id -> part "p" (Photo.id_codec.encode id)
+  | Attachment id -> part "x" (Photo.id_codec.encode id)
   | Row l -> part "r" (parts l)
   | Col l -> part "c" (parts l)
 
@@ -62,6 +64,10 @@ let rec of_part (text : ('t, string, string) Codec.t) = function
       Result.map (fun id -> Event id) (Event.id_codec.decode contents)
   | "f", contents ->
       Result.map (fun id -> Form id) (Form.id_codec.decode contents)
+  | "p", contents ->
+      Result.map (fun id -> Photo id) (Photo.id_codec.decode contents)
+  | "x", contents ->
+      Result.map (fun id -> Attachment id) (Photo.id_codec.decode contents)
   | "r", contents -> Result.map (fun l -> Row l) (parts text contents)
   | "c", contents -> Result.map (fun l -> Col l) (parts text contents)
   | tag, _ -> Error ("not a part: " ^ tag)
@@ -129,7 +135,7 @@ let text_name = named "text"
 let level_name = named "level"
 let blank = Text (None, "")
 
-let blanks ~events ~forms =
+let blanks ~events ~forms ~photos =
   [
     blank;
     Header (H2, (None, ""));
@@ -141,9 +147,11 @@ let blanks ~events ~forms =
   ]
   @ List.map (fun e -> Event e) events
   @ List.map (fun f -> Form f) forms
+  @ List.map (fun p -> Photo p) photos
+  @ List.map (fun p -> Attachment p) photos
 
-let blank_codec ~events ~forms =
-  Codec.enum ~all:(blanks ~events ~forms) (function
+let blank_codec ~events ~forms ~photos =
+  Codec.enum ~all:(blanks ~events ~forms ~photos) (function
     | Text _ -> "text"
     | Header _ -> "header"
     | Divider -> "divider"
@@ -152,10 +160,12 @@ let blank_codec ~events ~forms =
     | Row _ -> "row"
     | Col _ -> "column"
     | Event e -> "event-" ^ Event.id_codec.encode e
-    | Form f -> "form-" ^ Form.id_codec.encode f)
+    | Form f -> "form-" ^ Form.id_codec.encode f
+    | Photo p -> "photo-" ^ Photo.id_codec.encode p
+    | Attachment p -> "attachment-" ^ Photo.id_codec.encode p)
 
-let edit_codec ~events ~forms =
-  let blank = blank_codec ~events ~forms in
+let edit_codec ~events ~forms ~photos =
+  let blank = blank_codec ~events ~forms ~photos in
   Codec.
     {
       encode =
@@ -181,8 +191,8 @@ let edit_codec ~events ~forms =
           | _ -> Error ("not an edit: " ^ s));
     }
 
-let edit ~events ~forms fields =
-  one ~missing:"" (optional (edit_codec ~events ~forms)) fields action
+let edit ~events ~forms ~photos fields =
+  one ~missing:"" (optional (edit_codec ~events ~forms ~photos)) fields action
 
 let chosen fields = one hook_codec fields hook
 
@@ -197,6 +207,8 @@ let rec fill (text : ('t, string, string) Codec.t) make fields path = function
       Header (level, make id t)
   | Event e -> Ok (Event e)
   | Form f -> Ok (Form f)
+  | Photo p -> Ok (Photo p)
+  | Attachment p -> Ok (Attachment p)
   | Invite -> Ok Invite
   | Replies -> Ok Replies
   | Row l -> Result.map (fun l -> Row l) (children text make fields path l)
@@ -238,7 +250,7 @@ let rec inputs path = function
   | Row l | Col l ->
       List.concat
         (List.mapi (fun i e -> inputs (path @ [ i ]) e) (Lists.to_list l))
-  | Divider | Event _ | Form _ | Invite | Replies -> []
+  | Divider | Event _ | Form _ | Photo _ | Attachment _ | Invite | Replies -> []
 
 let encode subject tree =
   (Model.name Subject, subject)

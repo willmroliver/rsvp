@@ -459,7 +459,11 @@
     "no_invitation_link": "no invitation link",
     "has_had_it": "has had it",
     "send_explained": "Each chosen guest is sent their own copy, in their language, as soon as you send. Guests who've had this email start unchosen.",
-    "send_to_chosen": "Send to the chosen guests"
+    "send_to_chosen": "Send to the chosen guests",
+    "photo": "Photo: {name}",
+    "photo_note": "Shown in the email, as wide as it fits.",
+    "attachment": "Attached photo: {name}",
+    "attachment_note": "Attached to the email at full size, for them to keep."
   },
   "preview": {
     "nothing_saved_or_sent": "Preview: nothing you do here is saved or sent.",

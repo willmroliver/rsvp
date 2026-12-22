@@ -27,7 +27,15 @@ let message content : Mail.t =
     subject = "s";
     html = "<p>h</p>";
     text = "h";
-    attachments = [ { name = "calendar.ics"; kind = "text/calendar"; content } ];
+    attachments =
+      [
+        {
+          name = "calendar.ics";
+          kind = "text/calendar";
+          content;
+          disposition = Attached;
+        };
+      ];
   }
 
 let attached body =
@@ -63,8 +71,11 @@ let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
 
 let part = Gen.expr ~event:Gen.event_id ~form:Gen.form_id Gen.text
 
-let compose ?(l = Lang.en_gb) ?(events = []) ?(forms = []) r m =
-  Page.Mail.compose l ~origin ~now:0. ~url:onward ~events ~forms r m
+let compose ?(l = Lang.en_gb) ?(events = []) ?(forms = []) ?(photos = [])
+    ?(files = ([], [])) r m =
+  Page.Mail.compose l ~origin ~now:0. ~url:onward
+    ~image:(fun p -> "cid:" ^ Page.Mail.cid p)
+    ~events ~forms ~photos ~files r m
 
 let suite =
   suite "Platform.Cloudflare.Email"
@@ -157,6 +168,37 @@ let suite =
           let link = onward (Some (Path.link Path.answers f.id)) in
           contains m.text link
           && contains m.text (Domain.Text.local Language.En_gb title));
+      property
+        "a mail shows its photos inline by content id and attaches the rest, \
+         leaving out any it couldn't fetch"
+        G.(triple Gen.household Gen.email (Gen.photo None))
+        (fun (h, email, p) ->
+          let shown = { p with id = Domain.Photo.Id 5 }
+          and kept = { p with id = Domain.Photo.Id 6 }
+          and lost = { p with id = Domain.Photo.Id 7 } in
+          let m =
+            compose ~photos:[ shown; kept; lost ]
+              ~files:([ (shown, "inline bytes") ], [ (kept, "attached bytes") ])
+              (recipient h email)
+              {
+                invited with
+                content =
+                  Col
+                    (Proof.Lists.make (Domain.Mail.Photo shown.id)
+                       [ Attachment kept.id; Attachment lost.id ]);
+              }
+          in
+          let body = Platform.Cloudflare.Email.body config m in
+          contains m.html ("src=\"cid:" ^ Page.Mail.cid shown ^ "\"")
+          && List.map
+               (fun (a : Mail.attachment) -> (a.content, a.disposition))
+               m.attachments
+             = [
+                 ("inline bytes", Inline (Page.Mail.cid shown));
+                 ("attached bytes", Attached);
+               ]
+          && contains body "\"content_id\":\"photo-5\""
+          && contains body "\"disposition\":\"inline\"");
       property "a part added to a mail can be removed, giving it back"
         G.(triple part (list_size (int_range 0 3) part) part)
         (fun (first, rest, added) ->

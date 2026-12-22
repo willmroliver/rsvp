@@ -6,7 +6,7 @@ module Stores = struct
   module Files = Platform.Files
 end
 
-let file p = Wire.Photo.stored (Wire.Photo.file p)
+let file = Wire.Photo.stored
 
 let parse uploader content =
   match Wire.Photo.sniff content with
@@ -91,9 +91,7 @@ let purge (config : Config.t) p =
 
 let original (config : Config.t) =
   In.param Path.original @@ fun ((_, format) as file) _ ->
-  match%lwt
-    Platform.Files.get ~bucket:config.files (fst (Wire.Photo.stored file))
-  with
+  match%lwt Platform.Files.get ~bucket:config.files (Wire.Photo.key file) with
   | Ok content ->
       Dream.respond
         ~headers:[ ("Content-Type", Wire.Photo.kind format); immutable ]

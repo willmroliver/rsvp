@@ -8,6 +8,7 @@ type block =
   | Paragraph of string list
   | Rows of (string * string) Lists.non_empty
   | Button of string * string
+  | Image of { src : string; alt : string; dims : D.Photo.dims }
   | Divider
   | Columns of block list Lists.non_empty
 
@@ -252,6 +253,26 @@ let rec block = function
             a ~a:[ a_href url; style [ "color:" ^ Colour.accent ] ] [ txt url ];
           ];
       ]
+  | Image { src; alt; dims } ->
+      let width = min column dims.width in
+      [
+        img ~src ~alt
+          ~a:
+            [
+              a_width width;
+              a_height (dims.height * width / max 1 dims.width);
+              style
+                [
+                  "display:block";
+                  "width:100%";
+                  "max-width:" ^ px [ width ];
+                  "height:auto";
+                  "border-radius:4px";
+                  margin Space.[ lg; 0 ];
+                ];
+            ]
+          ();
+      ]
 
 let html (l : Lang.t) ~origin ~subject ~preview blocks =
   let language = [ a_lang (Language.tag l.language); a_dir `Ltr ] in
@@ -372,6 +393,7 @@ let rec plain = function
       let row (label, value) = label ^ ": " ^ value in
       [ String.concat "\n" (row head :: List.map (fun r -> "  " ^ row r) tail) ]
   | Button (label, url) -> [ label ^ ":\n" ^ url ]
+  | Image { alt; _ } -> [ "[" ^ alt ^ "]" ]
   | Divider -> [ Platform.Ui.Ornament.glyph ]
   | Columns columns ->
       List.concat_map (List.concat_map plain) (Lists.to_list columns)
@@ -413,8 +435,15 @@ let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
                  answers r.user.id)))
        (Lists.to_list rows)
 
-let rec content (l : Lang.t) ~url ~events ~forms (r : Core.Mails.recipient) =
-  function
+let cid (p : _ D.Photo.t) = "photo-" ^ string_of_int (D.Photo.id_to_int p.id)
+let size = D.Photo.Sm
+let attached = D.Photo.Lg
+
+let photo_alt (l : Lang.t) (p : _ D.Photo.t) =
+  Option.fold ~none:l.photos.photo ~some:D.Text.to_string p.caption
+
+let rec content (l : Lang.t) ~url ~image ~events ~forms ~photos
+    (r : Core.Mails.recipient) = function
   | D.Mail.Divider -> ([ Divider ], [])
   | Text (t : (_, D.Text.t) D.Localised.text) ->
       ( [
@@ -437,17 +466,35 @@ let rec content (l : Lang.t) ~url ~events ~forms (r : Core.Mails.recipient) =
             ],
             [] )
       | None -> ([], []))
+  | Photo id -> (
+      match List.find_opt (fun (p : _ D.Photo.t) -> p.id = id) photos with
+      | Some p ->
+          ( [
+              Image
+                {
+                  src = image p;
+                  alt = photo_alt l p;
+                  dims = D.Photo.fit size p.dims;
+                };
+            ],
+            [] )
+      | None -> ([], []))
+  | Attachment _ -> ([], [])
   | Invite ->
       (Button (l.mail.open_your_invitation, url None) :: shared l r.link, [])
   | Replies ->
       (List.concat_map (event l r.replies.answers) r.replies.events, r.joined)
   | Row children ->
-      let parts = Lists.map (content l ~url ~events ~forms r) children in
+      let parts =
+        Lists.map (content l ~url ~image ~events ~forms ~photos r) children
+      in
       ( [ Columns (Lists.map fst parts) ],
         List.concat_map snd (Lists.to_list parts) )
   | Col children ->
       let parts =
-        List.map (content l ~url ~events ~forms r) (Lists.to_list children)
+        List.map
+          (content l ~url ~image ~events ~forms ~photos r)
+          (Lists.to_list children)
       in
       (List.concat_map fst parts, List.concat_map snd parts)
 
@@ -478,9 +525,47 @@ let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
     attachments = [];
   }
 
-let compose (l : Lang.t) ~origin ~now ~url ~events ~forms
-    (r : Core.Mails.recipient) (m : (_, _) D.Mail.t) : Platform.Mail.t =
-  let blocks, attached = content l ~url ~events ~forms r m.content in
+let files ~files (m : (_, _) D.Mail.t) =
+  List.filter_map
+    (fun node ->
+      match node with
+      | D.Mail.Photo id ->
+          Option.map
+            (fun ((p : _ D.Photo.t), content) ->
+              Platform.Mail.
+                {
+                  name = cid p ^ ".jpeg";
+                  kind = Wire.Photo.kind Jpeg;
+                  content;
+                  disposition = Inline (cid p);
+                })
+            (List.find_opt
+               (fun ((p : _ D.Photo.t), _) -> p.id = id)
+               (fst files))
+      | Attachment id ->
+          Option.map
+            (fun ((p : _ D.Photo.t), content) ->
+              Platform.Mail.
+                {
+                  name = cid p ^ ".jpeg";
+                  kind = Wire.Photo.kind Jpeg;
+                  content;
+                  disposition = Attached;
+                })
+            (List.find_opt
+               (fun ((p : _ D.Photo.t), _) -> p.id = id)
+               (snd files))
+      | Divider | Text _ | Header _ | Event _ | Form _ | Invite | Replies
+      | Row _ | Col _ ->
+          None)
+    (D.Mail.nodes m.content)
+
+let compose (l : Lang.t) ~origin ~now ~url ~image ~events ~forms ~photos
+    ~files:fetched (r : Core.Mails.recipient) (m : (_, _) D.Mail.t) :
+    Platform.Mail.t =
+  let blocks, attached =
+    content l ~url ~image ~events ~forms ~photos r m.content
+  in
   let attachments, note =
     match
       List.sort_uniq (fun (a : _ D.Event.t) b -> compare a.id b.id) attached
@@ -493,6 +578,7 @@ let compose (l : Lang.t) ~origin ~now ~url ~events ~forms
                 name = l.mail.calendar_file;
                 kind = Calendar.media;
                 content = Calendar.file l Calendar.london ~origin ~now events;
+                disposition = Attached;
               };
           ],
           [ Paragraph [ l.mail.events_attached ] ] )
@@ -514,5 +600,5 @@ let compose (l : Lang.t) ~origin ~now ~url ~events ~forms
     subject;
     html = html l ~origin ~subject ~preview blocks;
     text = text l blocks;
-    attachments;
+    attachments = attachments @ files ~files:fetched m;
   }

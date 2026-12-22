@@ -161,21 +161,26 @@ let household =
 
 let event_id = map (fun i -> Event.Id i) id
 let form_id = map (fun i -> Form.Id i) id
+let photo_id = map (fun i -> Photo.Id i) id
 
-let expr ~event ~form text =
+let expr ?photo ~event ~form text =
   let terminal =
     oneof
-      [
-        pure Mail.Divider;
-        map (fun t -> Mail.Text t) text;
-        map2
-          (fun level t -> Mail.Header (level, t))
-          (oneof_list Mail.levels) text;
-        map (fun e -> Mail.Event e) event;
-        map (fun f -> Mail.Form f) form;
-        pure Mail.Invite;
-        pure Mail.Replies;
-      ]
+      (Option.fold ~none:[]
+         ~some:(fun p ->
+           [ map (fun p -> Mail.Photo p) p; map (fun p -> Mail.Attachment p) p ])
+         photo
+      @ [
+          pure Mail.Divider;
+          map (fun t -> Mail.Text t) text;
+          map2
+            (fun level t -> Mail.Header (level, t))
+            (oneof_list Mail.levels) text;
+          map (fun e -> Mail.Event e) event;
+          map (fun f -> Mail.Form f) form;
+          pure Mail.Invite;
+          pure Mail.Replies;
+        ])
   in
   sized_size (int_bound 16)
   @@ fix (fun expr size ->

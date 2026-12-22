@@ -2,10 +2,11 @@ open Persistence.Sqlite3
 open Common
 module Service = Core.Mails.Make (Context) (Stores)
 
-let edit (events, forms) =
+let edit (events, forms, photos) =
   Wire.Mail.edit
     ~events:(List.map (fun (e : _ Domain.Event.t) -> e.id) events)
     ~forms:(List.map (fun (f : _ Domain.Form.t) -> f.id) forms)
+    ~photos:(List.map (fun (p : _ Domain.Photo.t) -> p.id) photos)
 
 let blank =
   Domain.Mail.Col (Proof.Lists.make Wire.Mail.blank [ Domain.Mail.Invite ])
@@ -26,8 +27,8 @@ let list =
 let new_ =
   In.unit
   @@ pipe Result.ok (fun ctx () -> Service.available ctx)
-  @@ Out.html (fun (events, forms) ->
-      Page.Admin.Mails.create ~events ~forms blank
+  @@ Out.html (fun (events, forms, photos) ->
+      Page.Admin.Mails.create ~events ~forms ~photos blank
         (Entry.of_values (Wire.Mail.encode "" blank)))
 
 let changed page change fields req =
@@ -50,8 +51,8 @@ let invalid page fields errors _ =
 let create =
   In.language @@ fun language ->
   In.form @@ In.load Service.available
-  @@ fun ((events, forms) as available) fields req ->
-  let page = Page.Admin.Mails.create ~events ~forms in
+  @@ fun ((events, forms, photos) as available) fields req ->
+  let page = Page.Admin.Mails.create ~events ~forms ~photos in
   match edit available fields with
   | Error errors -> respond req (Invalid errors)
   | Ok (Some change) -> changed page change fields req
@@ -74,7 +75,11 @@ let load (s : session) id ctx =
 
 let page config req ((v : Core.Mails.view), recipient) =
   Page.Admin.Mails.view v
-    ~preview:(Option.map (compose config (lang req) v.letter) recipient)
+    ~preview:
+      (Option.map
+         (compose config (lang req) v.letter ~image:(shown config)
+            ~files:([], []))
+         recipient)
 
 let show config =
   framed @@ In.session
@@ -101,7 +106,7 @@ let update config =
   @@ In.load (load s id)
   @@ fun ((v, _) as loaded) fields req ->
   let view = page config req loaded in
-  match edit (v.letter.events, v.letter.forms) fields with
+  match edit (v.letter.events, v.letter.forms, v.letter.photos) fields with
   | Error errors -> respond req (Invalid errors)
   | Ok (Some change) -> changed view change fields req
   | Ok None ->
@@ -141,8 +146,9 @@ let send config =
   @@ pipe Wire.Mail.guests (fun ctx chosen -> Service.send ctx id chosen)
   @@ fun (s : Core.Mails.sent) req ->
   Lwt.async (fun () ->
+      let%lwt files = Common.files config s.letter in
       Lwt_list.iter_s
-        (fun r -> Lwt.map ignore (Common.send config req s.letter r))
+        (fun r -> Lwt.map ignore (Common.send config req ~files s.letter r))
         s.recipients);
   List.iter (Out.notice req)
     [

@@ -36,7 +36,16 @@ let list mails (ctx : Common.Context.t) =
         mails;
     ]
 
-let named (l : Lang.t) ~events ~forms = function
+let photo (l : Lang.t) ~photos id =
+  Option.fold ~none:"" ~some:(Record.Photo.name l)
+    (List.find_opt (fun (p : _ D.Photo.t) -> p.id = id) photos)
+
+let thumbnail (ctx : Common.Context.t) ~photos id =
+  Option.fold ~none:[]
+    ~some:(fun p -> [ Part.Photo.image ~sizes:"6rem" ctx p ])
+    (List.find_opt (fun (p : _ D.Photo.t) -> p.id = id) photos)
+
+let named (l : Lang.t) ~events ~forms ~photos = function
   | D.Mail.Text _ -> l.mails.paragraph
   | Header _ -> l.mails.heading
   | Divider -> l.mails.divider
@@ -52,6 +61,8 @@ let named (l : Lang.t) ~events ~forms = function
           (Option.fold ~none:""
              ~some:(fun (f : _ D.Form.t) -> D.Text.local l.language f.title)
              (List.find_opt (fun (f : _ D.Form.t) -> f.id = id) forms))
+  | Photo id -> l.mails.photo ~name:(photo l ~photos id)
+  | Attachment id -> l.mails.attachment ~name:(photo l ~photos id)
   | Invite -> l.mails.their_invitation
   | Replies -> l.mails.their_replies
   | Row _ -> l.mails.row
@@ -63,6 +74,8 @@ let icon = function
   | Divider -> Minus
   | Event _ -> CalendarOutline
   | Form _ -> ClipboardTextOutline
+  | Photo _ -> ImageOutline
+  | Attachment _ -> Paperclip
   | Invite -> EmailOpenOutline
   | Replies -> AccountCheckOutline
   | Row _ -> ViewColumnOutline
@@ -74,17 +87,21 @@ let group (l : Lang.t) = function
   | Row _ | Col _ -> l.mails.layout
   | Event _ -> l.nav.events
   | Form _ -> l.nav.forms
+  | Photo _ | Attachment _ -> l.nav.photos
 
-let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
+let rec part (ctx : Common.Context.t) ~events ~forms ~photos entry ~siblings
+    path e =
   let l = ctx.lang in
   let event_ids = List.map (fun (e : _ D.Event.t) -> e.id) events
-  and form_ids = List.map (fun (f : _ D.Form.t) -> f.id) forms in
+  and form_ids = List.map (fun (f : _ D.Form.t) -> f.id) forms
+  and photo_ids = List.map (fun (p : _ D.Photo.t) -> p.id) photos in
   let action ?(tone = Forms.Class.quiet) change =
     [
       a_button_type `Submit;
       a_name W.action;
       a_text_value
-        ((W.edit_codec ~events:event_ids ~forms:form_ids).encode change);
+        ((W.edit_codec ~events:event_ids ~forms:form_ids ~photos:photo_ids)
+           .encode change);
       a_class [ tone ];
     ]
   in
@@ -140,14 +157,16 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
         ]
     | Event _ -> note l.mails.event_note
     | Form _ -> note l.mails.form_note
+    | Photo id -> thumbnail ctx ~photos id @ note l.mails.photo_note
+    | Attachment id -> thumbnail ctx ~photos id @ note l.mails.attachment_note
     | Invite -> note l.mails.invitation_note
     | Replies -> note l.mails.replies_note
     | Divider -> []
     | Row children | Col children ->
         List.mapi
           (fun i child ->
-            part ctx ~events ~forms entry ~siblings:(Lists.length children)
-              (path @ [ i ]) child)
+            part ctx ~events ~forms ~photos entry
+              ~siblings:(Lists.length children) (path @ [ i ]) child)
           (Lists.to_list children)
         @
         let menu = W.named "add" path in
@@ -174,10 +193,11 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
                             button
                               (Add (path, blank))
                               (icon blank)
-                              (named l ~events ~forms blank))
+                              (named l ~events ~forms ~photos blank))
                           (Lists.to_list blanks)))
                    (Lists.group (group l)
-                      (W.blanks ~events:event_ids ~forms:form_ids)));
+                      (W.blanks ~events:event_ids ~forms:form_ids
+                         ~photos:photo_ids)));
             ];
         ]
   in
@@ -187,10 +207,14 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
       (legend
          (match path with
          | [] -> [ txt l.mails.content ]
-         | _ -> [ Icon.view (icon e); span [ txt (named l ~events ~forms e) ] ]))
+         | _ ->
+             [
+               Icon.view (icon e);
+               span [ txt (named l ~events ~forms ~photos e) ];
+             ]))
     (controls @ body)
 
-let editor (ctx : Common.Context.t) ~action ~events ~forms tree entry =
+let editor (ctx : Common.Context.t) ~action ~events ~forms ~photos tree entry =
   let l = ctx.lang in
   let content = W.Model.name D.Mail.Content in
   Forms.form
@@ -217,17 +241,17 @@ let editor (ctx : Common.Context.t) ~action ~events ~forms tree entry =
           (Input { kind = Text; placeholder = "" })
           entry;
         Forms.hidden (content, Entry.value entry content);
-        part ctx ~events ~forms entry ~siblings:1 [] tree;
+        part ctx ~events ~forms ~photos entry ~siblings:1 [] tree;
       ])
 
-let create ~events ~forms tree entry (ctx : Common.Context.t) =
+let create ~events ~forms ~photos tree entry (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.mails.new_email ctx
     [
       Card.view
         [
           editor ctx
             ~action:(Path.link Path.admin_mails ())
-            ~events ~forms tree entry;
+            ~events ~forms ~photos tree entry;
         ];
     ]
 
@@ -289,7 +313,8 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
         [
           editor ctx
             ~action:(Path.link Path.admin_mail mail.id)
-            ~events:v.letter.events ~forms:v.letter.forms tree entry;
+            ~events:v.letter.events ~forms:v.letter.forms
+            ~photos:v.letter.photos tree entry;
         ];
       Card.view
         (h2 [ txt l.mails.when_its_sent ]

@@ -1,4 +1,11 @@
-type attachment = { name : string; kind : string; content : string }
+type disposition = Attached | Inline of string
+
+type attachment = {
+  name : string;
+  kind : string;
+  content : string;
+  disposition : disposition;
+}
 
 type t = {
   to_ : string;

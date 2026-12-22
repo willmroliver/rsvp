@@ -43,7 +43,8 @@ let confirm (config : Config.t) (s : session) ~notice route req =
               (Core_error.to_string e);
             unsent ()
         | Ok (letter, r) -> (
-            match%lwt send config req letter r with
+            let%lwt files = files config letter in
+            match%lwt send config req ~files letter r with
             | Ok () -> Lwt.return_unit
             | Error _ -> unsent ()))
   in

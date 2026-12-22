@@ -36,3 +36,9 @@ let details (l : Lang.t) (p : _ Domain.Photo.t) uploader =
       ( l.photos.format,
         String.uppercase_ascii (Wire.Photo.format_codec.encode p.format) );
     ]
+
+let name (l : Lang.t) (p : _ Domain.Photo.t) =
+  match (p.caption, p.taken) with
+  | Some c, _ -> Domain.Text.to_string c
+  | None, Some d -> taken l d
+  | None, None -> l.photos.photo

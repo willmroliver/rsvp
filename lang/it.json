@@ -459,7 +459,11 @@
     "no_invitation_link": "nessun link dell’invito",
     "has_had_it": "l’ha già ricevuta",
     "send_explained": "Ogni ospite scelto riceve la sua copia, nella sua lingua, appena invii. Chi ha già ricevuto questa email parte non selezionato.",
-    "send_to_chosen": "Invia agli ospiti scelti"
+    "send_to_chosen": "Invia agli ospiti scelti",
+    "photo": "Foto: {name}",
+    "photo_note": "Mostrata nell’email, larga quanto ci sta.",
+    "attachment": "Foto allegata: {name}",
+    "attachment_note": "Allegata all’email a grandezza piena, da conservare."
   },
   "preview": {
     "nothing_saved_or_sent": "Anteprima: niente di quello che fai qui viene salvato o inviato.",

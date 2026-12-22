@@ -65,11 +65,57 @@ let sign_in (config : Config.t) ?path id =
 
 module Mails = Core.Mails.Make (Context) (Persistence.Sqlite3.Stores)
 
-let compose (config : Config.t) l (letter : Core.Mails.letter)
+let compose (config : Config.t) l (letter : Core.Mails.letter) ~image ~files
     (r : Core.Mails.recipient) =
   Page.Mail.compose l ~origin:config.origin ~now:(Unix.gettimeofday ())
     ~url:(fun path -> sign_in config ?path r.link.id)
-    ~events:letter.events ~forms:letter.forms r letter.mail
+    ~image ~events:letter.events ~forms:letter.forms ~photos:letter.photos
+    ~files r letter.mail
+
+let resized (config : Config.t) size p =
+  Platform.Cloudflare.Images.path ~format:"jpeg" config.images
+    (Domain.Photo.edge size) (Page.Part.Photo.file p)
+
+let shown (config : Config.t) p =
+  Uri.to_string (Path.absolute config.origin (resized config Page.Mail.size p))
+
+let fetched (config : Config.t) size (p : _ Domain.Photo.t) =
+  let%lwt got =
+    match config.images with
+    | Direct ->
+        Lwt.map
+          (Result.map_error Core_error.to_string)
+          (Platform.Files.get ~bucket:config.files (fst (Wire.Photo.stored p)))
+    | Transformed ->
+        Platform.Http.Client.get
+          (Path.absolute config.origin (resized config size p))
+  in
+  match got with
+  | Ok content -> Lwt.return_some (p, content)
+  | Error e ->
+      Dream.log "photo %d not attached: %s" (Domain.Photo.id_to_int p.id) e;
+      Lwt.return_none
+
+let files (config : Config.t) (letter : Core.Mails.letter) =
+  let used part =
+    List.filter_map
+      (fun node ->
+        Option.bind (part node) (fun id ->
+            List.find_opt
+              (fun (p : _ Domain.Photo.t) -> p.id = id)
+              letter.photos))
+      (Domain.Mail.nodes letter.mail.content)
+  in
+  let%lwt inline =
+    Lwt_list.filter_map_s
+      (fetched config Page.Mail.size)
+      (used (function Domain.Mail.Photo id -> Some id | _ -> None))
+  and attached =
+    Lwt_list.filter_map_s
+      (fetched config Page.Mail.attached)
+      (used (function Domain.Mail.Attachment id -> Some id | _ -> None))
+  in
+  Lwt.return (inline, attached)
 
 let calendar_user =
   {
@@ -210,11 +256,15 @@ let deliver (config : Config.t) m =
       Platform.Mail.log m;
       Lwt.return_ok ()
 
-let send (config : Config.t) req (letter : Core.Mails.letter)
+let send (config : Config.t) req ~files (letter : Core.Mails.letter)
     (r : Core.Mails.recipient) =
   let mail = Domain.Mail.id_to_int letter.mail.id in
   let user = Domain.User.id_to_int r.user.id in
-  let m = compose config (Lang.get r.user.language) letter r in
+  let m =
+    compose config (Lang.get r.user.language) letter
+      ~image:(fun p -> "cid:" ^ Page.Mail.cid p)
+      ~files r
+  in
   match%lwt deliver config m with
   | Ok () ->
       let%lwt recorded = sql req (fun ctx -> Mails.record ctx letter r) in

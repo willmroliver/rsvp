@@ -29,7 +29,8 @@ let of_name v =
   | _ -> None
 
 let file (p : _ t) = (p.digest, p.format)
-let stored ((_, format) as file) = ("originals/" ^ name file, kind format)
+let key file = "originals/" ^ name file
+let stored p = (key (file p), kind p.format)
 
 let brands =
   [

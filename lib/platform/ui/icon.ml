@@ -42,6 +42,7 @@ type t =
   | ImageMultipleOutline
   | Upload
   | ImageOutline
+  | Paperclip
 
 let all =
   [
@@ -88,6 +89,7 @@ let all =
     ImageMultipleOutline;
     Upload;
     ImageOutline;
+    Paperclip;
   ]
 
 let id = function
@@ -134,6 +136,7 @@ let id = function
   | ImageMultipleOutline -> "icon-image-multiple-outline"
   | Upload -> "icon-upload"
   | ImageOutline -> "icon-image-outline"
+  | Paperclip -> "icon-paperclip"
 
 let style = Css.icon
 let file = Digest.to_hex (Digest.string Sprite.svg) ^ ".svg"

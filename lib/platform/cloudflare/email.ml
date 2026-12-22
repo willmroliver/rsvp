@@ -49,12 +49,19 @@ let body config (m : Mail.t) =
                  (List.map
                     (fun (a : Mail.attachment) ->
                       `Assoc
-                        [
-                          ("content", `String (Base64.encode_string a.content));
-                          ("filename", `String a.name);
-                          ("type", `String a.kind);
-                          ("disposition", `String "attachment");
-                        ])
+                        ([
+                           ("content", `String (Base64.encode_string a.content));
+                           ("filename", `String a.name);
+                           ("type", `String a.kind);
+                         ]
+                        @
+                        match a.disposition with
+                        | Attached -> [ ("disposition", `String "attachment") ]
+                        | Inline id ->
+                            [
+                              ("disposition", `String "inline");
+                              ("content_id", `String id);
+                            ]))
                     attachments) );
            ]))
 
