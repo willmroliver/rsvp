@@ -13,6 +13,7 @@ let format_codec =
     | Webp -> "webp"
     | Avif -> "avif")
 
+let field = "photos"
 let kind format = "image/" ^ format_codec.encode format
 let name (digest, format) = digest ^ "." ^ format_codec.encode format
 
@@ -117,3 +118,89 @@ module Model =
 
 let encode = Model.encode
 let decode = strict Model.names (fun fields -> Model.field fields Caption)
+
+module Album = struct
+  open Domain.Photo.Album
+  open Decode
+
+  let id_codec = Codec.map id_to_int (fun v -> Id v) int_codec
+
+  let access_codec =
+    Codec.enum ~all:accesses (function
+      | Hidden -> "hidden"
+      | Viewing -> "viewing"
+      | Sharing -> "sharing")
+
+  let kinds =
+    [
+      ("user", fun n -> User (Domain.User.Id n));
+      ("household", fun n -> Household (Domain.Household.Id n));
+      ("event", fun n -> Event (Domain.Event.Id n));
+      ("form", fun n -> Form (Domain.Form.Id n));
+    ]
+
+  let group_codec =
+    Codec.
+      {
+        encode =
+          (function
+          | User u -> "user-" ^ string_of_int (Domain.User.id_to_int u)
+          | Household h ->
+              "household-" ^ string_of_int (Domain.Household.id_to_int h)
+          | Event e -> "event-" ^ string_of_int (Domain.Event.id_to_int e)
+          | Form f -> "form-" ^ string_of_int (Domain.Form.id_to_int f));
+        decode =
+          (fun v ->
+            match String.split_on_char '-' v with
+            | [ kind; n ] ->
+                Option.to_result ~none:("not a group: " ^ v)
+                  (Option.bind (List.assoc_opt kind kinds) (fun make ->
+                       Option.map make (int_of_string_opt n)))
+            | _ -> Error ("not a group: " ^ v));
+      }
+
+  module Model =
+    GADT.Make
+      (struct
+        include Domain.Photo.Album
+
+        type 'id t = Language.t * 'id Domain.Photo.Album.t
+      end)
+      (struct
+        let name : type a. a field -> string = function
+          | Title -> "title"
+          | Description -> "description"
+          | Access -> "access"
+          | Audience -> "audience"
+
+        let wire : type a. a field -> a wire = function
+          | Title -> One Text.codec
+          | Description -> One (optional Text.codec)
+          | Access -> One access_codec
+          | Audience -> Many (many group_codec)
+      end)
+
+  let encode language a = Model.encode (language, a)
+  let within = "album"
+  let query a = [ (within, id_codec.encode a) ]
+
+  let of_query q =
+    Option.bind (List.assoc_opt within q) (fun v ->
+        Result.to_option (id_codec.decode v))
+
+  let parse language fields =
+    let+ title = Model.field fields Title
+    and+ description = Model.field fields Description
+    and+ access = Model.field fields Access
+    and+ groups = Model.field fields Audience in
+    ({
+       id = ();
+       title = Domain.Localised.make language title;
+       description = Option.map (Domain.Localised.make language) description;
+       audience = audience groups;
+       access;
+     }
+      : draft t)
+
+  let decode language = strict Model.names (parse language)
+end

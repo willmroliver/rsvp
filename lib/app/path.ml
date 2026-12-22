@@ -29,6 +29,10 @@ let auth_link =
 let photo =
   id_param ~to_int:Domain.Photo.id_to_int ~of_int:(fun i -> Domain.Photo.Id i)
 
+let album =
+  id_param ~to_int:Domain.Photo.Album.id_to_int ~of_int:(fun i ->
+      Domain.Photo.Album.Id i)
+
 let mail =
   id_param ~to_int:Domain.Mail.id_to_int ~of_int:(fun i -> Domain.Mail.Id i)
 
@@ -133,3 +137,14 @@ let photos = [ "admin"; "photos" ]
 let admin_photos = Static photos
 let admin_photo = photo photos []
 let admin_photo_delete = photo photos [ "delete" ]
+let albums = Static [ "albums" ]
+let album_view = album [ "albums" ] []
+let album_photos = album [ "albums" ] [ "photos" ]
+let photo_view = photo [ "photos" ] []
+let photo_delete = photo [ "photos" ] [ "delete" ]
+let admin_album_list = [ "admin"; "albums" ]
+let admin_albums = Static admin_album_list
+let admin_album_new = Static (admin_album_list @ [ "new" ])
+let admin_album = album admin_album_list []
+let admin_album_delete = album admin_album_list [ "delete" ]
+let admin_album_photos = album admin_album_list [ "photos" ]

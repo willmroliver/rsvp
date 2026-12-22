@@ -36,12 +36,21 @@ struct
     let+ u = uploader ctx p in
     (p, u)
 
-  let update ctx id caption =
+  let own ?by ctx id =
     let* p = S.Photos.get ~db:ctx.db id in
+    match by with
+    | None -> Lwt_result.return p
+    | Some user ->
+        Option.fold
+          ~none:(Lwt_result.fail Error.Not_found)
+          ~some:Lwt_result.return (Photo.uploaded_by user p)
+
+  let update ?by ctx id caption =
+    let* p = own ?by ctx id in
     S.Photos.update ~db:ctx.db { p with caption }
 
-  let delete ctx ~bucket ~file id =
-    let* p = S.Photos.get ~db:ctx.db id in
+  let delete ?by ctx ~bucket ~file id =
+    let* p = own ?by ctx id in
     let* () = S.Photos.delete ~db:ctx.db id in
     let+ () = S.Files.delete ~bucket (fst (file p)) in
     p

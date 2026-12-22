@@ -70,3 +70,5 @@ type use =
   | Choice_label
   | Mail_subject
   | Mail_text
+  | Album_title
+  | Album_description

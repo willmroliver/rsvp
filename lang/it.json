@@ -41,7 +41,8 @@
     "close": "Chiudi",
     "mails": "Email",
     "preview_invitation": "Anteprima dell’invito",
-    "photos": "Foto"
+    "photos": "Foto",
+    "albums": "Album"
   },
   "site": {
     "glad_youre_here": "Siamo felicissimi che tu sia qui. Ci vorranno solo pochi minuti: ti chiederemo se puoi venire, qualcosa su di te e dove spedirti le cose.",
@@ -87,7 +88,9 @@
     "codes_capped": "Hai già chiesto alcuni codici. Riprova tra un’ora.",
     "photos_uploaded": "{count, plural, =0 {Nessuna foto caricata} one {# foto caricata} other {# foto caricate}}",
     "photos_refused": "Non è stato possibile leggere come foto: {names}",
-    "photo_deleted": "Foto eliminata"
+    "photo_deleted": "Foto eliminata",
+    "album_added": "Album aggiunto",
+    "album_deleted": "Album eliminato"
   },
   "home": {
     "getting_married": "Ci sposiamo!",
@@ -476,5 +479,29 @@
     "download_original": "Scarica l’originale",
     "download_jpeg": "Scarica in JPEG",
     "delete_photo": "Elimina foto"
+  },
+  "albums": {
+    "intro": "Negli album gli ospiti vedono le foto e aggiungono le proprie. Un album è per tutti, a meno che tu non scelga qui sotto per chi: ospiti, nuclei familiari, tutti gli invitati a un evento o tutti quelli a cui si chiede un modulo.",
+    "new_album": "Nuovo album",
+    "no_albums_yet": "Ancora nessun album",
+    "album": "Album",
+    "title": "Titolo",
+    "description": "Descrizione",
+    "access": "Gli ospiti possono",
+    "hidden": "Non vederlo ancora",
+    "viewing": "Vedere le foto",
+    "sharing": "Vedere le foto e aggiungere le proprie",
+    "audience": "Per",
+    "everyone": "Tutti",
+    "choose_who": "Tutti, a meno che tu non scelga per chi",
+    "guests": "Ospiti",
+    "households": "Nuclei familiari",
+    "invited_to": "Tutti gli invitati a",
+    "asked": "Tutti quelli a cui si chiede",
+    "photos": "{count, plural, =0 {Ancora nessuna foto} one {# foto} other {# foto}}",
+    "delete_album": "Elimina album",
+    "add_yours": "Aggiungi le tue foto",
+    "nothing_yet": "Non ci sono ancora foto da vedere. Torna il giorno del matrimonio!",
+    "in_album": "In {title}"
   }
 }

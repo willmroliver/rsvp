@@ -26,6 +26,12 @@ let pages (config : Config.t) =
        post Path.profile_user Handler.Profile.update;
        get Path.answers Handler.Answers.show;
        post Path.answers Handler.Answers.update;
+       get Path.albums Handler.Albums.list;
+       get Path.album_view Handler.Albums.show;
+       post Path.album_photos (Handler.Albums.add config);
+       get Path.photo_view Handler.Photos.show;
+       post Path.photo_view Handler.Photos.update;
+       post Path.photo_delete (Handler.Photos.delete config);
        Dream.scope "/" []
          (Option.fold ~none:[]
             ~some:(fun webauthn ->
@@ -99,6 +105,13 @@ let pages (config : Config.t) =
            post Path.admin_question_move Handler.Admin.Questions.move;
            get Path.admin_responses Handler.Admin.Responses.overview;
            get Path.admin_answers Handler.Admin.Responses.answers;
+           get Path.admin_albums Handler.Admin.Albums.list;
+           post Path.admin_albums Handler.Admin.Albums.create;
+           get Path.admin_album_new Handler.Admin.Albums.new_;
+           get Path.admin_album Handler.Admin.Albums.show;
+           post Path.admin_album Handler.Admin.Albums.update;
+           post Path.admin_album_delete Handler.Admin.Albums.delete;
+           post Path.admin_album_photos (Handler.Admin.Albums.add config);
            get Path.admin_photos Handler.Admin.Photos.list;
            post Path.admin_photos (Handler.Admin.Photos.create config);
            get Path.admin_photo Handler.Admin.Photos.show;

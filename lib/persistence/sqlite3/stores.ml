@@ -13,3 +13,5 @@ module Mails = Repo.Mails
 module Hooks = Repo.Hook
 module Mail_users = Repo.Mail_user
 module Photos = Repo.Photo
+module Albums = Repo.Albums
+module Album_photos = Repo.Album_photo

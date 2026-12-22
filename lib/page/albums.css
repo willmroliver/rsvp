@@ -1,0 +1,17 @@
+.albums {
+  display: grid;
+  gap: var(--gap-sm);
+
+  & img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    max-block-size: 24rem;
+    object-fit: cover;
+    border-radius: var(--field-r);
+  }
+
+  & h2 {
+    margin: 0;
+  }
+}

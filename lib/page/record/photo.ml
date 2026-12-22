@@ -21,14 +21,15 @@ end)
 let taken (l : Lang.t) (d : Domain.Calendar.datetime) =
   Event.date l d.date ^ ", " ^ Event.time d.time
 
+let credit (l : Lang.t) (p : _ Domain.Photo.t) uploader =
+  ( l.photos.uploaded_by,
+    Option.fold ~none:l.photos.unknown ~some:Domain.User.full_name uploader )
+  :: Option.fold ~none:[]
+       ~some:(fun d -> [ (l.photos.taken, taken l d) ])
+       p.taken
+
 let details (l : Lang.t) (p : _ Domain.Photo.t) uploader =
-  [
-    ( l.photos.uploaded_by,
-      Option.fold ~none:l.photos.unknown ~some:Domain.User.full_name uploader );
-  ]
-  @ Option.fold ~none:[]
-      ~some:(fun d -> [ (l.photos.taken, taken l d) ])
-      p.taken
+  credit l p uploader
   @ [
       ( l.photos.size,
         l.photos.dimensions ~width:p.dims.width ~height:p.dims.height );

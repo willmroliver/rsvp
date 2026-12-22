@@ -51,6 +51,7 @@ let guest_links (l : Lang.t) =
     (l.nav.home, Path.link Path.home ());
     (l.nav.rsvp, Path.link Path.responses ());
     (l.nav.your_details, Path.link Path.profile ());
+    (l.nav.photos, Path.link Path.albums ());
   ]
 
 let admin_links (l : Lang.t) =
@@ -59,6 +60,7 @@ let admin_links (l : Lang.t) =
     (l.nav.events, Path.link Path.admin_events ());
     (l.nav.forms, Path.link Path.admin_forms ());
     (l.nav.responses, Path.link Path.admin_responses ());
+    (l.nav.albums, Path.link Path.admin_albums ());
     (l.nav.photos, Path.link Path.admin_photos ());
     (l.nav.translations, Path.link Path.admin_translations ());
     (l.nav.mails, Path.link Path.admin_mails ());

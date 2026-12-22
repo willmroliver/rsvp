@@ -52,5 +52,12 @@ let delete_unused ~db =
          && unused Table.Question.prompt Table.Question.table
          && unused Table.Choice.label Table.Choice.table
          && unused Table.Mail.subject Table.Mail.table
-         && unused Table.Mail_text.text_id Table.Mail_text.table)
+         && unused Table.Mail_text.text_id Table.Mail_text.table
+         && unused Table.Album.title Table.Album.table
+         && not
+              (in_ id
+                 (Query.select
+                    [ Table.Album.description ]
+                    ~from:Table.Album.table
+                 |> Query.where (is_not_null Table.Album.description))))
   |> exec db

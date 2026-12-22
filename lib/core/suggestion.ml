@@ -29,6 +29,13 @@ let instructions (use : Localised.use) ~source ~target =
           guest )
     | Mail_subject -> ("the subject of an email to a guest: a short line", guest)
     | Mail_text -> ("a heading or a paragraph of an email to a guest", guest)
+    | Album_title ->
+        ( "the title of an album of photos from the wedding: a short heading",
+          household )
+    | Album_description ->
+        ( "the description of an album of photos, inviting guests to look and \
+           add their own",
+          household )
   in
   String.concat "\n"
     [

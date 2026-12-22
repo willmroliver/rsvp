@@ -25,7 +25,18 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let photos = [ "DROP TABLE photo" ] in
+  let albums =
+    List.map (( ^ ) "DROP TABLE ")
+      [
+        "album_photo";
+        "album_form";
+        "album_event";
+        "album_household";
+        "album_user";
+        "album";
+      ]
+  in
+  let photos = albums @ [ "DROP TABLE photo" ] in
   let forms = photos @ [ "DROP TABLE mail_form" ] in
   let sign_in =
     forms @ [ "DROP TABLE code"; "ALTER TABLE user DROP COLUMN sign_in" ]
@@ -40,6 +51,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.8", albums);
     ("1.0.7", photos);
     ("1.0.6", forms);
     ("1.0.5", sign_in);
@@ -1027,6 +1039,87 @@ let suite =
       case
         "a 1.0.6 database gains the forms its mails link to, in the schema of \
          a new one" (fun () -> gains "1.0.6");
+      case "a 1.0.8 database gains albums, in the schema of a new one"
+        (fun () -> gains "1.0.8");
+      property ~count:20 "an album round-trips with whoever it is for"
+        G.(
+          pair
+            (Gen.album (return []))
+            (list_size (int_range 0 4) (int_range 0 3)))
+        (fun (a, kinds) ->
+          holds
+          @@ with_db (fun db ->
+              let* h = found db (one Gen.user) in
+              let* users = members db h in
+              let* e = event db in
+              let* f = form db e in
+              let groups =
+                List.map
+                  (function
+                    | 0 -> D.Photo.Album.User (List.hd users)
+                    | 1 -> Household h
+                    | 2 -> Event e
+                    | _ -> Form f)
+                  kinds
+              in
+              let a = { a with audience = D.Photo.Album.audience groups } in
+              let* id = Repo.Albums.insert ~db a in
+              let* got = Repo.Albums.get ~db id in
+              let* edited =
+                Repo.Albums.update ~db
+                  { got with audience = Everyone; access = Sharing }
+              in
+              let* again = Repo.Albums.get ~db id in
+              Lwt_result.return
+                (edited = ()
+                && got = { a with id }
+                && again = { got with audience = Everyone; access = Sharing })));
+      case "an event an album is for is kept until the album is not" (fun () ->
+          with_db (fun db ->
+              let* e = event db in
+              let a = one (Gen.album (G.return [])) in
+              let* _ =
+                Repo.Albums.insert ~db
+                  { a with audience = D.Photo.Album.audience [ Event e ] }
+              in
+              Repo.Events.delete ~db e)
+          |> expect_error conflict);
+      case "an album's photos are in the order they were taken, each once"
+        (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let a = one (Gen.album (G.return [])) in
+              let* album = Repo.Albums.insert ~db a in
+              let at hour =
+                Result.to_option
+                  (D.Calendar.make_datetime ~year:2026 ~month:6 ~day:20 ~hour
+                     ~minute:0)
+              in
+              let* late =
+                Repo.Photo.insert ~db
+                  { (one (Gen.photo None)) with taken = at 22 }
+              in
+              let* early =
+                Repo.Photo.insert ~db
+                  { (one (Gen.photo None)) with taken = at 14 }
+              in
+              let* undated =
+                Repo.Photo.insert ~db
+                  { (one (Gen.photo None)) with taken = None }
+              in
+              let* () =
+                Repo.Album_photo.insert ~db album [ undated; late; early; late ]
+              in
+              let* photos = Repo.Album_photo.of_albums ~db [ album ] in
+              let* albums = Repo.Album_photo.of_photo ~db late in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "not in the order taken"
+                       (List.map (fun (_, (p : _ D.Photo.t)) -> p.id) photos
+                       = [ early; late; undated ]);
+                     Check.holds "not in its album" (albums = [ album ]);
+                   ])));
       case "a 1.0.7 database gains photos, in the schema of a new one"
         (fun () -> gains "1.0.7");
       property ~count "a photo round-trips, and is found by its digest"

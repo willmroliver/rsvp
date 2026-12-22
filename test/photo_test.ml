@@ -98,3 +98,72 @@ let suite =
                ~payload:
                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
     ]
+
+module A = P.Album
+
+let person = G.list_size (G.int_range 0 6) Gen.group
+let album = Gen.album (G.list_size (G.int_range 0 4) Gen.group)
+
+let albums =
+  Harness.suite "Photo.Album"
+    [
+      property
+        "an album reaches someone in its audience, or everyone, unless hidden"
+        G.(pair person album)
+        (fun (person, a) ->
+          let reached = A.reaches person a <> None in
+          match (a.access, a.audience) with
+          | Hidden, _ -> not reached
+          | _, Everyone -> reached
+          | _, Only gs ->
+              reached
+              = List.exists
+                  (fun g -> List.mem g person)
+                  (Proof.Lists.to_list gs));
+      property "choosing nobody is everyone" album (fun a ->
+          A.audience (A.groups a.audience) = a.audience);
+      property "only a sharing album takes photos" album (fun a ->
+          A.sharing a <> None = (a.access = Sharing));
+      property "a group round-trips" Gen.group (fun g ->
+          Wire.Photo.Album.group_codec.decode
+            (Wire.Photo.Album.group_codec.encode g)
+          = Ok g);
+      property "an album round-trips through its form"
+        G.(
+          pair
+            (pair Gen.text (option Gen.text))
+            (pair (oneof_list A.accesses) (list_size (int_range 0 4) Gen.group)))
+        (fun ((title, description), (access, groups)) ->
+          let a : A.draft A.t =
+            {
+              id = ();
+              title = Gen.english title;
+              description = Option.map Gen.english description;
+              audience = A.audience groups;
+              access;
+            }
+          in
+          Wire.Photo.Album.decode Language.En_gb
+            (Wire.Photo.Album.encode Language.En_gb a)
+          = Ok a);
+      property "a photo is shown between its neighbours in time"
+        G.(list_size (int_range 1 8) (Gen.photo None))
+        (fun drafts ->
+          let photos =
+            P.chronological
+              (List.mapi (fun i (p : _ P.t) -> { p with id = P.Id i }) drafts)
+          in
+          List.for_all
+            (fun (p : _ P.t) ->
+              match P.around photos p.id with
+              | Some (before, q, after) ->
+                  q = p
+                  && Option.fold ~none:true
+                       ~some:(fun b -> P.taken_order b p < 0)
+                       before
+                  && Option.fold ~none:true
+                       ~some:(fun n -> P.taken_order p n < 0)
+                       after
+              | None -> false)
+            photos);
+    ]

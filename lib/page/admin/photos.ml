@@ -2,16 +2,10 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let accept = List.map Wire.Photo.kind D.Photo.formats @ [ ".heic"; ".heif" ]
-
-let upload (ctx : Common.Context.t) action =
-  Upload.view ~words:ctx.lang.words ~csrf:ctx.csrf ~action ~name:"photos"
-    ~label:ctx.lang.photos.choose_photos ~accept
-
 let list photos (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.photos ctx
     [
-      Card.view [ upload ctx (Path.link Path.admin_photos ()) ];
+      Card.view [ Part.Photo.upload ctx (Path.link Path.admin_photos ()) ];
       (match photos with
       | [] -> p [ txt ctx.lang.photos.no_photos_yet ]
       | photos ->

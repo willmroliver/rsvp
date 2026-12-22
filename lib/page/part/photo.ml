@@ -61,3 +61,11 @@ let downloads (ctx : Common.Context.t) (p : _ D.Photo.t) =
       (source ~format:"jpeg" ctx Xl p)
       [ Platform.Ui.Icon.(view Download); txt ctx.lang.photos.download_jpeg ];
   ]
+
+let accept = List.map Wire.Photo.kind D.Photo.formats @ [ ".heic"; ".heif" ]
+
+let upload ?label (ctx : Common.Context.t) action =
+  Platform.Ui.Upload.view ~words:ctx.lang.words ~csrf:ctx.csrf ~action
+    ~name:Wire.Photo.field
+    ~label:(Option.value ~default:ctx.lang.photos.choose_photos label)
+    ~accept

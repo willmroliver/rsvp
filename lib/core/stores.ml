@@ -196,3 +196,24 @@ module type Photos = sig
   val update : db:db -> Photo.id Photo.t -> unit io
   val delete : db:db -> Photo.id -> unit io
 end
+
+module type Albums = sig
+  type db
+
+  val list : db:db -> Photo.Album.id Photo.Album.t list io
+  val get : db:db -> Photo.Album.id -> Photo.Album.id Photo.Album.t io
+  val insert : db:db -> Photo.Album.draft Photo.Album.t -> Photo.Album.id io
+  val update : db:db -> Photo.Album.id Photo.Album.t -> unit io
+  val delete : db:db -> Photo.Album.id -> unit io
+end
+
+module type Album_photos = sig
+  type db
+
+  val of_albums :
+    db:db -> Photo.Album.id list -> (Photo.Album.id * Photo.id Photo.t) list io
+
+  val of_photo : db:db -> Photo.id -> Photo.Album.id list io
+  val insert : db:db -> Photo.Album.id -> Photo.id list -> unit io
+  val replace : db:db -> Photo.id -> Photo.Album.id list -> unit io
+end

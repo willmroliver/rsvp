@@ -214,3 +214,27 @@ let photo uploader =
        (pair (oneof_list Photo.formats)
           (pair (int_range 1 9000) (int_range 1 9000)))
        (pair (option datetime) (option text)))
+
+let group =
+  oneof
+    [
+      map (fun n -> Photo.Album.User (User.Id n)) id;
+      map (fun n -> Photo.Album.Household (Household.Id n)) id;
+      map (fun n -> Photo.Album.Event (Event.Id n)) id;
+      map (fun n -> Photo.Album.Form (Form.Id n)) id;
+    ]
+
+let album groups =
+  map
+    (fun ((title, description), (access, chosen)) ->
+      ({
+         id = ();
+         title;
+         description;
+         audience = Photo.Album.audience chosen;
+         access;
+       }
+        : Photo.Album.draft Photo.Album.t))
+    (pair
+       (pair localised (option localised))
+       (pair (oneof_list Photo.Album.accesses) groups))

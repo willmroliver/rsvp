@@ -73,3 +73,13 @@ val admin_translation_suggest : Domain.Localised.id route
 val admin_photos : unit route
 val admin_photo : Domain.Photo.id route
 val admin_photo_delete : Domain.Photo.id route
+val albums : unit route
+val album_view : Domain.Photo.Album.id route
+val album_photos : Domain.Photo.Album.id route
+val photo_view : Domain.Photo.id route
+val photo_delete : Domain.Photo.id route
+val admin_albums : unit route
+val admin_album_new : unit route
+val admin_album : Domain.Photo.Album.id route
+val admin_album_delete : Domain.Photo.Album.id route
+val admin_album_photos : Domain.Photo.Album.id route

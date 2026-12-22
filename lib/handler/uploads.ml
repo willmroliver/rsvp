@@ -6,7 +6,6 @@ module Stores = struct
   module Files = Platform.Files
 end
 
-let field = "photos"
 let file p = Wire.Photo.stored (Wire.Photo.file p)
 
 let parse uploader content =
@@ -48,7 +47,7 @@ let uploads uploader pipeline =
             | Error e ->
                 Dream.log "upload %s refused: %s" name e;
                 Lwt.return (Either.Right name))
-          (Option.value ~default:[] (List.assoc_opt field parts))
+          (Option.value ~default:[] (List.assoc_opt Wire.Photo.field parts))
       in
       Lwt.return_ok (List.partition_map Fun.id parsed))
     pipeline

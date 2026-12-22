@@ -40,6 +40,8 @@ let use ~db t =
           (Choice_label, Table.Choice.label, Table.Choice.table);
           (Mail_subject, Table.Mail.subject, Table.Mail.table);
           (Mail_text, Table.Mail_text.text_id, Table.Mail_text.table);
+          (Album_title, Table.Album.title, Table.Album.table);
+          (Album_description, Table.Album.description, Table.Album.table);
         ]
   in
   Lwt.return

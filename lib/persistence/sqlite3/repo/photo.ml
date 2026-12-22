@@ -88,3 +88,8 @@ let delete ~db p =
   Query.delete ~from:table
   |> Query.where Expr.(id = i (D.Photo.id_to_int p))
   |> exec db
+
+let of_ids ~db ids =
+  select ()
+  |> Query.where (one_of id (List.map D.Photo.id_to_int ids))
+  |> collect db decode

@@ -41,7 +41,8 @@
     "close": "Close",
     "mails": "Emails",
     "preview_invitation": "Preview invitation",
-    "photos": "Photos"
+    "photos": "Photos",
+    "albums": "Albums"
   },
   "site": {
     "glad_youre_here": "We're so happy you're here. This will only take a few minutes: we'll ask whether you can come, a little about you, and where to send things.",
@@ -87,7 +88,9 @@
     "codes_capped": "You've asked for a few codes already. Please try again in an hour.",
     "photos_uploaded": "{count, plural, =0 {No photos uploaded} one {# photo uploaded} other {# photos uploaded}}",
     "photos_refused": "Couldn’t read these as photos: {names}",
-    "photo_deleted": "Photo deleted"
+    "photo_deleted": "Photo deleted",
+    "album_added": "Album added",
+    "album_deleted": "Album deleted"
   },
   "home": {
     "getting_married": "We're getting married!",
@@ -476,5 +479,29 @@
     "download_original": "Download original",
     "download_jpeg": "Download JPEG",
     "delete_photo": "Delete photo"
+  },
+  "albums": {
+    "intro": "Albums are where guests see the photos and add their own. An album is for everyone, unless you choose who below: guests, households, everyone invited to an event, or everyone asked a form.",
+    "new_album": "New album",
+    "no_albums_yet": "No albums yet",
+    "album": "Album",
+    "title": "Title",
+    "description": "Description",
+    "access": "Guests can",
+    "hidden": "Not see it yet",
+    "viewing": "See the photos",
+    "sharing": "See the photos and add their own",
+    "audience": "For",
+    "everyone": "Everyone",
+    "choose_who": "Everyone, unless you choose who",
+    "guests": "Guests",
+    "households": "Households",
+    "invited_to": "Everyone invited to",
+    "asked": "Everyone asked",
+    "photos": "{count, plural, =0 {No photos yet} one {# photo} other {# photos}}",
+    "delete_album": "Delete album",
+    "add_yours": "Add your photos",
+    "nothing_yet": "There are no photos to see yet. Come back on the day!",
+    "in_album": "In {title}"
   }
 }
