@@ -184,34 +184,22 @@ let rec part (ctx : Common.Context.t) ~events ~forms ~photos ~albums entry
         @
         let menu = W.named "add" path in
         [
-          div
-            ~a:[ a_user_data "add" "" ]
-            [
-              Tyxml.Html.button
-                ~a:
-                  [
-                    a_button_type `Button;
-                    a_class [ Forms.Class.quiet ];
-                    a_popovertarget menu;
-                  ]
-                [ Icon.view Plus; txt l.mails.add_part ];
-              div
-                ~a:[ a_id menu; a_popover `Auto ]
-                (List.map
-                   (fun (blanks : _ Lists.non_empty) ->
-                     fieldset
-                       ~legend:(legend [ txt (group l blanks.head) ])
-                       (List.map
-                          (fun blank ->
-                            button
-                              (Add (path, blank))
-                              (icon blank)
-                              (named l ~events ~forms ~photos ~albums blank))
-                          (Lists.to_list blanks)))
-                   (Lists.group (group l)
-                      (W.blanks ~events:event_ids ~forms:form_ids
-                         ~photos:photo_ids ~albums:album_ids)));
-            ];
+          Menu.view ~id:menu
+            [ Icon.view Plus; txt l.mails.add_part ]
+            (List.map
+               (fun (blanks : _ Lists.non_empty) ->
+                 fieldset
+                   ~legend:(legend [ txt (group l blanks.head) ])
+                   (List.map
+                      (fun blank ->
+                        button
+                          (Add (path, blank))
+                          (icon blank)
+                          (named l ~events ~forms ~photos ~albums blank))
+                      (Lists.to_list blanks)))
+               (Lists.group (group l)
+                  (W.blanks ~events:event_ids ~forms:form_ids ~photos:photo_ids
+                     ~albums:album_ids)));
         ]
   in
   fieldset

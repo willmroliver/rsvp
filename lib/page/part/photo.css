@@ -21,12 +21,22 @@
     object-fit: cover;
   }
 
-  & label {
-    cursor: pointer;
+  &[data-pick] label:has(> [type="checkbox"]) {
+    display: block;
+    min-block-size: 0;
+    padding: 0;
+    border: 0;
+    background: var(--field-bg);
     outline: 0 solid var(--accent);
-    outline-offset: calc(-1 * var(--bw) * 3);
+    outline-offset: calc(-3 * var(--bw));
+    cursor: pointer;
 
-    &:has(:checked) { outline-width: calc(var(--bw) * 3); }
+    &:has(> [type="checkbox"]:checked) {
+      background: var(--field-bg);
+      box-shadow: none;
+      outline-width: calc(3 * var(--bw));
+    }
+
     &:has(:focus-visible) { box-shadow: var(--ring); }
   }
 
@@ -55,20 +65,4 @@
 .photo-image {
   block-size: auto;
   max-inline-size: 100%;
-}
-
-.photo-downloads {
-  display: flex;
-
-  & > .button:first-child {
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
-  }
-
-  & > .button:last-child {
-    border-inline-start: 0;
-    padding-inline: var(--p-sm);
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
-  }
 }

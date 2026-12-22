@@ -50,30 +50,17 @@ let view ctx p =
   div ~a:[ Css.cls Css.photo_view ] [ image ~sizes:"min(100vw, 64rem)" ctx p ]
 
 let downloads (ctx : Common.Context.t) (p : _ D.Photo.t) =
-  div
-    ~a:[ Css.cls Css.photo_downloads ]
+  Platform.Ui.Menu.view ~id:"downloads"
+    [ Platform.Ui.Icon.(view Download); txt ctx.lang.words.download ]
     [
       Platform.Ui.Forms.button_link
-        ~a:
-          [
-            a_class [ Platform.Ui.Forms.Class.quiet ];
-            a_download (Some (Wire.Photo.name (Wire.Photo.file p)));
-          ]
+        ~a:[ a_download (Some (Wire.Photo.name (Wire.Photo.file p))) ]
         (file p)
-        [
-          Platform.Ui.Icon.(view Download);
-          txt ctx.lang.photos.download_original;
-        ];
+        [ txt ctx.lang.photos.download_original ];
       Platform.Ui.Forms.button_link
-        ~a:
-          [
-            a_class [ Platform.Ui.Forms.Class.quiet ];
-            a_download (Some (p.digest ^ ".jpeg"));
-            a_aria "label" [ ctx.lang.photos.download_jpeg ];
-            a_title ctx.lang.photos.download_jpeg;
-          ]
+        ~a:[ a_download (Some (p.digest ^ ".jpeg")) ]
         (source ~format:"jpeg" ctx Xl p)
-        [ txt ctx.lang.photos.jpeg ];
+        [ txt ctx.lang.photos.download_jpeg ];
     ]
 
 let accept = List.map Wire.Photo.kind D.Photo.formats @ [ ".heic"; ".heif" ]
