@@ -71,15 +71,23 @@ let sign_in config =
       | Ok l -> enter_shared config l req
       | Error _ -> respond req Signed_out)
 
-let people =
+let people config =
   In.link @@ fun l ->
-  In.unit
-  @@ pipe Result.ok (fun ctx () -> Responses.people ctx l)
-  @@ fun people req ->
-  Out.html
-    (Page.Choose.view Live
-       (match Dream.field req session with Some _ -> Stayed | None -> Opened))
-    people req
+  match l.users with
+  | { head; tail = [] } -> (
+      match Domain.Auth.admit Link head with
+      | Some u -> enter config ~user:(u, Link) l
+      | None -> protected)
+  | _ ->
+      In.unit
+      @@ pipe Result.ok (fun ctx () -> Responses.people ctx l)
+      @@ fun people req ->
+      Out.html
+        (Page.Choose.view Live
+           (match Dream.field req session with
+           | Some _ -> Stayed
+           | None -> Opened))
+        people req
 
 let choose config =
   In.link @@ fun l ->

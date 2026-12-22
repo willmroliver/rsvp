@@ -7,7 +7,7 @@ let pages (config : Config.t) =
     ([
        get Path.home (Handler.Site.home config);
        get Path.event_calendar (Handler.Site.event_calendar config);
-       get Path.choose Handler.Auth.people;
+       get Path.choose (Handler.Auth.people config);
        post Path.choose (Handler.Auth.choose config);
        get Path.auth_email (Handler.Auth.page config);
        get Path.auth (Handler.Auth.sign_in config);
