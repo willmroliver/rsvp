@@ -407,7 +407,8 @@
     "calendar_file": "matrimonio.ics",
     "sign_off": "Con affetto,",
     "see_the_photos": "Guarda le foto in {title}",
-    "add_your_photos": "Guarda le foto e aggiungi le tue in {title}"
+    "add_your_photos": "Guarda le foto e aggiungi le tue in {title}",
+    "photo_file": "Foto del matrimonio {number}.jpeg"
   },
   "mails": {
     "intro": "Le email che il sito invia. Ognuna viene composta per ogni ospite, nella sua lingua e con il suo invito.",

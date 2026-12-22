@@ -539,7 +539,7 @@ let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
     attachments = [];
   }
 
-let files ~files (m : (_, _) D.Mail.t) =
+let files (l : Lang.t) ~files (m : (_, _) D.Mail.t) =
   List.filter_map
     (fun node ->
       match node with
@@ -561,7 +561,9 @@ let files ~files (m : (_, _) D.Mail.t) =
             (fun ((p : _ D.Photo.t), content) ->
               Platform.Mail.
                 {
-                  name = cid p ^ ".jpeg";
+                  name =
+                    l.mail.photo_file
+                      ~number:(string_of_int (D.Photo.id_to_int p.id));
                   kind = Wire.Photo.kind Jpeg;
                   content;
                   disposition = Attached;
@@ -614,5 +616,5 @@ let compose (l : Lang.t) ~origin ~now ~url ~image ~events ~forms ~photos ~albums
     subject;
     html = html l ~origin ~subject ~preview blocks;
     text = text l blocks;
-    attachments = attachments @ files ~files:fetched m;
+    attachments = attachments @ files l ~files:fetched m;
   }
