@@ -211,6 +211,33 @@ On a text's page under **Translations**, **Suggest a translation** asks Workers 
    Paste the token at each prompt. Commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml`; the values in them are encrypted. A stack fails to deploy until it has one, since the program requires it.
 3. **Deploy token.** Nothing to add: the program declares no Workers AI resource.
 
+## Photos
+
+Guests and admins upload photos into albums. The app checks each file is a JPEG, PNG, WebP, HEIC or AVIF, reads its size and when it was taken with `exiftool`, removes its location, and stores it once, named by the SHA-256 of what was uploaded, in the stack's photos bucket, `rsvp-<stack>-photos`. Cloudflare resizes it on the way out: pages ask for `/cdn-cgi/image/<options>/originals/<file>`, Cloudflare fetches the original from the app once, makes the size asked for and caches it.
+
+- **Environment.** `site.ts` gives the app `R2_ENDPOINT` (the backup bucket's endpoint), `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (`photosKeyId`, `photosKey`), `IMAGES=transformed`, and `CLOUDFLARE_ZONE` and `CACHE_TOKEN` (`cacheToken`) for clearing a deleted photo from Cloudflare's cache. The local target sets none of them: it keeps photos in `/data/files` and serves originals unresized, so HEIC shows only in Safari there.
+- **Zone.** The program turns on `image_resizing` for the zone, in `prod` only, since it is zone-wide; it serves both stacks, and only for originals on the zone itself.
+- **Privacy.** Photo URLs carry the file's digest, so they can't be guessed, but anyone given one can open it, as with a shared album link: Cloudflare caches by URL. Pages that list photos are for signed-in guests only.
+- **Cost.** Storage is R2's (see (3) below). Transformations are free for 5,000 new sizes a month across the account: one photo at one size counts once a month, whatever the format or however often it is seen. On the Free plan, past 5,000 Cloudflare stops making new sizes for the rest of the month (error 9422) and bills nothing; sizes already made keep being served. A busy wedding month could pass it (3,000 photos in five sizes is 15,000), so buy **Images Paid** ($0.50 per 1,000 beyond) shortly before the day, set a billing notification, and cancel it afterwards if you like.
+
+### Setting up photos
+
+The bucket key can only be scoped to a bucket that exists, and the program needs the key before it creates anything, so the key goes in twice.
+
+1. **Cache token.** In **My Profile** > **API Tokens**, a custom token with Zone > **Cache Purge** > Purge, for the `willoliver.io` zone only. From `deploy/infra`:
+
+   ```sh
+   for stack in prod dev; do
+     pulumi config set --secret -s "$stack" cacheToken
+     pulumi config set --secret -s "$stack" photosKeyId pending
+     pulumi config set --secret -s "$stack" photosKey pending
+   done
+   ```
+
+2. **Deploy.** Commit `Pulumi.prod.yaml` and `Pulumi.dev.yaml` and push. The program creates `rsvp-<stack>-photos` and turns on transformations; uploads fail until the next step, since the key is a placeholder.
+3. **Bucket key.** As in [Keys](#keys): an R2 **Account API token** with **Object Read & Write**, applied to `rsvp-<stack>-photos` only, no expiry. Then `pulumi config set --secret -s <stack> photosKeyId` and `photosKey` with its values, commit and push again.
+4. **Deploy token.** Nothing to add if it already has Zone Settings Edit and Workers R2 Storage Edit.
+
 ## Admin passkeys
 
 On both sites, admin pages need a passkey as well as the sign-in link: an admin registers one on their first visit and verifies with it after that. If an admin loses theirs, another admin resets it with **Reset passkeys** on that admin's card, and their next visit registers a new one. If no admin can get in, open the Droplet Console as in step 4 and delete that admin's passkeys. `sqlite3` runs inside the app's container, as the user that owns the database:
@@ -319,6 +346,7 @@ The volume ($0.10 a month) and the bucket (free) are protected, so they stay, an
 | Cloudflare Workers Paid, for Email Sending (1)                      |    5 |
 | Workers AI, within 10,000 free neurons a day (2)                    |    0 |
 | Cloudflare otherwise, R2 included (3), Pulumi Cloud, GitHub Actions |    0 |
+| Image transformations, within 5,000 free a month (4)                |    0 |
 | **Total**                                                           |  ~11 |
 | Dev while it exists: its droplet and volume                         | 6.10 |
 | **Total with dev**                                                  |  ~17 |
@@ -327,4 +355,6 @@ The volume ($0.10 a month) and the bucket (free) are protected, so they stay, an
 
 (2) Beyond that, $0.011 per 1,000 neurons; see [Translation suggestions](#translation-suggestions).
 
-(3) R2's free tier, for the whole account, covers 10 GB-month of storage, 1 million Class A operations (writes and lists) and 10 million Class B operations (reads) a month. Past it, R2 bills $0.015 per GB-month and $4.50 per million Class A operations. Both stacks' backups use a small part of it; see [Backups](#backups).
+(3) R2's free tier, for the whole account, covers 10 GB-month of storage, 1 million Class A operations (writes and lists) and 10 million Class B operations (reads) a month. Past it, R2 bills $0.015 per GB-month and $4.50 per million Class A operations. Both stacks' backups use a small part of it; see [Backups](#backups). A wedding's photos, around 3,000 at 3–5 MB, take most of the free storage, so expect well under $1 a month beyond it.
+
+(4) With Images Paid, $0.50 per 1,000 new sizes past 5,000 a month; see [Photos](#photos).

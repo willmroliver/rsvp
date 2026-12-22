@@ -36,6 +36,15 @@ export type Target =
         readonly id: string;
         readonly key: string;
       };
+      readonly photos: {
+        readonly name: string;
+        readonly id: string;
+        readonly key: string;
+      };
+      readonly cache: {
+        readonly zone: string;
+        readonly token: string;
+      };
     };
 
 const app = "app";
@@ -108,6 +117,13 @@ const vars = (target: Target): Readonly<Record<string, string>> => ({
         MAIL_FROM: `${sender} <rsvp@${target.hostname}>`,
         MAIL_REPLY_TO: target.mail.replyTo,
         AI_TOKEN: target.ai,
+        R2_ENDPOINT: target.bucket.endpoint,
+        R2_BUCKET: target.photos.name,
+        R2_ACCESS_KEY_ID: target.photos.id,
+        R2_SECRET_ACCESS_KEY: target.photos.key,
+        IMAGES: "transformed",
+        CLOUDFLARE_ZONE: target.cache.zone,
+        CACHE_TOKEN: target.cache.token,
       }),
 });
 

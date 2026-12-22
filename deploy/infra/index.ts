@@ -40,9 +40,20 @@ export const files = pulumi
     },
     ai: config.requireSecret("aiToken"),
     bucket: {
-      ...backup,
+      endpoint: backup.endpoint,
+      region: backup.region,
+      name: backup.name,
       id: config.requireSecret("backupKeyId"),
       key: config.requireSecret("backupKey"),
+    },
+    photos: {
+      name: backup.photos,
+      id: config.requireSecret("photosKeyId"),
+      key: config.requireSecret("photosKey"),
+    },
+    cache: {
+      zone: proxy.zone,
+      token: config.requireSecret("cacheToken"),
     },
   })
   .apply((values) => site.files({ kind: "cloud", ...values }));

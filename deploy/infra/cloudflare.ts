@@ -13,6 +13,7 @@ const settings = {
   min_tls_version: "1.2",
   tls_1_3: "on",
   speed_brain: "off",
+  image_resizing: "on",
   security_header: {
     strict_transport_security: {
       enabled: true,
@@ -85,6 +86,7 @@ export const edge = (stack: Stack, hostname: string) => {
   }
   return {
     account: accountId,
+    zone: site.id,
     tunnel: pulumi.secret(
       cloudflare.getZeroTrustTunnelCloudflaredTokenOutput({
         accountId,
@@ -113,9 +115,15 @@ export const store = (stack: Stack, account: pulumi.Input<string>) => {
       },
     ],
   });
+  const photos = new cloudflare.R2Bucket(
+    "photos",
+    { accountId: account, name: `rsvp-${stack}-photos`, jurisdiction },
+    { protect: true },
+  );
   return {
     endpoint: pulumi.interpolate`https://${account}.${jurisdiction}.r2.cloudflarestorage.com`,
     region: "auto",
     name: bucket.name,
+    photos: photos.name,
   };
 };
