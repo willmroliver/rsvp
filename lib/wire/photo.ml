@@ -204,3 +204,49 @@ module Album = struct
 
   let decode language = strict Model.names (parse language)
 end
+
+let shown = "shown"
+
+let selection_codec =
+  Codec.
+    {
+      encode =
+        (function
+        | Everything -> "all"
+        | Uploaded_by u -> "user-" ^ string_of_int (Domain.User.id_to_int u)
+        | Household h ->
+            "household-" ^ string_of_int (Domain.Household.id_to_int h)
+        | During e -> "event-" ^ string_of_int (Domain.Event.id_to_int e)
+        | Album a -> "album-" ^ string_of_int (Domain.Photo.Album.id_to_int a));
+      decode =
+        (fun v ->
+          match String.split_on_char '-' v with
+          | [ "all" ] -> Ok Everything
+          | [ kind; n ] ->
+              Option.to_result ~none:("not a selection: " ^ v)
+                (Option.bind (int_of_string_opt n) (fun n ->
+                     match kind with
+                     | "user" -> Some (Uploaded_by (Domain.User.Id n))
+                     | "household" -> Some (Household (Domain.Household.Id n))
+                     | "event" -> Some (During (Domain.Event.Id n))
+                     | "album" -> Some (Album (Domain.Photo.Album.Id n))
+                     | _ -> None))
+          | _ -> Error ("not a selection: " ^ v));
+    }
+
+let selection_query s = [ (shown, selection_codec.encode s) ]
+
+let selection q =
+  Option.fold ~none:Everything
+    ~some:(fun v -> Result.value ~default:Everything (selection_codec.decode v))
+    (List.assoc_opt shown q)
+
+let chosen = "photo"
+
+let ids name codec fields =
+  Result.map_error
+    (fun m -> Encoding.Error.one name (Invalid m))
+    ((many codec).decode (Decode.values fields name))
+
+let chosen_photos = ids chosen id_codec
+let chosen_albums = ids Album.within Album.id_codec

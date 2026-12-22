@@ -167,3 +167,116 @@ let albums =
               | None -> false)
             photos);
     ]
+
+module Photos =
+  Core.Photos.Make
+    (Persistence.Sqlite3.Migrate.Context)
+    (Handler.Uploads.Stores)
+
+module Albums =
+  Core.Albums.Make
+    (Persistence.Sqlite3.Migrate.Context)
+    (Handler.Uploads.Stores)
+
+module Repo = Persistence.Sqlite3.Repo
+open Lwt_result.Syntax
+
+let at hour =
+  Result.to_option
+    (Domain.Calendar.make_datetime ~year:2026 ~month:6 ~day:20 ~hour ~minute:0)
+
+let span from until =
+  Domain.Calendar.make_span (Option.get (at from)) (Option.get (at until))
+
+let ids photos = List.sort compare (List.map (fun (p : _ P.t) -> p.id) photos)
+
+let service =
+  Harness.suite "Core.Photos"
+    [
+      property "a selection round-trips through its query"
+        G.(
+          oneof
+            [
+              return P.Everything;
+              map (fun n -> P.Uploaded_by (Domain.User.Id n)) Gen.id;
+              map (fun n -> P.Household (Domain.Household.Id n)) Gen.id;
+              map (fun n -> P.During (Domain.Event.Id n)) Gen.id;
+              map (fun n -> P.Album (A.Id n)) Gen.id;
+            ])
+        (fun s -> Wire.Photo.selection (Wire.Photo.selection_query s) = s);
+      property "a photo is taken during a span exactly when it falls within it"
+        G.(triple (int_range 0 23) (int_range 0 23) (option (int_range 0 23)))
+        (fun (a, b, taken) ->
+          let from, until = (min a b, max a b) in
+          let p =
+            { (G.generate1 (Gen.photo None)) with taken = Option.bind taken at }
+          in
+          P.during (span from until) p
+          <> None
+          = Option.fold ~none:false
+              ~some:(fun t -> from <= t && t <= until)
+              taken);
+      case "admins see photos by guest, by household, by event and by album"
+        (fun () ->
+          Persistence_test.outcome
+          @@ Persistence_test.with_db (fun db ->
+              let ctx = Persistence.Sqlite3.Migrate.context db in
+              let* h = Auth_test.household db 2 in
+              let a, b =
+                match Proof.Lists.to_list h.users with
+                | [ a; b ] -> (a.id, b.id)
+                | _ -> failwith "expected two users"
+              in
+              let* other = Persistence_test.found db (G.generate1 Gen.user) in
+              let* others = Persistence_test.members db other in
+              let photo uploader hour =
+                Repo.Photo.insert ~db
+                  {
+                    (G.generate1 (Gen.photo (Some uploader))) with
+                    taken = at hour;
+                  }
+              in
+              let* p1 = photo a 14 in
+              let* p2 = photo b 20 in
+              let* p3 = photo (List.hd others) 21 in
+              let* e =
+                Repo.Events.insert ~db
+                  { (G.generate1 Gen.event) with schedule = span 19 23 }
+              in
+              let* album =
+                Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
+              in
+              let* () = Albums.add ctx album [ p1; p3 ] in
+              let shown s =
+                Lwt_result.map
+                  (fun (o : Core.Photos.overview) -> ids o.photos)
+                  (Photos.overview ctx s)
+              in
+              let* everything = Photos.overview ctx Everything in
+              let* by_a = shown (Uploaded_by a) in
+              let* household = shown (Household h.id) in
+              let* during = shown (During e) in
+              let* in_album = shown (Album album) in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.holds "not everything"
+                       (ids everything.photos = [ p1; p2; p3 ]);
+                     Check.holds "not by a guest" (by_a = [ p1 ]);
+                     Check.holds "not by a household" (household = [ p1; p2 ]);
+                     Check.holds "not during an event" (during = [ p2; p3 ]);
+                     Check.holds "not in an album" (in_album = [ p1; p3 ]);
+                     Check.holds "uploads not counted per guest"
+                       (List.map
+                          (fun ((h : Domain.Household.t), counts) ->
+                            ( h.id,
+                              List.map
+                                (fun ((u : _ Domain.User.t), n) -> (u.id, n))
+                                counts ))
+                          everything.uploads
+                       = [
+                           (h.id, [ (a, 1); (b, 1) ]);
+                           (other, [ (List.hd others, 1) ]);
+                         ]);
+                   ])));
+    ]

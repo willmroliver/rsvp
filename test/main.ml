@@ -26,4 +26,5 @@ let () =
       Welcome_test.suite;
       Photo_test.suite;
       Photo_test.albums;
+      Photo_test.service;
     ]

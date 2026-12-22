@@ -114,9 +114,11 @@ let pages (config : Config.t) =
            post Path.admin_album_photos (Handler.Admin.Albums.add config);
            get Path.admin_photos Handler.Admin.Photos.list;
            post Path.admin_photos (Handler.Admin.Photos.create config);
+           post Path.admin_photos_added Handler.Admin.Photos.added;
            get Path.admin_photo Handler.Admin.Photos.show;
            post Path.admin_photo Handler.Admin.Photos.update;
            post Path.admin_photo_delete (Handler.Admin.Photos.delete config);
+           post Path.admin_photo_albums Handler.Admin.Photos.albums;
            get Path.admin_translations Handler.Admin.Translations.list;
            get Path.admin_translation (Handler.Admin.Translations.show config);
            post Path.admin_translation Handler.Admin.Translations.update;

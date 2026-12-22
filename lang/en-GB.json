@@ -90,7 +90,8 @@
     "photos_refused": "Couldn’t read these as photos: {names}",
     "photo_deleted": "Photo deleted",
     "album_added": "Album added",
-    "album_deleted": "Album deleted"
+    "album_deleted": "Album deleted",
+    "photos_added": "Added to the album"
   },
   "home": {
     "getting_married": "We're getting married!",
@@ -478,7 +479,14 @@
     "caption": "Caption",
     "download_original": "Download original",
     "download_jpeg": "Download JPEG",
-    "delete_photo": "Delete photo"
+    "delete_photo": "Delete photo",
+    "all": "All photos",
+    "taken_during": "Taken during",
+    "in_albums": "In albums",
+    "by_guest": "By guest",
+    "add_to_album": "Add these to an album",
+    "add": "Add",
+    "albums": "Albums"
   },
   "albums": {
     "intro": "Albums are where guests see the photos and add their own. An album is for everyone, unless you choose who below: guests, households, everyone invited to an event, or everyone asked a form.",

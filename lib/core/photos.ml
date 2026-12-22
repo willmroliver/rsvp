@@ -2,11 +2,22 @@ open Port
 open Domain
 open Lwt_result.Syntax
 
+type overview = {
+  selection : Photo.selection;
+  photos : Photo.id Photo.t list;
+  uploads : (Household.t * (User.id User.t * int) list) list;
+  events : Event.id Event.t list;
+  albums : Photo.Album.id Photo.Album.t list;
+}
+
 module Make
     (Context : Context)
     (S : sig
       module Photos : Stores.Photos with type db = Context.db
       module Households : Stores.Households with type db = Context.db
+      module Events : Stores.Events with type db = Context.db
+      module Albums : Stores.Albums with type db = Context.db
+      module Album_photos : Stores.Album_photos with type db = Context.db
       module Files : Files
     end) =
 struct
@@ -31,10 +42,64 @@ struct
         Household.user h u
     | None -> Lwt_result.return None
 
+  let by users photos =
+    List.filter_map
+      (fun p ->
+        List.find_map (fun (u : _ User.t) -> Photo.uploaded_by u.id p) users)
+      photos
+
+  let selected ctx all events = function
+    | Photo.Everything -> Lwt_result.return all
+    | Uploaded_by u ->
+        Lwt_result.return (List.filter_map (Photo.uploaded_by u) all)
+    | Household h ->
+        let+ h = S.Households.get ~db:ctx.db h in
+        by (Proof.Lists.to_list h.users) all
+    | During e ->
+        Lwt_result.return
+          (Option.fold ~none:[]
+             ~some:(fun (ev : _ Event.t) ->
+               List.filter_map (Photo.during ev.schedule) all)
+             (List.find_opt (fun (ev : _ Event.t) -> ev.id = e) events))
+    | Album a ->
+        let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a ] in
+        List.map snd photos
+
+  let overview ctx selection =
+    let* all = S.Photos.list ~db:ctx.db in
+    let* households = S.Households.list ~db:ctx.db in
+    let* events = S.Events.list ~db:ctx.db in
+    let* albums = S.Albums.list ~db:ctx.db in
+    let+ photos = selected ctx all events selection in
+    {
+      selection;
+      photos = Photo.chronological photos;
+      uploads =
+        List.filter_map
+          (fun (h : Household.t) ->
+            match
+              List.filter_map
+                (fun (u : _ User.t) ->
+                  match List.length (by [ u ] all) with
+                  | 0 -> None
+                  | n -> Some (u, n))
+                (Proof.Lists.to_list h.users)
+            with
+            | [] -> None
+            | counts -> Some (h, counts))
+          households;
+      events;
+      albums;
+    }
+
   let get ctx id =
     let* p = S.Photos.get ~db:ctx.db id in
-    let+ u = uploader ctx p in
-    (p, u)
+    let* u = uploader ctx p in
+    let* albums = S.Albums.list ~db:ctx.db in
+    let+ chosen = S.Album_photos.of_photo ~db:ctx.db id in
+    ((p, u), (albums, chosen))
+
+  let update_albums ctx id albums = S.Album_photos.replace ~db:ctx.db id albums
 
   let own ?by ctx id =
     let* p = S.Photos.get ~db:ctx.db id in

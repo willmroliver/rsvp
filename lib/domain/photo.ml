@@ -157,3 +157,10 @@ module Album = struct
   let sharing a =
     match a.access with Sharing -> Some a | Hidden | Viewing -> None
 end
+
+type selection =
+  | Everything
+  | Uploaded_by of User.id
+  | Household of Household.id
+  | During of Event.id
+  | Album of Album.id

@@ -90,7 +90,8 @@
     "photos_refused": "Non è stato possibile leggere come foto: {names}",
     "photo_deleted": "Foto eliminata",
     "album_added": "Album aggiunto",
-    "album_deleted": "Album eliminato"
+    "album_deleted": "Album eliminato",
+    "photos_added": "Aggiunte all’album"
   },
   "home": {
     "getting_married": "Ci sposiamo!",
@@ -478,7 +479,14 @@
     "caption": "Didascalia",
     "download_original": "Scarica l’originale",
     "download_jpeg": "Scarica in JPEG",
-    "delete_photo": "Elimina foto"
+    "delete_photo": "Elimina foto",
+    "all": "Tutte le foto",
+    "taken_during": "Scattate durante",
+    "in_albums": "Negli album",
+    "by_guest": "Per ospite",
+    "add_to_album": "Aggiungi queste a un album",
+    "add": "Aggiungi",
+    "albums": "Album"
   },
   "albums": {
     "intro": "Negli album gli ospiti vedono le foto e aggiungono le proprie. Un album è per tutti, a meno che tu non scelga qui sotto per chi: ospiti, nuclei familiari, tutti gli invitati a un evento o tutti quelli a cui si chiede un modulo.",

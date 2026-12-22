@@ -2,7 +2,9 @@ open Common
 module Service = Core.Photos.Make (Context) (Uploads.Stores)
 
 let list =
-  In.unit @@ pipe Result.ok Service.list @@ Out.html Page.Admin.Photos.list
+  In.query
+  @@ pipe (fun q -> Ok (Wire.Photo.selection q)) Service.overview
+  @@ Out.html Page.Admin.Photos.list
 
 let create (config : Config.t) =
   In.session @@ fun s ->
@@ -43,3 +45,30 @@ let delete (config : Config.t) =
   Out.to_route
     ~notice:(fun l -> l.notice.photo_deleted)
     Path.admin_photos () req
+
+let albums =
+  In.param Path.admin_photo_albums @@ fun id ->
+  In.form
+  @@ pipe Wire.Photo.chosen_albums (fun ctx albums ->
+      Service.update_albums ctx id albums)
+  @@ Out.to_path
+       ~notice:(fun l -> l.notice.saved)
+       (Path.link Path.admin_photo id)
+
+module Albums = Core.Albums.Make (Context) (Uploads.Stores)
+
+let added =
+  In.form
+  @@ pipe
+       (fun fields ->
+         let open Encoding.Decode in
+         let+ album =
+           Encoding.Field.one Wire.Photo.Album.id_codec fields
+             Wire.Photo.Album.within
+         and+ photos = Wire.Photo.chosen_photos fields in
+         (album, photos))
+       (fun ctx (album, photos) ->
+         Lwt_result.map (fun () -> album) (Albums.add ctx album photos))
+  @@ Out.redirect
+       ~notice:(fun l -> l.notice.photos_added)
+       (Path.link Path.admin_album)

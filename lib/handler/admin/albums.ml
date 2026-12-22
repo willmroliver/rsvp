@@ -58,6 +58,6 @@ let add (config : Config.t) =
   Uploads.uploads s.user.id @@ fun (uploads, refused) ->
   pipe Result.ok
     (fun ctx uploads ->
-      Service.add ctx ~bucket:config.files ~file:Uploads.file id uploads)
+      Service.upload ctx ~bucket:config.files ~file:Uploads.file id uploads)
     (Uploads.uploaded (Path.link Path.admin_album id) refused)
     uploads

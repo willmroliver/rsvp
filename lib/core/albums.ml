@@ -73,8 +73,9 @@ struct
     S.Albums.update ~db:ctx.db (Album.update language old album)
 
   let delete ctx id = S.Albums.delete ~db:ctx.db id
+  let add ctx id photos = S.Album_photos.insert ~db:ctx.db id photos
 
-  let add ctx ~bucket ~file id uploads =
+  let upload ctx ~bucket ~file id uploads =
     let* ids = Photos.create ctx ~bucket ~file uploads in
     let+ () = S.Album_photos.insert ~db:ctx.db id ids in
     ids
@@ -109,7 +110,7 @@ struct
   let share ctx ~bucket ~file person id uploads =
     let* album = S.Albums.get ~db:ctx.db id in
     match Option.bind (Album.reaches person album) Album.sharing with
-    | Some album -> add ctx ~bucket ~file album.id uploads
+    | Some album -> upload ctx ~bucket ~file album.id uploads
     | None -> Lwt_result.fail Error.Not_found
 
   let photo ctx person ~user ~album id =
