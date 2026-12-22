@@ -75,6 +75,14 @@ let suite =
               Check.error (Wire.Photo.exif "-\t-\t-\t-\t-\t-");
               Check.error (Wire.Photo.exif "800\t600");
             ]);
+      property
+        "an object's path keeps the slashes in its key, encoding the rest"
+        G.(
+          list_size (int_range 1 4)
+            (string_size ~gen:(char_range 'a' 'z') (int_range 1 8)))
+        (fun segments ->
+          let key = String.concat "/" segments in
+          Platform.Cloudflare.R2.path "bucket" key = "/bucket/" ^ key);
       case "requests are signed as in AWS's own example" (fun () ->
           Check.equal ~pp:Fun.id
             ~expected:

@@ -89,15 +89,19 @@ let purge (config : Config.t) p =
           Lwt.return_unit)
   | None -> Lwt.return_unit
 
-let original (config : Config.t) =
-  In.param Path.original @@ fun ((_, format) as file) _ ->
-  match%lwt Platform.Files.get ~bucket:config.files (Wire.Photo.key file) with
-  | Ok content ->
-      Dream.respond
-        ~headers:[ ("Content-Type", Wire.Photo.kind format); immutable ]
-        content
-  | Error Not_found -> Dream.empty `Not_Found
-  | Error e ->
-      Dream.log "original %s: %s" (Wire.Photo.name file)
-        (Core_error.to_string e);
-      Dream.empty `Internal_Server_Error
+let original (config : Config.t) req =
+  match Path.parse Path.original (Dream.param req) with
+  | None -> Dream.empty `Not_Found
+  | Some ((_, format) as file) -> (
+      match%lwt
+        Platform.Files.get ~bucket:config.files (Wire.Photo.key file)
+      with
+      | Ok content ->
+          Dream.respond
+            ~headers:[ ("Content-Type", Wire.Photo.kind format); immutable ]
+            content
+      | Error Not_found -> Dream.empty `Not_Found
+      | Error e ->
+          Dream.log "original %s: %s" (Wire.Photo.name file)
+            (Core_error.to_string e);
+          Dream.empty `Internal_Server_Error)

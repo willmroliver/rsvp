@@ -54,13 +54,16 @@ let authorization ~access_key ~secret_key ~region ~service ~now ~meth ~path
     "AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s"
     access_key scope signed signature
 
+let path bucket key =
+  String.concat "/"
+    (""
+    :: List.map
+         (Uri.pct_encode ~component:`Path)
+         (bucket :: String.split_on_char '/' key))
+
 let request config meth ?(headers = []) ?(body = "") key =
   let now = Unix.gettimeofday () in
-  let uri =
-    Uri.with_path config.endpoint
-      (String.concat "/"
-         [ ""; config.bucket; Uri.pct_encode ~component:`Path key ])
-  in
+  let uri = Uri.with_path config.endpoint (path config.bucket key) in
   let payload = sha256 body in
   let headers =
     [
