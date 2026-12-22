@@ -442,6 +442,7 @@
     "send": "Send",
     "send_title": "Send: {subject}",
     "choose": "Choose",
+    "chosen": "Chosen",
     "everyone": "Everyone",
     "invitees": "Invited",
     "accepted": "Accepted",

@@ -147,3 +147,41 @@
     }
   }
 }
+
+.mails-audiences {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--gap-lg);
+  align-items: end;
+
+  & > strong { padding-block: var(--p-sm); }
+
+  @media (max-width: 40rem) {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > strong { padding-block: var(--p-md) 0; }
+  }
+}
+
+.mails-send {
+  counter-reset: chosen;
+
+  & :checked { counter-increment: chosen; }
+
+  & [data-chosen]::before {
+    content: attr(data-chosen) ": " counter(chosen);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+
+  & > :last-child {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    margin-inline: calc(-1 * var(--p-2xl));
+    padding: var(--p-md) var(--p-2xl);
+    border-block-start: var(--bw) solid var(--border);
+    background: color-mix(in oklch, var(--surface) 85%, transparent);
+    backdrop-filter: blur(12px) saturate(1.4);
+  }
+}

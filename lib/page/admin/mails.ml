@@ -323,13 +323,19 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
 
 let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
   let l = ctx.lang in
-  let choice label audience =
-    Forms.link
-      ~a:(if audience = v.audience then [ a_aria "current" [ "page" ] ] else [])
-      (Path.with_query
-         (W.audience_query audience)
-         (Path.link Path.admin_mail_send v.mail.id))
-      [ txt label ]
+  let audiences title choices =
+    [
+      strong [ txt title ];
+      Tabs.view ~label:title
+        (List.map
+           (fun (text, audience) ->
+             ( text,
+               Path.with_query
+                 (W.audience_query audience)
+                 (Path.link Path.admin_mail_send v.mail.id),
+               audience = v.audience ))
+           choices);
+    ]
   in
   let guest (u : D.User.id D.User.t) =
     let notes =
@@ -344,52 +350,61 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
     in
     (u.id, String.concat " · " (D.User.full_name u :: notes))
   in
-  let entry =
-    Entry.of_values
-      (List.map (fun id -> (W.guest, Wire.User.id_codec.encode id)) v.chosen)
-  in
+  let chosen = List.map Wire.User.id_codec.encode v.chosen in
   Layout.admin
     ~title:
       (l.mails.send_title ~subject:(D.Text.local l.language v.mail.subject))
     ctx
     [
       Card.view
-        (h2 [ txt l.mails.choose ]
-         :: Stack.view ~dir:Row [ choice l.mails.everyone Everyone ]
-         :: List.map
-              (fun (e : _ D.Event.t) ->
-                Stack.view ~dir:Row
-                  [
-                    strong [ txt (D.Text.local l.language e.title) ];
-                    choice l.mails.invitees (Invitees e.id);
-                    choice l.mails.accepted (Responded (e.id, Accepted));
-                    choice l.mails.declined (Responded (e.id, Declined));
-                    choice l.mails.unreplied (Unreplied e.id);
-                  ])
-              v.events
-        @ List.map
-            (fun (f : _ D.Form.t) ->
-              Stack.view ~dir:Row
-                [
-                  strong [ txt (D.Text.local l.language f.title) ];
-                  choice l.mails.unanswered (Unanswered f.id);
-                ])
-            v.forms);
+        [
+          h2 [ txt l.mails.choose ];
+          div
+            ~a:[ Css.cls Css.mails_audiences ]
+            (audiences l.nav.guests [ (l.mails.everyone, Everyone) ]
+            @ List.concat_map
+                (fun (e : _ D.Event.t) ->
+                  audiences
+                    (D.Text.local l.language e.title)
+                    [
+                      (l.mails.invitees, Invitees e.id);
+                      (l.mails.accepted, Responded (e.id, Accepted));
+                      (l.mails.declined, Responded (e.id, Declined));
+                      (l.mails.unreplied, Unreplied e.id);
+                    ])
+                v.events
+            @ List.concat_map
+                (fun (f : _ D.Form.t) ->
+                  audiences
+                    (D.Text.local l.language f.title)
+                    [ (l.mails.unanswered, Unanswered f.id) ])
+                v.forms);
+        ];
       Card.view
         [
-          Forms.form ~csrf:ctx.csrf
+          Forms.form
+            ~a:[ Css.cls Css.mails_send ]
+            ~csrf:ctx.csrf
             ~action:(Path.link Path.admin_mail_send v.mail.id)
             ~submit:[ txt l.mails.send_button ]
+            ~actions:[ span ~a:[ a_user_data "chosen" l.mails.chosen ] [] ]
             (p [ txt l.mails.send_prompt ]
             :: List.map
                  (fun (h : D.Household.t) ->
-                   Widget.render ~words:l.words
-                     ~scope:(string_of_int (D.Household.id_to_int h.id))
-                     ~name:W.guest
-                     ~label:(Record.Household.names h.users)
-                     ~encode:(List.map Wire.User.id_codec.encode)
-                     (Checks (List.map guest (Lists.to_list h.users)))
-                     entry)
+                   Choices.view ~look:Switches ~kind:`Checkbox ~name:W.guest
+                     ~id:
+                       ("household-"
+                       ^ string_of_int (D.Household.id_to_int h.id))
+                     ~legend:
+                       (Option.fold
+                          ~none:(Record.Household.names h.users)
+                          ~some:D.Text.to_string h.settings.name)
+                     ~chosen
+                     (List.map
+                        (fun u ->
+                          let id, text = guest u in
+                          (Wire.User.id_codec.encode id, text))
+                        (Lists.to_list h.users)))
                  v.households);
         ];
     ]
