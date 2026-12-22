@@ -11,7 +11,14 @@ type shown = {
   uploader : User.id User.t option;
 }
 
-type choices = {
+type edited = {
+  album : Album.id Album.t;
+  photos : Photo.id Photo.t list;
+  others : Photo.id Photo.t list;
+  choices : choices;
+}
+
+and choices = {
   households : Household.t list;
   events : Event.id Event.t list;
   forms : Form.id Form.t list;
@@ -64,9 +71,21 @@ struct
 
   let get ctx id =
     let* album = S.Albums.get ~db:ctx.db id in
-    let* shown = one ctx album in
+    let* album, photos = one ctx album in
+    let* all = S.Photos.list ~db:ctx.db in
     let+ choices = choices ctx () in
-    (shown, choices)
+    {
+      album;
+      photos;
+      others =
+        List.filter_map
+          (fun (p : _ Photo.t) ->
+            match List.find_opt (fun (q : _ Photo.t) -> q.id = p.id) photos with
+            | Some _ -> None
+            | None -> Some p)
+          (Photo.chronological all);
+      choices;
+    }
 
   let update ctx language id album =
     let* old = S.Albums.get ~db:ctx.db id in

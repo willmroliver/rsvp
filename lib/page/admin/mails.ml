@@ -259,7 +259,9 @@ let editor (ctx : Common.Context.t) ~action ~events ~forms ~photos ~albums tree
       ])
 
 let create ~events ~forms ~photos ~albums tree entry (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.mails.new_email ctx
+  Layout.admin ~title:ctx.lang.mails.new_email
+    ~crumbs:[ (ctx.lang.nav.mails, Path.link Path.admin_mails ()) ]
+    ctx
     [
       Card.view
         [
@@ -307,6 +309,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
   in
   Layout.admin
     ~title:(D.Text.local l.language mail.subject)
+    ~crumbs:[ (l.nav.mails, Path.link Path.admin_mails ()) ]
     ~actions:
       (Forms.button_link
          (Path.link Path.admin_mail_send mail.id)
@@ -394,6 +397,12 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
   Layout.admin
     ~title:
       (l.mails.send_title ~subject:(D.Text.local l.language v.mail.subject))
+    ~crumbs:
+      [
+        (l.nav.mails, Path.link Path.admin_mails ());
+        ( D.Text.local l.language v.mail.subject,
+          Path.link Path.admin_mail v.mail.id );
+      ]
     ctx
     [
       Card.view

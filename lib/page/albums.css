@@ -2,13 +2,19 @@
   display: grid;
   gap: var(--gap-sm);
 
-  & img {
+  & [data-cover] {
     display: block;
-    inline-size: 100%;
-    block-size: auto;
-    max-block-size: 24rem;
-    object-fit: cover;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
     border-radius: var(--field-r);
+    background: var(--field-bg);
+  }
+
+  & [data-cover] img {
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    object-fit: cover;
   }
 
   & h2 {

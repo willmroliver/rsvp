@@ -43,6 +43,8 @@ type t =
   | Upload
   | ImageOutline
   | Paperclip
+  | AccountGroupOutline
+  | Translate
 
 let all =
   [
@@ -90,6 +92,8 @@ let all =
     Upload;
     ImageOutline;
     Paperclip;
+    AccountGroupOutline;
+    Translate;
   ]
 
 let id = function
@@ -137,6 +141,8 @@ let id = function
   | Upload -> "icon-upload"
   | ImageOutline -> "icon-image-outline"
   | Paperclip -> "icon-paperclip"
+  | AccountGroupOutline -> "icon-account-group-outline"
+  | Translate -> "icon-translate"
 
 let style = Css.icon
 let file = Digest.to_hex (Digest.string Sprite.svg) ^ ".svg"

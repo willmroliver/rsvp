@@ -25,28 +25,28 @@ let view focus (s : Core.Albums.shown) (ctx : Common.Context.t) =
   let yours =
     Option.bind ctx.user (fun (u : _ D.User.t) -> D.Photo.uploaded_by u.id p)
   in
-  Layout.page ~title:(Part.Photo.alt ctx p) ctx
+  Layout.page ~title:(Part.Photo.alt ctx p)
+    ~crumbs:
+      ((ctx.lang.nav.photos, Path.link Path.albums ())
+      :: Option.fold ~none:[]
+           ~some:(fun (a : _ D.Photo.Album.t) ->
+             [
+               ( D.Text.local ctx.lang.language a.title,
+                 Path.link Path.album_view a.id );
+             ])
+           s.album)
+    ctx
     ([
        Part.Photo.view ctx p;
        Stack.view ~dir:Row ~spread:true
-         (step ctx s.album ChevronLeft ctx.lang.words.previous s.before
-         @ Option.fold ~none:[]
-             ~some:(fun (a : _ D.Photo.Album.t) ->
-               [
-                 Forms.link
-                   (Path.link Path.album_view a.id)
-                   [
-                     txt
-                       (ctx.lang.albums.in_album
-                          ~title:(D.Text.local ctx.lang.language a.title));
-                   ];
-               ])
-             s.album
-         @ step ctx s.album ChevronRight ctx.lang.words.next s.after);
+         [
+           div (step ctx s.album ChevronLeft ctx.lang.words.previous s.before);
+           div (step ctx s.album ChevronRight ctx.lang.words.next s.after);
+         ];
        Card.view
          [
            Details.view (Record.Photo.credit ctx.lang p s.uploader);
-           Stack.view ~dir:Row (Part.Photo.downloads ctx p);
+           Part.Photo.downloads ctx p;
          ];
      ]
     @ Option.fold ~none:[]

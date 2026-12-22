@@ -34,7 +34,9 @@ let list events (ctx : Common.Context.t) =
     ]
 
 let create state (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.events.add_event ctx
+  Layout.admin ~title:ctx.lang.events.add_event
+    ~crumbs:[ (ctx.lang.nav.events, Path.link Path.admin_events ()) ]
+    ctx
     [
       Card.view
         [
@@ -66,6 +68,7 @@ let add (ctx : Common.Context.t) event entry =
 let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
   Layout.admin
     ~title:(D.Text.local ctx.lang.language e.title)
+    ~crumbs:[ (ctx.lang.nav.events, Path.link Path.admin_events ()) ]
     ~actions:
       [
         Forms.button_link

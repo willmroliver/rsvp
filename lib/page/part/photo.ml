@@ -29,6 +29,7 @@ let image ~sizes (ctx : Common.Context.t) (p : _ D.Photo.t) =
         a_height p.dims.height;
         a_loading `Lazy;
         a_decoding `Async;
+        Css.cls Css.photo_image;
       ]
     ()
 
@@ -49,18 +50,31 @@ let view ctx p =
   div ~a:[ Css.cls Css.photo_view ] [ image ~sizes:"min(100vw, 64rem)" ctx p ]
 
 let downloads (ctx : Common.Context.t) (p : _ D.Photo.t) =
-  [
-    Platform.Ui.Forms.button_link
-      ~a:[ a_download (Some (Wire.Photo.name (Wire.Photo.file p))) ]
-      (file p)
-      [
-        Platform.Ui.Icon.(view Download); txt ctx.lang.photos.download_original;
-      ];
-    Platform.Ui.Forms.button_link
-      ~a:[ a_download (Some (p.digest ^ ".jpeg")) ]
-      (source ~format:"jpeg" ctx Xl p)
-      [ Platform.Ui.Icon.(view Download); txt ctx.lang.photos.download_jpeg ];
-  ]
+  div
+    ~a:[ Css.cls Css.photo_downloads ]
+    [
+      Platform.Ui.Forms.button_link
+        ~a:
+          [
+            a_class [ Platform.Ui.Forms.Class.quiet ];
+            a_download (Some (Wire.Photo.name (Wire.Photo.file p)));
+          ]
+        (file p)
+        [
+          Platform.Ui.Icon.(view Download);
+          txt ctx.lang.photos.download_original;
+        ];
+      Platform.Ui.Forms.button_link
+        ~a:
+          [
+            a_class [ Platform.Ui.Forms.Class.quiet ];
+            a_download (Some (p.digest ^ ".jpeg"));
+            a_aria "label" [ ctx.lang.photos.download_jpeg ];
+            a_title ctx.lang.photos.download_jpeg;
+          ]
+        (source ~format:"jpeg" ctx Xl p)
+        [ txt ctx.lang.photos.jpeg ];
+    ]
 
 let accept = List.map Wire.Photo.kind D.Photo.formats @ [ ".heic"; ".heif" ]
 
@@ -69,3 +83,26 @@ let upload ?label (ctx : Common.Context.t) action =
     ~name:Wire.Photo.field
     ~label:(Option.value ~default:ctx.lang.photos.choose_photos label)
     ~accept
+
+let pick (ctx : Common.Context.t) ~name photos =
+  ul
+    ~a:[ Css.cls style; a_user_data "pick" "" ]
+    (List.map
+       (fun (p : _ D.Photo.t) ->
+         li
+           [
+             label
+               [
+                 input
+                   ~a:
+                     [
+                       a_input_type `Checkbox;
+                       a_name name;
+                       a_value (Wire.Photo.id_codec.encode p.id);
+                       a_aria "label" [ alt ctx p ];
+                     ]
+                   ();
+                 image ~sizes:"(min-width: 48rem) 12rem, 33vw" ctx p;
+               ];
+           ])
+       photos)

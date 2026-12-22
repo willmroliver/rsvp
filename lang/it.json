@@ -42,7 +42,12 @@
     "mails": "Email",
     "preview_invitation": "Anteprima dell’invito",
     "photos": "Foto",
-    "albums": "Album"
+    "albums": "Album",
+    "breadcrumb": "Percorso",
+    "people": "Persone",
+    "plans": "Programma",
+    "messages": "Messaggi",
+    "gallery": "Galleria"
   },
   "site": {
     "glad_youre_here": "Siamo felicissimi che tu sia qui. Ci vorranno solo pochi minuti: ti chiederemo se puoi venire, qualcosa su di te e dove spedirti le cose.",
@@ -495,7 +500,8 @@
     "by_guest": "Per ospite",
     "add_to_album": "Aggiungi queste a un album",
     "add": "Aggiungi",
-    "albums": "Album"
+    "albums": "Album",
+    "jpeg": "JPEG"
   },
   "albums": {
     "intro": "Negli album gli ospiti vedono le foto e aggiungono le proprie. Un album è per tutti, a meno che tu non scelga qui sotto per chi: ospiti, nuclei familiari, tutti gli invitati a un evento o tutti quelli a cui si chiede un modulo.",
@@ -519,6 +525,7 @@
     "delete_album": "Elimina album",
     "add_yours": "Aggiungi le tue foto",
     "nothing_yet": "Non ci sono ancora foto da vedere. Torna il giorno del matrimonio!",
-    "in_album": "In {title}"
+    "add_existing": "Aggiungi foto già caricate",
+    "add_chosen": "Aggiungi le foto scelte"
   }
 }

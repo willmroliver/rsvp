@@ -88,6 +88,8 @@ let edit suggestions
          others)
   in
   Layout.admin ~title:ctx.lang.translations.translate
+    ~crumbs:
+      [ (ctx.lang.nav.translations, Path.link Path.admin_translations ()) ]
     ~actions:
       (match (suggestions, D.Localised.status t) with
       | On _, (Untranslated | Stale) ->

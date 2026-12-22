@@ -37,7 +37,9 @@ let list page (ctx : Common.Context.t) =
     ]
 
 let create state (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.households.add_guest ctx
+  Layout.admin ~title:ctx.lang.households.add_guest
+    ~crumbs:[ (ctx.lang.nav.guests, Path.link Path.admin_households ()) ]
+    ctx
     [
       Card.view
         [
@@ -229,7 +231,9 @@ let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
 let view sign_in focus (v : Core.Admin.Households.view) (ctx : Common.Context.t)
     =
   let h = v.profile.household in
-  Layout.admin ~title:(Record.Household.title h) ctx
+  Layout.admin ~title:(Record.Household.title h)
+    ~crumbs:[ (ctx.lang.nav.guests, Path.link Path.admin_households ()) ]
+    ctx
     ([
        household focus h ctx;
        invitations v ctx;

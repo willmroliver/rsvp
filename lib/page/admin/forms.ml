@@ -37,7 +37,9 @@ let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
     ]
 
 let create entry (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.forms.new_form ctx
+  Layout.admin ~title:ctx.lang.forms.new_form
+    ~crumbs:[ (ctx.lang.nav.forms, Path.link Path.admin_forms ()) ]
+    ctx
     [
       Card.view
         [
@@ -127,6 +129,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
     (ctx : Common.Context.t) =
   let title = D.Text.local ctx.lang.language f.title in
   Layout.admin ~title
+    ~crumbs:[ (ctx.lang.nav.forms, Path.link Path.admin_forms ()) ]
     ~actions:
       (Forms.button_link
          (Path.with_query
@@ -196,7 +199,9 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
 
 let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
     (D.Form.Question.Question q as question) (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.forms.confirm_change ctx
+  Layout.admin ~title:ctx.lang.forms.confirm_change
+    ~crumbs:[ (ctx.lang.nav.forms, Path.link Path.admin_forms ()) ]
+    ctx
     [
       Card.view
         [

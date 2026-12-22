@@ -144,13 +144,14 @@ let albums (ctx : Common.Context.t) (p : _ D.Photo.t) (all, chosen) =
 let view focus (((p : D.Photo.id D.Photo.t), uploader), albummed)
     (ctx : Common.Context.t) =
   Layout.admin ~title:(Part.Photo.alt ctx p)
+    ~crumbs:[ (ctx.lang.nav.photos, Path.link Path.admin_photos ()) ]
     ~actions:
       (Part.Photo.downloads ctx p
-      @ [
-          Delete.standalone ~label:ctx.lang.photos.delete_photo
-            (Delete.make ~id:"photo" (Path.link Path.admin_photo_delete p.id))
-            ~csrf:ctx.csrf;
-        ])
+      :: [
+           Delete.standalone ~label:ctx.lang.photos.delete_photo
+             (Delete.make ~id:"photo" (Path.link Path.admin_photo_delete p.id))
+             ~csrf:ctx.csrf;
+         ])
     ctx
     ([
        Part.Photo.view ctx p;

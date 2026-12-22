@@ -42,7 +42,12 @@
     "mails": "Emails",
     "preview_invitation": "Preview invitation",
     "photos": "Photos",
-    "albums": "Albums"
+    "albums": "Albums",
+    "breadcrumb": "Breadcrumb",
+    "people": "People",
+    "plans": "Plans",
+    "messages": "Messages",
+    "gallery": "Gallery"
   },
   "site": {
     "glad_youre_here": "We're so happy you're here. This will only take a few minutes: we'll ask whether you can come, a little about you, and where to send things.",
@@ -495,7 +500,8 @@
     "by_guest": "By guest",
     "add_to_album": "Add these to an album",
     "add": "Add",
-    "albums": "Albums"
+    "albums": "Albums",
+    "jpeg": "JPEG"
   },
   "albums": {
     "intro": "Albums are where guests see the photos and add their own. An album is for everyone, unless you choose who below: guests, households, everyone invited to an event, or everyone asked a form.",
@@ -519,6 +525,7 @@
     "delete_album": "Delete album",
     "add_yours": "Add your photos",
     "nothing_yet": "There are no photos to see yet. Come back on the day!",
-    "in_album": "In {title}"
+    "add_existing": "Add photos already uploaded",
+    "add_chosen": "Add the chosen photos"
   }
 }

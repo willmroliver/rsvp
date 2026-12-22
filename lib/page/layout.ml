@@ -56,15 +56,31 @@ let guest_links (l : Lang.t) =
 
 let admin_links (l : Lang.t) =
   [
-    (l.nav.guests, Path.link Path.admin_households ());
-    (l.nav.events, Path.link Path.admin_events ());
-    (l.nav.forms, Path.link Path.admin_forms ());
-    (l.nav.responses, Path.link Path.admin_responses ());
-    (l.nav.albums, Path.link Path.admin_albums ());
-    (l.nav.photos, Path.link Path.admin_photos ());
-    (l.nav.translations, Path.link Path.admin_translations ());
-    (l.nav.mails, Path.link Path.admin_mails ());
-    (l.nav.preview_invitation, Path.link Path.admin_preview ());
+    ( l.nav.people,
+      [
+        ( l.nav.guests,
+          Icon.AccountGroupOutline,
+          Path.link Path.admin_households () );
+        (l.nav.responses, AccountCheckOutline, Path.link Path.admin_responses ());
+      ] );
+    ( l.nav.plans,
+      [
+        (l.nav.events, CalendarOutline, Path.link Path.admin_events ());
+        (l.nav.forms, ClipboardTextOutline, Path.link Path.admin_forms ());
+      ] );
+    ( l.nav.messages,
+      [
+        (l.nav.mails, EmailOutline, Path.link Path.admin_mails ());
+        ( l.nav.preview_invitation,
+          EmailOpenOutline,
+          Path.link Path.admin_preview () );
+        (l.nav.translations, Translate, Path.link Path.admin_translations ());
+      ] );
+    ( l.nav.gallery,
+      [
+        (l.nav.albums, ImageMultipleOutline, Path.link Path.admin_albums ());
+        (l.nav.photos, ImageOutline, Path.link Path.admin_photos ());
+      ] );
   ]
 
 let theme_switch (ctx : Context.t) =
@@ -145,6 +161,25 @@ let links ctx items =
            ])
        items)
 
+let groups ctx groups =
+  List.map
+    (fun (group, items) ->
+      section
+        [
+          h2 [ txt group ];
+          ul
+            (List.map
+               (fun (text, icon, path) ->
+                 li
+                   [
+                     a
+                       ~a:(a_href (Path.to_string path) :: current ctx path)
+                       [ Icon.view icon; txt text ];
+                   ])
+               items);
+        ])
+    groups
+
 let account (ctx : Context.t) =
   let path = Path.link Path.choose () in
   Option.fold ~none:[]
@@ -180,14 +215,12 @@ let admin_sidebar (ctx : Context.t) =
             toggle `Toggle Menu ctx.lang.nav.admin;
             div
               ~a:[ a_id sidebar; a_popover `Auto ]
-              [
-                div
-                  [
-                    toggle `Hide Close ctx.lang.nav.close;
-                    span [ txt ctx.lang.nav.admin ];
-                  ];
-                links ctx (admin_links ctx.lang);
-              ];
+              (div
+                 [
+                   toggle `Hide Close ctx.lang.nav.close;
+                   span [ txt ctx.lang.nav.admin ];
+                 ]
+              :: groups ctx (admin_links ctx.lang));
           ];
       ]
   | Some _ | None -> []
@@ -209,8 +242,26 @@ let nav (ctx : Context.t) =
           (language_switch ctx @ [ theme_switch ctx ] @ account ctx);
       ])
 
-let page ?(area = Guest) ?(actions = []) ?(intro = []) ~title:heading
-    (ctx : Context.t) content =
+let trail (ctx : Context.t) = function
+  | [] -> []
+  | crumbs ->
+      [
+        Tyxml.Html.nav
+          ~a:
+            [
+              a_user_data "trail" ""; a_aria "label" [ ctx.lang.nav.breadcrumb ];
+            ]
+          [
+            ol
+              (List.map
+                 (fun (text, path) ->
+                   li [ a ~a:[ a_href (Path.to_string path) ] [ txt text ] ])
+                 crumbs);
+          ];
+      ]
+
+let page ?(area = Guest) ?(actions = []) ?(intro = []) ?(crumbs = [])
+    ~title:heading (ctx : Context.t) content =
   html
     ~a:[ a_lang (Language.tag ctx.lang.language) ]
     (head
@@ -249,12 +300,16 @@ let page ?(area = Guest) ?(actions = []) ?(intro = []) ~title:heading
          | Admin -> [])
        @ [
            main
-             (div
-                ~a:[ a_user_data "title" "" ]
-                ((h1 [ txt heading ] :: actions) @ intro)
-              :: (match area with Guest -> [ Ornament.view () ] | Admin -> [])
+             (trail ctx crumbs
+             @ div
+                 ~a:[ a_user_data "title" "" ]
+                 ((h1 [ txt heading ] :: actions) @ intro)
+               ::
+               (match area with
+               | Guest -> [ Ornament.view () ]
+               | Admin -> [])
              @ List.map (Notice.view Success) ctx.notices
              @ content);
          ]))
 
-let admin ?actions = page ?actions ~area:Admin
+let admin ?actions ?crumbs = page ?actions ?crumbs ~area:Admin

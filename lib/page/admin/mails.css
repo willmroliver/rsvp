@@ -1,4 +1,9 @@
 .mails {
+  & [data-part] > img {
+    inline-size: 8rem;
+    border-radius: var(--field-r);
+  }
+
   display: grid;
   gap: var(--gap-md);
 
