@@ -387,7 +387,10 @@ let shared (l : Lang.t) (link : _ D.Auth.link) =
   match link.users with
   | { tail = []; _ } -> []
   | users ->
-      [ Paragraph [ l.mail.shared ~names:(Record.Household.names users) ] ]
+      [
+        Paragraph
+          [ l.mail.invitation_is_for ~names:(Record.Household.names users) ];
+      ]
 
 let card (l : Lang.t) (e : _ D.Event.t) =
   Heading
@@ -429,12 +432,13 @@ let rec content (l : Lang.t) ~url ~events ~forms (r : Core.Mails.recipient) =
       | Some f ->
           ( [
               Button
-                ( l.mail.answer ~title:(D.Text.local l.language f.title),
+                ( l.mail.fill_in ~title:(D.Text.local l.language f.title),
                   url (Some (Path.link Path.answers id)) );
             ],
             [] )
       | None -> ([], []))
-  | Invite -> (Button (l.mail.enter, url None) :: shared l r.link, [])
+  | Invite ->
+      (Button (l.mail.open_your_invitation, url None) :: shared l r.link, [])
   | Replies ->
       (List.concat_map (event l r.replies.answers) r.replies.events, r.joined)
   | Row children ->
@@ -448,9 +452,9 @@ let rec content (l : Lang.t) ~url ~events ~forms (r : Core.Mails.recipient) =
       (List.concat_map fst parts, List.concat_map snd parts)
 
 let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
-  let subject = l.sign_in.subject in
+  let subject = l.sign_in.code_email_subject in
   let blocks =
-    Paragraph [ l.sign_in.mail ]
+    Paragraph [ l.sign_in.code_email_intro ]
     ::
     (match codes with
     | [ (_, code) ] -> [ Header (D.Mail.H1, code) ]
@@ -460,13 +464,16 @@ let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
           (Lists.of_list people))
     @ [
         Paragraph
-          [ l.sign_in.expires ~minutes:(string_of_int (D.Code.lifetime / 60)) ];
+          [
+            l.sign_in.code_expires
+              ~minutes:(string_of_int (D.Code.lifetime / 60));
+          ];
       ]
   in
   {
     to_ = D.Contact.email_to_string email;
     subject;
-    html = html l ~origin ~subject ~preview:l.sign_in.mail blocks;
+    html = html l ~origin ~subject ~preview:l.sign_in.code_email_intro blocks;
     text = text l blocks;
     attachments = [];
   }
@@ -488,7 +495,7 @@ let compose (l : Lang.t) ~origin ~now ~url ~events ~forms
                 content = Calendar.file l Calendar.london ~origin ~now events;
               };
           ],
-          [ Paragraph [ l.mail.calendar ] ] )
+          [ Paragraph [ l.mail.events_attached ] ] )
   in
   let subject = D.Text.local l.language m.subject in
   let preview =

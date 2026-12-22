@@ -47,7 +47,7 @@ let guest_links (l : Lang.t) =
   [
     (l.nav.home, Path.link Path.home ());
     (l.nav.rsvp, Path.link Path.responses ());
-    (l.nav.details, Path.link Path.profile ());
+    (l.nav.your_details, Path.link Path.profile ());
   ]
 
 let admin_links (l : Lang.t) =
@@ -58,7 +58,7 @@ let admin_links (l : Lang.t) =
     (l.nav.responses, Path.link Path.admin_responses ());
     (l.nav.translations, Path.link Path.admin_translations ());
     (l.nav.mails, Path.link Path.admin_mails ());
-    (l.nav.preview, Path.link Path.admin_preview ());
+    (l.nav.preview_invitation, Path.link Path.admin_preview ());
   ]
 
 let theme_switch (ctx : Context.t) =
@@ -69,7 +69,7 @@ let theme_switch (ctx : Context.t) =
   in
   Forms.button_form ~csrf:ctx.csrf ~action:(Path.link Path.theme ())
     ~fields:[ (theme, Theme.to_string next); (back, Path.to_string ctx.path) ]
-    ~a:[ a_aria "label" [ ctx.lang.nav.theme ] ]
+    ~a:[ a_aria "label" [ ctx.lang.nav.switch_theme ] ]
     [ Icon.view icon ]
 
 let flag language =
@@ -147,7 +147,7 @@ let account (ctx : Context.t) =
         a
           ~a:
             (a_href (Path.to_string path)
-            :: a_aria "label" [ ctx.lang.nav.person ]
+            :: a_aria "label" [ ctx.lang.nav.switch_person ]
             :: current ctx path)
           [ Icon.view Account ];
       ])

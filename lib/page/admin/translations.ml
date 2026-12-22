@@ -36,11 +36,12 @@ let view (v : Core.Admin.Translations.view) (ctx : Common.Context.t) =
   in
   Layout.admin ~title:ctx.lang.nav.translations ctx
     (p [ txt ctx.lang.translations.intro ]
-     :: group ctx.lang.translations.untranslated v.untranslated
-    @ group ctx.lang.translations.changed v.stale
+     :: group ctx.lang.translations.missing_translation v.untranslated
+    @ group ctx.lang.translations.changed_since_translated v.stale
     @ [
         h2 [ txt ctx.lang.translations.translated ];
-        table ctx ~empty:ctx.lang.translations.nothing v.translated.items;
+        table ctx ~empty:ctx.lang.translations.nothing_translated_yet
+          v.translated.items;
         Pager.view ~words:ctx.lang.words
           (Path.link Path.admin_translations ())
           v.translated;
@@ -65,11 +66,13 @@ let edit suggestions
         | Some text, _ ->
             Some
               ( language,
-                ctx.lang.translations.suggested ~language:name,
+                ctx.lang.translations.language_suggested ~language:name,
                 Some text )
         | None, Some { D.Localised.text; stale = true } ->
             Some
-              (language, ctx.lang.translations.stale ~language:name, Some text)
+              ( language,
+                ctx.lang.translations.language_out_of_date ~language:name,
+                Some text )
         | None, Some { text; stale = false } -> Some (language, name, Some text)
         | None, None -> Some (language, name, None))
       Language.all
@@ -84,7 +87,7 @@ let edit suggestions
              text)
          others)
   in
-  Layout.admin ~title:ctx.lang.translations.edit
+  Layout.admin ~title:ctx.lang.translations.translate
     ~actions:
       (match (suggestions, D.Localised.status t) with
       | On _, (Untranslated | Stale) ->
@@ -92,7 +95,10 @@ let edit suggestions
             Forms.button_form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_translation_suggest id)
               ~a:[ a_class [ Forms.Class.quiet ] ]
-              [ Icon.(view AutoFix); txt ctx.lang.translations.suggest ];
+              [
+                Icon.(view AutoFix);
+                txt ctx.lang.translations.suggest_translation;
+              ];
           ]
       | Off, _ | On _, Translated -> [])
     ctx
@@ -100,7 +106,8 @@ let edit suggestions
       Card.view
         ((match suggested with
            | [] -> []
-           | _ :: _ -> [ Notice.view Success ctx.lang.translations.review ])
+           | _ :: _ ->
+               [ Notice.view Success ctx.lang.translations.check_suggestions ])
         @ [
             Forms.form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_translation id)

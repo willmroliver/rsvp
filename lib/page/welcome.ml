@@ -28,7 +28,7 @@ let back (l : Lang.t) =
     [ Icon.(view ArrowLeft); txt l.welcome.back ]
 
 let send (l : Lang.t) =
-  submit ~a:[ a_user_data "primary" "" ] Send [ txt l.welcome.send ]
+  submit ~a:[ a_user_data "primary" "" ] Send [ txt l.welcome.send_rsvp ]
 
 let questions inputs = div ~a:[ a_user_data "questions" "" ] inputs
 
@@ -55,14 +55,15 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
       let r = Lists.here focus in
       part
         (D.Text.local l.language r.event.title)
-        [ (l.welcome.join, Part.Response.label l r.response) ]
+        [ (l.welcome.will_you_join_us, Part.Response.label l r.response) ]
   | Replied { step = Event_forms { forms }; _ } ->
-      part l.welcome.answers
+      part l.welcome.your_answers
         (Part.Question.display l
            (D.Form.questions (Lists.to_list forms))
            answers t.user.id)
   | Replied { step = Profile _; _ } ->
-      part l.welcome.about (Part.Question.display l v.profile profile t.user.id)
+      part l.welcome.about_you
+        (Part.Question.display l v.profile profile t.user.id)
   | Replied { step = Address _; _ } ->
       part l.address.postal [ Record.Address.summary l address ]
   | Replied { step = Confirm _; _ } -> []
@@ -75,9 +76,9 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
         match Lists.previous focus with
         | None ->
             ( l.welcome.hello ~name:(D.Text.to_string t.user.first_name),
-              [ p [ txt l.site.welcome ] ],
+              [ p [ txt l.site.glad_youre_here ] ],
               [ next l ] )
-        | Some _ -> (l.welcome.after, [], [ next l; back l ])
+        | Some _ -> (l.welcome.and_then, [], [ next l; back l ])
       in
       ( title,
         intro
@@ -85,28 +86,28 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
             section
               (Part.Event.view l maps r.event
               @ [
-                  Part.Response.choice l ~label:l.welcome.join entry t.user.id
-                    r.event;
+                  Part.Response.choice l ~label:l.welcome.will_you_join_us entry
+                    t.user.id r.event;
                 ]);
           ],
         actions )
   | Replied { step = Event_forms { forms }; _ } ->
-      ( l.welcome.questions,
+      ( l.welcome.ask_a_few_things,
         [
           questions
             (Part.Question.inputs l entry t.user.id (Lists.to_list forms));
         ],
         [ next l; back l ] )
   | Replied { step = Profile _; _ } ->
-      ( l.welcome.look_after,
+      ( l.welcome.how_can_we_look_after_you,
         [
-          p [ txt l.welcome.about_prompt ];
+          p [ txt l.welcome.anything_for_the_day ];
           questions (List.map (Part.Question.input l entry t.user.id) v.profile);
         ],
         [ next l; back l ] )
   | Replied { step = Address _; _ } ->
-      ( l.welcome.address,
-        p [ txt l.welcome.address_prompt ] :: Record.Address.inputs l entry,
+      ( l.welcome.where_to_post,
+        p [ txt l.welcome.address_is_optional ] :: Record.Address.inputs l entry,
         [ next l; back l ] )
   | Replied { step = Confirm { answers; profile; address }; _ } ->
       ( l.welcome.confirm,
@@ -137,7 +138,7 @@ let cover (ctx : Common.Context.t) =
   dialog
     ~a:[ Css.cls style; a_user_data "cover" ""; a_open () ]
     [
-      Part.Art.view ~a:[ a_fetchpriority `High ] ~alt:l.home.house Poster;
+      Part.Art.view ~a:[ a_fetchpriority `High ] ~alt:l.home.house_photo Poster;
       div
         ~a:
           [
@@ -161,7 +162,8 @@ let page ~title ?(progress = []) ?(actions = []) mode arrival
     ((match arrival with Opened -> [ cover ctx ] | Moved _ | Stayed -> [])
     @ (match mode with
       | Live -> []
-      | Preview -> [ Notice.view Warning ctx.lang.preview.banner ])
+      | Preview ->
+          [ Notice.view Warning ctx.lang.preview.nothing_saved_or_sent ])
     @ [
         Card.view
           [
@@ -182,9 +184,9 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
   let title, body, actions =
     match c with
     | D.Welcome.Asking ->
-        ( l.welcome.email_title,
+        ( l.welcome.first_your_email,
           [
-            p [ txt l.welcome.email_prompt ];
+            p [ txt l.welcome.why_we_ask_for_email ];
             Record.User.input l entry D.User.Email;
           ],
           [
@@ -194,14 +196,14 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
                 submit
                   ~a:[ a_user_data "primary" "" ]
                   Next
-                  [ txt l.welcome.send_code ];
+                  [ txt l.welcome.send_me_a_code ];
               ];
             Toggle.button ~classes:[ Forms.Class.quiet ] ~id:skip
               [ txt l.welcome.skip ]
-              [ txt l.welcome.add_email ];
+              [ txt l.welcome.add_my_email ];
             Toggle.on
               [
-                small [ txt l.welcome.skip_warning ];
+                small [ txt l.welcome.skip_are_you_sure ];
                 submit
                   ~a:[ a_class [ Forms.Class.quiet ] ]
                   Skip
@@ -209,11 +211,11 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
               ];
           ] )
     | Checking email ->
-        ( l.welcome.check_title,
+        ( l.welcome.check_your_email,
           p
             [
               txt
-                (l.welcome.check_prompt
+                (l.welcome.code_sent_to
                    ~email:(D.Contact.email_to_string email)
                    ~minutes:Part.Code.minutes);
             ]
@@ -262,7 +264,7 @@ let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
 
 let calendar ?passkey mode ~onward feed events (ctx : Common.Context.t) =
   let l = ctx.lang in
-  page ~title:l.welcome.see_you
+  page ~title:l.welcome.see_you_there
     ~actions:
       [
         Forms.button_link
@@ -272,10 +274,10 @@ let calendar ?passkey mode ~onward feed events (ctx : Common.Context.t) =
       ]
     mode (Moved Send) ctx
     ([
-       p [ txt l.welcome.calendar ];
+       p [ txt l.welcome.add_days_to_calendar ];
        a
          ~a:[ a_href (feed l.language); a_class [ Forms.Class.button ] ]
-         [ Icon.(view CalendarPlusOutline); txt l.home.calendar ];
+         [ Icon.(view CalendarPlusOutline); txt l.home.add_all_to_calendar ];
      ]
     @ List.map
         (fun (e : D.Event.id D.Event.t) ->
@@ -291,9 +293,10 @@ let calendar ?passkey mode ~onward feed events (ctx : Common.Context.t) =
           [
             section
               [
-                h3 [ txt l.passkey.save_title ];
+                h3 [ txt l.passkey.sign_in_faster ];
                 Part.Passkey.create ~action:Path.passkey_save ~challenge ~rp
-                  user ~prompt:l.passkey.save_prompt ~submit:l.passkey.save ctx;
+                  user ~prompt:l.passkey.save_on_this_device
+                  ~submit:l.passkey.save_a_passkey ctx;
               ];
           ])
         passkey

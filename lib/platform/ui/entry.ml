@@ -13,5 +13,5 @@ let reason entry name =
 
 let problems (words : Words.t) entry =
   match entry.errors with
-  | Some _ -> [ Notice.view Warning words.problems ]
+  | Some _ -> [ Notice.view Warning words.check_highlighted ]
   | None -> []

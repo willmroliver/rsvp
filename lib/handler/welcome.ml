@@ -114,7 +114,7 @@ let contact (config : Config.t) =
 
 let onward (s : session) =
   match s.link.users with
-  | { tail = []; _ } -> (Path.home, fun (l : Lang.t) -> l.site.thanks)
+  | { tail = []; _ } -> (Path.home, fun (l : Lang.t) -> l.site.thank_you)
   | { tail = _ :: _; _ } -> (Path.choose, fun l -> l.notice.thanks_others)
 
 let calendar ?passkey mode ~onward ?notice (config : Config.t) (s : session)

@@ -12,7 +12,7 @@ let user l (v : Core.Responses.view) state (e : _ D.Event.t) (g : _ D.User.t) =
       Part.Response.choice l
         ~label:
           (match v.users with
-          | { tail = []; _ } -> l.rsvp.join
+          | { tail = []; _ } -> l.rsvp.will_you_be_joining
           | _ -> D.User.full_name g)
         state g.id e;
       div
@@ -33,11 +33,11 @@ let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
     [
       Card.view
         (match v.events with
-        | [] -> [ p [ txt ctx.lang.rsvp.pending ] ]
+        | [] -> [ p [ txt ctx.lang.rsvp.finishing_touches ] ]
         | events ->
             (match D.Event.replied v.event_users with
               | [] -> []
-              | _ :: _ -> [ p [ small [ txt ctx.lang.rsvp.replied ] ] ])
+              | _ :: _ -> [ p [ small [ txt ctx.lang.rsvp.already_replied ] ] ])
             @ [
                 Forms.form ~csrf:ctx.csrf
                   ~action:(Path.link Path.responses ())

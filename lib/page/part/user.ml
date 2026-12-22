@@ -11,7 +11,7 @@ let card ?delete ?controls ?(fields = D.User.all) ~key ~focus ~action
   let shown =
     Details.view
       (Record.User.display ctx.lang g
-      @ ( ctx.lang.user.sign_in,
+      @ ( ctx.lang.user.signs_in_with,
           match g.sign_in with
           | Link -> ctx.lang.user.by_link
           | Email -> ctx.lang.user.by_email

@@ -47,8 +47,8 @@ let view ~(words : Words.t) ~id ~action ~key ~name ~label ~placeholder
         ?error:
           (Option.map
              (function
-               | Encoding.Error.Missing -> words.missing
-               | Duplicate | Invalid _ | Unexpected -> words.unexpected)
+               | Encoding.Error.Missing -> words.fill_this_in
+               | Duplicate | Invalid _ | Unexpected -> words.unexpected_answer)
              (Entry.reason entry name))
         (button
            ~a:

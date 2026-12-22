@@ -17,11 +17,11 @@ let list page (ctx : Common.Context.t) =
       [
         Forms.button_link
           (Path.link Path.admin_household_new ())
-          [ Icon.(view Plus); txt ctx.lang.households.add ];
+          [ Icon.(view Plus); txt ctx.lang.households.add_guest ];
       ]
     ctx
     [
-      Table.view ~empty:ctx.lang.households.empty
+      Table.view ~empty:ctx.lang.households.no_guests_yet
         ~headers:[ ctx.lang.households.household; ctx.lang.nav.guests ]
         ~row:(fun (h : D.Household.t) ->
           [
@@ -37,7 +37,7 @@ let list page (ctx : Common.Context.t) =
     ]
 
 let create state (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.households.add ctx
+  Layout.admin ~title:ctx.lang.households.add_guest ctx
     [
       Card.view
         [
@@ -78,7 +78,7 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
       | [] ->
           p
             [
-              txt (ctx.lang.households.no_events ^ " ");
+              txt (ctx.lang.households.no_events_yet ^ " ");
               Forms.link
                 (Path.link Path.admin_events ())
                 [ txt ctx.lang.nav.events ];
@@ -105,7 +105,7 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
 let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
   [
     Widget.render ~words:lang.words ~scope ~name:Wire.Auth.users
-      ~label:lang.households.users
+      ~label:lang.households.link_is_for
       ~encode:(List.map Wire.User.id_codec.encode)
       (Checks
          (List.map
@@ -124,12 +124,14 @@ let link sign_in focus (ctx : Common.Context.t) h links
     (div
        ([
           Details.view
-            [ (ctx.lang.households.users, Record.Household.names l.users) ];
+            [
+              (ctx.lang.households.link_is_for, Record.Household.names l.users);
+            ];
           Copy.view ~words:ctx.lang.words ~id:(id ^ "-url")
             ~label:ctx.lang.households.sign_in_link url;
         ]
        @ Option.to_list
-           (Qr.view ~words:ctx.lang.words ~label:ctx.lang.households.qr
+           (Qr.view ~words:ctx.lang.words ~label:ctx.lang.households.qr_code
               ~file:(id ^ ".svg") url)))
     (fun entry ->
       Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
@@ -153,7 +155,7 @@ let links sign_in focus (v : Core.Admin.Households.view)
               free))
   in
   Card.view
-    ([ h2 [ txt ctx.lang.households.links ] ]
+    ([ h2 [ txt ctx.lang.households.sign_in_links ] ]
     @ List.map (link sign_in focus ctx h v.links) v.links
     @ (match v.links with
       | [] -> []
@@ -168,7 +170,7 @@ let links sign_in focus (v : Core.Admin.Households.view)
         hr ();
         h3 [ txt ctx.lang.households.new_link ];
         (match free with
-        | [] -> p [ txt ctx.lang.households.all_linked ]
+        | [] -> p [ txt ctx.lang.households.everyone_has_a_link ]
         | _ :: _ ->
             Editor.view ~words:ctx.lang.words
               ~submit:ctx.lang.households.create_link
@@ -197,11 +199,11 @@ let user focus (ctx : Common.Context.t) questions
       | Some me, _ when me.id = g.id -> []
       | _, true ->
           switch Path.admin_user_demote ShieldOffOutline
-            ctx.lang.households.demote
+            ctx.lang.households.remove_admin
           @ reset
       | _, false -> (
           switch Path.admin_user_promote ShieldAccountOutline
-            ctx.lang.households.promote
+            ctx.lang.households.make_admin
           @ match g.sign_in with Link -> [] | Email | Passkey -> reset))
     ~delete:
       (Delete.make ~id:(Part.User.anchor g.id)
@@ -211,7 +213,7 @@ let user focus (ctx : Common.Context.t) questions
 let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
-      h3 [ txt ctx.lang.households.join ];
+      h3 [ txt ctx.lang.households.add_to_household ];
       (let entry =
          Option.value
            (Panel.editing Joining focus)

@@ -15,14 +15,14 @@ type _ t =
 let message : type a. Words.t -> a t -> Error.reason -> string =
  fun words widget reason ->
   match (widget, reason) with
-  | (Choice _ | Segments _ | Checks _), _ -> words.choose
-  | Input { kind = Email; _ }, Invalid _ -> words.email
-  | Input { kind = Tel; _ }, Invalid _ -> words.phone
-  | Input { kind = Number; _ }, Invalid _ -> words.number
-  | Span _, _ -> words.span
-  | _, Duplicate -> words.duplicate
-  | _, Unexpected -> words.unexpected
-  | _, (Missing | Invalid _) -> words.missing
+  | (Choice _ | Segments _ | Checks _), _ -> words.choose_an_option
+  | Input { kind = Email; _ }, Invalid _ -> words.valid_email
+  | Input { kind = Tel; _ }, Invalid _ -> words.valid_phone
+  | Input { kind = Number; _ }, Invalid _ -> words.number_in_range
+  | Span _, _ -> words.valid_start_and_end
+  | _, Duplicate -> words.only_one_answer
+  | _, Unexpected -> words.unexpected_answer
+  | _, (Missing | Invalid _) -> words.fill_this_in
 
 let render : type a.
     words:Words.t ->

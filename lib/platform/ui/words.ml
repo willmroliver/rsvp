@@ -10,13 +10,13 @@ type t = {
   previous : string;
   next : string;
   range : first:int -> last:int -> total:int -> string;
-  problems : string;
-  choose : string;
-  email : string;
-  phone : string;
-  number : string;
-  span : string;
-  duplicate : string;
-  unexpected : string;
-  missing : string;
+  check_highlighted : string;
+  choose_an_option : string;
+  valid_email : string;
+  valid_phone : string;
+  number_in_range : string;
+  valid_start_and_end : string;
+  only_one_answer : string;
+  unexpected_answer : string;
+  fill_this_in : string;
 }

@@ -2,9 +2,9 @@ open Platform.Ui
 module Kind = Wire.Form.Question.Kind
 
 let kind (l : Lang.t) = function
-  | Kind.One -> l.question.one
-  | Many -> l.question.many
-  | Free -> l.question.free
+  | Kind.One -> l.question.one_of_several
+  | Many -> l.question.any_of_several
+  | Free -> l.question.their_own_words
 
 include Spec.Make (struct
   include Wire.Form.Question.Draft

@@ -40,8 +40,8 @@ let view ({ form = f; yours; others; locked } : Core.Answers.view) entry
                Icon.view Pencil;
                txt
                  (match answers with
-                 | [] -> l.answers.for_them ~name
-                 | _ :: _ -> l.answers.change_theirs ~name);
+                 | [] -> l.answers.answer_for_them_too ~name
+                 | _ :: _ -> l.answers.change_their_answers ~name);
              ])
           (inputs u);
       ]

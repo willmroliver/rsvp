@@ -11,11 +11,11 @@ let list events (ctx : Common.Context.t) =
       [
         Forms.button_link
           (Path.link Path.admin_event_new ())
-          [ Icon.(view Plus); txt ctx.lang.events.add ];
+          [ Icon.(view Plus); txt ctx.lang.events.add_event ];
       ]
     ctx
     [
-      Table.view ~empty:ctx.lang.events.empty
+      Table.view ~empty:ctx.lang.events.no_events_yet
         ~headers:
           [
             ctx.lang.events.event; ctx.lang.event.schedule; ctx.lang.event.venue;
@@ -34,7 +34,7 @@ let list events (ctx : Common.Context.t) =
     ]
 
 let create state (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.events.add ctx
+  Layout.admin ~title:ctx.lang.events.add_event ctx
     [
       Card.view
         [
@@ -78,7 +78,7 @@ let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
              (Wire.Selection.for_event e.id)
              (Path.link Path.admin_answers ()))
           [ Icon.(view ClipboardTextOutline); txt ctx.lang.forms.answers ];
-        Delete.standalone ~label:ctx.lang.events.delete
+        Delete.standalone ~label:ctx.lang.events.delete_event
           (Delete.make ~id:"event" (Path.link Path.admin_event_delete e.id))
           ~csrf:ctx.csrf;
       ]
@@ -102,7 +102,7 @@ let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
       Card.view
         ([ h2 [ txt ctx.lang.nav.forms ] ]
         @ (match e.forms with
-          | [] -> [ p [ txt ctx.lang.events.no_forms ] ]
+          | [] -> [ p [ txt ctx.lang.events.no_forms_yet ] ]
           | fs -> List.map (form ctx.lang) fs)
         @ [
             hr ();

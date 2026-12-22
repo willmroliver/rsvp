@@ -44,7 +44,7 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
   let chart ?chosen (D.Form.Question.Question q as question) groups =
     match q.kind with
     | Free ->
-        Quotes.view ~empty:ctx.lang.answers.none_written
+        Quotes.view ~empty:ctx.lang.answers.nobody_has_written
           (List.map
              (fun (u, t) -> (D.User.full_name u, D.Text.to_string t))
              (D.Form.Answer.written question x.audience answers))
@@ -60,7 +60,7 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
              groups)
   in
   let roster question users =
-    Table.view ~empty:ctx.lang.answers.nobody
+    Table.view ~empty:ctx.lang.answers.nobody_yet
       ~headers:
         [
           ctx.lang.table.guest;
@@ -98,7 +98,7 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
             Stack.view ~dir:Row ~spread:true
               [
                 h3 [ txt (D.Text.local ctx.lang.language c.label) ];
-                Forms.link (at question) [ txt ctx.lang.answers.everyone ];
+                Forms.link (at question) [ txt ctx.lang.answers.show_everyone ];
               ];
             roster question users;
           ]

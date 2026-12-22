@@ -7,8 +7,8 @@ module Lists = Proof.Lists
 let style = Css.mails
 
 let hook (l : Lang.t) = function
-  | D.Mail.Invited -> l.mails.invited
-  | Replied -> l.mails.replied
+  | D.Mail.Invited -> l.mails.with_invitation_links
+  | Replied -> l.mails.as_rsvp_copies
 
 let list mails (ctx : Common.Context.t) =
   let l = ctx.lang in
@@ -17,12 +17,12 @@ let list mails (ctx : Common.Context.t) =
       [
         Forms.button_link
           (Path.link Path.admin_mail_new ())
-          [ Icon.(view Plus); txt l.mails.add ];
+          [ Icon.(view Plus); txt l.mails.new_email ];
       ]
     ctx
     [
-      p [ txt l.mails.prompt ];
-      Table.view ~empty:l.mails.empty
+      p [ txt l.mails.intro ];
+      Table.view ~empty:l.mails.no_emails_yet
         ~headers:[ l.mails.subject; l.mails.sent ]
         ~row:(fun ((m : (_, _) D.Mail.t), hooks) ->
           [
@@ -52,8 +52,8 @@ let named (l : Lang.t) ~events ~forms = function
           (Option.fold ~none:""
              ~some:(fun (f : _ D.Form.t) -> D.Text.local l.language f.title)
              (List.find_opt (fun (f : _ D.Form.t) -> f.id = id) forms))
-  | Invite -> l.mails.invitation
-  | Replies -> l.mails.replies
+  | Invite -> l.mails.their_invitation
+  | Replies -> l.mails.their_replies
   | Row _ -> l.mails.row
   | Col _ -> l.mails.column
 
@@ -70,7 +70,7 @@ let icon = function
 
 let group (l : Lang.t) = function
   | D.Mail.Text _ | Header _ | Divider -> l.mails.writing
-  | Invite | Replies -> l.mails.guest
+  | Invite | Replies -> l.mails.for_the_guest
   | Row _ | Col _ -> l.mails.layout
   | Event _ -> l.nav.events
   | Form _ -> l.nav.forms
@@ -103,16 +103,16 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
         [
           div
             ~a:[ a_user_data "controls" "" ]
-            ((if i > 0 then [ tool (Up path) ChevronUp l.mails.up ] else [])
+            ((if i > 0 then [ tool (Up path) ChevronUp l.words.move_up ] else [])
             @ (if i < siblings - 1 then
-                 [ tool (Down path) ChevronDown l.mails.down ]
+                 [ tool (Down path) ChevronDown l.words.move_down ]
                else [])
             @
             if siblings > 1 then
               [
                 Delete.confirm ~id:(W.named "part" path)
                   (button ~tone:Forms.Class.danger (Remove path) TrashCanOutline
-                     l.mails.remove);
+                     l.words.remove);
               ]
             else []);
         ]
@@ -129,7 +129,7 @@ let rec part (ctx : Common.Context.t) ~events ~forms entry ~siblings path e =
     | Header _ ->
         [
           Widget.render ~words:l.words ~name:(W.level_name path)
-            ~label:l.mails.level
+            ~label:l.mails.size
             ~encode:(fun level -> [ W.level_codec.encode level ])
             (Segments
                (List.map
@@ -221,7 +221,7 @@ let editor (ctx : Common.Context.t) ~action ~events ~forms tree entry =
       ])
 
 let create ~events ~forms tree entry (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.mails.add ctx
+  Layout.admin ~title:ctx.lang.mails.new_email ctx
     [
       Card.view
         [
@@ -236,7 +236,7 @@ let message (l : Lang.t) (m : Platform.Mail.t) =
     ~a:[ Css.cls style ]
     [
       Details.view
-        ([ (l.mails.subject, m.subject); (l.mails.recipient, m.to_) ]
+        ([ (l.mails.subject, m.subject); (l.mails.addressed_to, m.to_) ]
         @
         match m.attachments with
         | [] -> []
@@ -256,7 +256,7 @@ let message (l : Lang.t) (m : Platform.Mail.t) =
             a_title l.mails.preview;
           ]
         [];
-      details (summary [ txt l.mails.text ]) [ pre [ txt m.text ] ];
+      details (summary [ txt l.mails.plain_text ]) [ pre [ txt m.text ] ];
     ]
 
 let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
@@ -277,7 +277,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
       (match hooked with
       | [] ->
           [
-            Delete.standalone ~label:l.mails.delete
+            Delete.standalone ~label:l.mails.delete_email
               (Delete.make ~id:"mail"
                  (Path.link Path.admin_mail_delete mail.id))
               ~csrf:ctx.csrf;
@@ -292,32 +292,33 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
             ~events:v.letter.events ~forms:v.letter.forms tree entry;
         ];
       Card.view
-        (h2 [ txt l.mails.sending ]
+        (h2 [ txt l.mails.when_its_sent ]
          ::
          (match hooked with
          | [] -> []
-         | _ :: _ -> [ p [ small [ txt l.mails.hooked ] ] ])
+         | _ :: _ -> [ p [ small [ txt l.mails.cant_delete_while_sent ] ] ])
         @ List.map
             (fun h ->
               Stack.view ~dir:Row ~spread:true
                 [
                   span [ txt (hook l h) ];
                   (match List.assoc_opt h v.hooks with
-                  | Some id when id = mail.id -> small [ txt l.mails.this ]
+                  | Some id when id = mail.id ->
+                      small [ txt l.mails.this_email ]
                   | Some _ | None ->
                       Forms.button_form ~csrf:ctx.csrf
                         ~action:(Path.link Path.admin_mail_hook mail.id)
                         ~fields:[ (W.hook, W.hook_codec.encode h) ]
                         ~a:[ a_class [ Forms.Class.quiet ] ]
-                        [ Icon.(view Check); txt l.mails.use ]);
+                        [ Icon.(view Check); txt l.mails.use_this_one ]);
                 ])
             D.Mail.hooks);
       Card.view
         (h2 [ txt l.mails.preview ]
-        :: p [ txt l.mails.preview_prompt ]
+        :: p [ txt l.mails.preview_explained ]
         ::
         (match preview with
-        | None -> [ Notice.view Warning l.mails.no_email ]
+        | None -> [ Notice.view Warning l.mails.add_email_to_preview ]
         | Some m -> [ message l m ]));
     ]
 
@@ -339,14 +340,14 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
   in
   let guest (u : D.User.id D.User.t) =
     let notes =
-      (match u.email with Some _ -> [] | None -> [ l.mails.unaddressed ])
+      (match u.email with Some _ -> [] | None -> [ l.mails.no_email_address ])
       @ (if
            List.exists
              (fun link -> Option.is_some (D.Auth.user link u.id))
              v.links
          then []
-         else [ l.mails.unlinked ])
-      @ if List.mem u.id v.received then [ l.mails.had ] else []
+         else [ l.mails.no_invitation_link ])
+      @ if List.mem u.id v.received then [ l.mails.has_had_it ] else []
     in
     (u.id, String.concat " · " (D.User.full_name u :: notes))
   in
@@ -367,17 +368,17 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
                   audiences
                     (D.Text.local l.language e.title)
                     [
-                      (l.mails.invitees, Invitees e.id);
+                      (l.mails.invited, Invitees e.id);
                       (l.mails.accepted, Responded (e.id, Accepted));
                       (l.mails.declined, Responded (e.id, Declined));
-                      (l.mails.unreplied, Unreplied e.id);
+                      (l.mails.yet_to_reply, Unreplied e.id);
                     ])
                 v.events
             @ List.concat_map
                 (fun (f : _ D.Form.t) ->
                   audiences
                     (D.Text.local l.language f.title)
-                    [ (l.mails.unanswered, Unanswered f.id) ])
+                    [ (l.mails.not_yet_answered, Unanswered f.id) ])
                 v.forms);
         ];
       Card.view
@@ -386,9 +387,9 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
             ~a:[ Css.cls Css.mails_send ]
             ~csrf:ctx.csrf
             ~action:(Path.link Path.admin_mail_send v.mail.id)
-            ~submit:[ txt l.mails.send_button ]
+            ~submit:[ txt l.mails.send_to_chosen ]
             ~actions:[ span ~a:[ a_user_data "chosen" l.mails.chosen ] [] ]
-            (p [ txt l.mails.send_prompt ]
+            (p [ txt l.mails.send_explained ]
             :: List.map
                  (fun (h : D.Household.t) ->
                    Choices.view ~look:Switches ~kind:`Checkbox ~name:W.guest

@@ -36,4 +36,4 @@ include Spec.Make (struct
 end)
 
 let summary (l : Lang.t) a =
-  (l.address.line1, Option.fold ~none:l.address.none ~some:lines a)
+  (l.address.line1, Option.fold ~none:l.address.not_given ~some:lines a)

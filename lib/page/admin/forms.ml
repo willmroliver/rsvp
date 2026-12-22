@@ -11,12 +11,12 @@ let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
       [
         Forms.button_link
           (Path.link Path.admin_form_new ())
-          [ Icon.(view Plus); txt ctx.lang.forms.add ];
+          [ Icon.(view Plus); txt ctx.lang.forms.new_form ];
       ]
     ctx
     [
-      p [ txt (ctx.lang.forms.intro ~title:ctx.lang.profile.title) ];
-      Table.view ~empty:ctx.lang.forms.empty
+      p [ txt (ctx.lang.forms.intro ~title:ctx.lang.profile.about_you) ];
+      Table.view ~empty:ctx.lang.forms.no_forms_yet
         ~headers:
           [
             ctx.lang.forms.form;
@@ -37,7 +37,7 @@ let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
     ]
 
 let create entry (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.forms.add ctx
+  Layout.admin ~title:ctx.lang.forms.new_form ctx
     [
       Card.view
         [
@@ -100,8 +100,8 @@ let question focus (ctx : Common.Context.t) answers ~first ~last
         ~a:[ Css.cls Css.forms_movers ]
         (List.map (mover ctx q.id)
            [
-             (D.Form.Up, Icon.ChevronUp, ctx.lang.forms.move_up, not first);
-             (Down, Icon.ChevronDown, ctx.lang.forms.move_down, not last);
+             (D.Form.Up, Icon.ChevronUp, ctx.lang.words.move_up, not first);
+             (Down, Icon.ChevronDown, ctx.lang.words.move_down, not last);
            ]);
     ]
   in
@@ -138,7 +138,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
       (match f.place with
       | Event _ | Alone ->
           [
-            Delete.standalone ~label:ctx.lang.forms.delete
+            Delete.standalone ~label:ctx.lang.forms.delete_form
               (Delete.make ?impact:(drops ctx.lang answers) ~id:"form"
                  (Path.link Path.admin_form_delete f.id))
               ~csrf:ctx.csrf;
@@ -181,7 +181,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
                 qs)
         @ [
             hr ();
-            h3 [ txt ctx.lang.forms.ask ];
+            h3 [ txt ctx.lang.forms.ask_a_question ];
             (let entry = Panel.entry Asking focus in
              Editor.view ~words:ctx.lang.words
                ~submit:ctx.lang.forms.add_question
@@ -196,16 +196,17 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
 
 let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
     (D.Form.Question.Question q as question) (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.forms.confirm ctx
+  Layout.admin ~title:ctx.lang.forms.confirm_change ctx
     [
       Card.view
         [
           Notice.view Warning
-            (ctx.lang.forms.lossy
+            (ctx.lang.forms.change_drops_answers
                ~prompt:(D.Text.local ctx.lang.language q.prompt)
                ~answers:(Record.Question.answers ctx.lang (List.length lost)));
           Table.view ~empty:""
-            ~headers:[ ctx.lang.table.guest; ctx.lang.forms.dropped ]
+            ~headers:
+              [ ctx.lang.table.guest; ctx.lang.forms.answer_being_dropped ]
             ~row:(fun ((g : _ D.User.t), D.Form.Answer.Answer a) ->
               [
                 [ txt (D.User.full_name g) ];
@@ -220,7 +221,7 @@ let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
                   (Path.link Path.admin_form form)
                   [ Icon.(view Close); txt ctx.lang.forms.cancel ];
               ]
-            ~submit:[ txt ctx.lang.forms.save_dropping ]
+            ~submit:[ txt ctx.lang.forms.save_and_drop_answers ]
             (List.map Forms.hidden
                ((Wire.Form.Question.confirm, "yes")
                :: (Wire.Localised.pin, Wire.Localised.language.encode language)

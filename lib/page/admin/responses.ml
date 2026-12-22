@@ -7,7 +7,7 @@ module Lists = Proof.Lists
 let filtered e = Path.with_query (Selection.for_event e)
 
 let status (l : Lang.t) =
-  Option.fold ~none:l.responses.waiting ~some:(function
+  Option.fold ~none:l.responses.awaiting ~some:(function
     | D.Event.Accepted -> l.responses.coming
     | Declined -> l.responses.declined)
 
@@ -37,7 +37,7 @@ let event (l : Lang.t) (s : Core.Admin.Responses.overview)
         (List.map
            (fun (a, n) -> (status l a, string_of_int n))
            (D.Event.tally users));
-      Table.view ~empty:l.responses.empty
+      Table.view ~empty:l.responses.nobody_invited_yet
         ~headers:[ l.table.guest; l.responses.status ]
         ~row:(fun ((h : D.Household.t), (r : D.Event.user)) ->
           [
@@ -62,10 +62,13 @@ let view ((s : Core.Admin.Responses.overview), filter) (ctx : Common.Context.t)
            [
              Forms.button_link
                (Path.link Path.admin_responses ())
-               [ Icon.(view FilterRemoveOutline); txt ctx.lang.responses.all ];
+               [
+                 Icon.(view FilterRemoveOutline);
+                 txt ctx.lang.responses.show_all_events;
+               ];
            ])
          filter)
     ctx
     (match s.events with
-    | [] -> [ p [ txt ctx.lang.events.empty ] ]
+    | [] -> [ p [ txt ctx.lang.events.no_events_yet ] ]
     | events -> List.map (event ctx.lang s) events)

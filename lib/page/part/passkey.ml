@@ -16,7 +16,7 @@ let form ~ceremony ~action ~challenge ~rp ~options ~prompt ~submit
       p [ txt prompt ];
       p
         ~a:[ a_hidden `Hidden; a_user_data "unsupported" "" ]
-        [ txt ctx.lang.passkey.unsupported ];
+        [ txt ctx.lang.passkey.browser_unsupported ];
       input
         ~a:[ a_input_type `Hidden; a_name response; a_user_data "response" "" ]
         ();

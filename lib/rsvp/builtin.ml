@@ -34,7 +34,7 @@ module Profile = struct
             keyed))
       (fun cs -> Option.to_result ~none:"no choices" (Lists.of_list cs))
 
-  let title = text (fun l -> l.profile.title)
+  let title = text (fun l -> l.profile.about_you)
 
   let questions =
     let+ diet = text (fun l -> l.profile.diet)
@@ -65,7 +65,7 @@ module Profile = struct
           ("soya", fun l -> l.allergen.soya);
           ("sulphites", fun l -> l.allergen.sulphites);
         ]
-    and+ notes = text (fun l -> l.profile.notes) in
+    and+ notes = text (fun l -> l.profile.anything_else) in
     [
       Form.Question.make ~builtin:"diet" diet (One diets);
       Form.Question.make ~builtin:"allergies" allergies (Many allergens);
@@ -79,9 +79,9 @@ module Mails = struct
   let paragraph text = Mail.Text ({ id = (); text } : (unit, _) Localised.text)
 
   let invited =
-    let+ subject = text (fun l -> l.mail.sign_in_subject)
-    and+ welcome = text (fun l -> l.mail.sign_in)
-    and+ keep = text (fun l -> l.mail.keep) in
+    let+ subject = text (fun l -> l.mail.invitation_subject)
+    and+ welcome = text (fun l -> l.mail.invitation_intro)
+    and+ keep = text (fun l -> l.mail.keep_this_email) in
     ({
        id = ();
        subject;
@@ -91,7 +91,7 @@ module Mails = struct
 
   let replied =
     let+ subject = text (fun l -> l.mail.rsvp_subject)
-    and+ thanks = text (fun l -> l.mail.rsvp) in
+    and+ thanks = text (fun l -> l.mail.rsvp_intro) in
     ({
        id = ();
        subject;

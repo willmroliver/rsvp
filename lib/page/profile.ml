@@ -22,7 +22,7 @@ let address focus (h : D.Household.t) (ctx : Common.Context.t) =
         ~editing:(Panel.editing Address focus)
         ~values:(Wire.Address.encode_optional h.settings.address)
         (match h.settings.address with
-        | None -> p [ small [ txt ctx.lang.profile.address_none ] ]
+        | None -> p [ small [ txt ctx.lang.profile.address_not_given ] ]
         | Some a -> p [ txt (Record.Address.lines a) ])
         (fun entry ->
           Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
@@ -33,7 +33,7 @@ let address focus (h : D.Household.t) (ctx : Common.Context.t) =
 
 let view focus (profile : Core.Profile.view) (ctx : Common.Context.t) =
   let h = profile.household in
-  Layout.page ~title:ctx.lang.nav.details ctx
-    ([ p [ txt ctx.lang.profile.prompt ] ]
+  Layout.page ~title:ctx.lang.nav.your_details ctx
+    ([ p [ txt ctx.lang.profile.keep_up_to_date ] ]
     @ List.map (user focus ctx profile.questions) profile.users
     @ [ address focus h ctx ])

@@ -77,7 +77,7 @@ let suite =
           let user = h.users.head in
           let l = Lang.get user.language in
           let m = compose ~l (recipient h email) invited in
-          m.subject = l.mail.sign_in_subject
+          m.subject = l.mail.invitation_subject
           && contains m.text url && contains m.html url
           && m.to_ = Domain.Contact.email_to_string email);
       property "an rsvp email attaches a calendar exactly when there are events"
@@ -126,7 +126,7 @@ let suite =
           && List.for_all
                (fun u ->
                  contains m.text (Domain.User.full_name u)
-                 && contains m.text l.reply.accepted)
+                 && contains m.text l.reply.joyfully_accepts)
                (Proof.Lists.to_list h.users));
       property "a mail shows the events it names, and attaches each once"
         G.(triple Gen.household Gen.email Gen.event)

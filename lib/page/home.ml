@@ -5,8 +5,8 @@ module D = Domain
 let reply (l : Lang.t) calendar (rows : D.Event.user list) =
   let prompt, action =
     match D.Event.replied rows with
-    | [] -> (l.home.prompt, l.home.rsvp)
-    | _ :: _ -> (l.home.replied, l.home.change)
+    | [] -> (l.home.let_us_know, l.home.rsvp)
+    | _ :: _ -> (l.home.thanks_for_replying, l.home.change_your_rsvp)
   in
   Card.view
     [
@@ -22,7 +22,7 @@ let reply (l : Lang.t) calendar (rows : D.Event.user list) =
                 a_href (calendar l.language);
                 a_class [ Forms.Class.button; Forms.Class.quiet ];
               ]
-            [ Icon.(view CalendarPlusOutline); txt l.home.calendar ];
+            [ Icon.(view CalendarPlusOutline); txt l.home.add_all_to_calendar ];
         ];
     ]
 
@@ -30,26 +30,26 @@ let style = Css.home
 
 let view calendar countdown (rows : D.Event.user list) (ctx : Common.Context.t)
     =
-  Layout.page ~title:ctx.lang.home.title
+  Layout.page ~title:ctx.lang.home.getting_married
     ~intro:
       [
         div
           ~a:[ Css.cls style ]
-          (p [ txt ctx.lang.home.invitation ]
+          (p [ txt ctx.lang.home.want_you_there ]
           :: Option.fold ~none:[]
                ~some:(fun days ->
                  [
                    p
                      ~a:[ a_user_data "countdown" "" ]
-                     [ txt (ctx.lang.home.countdown ~days) ];
+                     [ txt (ctx.lang.home.days_to_go ~days) ];
                  ])
                countdown);
       ]
     ctx
-    (Part.Art.view ~alt:ctx.lang.home.house House
+    (Part.Art.view ~alt:ctx.lang.home.house_photo House
     ::
     (match rows with
-    | [] -> [ Card.view [ p [ txt ctx.lang.home.pending ] ] ]
+    | [] -> [ Card.view [ p [ txt ctx.lang.home.details_coming_soon ] ] ]
     | _ :: _ ->
         List.map
           (fun (r : D.Event.user) ->

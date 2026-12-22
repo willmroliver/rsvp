@@ -24,7 +24,9 @@ let journey (s : session) user continue =
   match Domain.Welcome.start user v.event_users with
   | Some first -> continue v first
   | None ->
-      Out.to_route ~notice:(fun l -> l.preview.empty) Path.admin_households ()
+      Out.to_route
+        ~notice:(fun l -> l.preview.not_invited_yet)
+        Path.admin_households ()
 
 let show =
   In.session @@ fun s ->
@@ -60,7 +62,7 @@ let post (config : Config.t) =
           match Wire.Welcome.move v.profile fields first with
           | Ok (Send, t) ->
               Welcome.calendar Preview ~onward:Path.admin_households
-                ~notice:(fun l -> l.preview.finished)
+                ~notice:(fun l -> l.preview.end_of_preview)
                 config s
                 (Proof.Lists.to_list (Domain.Welcome.event_users t))
           | Ok (((Next | Back | Change _ | Skip) as action), t) ->

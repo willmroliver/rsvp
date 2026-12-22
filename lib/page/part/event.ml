@@ -54,7 +54,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
         | Some key ->
             [
               details
-                (summary [ Icon.(view MapOutline); txt l.event.map ])
+                (summary [ Icon.(view MapOutline); txt l.event.show_map ])
                 [
                   Stack.view ~gap:Small
                     [
@@ -84,12 +84,12 @@ let calendar (l : Lang.t) (e : D.Event.id D.Event.t) =
       Forms.link
         ~a:[ a_class [ Forms.Class.button; Forms.Class.quiet ] ]
         (Path.link Path.event_calendar e.id)
-        [ Icon.(view CalendarPlusOutline); txt l.event.calendar ];
+        [ Icon.(view CalendarPlusOutline); txt l.event.add_to_calendar ];
       offsite
         ~a:
           [
-            a_aria "label" [ l.event.google_calendar ];
-            a_title l.event.google_calendar;
+            a_aria "label" [ l.event.add_to_google_calendar ];
+            a_title l.event.add_to_google_calendar;
           ]
         (Calendar.google l Calendar.london e)
         [ Icon.(view Google) ];

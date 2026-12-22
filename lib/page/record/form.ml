@@ -30,7 +30,9 @@ let shown_on (l : Lang.t) (event : _ Domain.Event.t option)
         (Path.link Path.admin_event e.id)
         [ Tyxml.Html.txt (Domain.Text.local l.language e.title) ]
   | None, Builtin _ ->
-      Forms.link (Path.link Path.profile ()) [ Tyxml.Html.txt l.nav.details ]
+      Forms.link
+        (Path.link Path.profile ())
+        [ Tyxml.Html.txt l.nav.your_details ]
   | None, (Event _ | Alone) ->
       Forms.link
         (Path.link Path.answers f.id)

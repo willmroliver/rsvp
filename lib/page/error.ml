@@ -35,10 +35,10 @@ let view kind (ctx : Common.Context.t) =
         [
           Card.view
             [
-              p [ txt ctx.lang.error.email_prompt ];
+              p [ txt ctx.lang.error.lost_your_link ];
               Forms.form ~csrf:ctx.csrf
                 ~action:(Path.link Path.auth_email ())
-                ~submit:[ txt ctx.lang.sign_in.send ]
+                ~submit:[ txt ctx.lang.sign_in.email_me_a_code ]
                 [ Record.User.input ctx.lang Entry.blank Domain.User.Email ];
             ];
         ]

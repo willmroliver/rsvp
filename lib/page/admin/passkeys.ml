@@ -11,11 +11,11 @@ let view ~rp ~challenge (user : D.User.id D.User.t) credentials
           (match credentials with
           | [] ->
               Part.Passkey.create ~action:Path.passkey ~challenge ~rp user
-                ~prompt:ctx.lang.passkey.register_prompt
-                ~submit:ctx.lang.passkey.register ctx
+                ~prompt:ctx.lang.passkey.register_to_continue
+                ~submit:ctx.lang.passkey.register_a_passkey ctx
           | credentials ->
               Part.Passkey.get ~action:Path.passkey_verify ~challenge ~rp
-                credentials ~prompt:ctx.lang.passkey.verify_prompt
-                ~submit:ctx.lang.passkey.verify ctx);
+                credentials ~prompt:ctx.lang.passkey.confirm_its_you
+                ~submit:ctx.lang.passkey.verify_with_passkey ctx);
         ];
     ]
