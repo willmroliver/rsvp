@@ -69,14 +69,14 @@ let added =
   In.form
   @@ pipe
        (fun fields ->
-         let open Encoding.Decode in
-         let+ album =
-           Encoding.Field.one Wire.Photo.Album.id_codec fields
-             Wire.Photo.Album.within
-         and+ photos = Wire.Photo.chosen_photos fields in
-         (album, photos))
-       (fun ctx (album, photos) ->
-         Lwt_result.map (fun () -> album) (Albums.add ctx album photos))
+         Result.map
+           (fun album -> (album, Wire.Photo.selection fields))
+           (Encoding.Field.one Wire.Photo.Album.id_codec fields
+              Wire.Photo.Album.within))
+       (fun ctx (album, selection) ->
+         Lwt_result.map
+           (fun () -> album)
+           (Albums.add_selection ctx album selection))
   @@ Out.redirect
        ~notice:(fun l -> l.notice.photos_added)
        (Path.link Path.admin_album)

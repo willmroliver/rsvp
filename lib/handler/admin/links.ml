@@ -53,8 +53,10 @@ let email config =
          let+ recipients = Mails.recipients ctx addressed in
          (v, letter, recipients, unaddressed))
   @@ fun (v, letter, recipients, unaddressed) req ->
-  let%lwt files = files config letter in
-  let%lwt results = Lwt_list.map_s (send config req ~files letter) recipients in
+  let%lwt fetched = fetched config letter in
+  let%lwt results =
+    Lwt_list.map_s (send config req ~fetched letter) recipients
+  in
   let sent, failed =
     List.partition_map
       (function Ok () -> Either.Left () | Error u -> Either.Right u)

@@ -39,57 +39,46 @@ include Spec.Make (struct
     | Audience -> fun _ -> ""
 end)
 
-let named language (c : Core.Albums.choices) : A.group -> string = function
-  | User u ->
-      Option.fold ~none:"" ~some:D.User.full_name
-        (List.find_opt
-           (fun (p : _ D.User.t) -> p.id = u)
-           (D.Household.users c.households))
-  | Household h ->
-      Option.fold ~none:"" ~some:Household.title
-        (List.find_opt (fun (x : D.Household.t) -> x.id = h) c.households)
-  | Event e ->
-      Option.fold ~none:""
-        ~some:(fun (x : _ D.Event.t) -> D.Text.local language x.title)
-        (List.find_opt (fun (x : _ D.Event.t) -> x.id = e) c.events)
-  | Form f ->
-      Option.fold ~none:""
-        ~some:(fun (x : _ D.Form.t) -> D.Text.local language x.title)
-        (List.find_opt (fun (x : _ D.Form.t) -> x.id = f) c.forms)
+let named language : Core.Albums.member -> string = function
+  | User u -> D.User.full_name u
+  | Household h -> Household.title h
+  | Event e -> D.Text.local language e.title
+  | Form f -> D.Text.local language f.title
 
-let audience (l : Lang.t) choices (a : _ A.t) =
-  match a.audience with
-  | Everyone -> l.albums.everyone
-  | Only gs ->
-      String.concat ", "
-        (List.map (named l.language choices) (Proof.Lists.to_list gs))
+let audience (l : Lang.t) : Core.Albums.member list -> string = function
+  | [] -> l.albums.everyone
+  | members -> String.concat ", " (List.map (named l.language) members)
 
-let display (l : Lang.t) choices (a : _ A.t) =
+let display (l : Lang.t) (v : Core.Albums.listed) =
   List.map2
     (fun (A.Any f) (label, shown) ->
       match f with
-      | Audience -> (label, audience l choices a)
+      | Audience -> (label, audience l v.audience)
       | Title | Description | Access -> (label, shown))
     A.all
-    (display l (l.language, a))
+    (display l (l.language, v.album))
 
 let groups (l : Lang.t) (c : Core.Albums.choices) =
-  let named = named l.language c in
-  let of_kind make items =
-    List.map
-      (fun i ->
-        let g = make i in
-        (g, named g))
-      items
+  let of_kind make id items =
+    List.map (fun i -> (id i, named l.language (make i))) items
   in
   [
     ( l.albums.invited_to,
-      of_kind (fun (e : _ D.Event.t) -> A.Event e.id) c.events );
-    (l.albums.asked, of_kind (fun (f : _ D.Form.t) -> A.Form f.id) c.forms);
+      of_kind
+        (fun e -> A.Event e)
+        (fun (e : _ D.Event.t) -> A.Event e.id)
+        c.events );
+    ( l.albums.asked,
+      of_kind (fun f -> A.Form f) (fun (f : _ D.Form.t) -> A.Form f.id) c.forms
+    );
     ( l.albums.households,
-      of_kind (fun (h : D.Household.t) -> A.Household h.id) c.households );
+      of_kind
+        (fun h -> A.Household h)
+        (fun (h : D.Household.t) -> A.Household h.id)
+        c.households );
     ( l.albums.guests,
       of_kind
+        (fun u -> A.User u)
         (fun (u : _ D.User.t) -> A.User u.id)
         (D.Household.users c.households) );
   ]

@@ -14,18 +14,18 @@ let format_codec =
     | Avif -> "avif")
 
 let field = "photos"
+let tag = "photo"
 let kind format = "image/" ^ format_codec.encode format
-let name (digest, format) = digest ^ "." ^ format_codec.encode format
+
+let name ((digest : digest), format) =
+  (digest :> string) ^ "." ^ format_codec.encode format
 
 let of_name v =
   match String.split_on_char '.' v with
-  | [ digest; extension ]
-    when String.length digest = 64
-         && String.for_all
-              (function '0' .. '9' | 'a' .. 'f' -> true | _ -> false)
-              digest ->
-      Result.to_option
-        (Result.map (fun f -> (digest, f)) (format_codec.decode extension))
+  | [ hex; extension ] ->
+      Option.bind (digest hex) (fun d ->
+          Result.to_option
+            (Result.map (fun f -> (d, f)) (format_codec.decode extension)))
   | _ -> None
 
 let file (p : _ t) = (p.digest, p.format)
@@ -86,24 +86,31 @@ let taken v =
         (Domain.Calendar.make_datetime ~year ~month ~day ~hour ~minute))
   |> Option.join
 
-let tags =
-  [
-    "ImageWidth";
-    "ImageHeight";
-    "Orientation";
-    "Rotation";
-    "DateTimeOriginal";
-    "CreateDate";
-  ]
+let width = "ImageWidth"
+let height = "ImageHeight"
+let orientation = "Orientation"
+let rotation = "Rotation"
+let original = "DateTimeOriginal"
+let created = "CreateDate"
+let tags = [ width; height; orientation; rotation; original; created ]
 
 let exif line =
-  match String.split_on_char '\t' (String.trim line) with
-  | [ width; height; orientation; rotation; original; created ] -> (
-      match (int_of_string_opt width, int_of_string_opt height) with
+  let values = String.split_on_char '\t' (String.trim line) in
+  let read tag =
+    Option.value ~default:""
+      (List.find_map
+         (fun (i, t) -> if t = tag then List.nth_opt values i else None)
+         (List.mapi (fun i t -> (i, t)) tags))
+  in
+  match List.compare_lengths tags values with
+  | 0 -> (
+      match
+        (int_of_string_opt (read width), int_of_string_opt (read height))
+      with
       | Some w, Some h when w > 0 && h > 0 ->
           Ok
-            ( upright orientation rotation w h,
-              List.find_map taken [ original; created ] )
+            ( upright (read orientation) (read rotation) w h,
+              List.find_map taken [ read original; read created ] )
       | _ -> Error ("no dimensions in " ^ line))
   | _ -> Error ("unexpected metadata: " ^ line)
 
@@ -132,33 +139,21 @@ module Album = struct
       | Viewing -> "viewing"
       | Sharing -> "sharing")
 
-  let kinds =
-    [
-      ("user", fun n -> User (Domain.User.Id n));
-      ("household", fun n -> Household (Domain.Household.Id n));
-      ("event", fun n -> Event (Domain.Event.Id n));
-      ("form", fun n -> Form (Domain.Form.Id n));
-    ]
+  let tag = "album"
 
   let group_codec =
-    Codec.
-      {
-        encode =
-          (function
-          | User u -> "user-" ^ string_of_int (Domain.User.id_to_int u)
-          | Household h ->
-              "household-" ^ string_of_int (Domain.Household.id_to_int h)
-          | Event e -> "event-" ^ string_of_int (Domain.Event.id_to_int e)
-          | Form f -> "form-" ^ string_of_int (Domain.Form.id_to_int f));
-        decode =
-          (fun v ->
-            match String.split_on_char '-' v with
-            | [ kind; n ] ->
-                Option.to_result ~none:("not a group: " ^ v)
-                  (Option.bind (List.assoc_opt kind kinds) (fun make ->
-                       Option.map make (int_of_string_opt n)))
-            | _ -> Error ("not a group: " ^ v));
-      }
+    Codec.tagged
+      (function
+        | User u -> (User.tag, Domain.User.id_to_int u)
+        | Household h -> (Household.tag, Domain.Household.id_to_int h)
+        | Event e -> (Event.tag, Domain.Event.id_to_int e)
+        | Form f -> (Form.tag, Domain.Form.id_to_int f))
+      [
+        (User.tag, fun n -> User (Domain.User.Id n));
+        (Household.tag, fun n -> Household (Domain.Household.Id n));
+        (Event.tag, fun n -> Event (Domain.Event.Id n));
+        (Form.tag, fun n -> Form (Domain.Form.Id n));
+      ]
 
   module Model =
     GADT.Make
@@ -201,41 +196,34 @@ module Album = struct
   let decode language = strict Model.names (parse language)
 end
 
-let shown = "shown"
+let selection_name = "selection"
 
-let selection_codec =
-  Codec.
-    {
-      encode =
-        (function
-        | Everything -> "all"
-        | Uploaded_by u -> "user-" ^ string_of_int (Domain.User.id_to_int u)
-        | Household h ->
-            "household-" ^ string_of_int (Domain.Household.id_to_int h)
-        | During e -> "event-" ^ string_of_int (Domain.Event.id_to_int e)
-        | Album a -> "album-" ^ string_of_int (Domain.Photo.Album.id_to_int a));
-      decode =
-        (fun v ->
-          match String.split_on_char '-' v with
-          | [ "all" ] -> Ok Everything
-          | [ kind; n ] ->
-              Option.to_result ~none:("not a selection: " ^ v)
-                (Option.bind (int_of_string_opt n) (fun n ->
-                     match kind with
-                     | "user" -> Some (Uploaded_by (Domain.User.Id n))
-                     | "household" -> Some (Household (Domain.Household.Id n))
-                     | "event" -> Some (During (Domain.Event.Id n))
-                     | "album" -> Some (Album (Domain.Photo.Album.Id n))
-                     | _ -> None))
-          | _ -> Error ("not a selection: " ^ v));
-    }
-
-let selection_query s = [ (shown, selection_codec.encode s) ]
+let selection_query = function
+  | Everything -> []
+  | Uploaded_by u ->
+      [ (selection_name, Codec.tag User.tag (Domain.User.id_to_int u)) ]
+  | Household h ->
+      [
+        (selection_name, Codec.tag Household.tag (Domain.Household.id_to_int h));
+      ]
+  | During e ->
+      [ (selection_name, Codec.tag Event.tag (Domain.Event.id_to_int e)) ]
+  | Album a ->
+      [ (selection_name, Codec.tag Album.tag (Domain.Photo.Album.id_to_int a)) ]
 
 let selection q =
   Option.fold ~none:Everything
-    ~some:(fun v -> Result.value ~default:Everything (selection_codec.decode v))
-    (List.assoc_opt shown q)
+    ~some:(fun v ->
+      Result.value ~default:Everything
+        (Codec.untag
+           [
+             (User.tag, fun n -> Uploaded_by (Domain.User.Id n));
+             (Household.tag, fun n -> Household (Domain.Household.Id n));
+             (Event.tag, fun n -> During (Domain.Event.Id n));
+             (Album.tag, fun n -> Album (Domain.Photo.Album.Id n));
+           ]
+           v))
+    (List.assoc_opt selection_name q)
 
 let chosen = "photo"
 

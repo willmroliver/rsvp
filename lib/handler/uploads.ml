@@ -9,9 +9,11 @@ end
 let file = Wire.Photo.stored
 
 let parse uploader content =
-  match Wire.Photo.sniff content with
-  | None -> Lwt.return_error "not a photo"
-  | Some format -> (
+  match
+    (Wire.Photo.sniff content, D.Photo.digest (Platform.Files.digest content))
+  with
+  | None, _ | _, None -> Lwt.return_error "not a photo"
+  | Some format, Some digest -> (
       match%lwt Platform.Exiftool.read ~tags:Wire.Photo.tags content with
       | Error e -> Lwt.return_error e
       | Ok line -> (
@@ -22,7 +24,7 @@ let parse uploader content =
                 (fun stripped ->
                   ( ({
                        id = ();
-                       digest = Platform.Files.digest content;
+                       digest;
                        uploader = Some uploader;
                        format;
                        dims;

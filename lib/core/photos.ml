@@ -1,22 +1,38 @@
 open Port
 open Domain
 open Lwt_result.Syntax
+module Album = Photo.Album
+
+type subject =
+  (User.id User.t, Household.t, Event.id Event.t, Album.id Album.t) Photo.within
+
+let selection : subject -> Photo.selection = function
+  | Everything -> Everything
+  | Uploaded_by u -> Uploaded_by u.id
+  | Household h -> Household h.id
+  | During e -> During e.id
+  | Album a -> Album a.id
 
 type overview = {
   selection : Photo.selection;
   photos : Photo.id Photo.t list;
   uploads : (Household.t * (User.id User.t * int) list) list;
   events : Event.id Event.t list;
-  albums : Photo.Album.id Photo.Album.t list;
+  albums : Album.id Album.t list;
 }
 
-type shown = {
-  overview : overview;
+type 'within view = {
+  within : 'within;
   photo : Photo.id Photo.t;
   uploader : User.id User.t option;
   before : Photo.id Photo.t option;
   after : Photo.id Photo.t option;
-  chosen : Photo.Album.id list;
+}
+
+type filed = {
+  subject : subject;
+  albums : Album.id Album.t list;
+  chosen : Album.id list;
 }
 
 module Make
@@ -42,7 +58,6 @@ struct
         S.Photos.insert ~db:ctx.db p
 
   let create ctx ~bucket ~file uploads = all (store ctx ~bucket ~file) uploads
-  let list ctx () = S.Photos.list ~db:ctx.db
 
   let uploader ctx (p : _ Photo.t) =
     match p.uploader with
@@ -57,32 +72,59 @@ struct
         List.find_map (fun (u : _ User.t) -> Photo.uploaded_by u.id p) users)
       photos
 
-  let selected ctx all events = function
-    | Photo.Everything -> Lwt_result.return all
+  let found make r =
+    Lwt.map
+      (function
+        | Ok v -> Ok (make v)
+        | Error Error.Not_found -> Ok Photo.Everything
+        | Error e -> Error e)
+      r
+
+  let resolve ctx : Photo.selection -> subject io =
+    let db = ctx.db in
+    function
+    | Everything -> Lwt_result.return Photo.Everything
     | Uploaded_by u ->
-        Lwt_result.return (List.filter_map (Photo.uploaded_by u) all)
+        found
+          (fun h ->
+            Option.fold ~none:Photo.Everything
+              ~some:(fun u -> Photo.Uploaded_by u)
+              (Household.user h u))
+          (S.Households.of_user ~db u)
+    | Household h -> found (fun h -> Photo.Household h) (S.Households.get ~db h)
+    | During e -> found (fun e -> Photo.During e) (S.Events.get ~db e)
+    | Album a -> found (fun a -> Photo.Album a) (S.Albums.get ~db a)
+
+  let photos ctx : subject -> _ = function
+    | Everything -> S.Photos.list ~db:ctx.db
+    | Uploaded_by u -> S.Photos.of_uploader ~db:ctx.db u.id
     | Household h ->
-        let+ h = S.Households.get ~db:ctx.db h in
+        let+ all = S.Photos.list ~db:ctx.db in
         by (Proof.Lists.to_list h.users) all
     | During e ->
-        Lwt_result.return
-          (Option.fold ~none:[]
-             ~some:(fun (ev : _ Event.t) ->
-               List.filter_map (Photo.during ev.schedule) all)
-             (List.find_opt (fun (ev : _ Event.t) -> ev.id = e) events))
+        let+ all = S.Photos.list ~db:ctx.db in
+        List.filter_map (Photo.during e.schedule) all
     | Album a ->
-        let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a ] in
+        let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a.id ] in
         List.map snd photos
+
+  let view ctx within photos (photo : _ Photo.t) =
+    let+ uploader = uploader ctx photo in
+    let before, after =
+      Option.value ~default:(None, None) (Photo.around photos photo.id)
+    in
+    { within; photo; uploader; before; after }
 
   let overview ctx selection =
     let* all = S.Photos.list ~db:ctx.db in
     let* households = S.Households.list ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
     let* albums = S.Albums.list ~db:ctx.db in
-    let+ photos = selected ctx all events selection in
+    let* subject = resolve ctx selection in
+    let+ shown = photos ctx subject in
     {
       selection;
-      photos = Photo.chronological photos;
+      photos = Photo.chronological shown;
       uploads =
         List.filter_map
           (fun (h : Household.t) ->
@@ -103,20 +145,18 @@ struct
 
   let get ctx selection id =
     let* photo = S.Photos.get ~db:ctx.db id in
-    let* within = overview ctx selection in
-    let* overview =
-      match Photo.around within.photos id with
-      | Some _ -> Lwt_result.return within
-      | None -> overview ctx Everything
+    let* subject = resolve ctx selection in
+    let* within = photos ctx subject in
+    let* subject, shown =
+      match Photo.around within id with
+      | Some _ -> Lwt_result.return (subject, within)
+      | None ->
+          let+ all = S.Photos.list ~db:ctx.db in
+          (Photo.Everything, all)
     in
-    let before, after =
-      Option.fold ~none:(None, None)
-        ~some:(fun (before, _, after) -> (before, after))
-        (Photo.around overview.photos id)
-    in
-    let* uploader = uploader ctx photo in
-    let+ chosen = S.Album_photos.of_photo ~db:ctx.db id in
-    { overview; photo; uploader; before; after; chosen }
+    let* albums = S.Albums.list ~db:ctx.db in
+    let* chosen = S.Album_photos.of_photo ~db:ctx.db id in
+    view ctx { subject; albums; chosen } (Photo.chronological shown) photo
 
   let update_albums ctx id albums = S.Album_photos.replace ~db:ctx.db id albums
 

@@ -86,6 +86,13 @@ let photos e =
           None)
     (nodes e)
 
+type ('event, 'form, 'photo, 'album) available = {
+  events : 'event list;
+  forms : 'form list;
+  photos : 'photo list;
+  albums : 'album list;
+}
+
 type ('id, 't) t = {
   id : 'id;
   subject : Text.t Localised.t;

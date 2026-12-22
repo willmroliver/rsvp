@@ -35,4 +35,5 @@ let button_form ?(a = []) ?(fields = []) ~csrf ~action content =
 let link ?(a = []) path content =
   Tyxml.Html.a ~a:(a_href (Http.Route.to_string path) :: a) content
 
-let button_link ?(a = []) path = link ~a:(a_class [ Class.button ] :: a) path
+let button_link ?(a = []) ?(classes = []) path =
+  link ~a:(a_class (Class.button :: classes) :: a) path

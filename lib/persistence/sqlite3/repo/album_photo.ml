@@ -12,20 +12,21 @@ let pairs ~db where =
   |> collect db (fun (a, (p, ())) -> Ok (D.Photo.Album.Id a, D.Photo.Id p))
 
 let of_albums ~db albums =
-  let* rows =
-    pairs ~db (one_of album_id (List.map D.Photo.Album.id_to_int albums))
+  let photos, key, photo = Photo.joined () in
+  let+ rows =
+    Query.select Expr.(album_id :: photo) ~from:table
+    |> Query.join photos ~on:Expr.(photo_id = key)
+    |> Query.where (one_of album_id (List.map D.Photo.Album.id_to_int albums))
+    |> collect db (fun (a, row) ->
+        Result.map (fun p -> (D.Photo.Album.Id a, p)) (Photo.decode row))
   in
-  let* photos = Photo.of_ids ~db (List.sort_uniq compare (List.map snd rows)) in
-  Lwt_result.return
-    (List.concat_map
-       (fun a ->
-         List.map
-           (fun p -> (a, p))
-           (D.Photo.chronological
-              (List.filter
-                 (fun (p : _ D.Photo.t) -> List.mem (a, p.id) rows)
-                 photos)))
-       albums)
+  List.concat_map
+    (fun a ->
+      List.map
+        (fun p -> (a, p))
+        (D.Photo.chronological
+           (List.filter_map (fun (k, p) -> if k = a then Some p else None) rows)))
+    albums
 
 let of_photo ~db p =
   Lwt_result.map (List.map fst)

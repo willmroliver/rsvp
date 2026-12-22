@@ -4,6 +4,7 @@ open Field
 open Field.GADT
 
 let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let tag = "user"
 
 let sign_in_codec =
   Codec.enum ~all:sign_ins (fun (s : sign_in) ->

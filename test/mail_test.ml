@@ -72,10 +72,11 @@ let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
 let part = Gen.expr ~event:Gen.event_id ~form:Gen.form_id Gen.text
 
 let compose ?(l = Lang.en_gb) ?(events = []) ?(forms = []) ?(photos = [])
-    ?(albums = []) ?(files = ([], [])) r m =
+    ?(albums = []) ?(fetched = []) r m =
   Page.Mail.compose l ~origin ~now:0. ~url:onward
     ~image:(fun p -> "cid:" ^ Page.Mail.cid p)
-    ~events ~forms ~photos ~albums ~files r m
+    ~available:{ events; forms; photos; albums }
+    ~fetched r m
 
 let suite =
   suite "Platform.Cloudflare.Email"
@@ -178,7 +179,11 @@ let suite =
           and lost = { p with id = Domain.Photo.Id 7 } in
           let m =
             compose ~photos:[ shown; kept; lost ]
-              ~files:([ (shown, "inline bytes") ], [ (kept, "attached bytes") ])
+              ~fetched:
+                [
+                  (Inline (Page.Mail.cid shown), shown, "inline bytes");
+                  (Attached, kept, "attached bytes");
+                ]
               (recipient h email)
               {
                 invited with

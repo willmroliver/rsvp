@@ -2,11 +2,7 @@ open Common
 module Service = Core.Albums.Make (Context) (Uploads.Stores)
 
 let list =
-  In.unit
-  @@ pipe Result.ok (fun ctx () ->
-      Lwt_result.bind (Service.list ctx ()) (fun albums ->
-          Lwt_result.map (fun c -> (albums, c)) (Service.choices ctx ())))
-  @@ Out.html Page.Admin.Albums.list
+  In.unit @@ pipe Result.ok Service.list @@ Out.html Page.Admin.Albums.list
 
 let new_ =
   In.unit
@@ -61,3 +57,11 @@ let add (config : Config.t) =
       Service.upload ctx ~bucket:config.files ~file:Uploads.file id uploads)
     (Uploads.uploaded (Path.link Path.admin_album id) refused)
     uploads
+
+let chosen =
+  In.param Path.admin_album_chosen @@ fun id ->
+  In.form
+  @@ pipe Wire.Photo.chosen_photos (fun ctx photos -> Service.add ctx id photos)
+  @@ Out.to_path
+       ~notice:(fun l -> l.notice.photos_added)
+       (Path.link Path.admin_album id)

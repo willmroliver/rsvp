@@ -55,6 +55,24 @@ let const t c err =
   }
 
 let identity = { encode = (fun v -> v); decode = (fun v -> Ok v) }
+let tag name n = name ^ "-" ^ string_of_int n
+
+let untag cases v =
+  Option.to_result ~none:("unrecognised: " ^ v)
+    (match String.split_on_char '-' v with
+    | [ name; n ] ->
+        Option.bind (List.assoc_opt name cases) (fun make ->
+            Option.map make (int_of_string_opt n))
+    | _ -> None)
+
+let tagged encode cases =
+  {
+    encode =
+      (fun v ->
+        let name, n = encode v in
+        tag name n);
+    decode = untag cases;
+  }
 
 let enum ~all encode =
   {

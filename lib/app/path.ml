@@ -150,3 +150,4 @@ let admin_album_new = Static (admin_album_list @ [ "new" ])
 let admin_album = album admin_album_list []
 let admin_album_delete = album admin_album_list [ "delete" ]
 let admin_album_photos = album admin_album_list [ "photos" ]
+let admin_album_chosen = album admin_album_list [ "chosen" ]

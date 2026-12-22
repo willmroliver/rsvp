@@ -1090,13 +1090,22 @@ let suite =
               let* got = Repo.Albums.get ~db id in
               let* edited =
                 Repo.Albums.update ~db
-                  { got with audience = Everyone; access = Sharing }
+                  {
+                    got with
+                    audience = D.Photo.Album.audience [];
+                    access = Sharing;
+                  }
               in
               let* again = Repo.Albums.get ~db id in
               Lwt_result.return
                 (edited = ()
                 && got = { a with id }
-                && again = { got with audience = Everyone; access = Sharing })));
+                && again
+                   = {
+                       got with
+                       audience = D.Photo.Album.audience [];
+                       access = Sharing;
+                     })));
       case "an event an album is for is kept until the album is not" (fun () ->
           with_db (fun db ->
               let* e = event db in
@@ -1152,7 +1161,10 @@ let suite =
               let* id = Repo.Photo.insert ~db p in
               let* got = Repo.Photo.get ~db id in
               let* found = Repo.Photo.of_digest ~db p.digest in
-              let* missing = Repo.Photo.of_digest ~db (String.make 64 'x') in
+              let* missing =
+                Repo.Photo.of_digest ~db
+                  (Option.get (D.Photo.digest (String.make 64 'f')))
+              in
               Lwt_result.return
                 (got = { p with id } && found = Some got && missing = None)));
       case "a digest is stored once" (fun () ->

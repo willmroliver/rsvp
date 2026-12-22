@@ -202,9 +202,11 @@ let expr ?photo ?album ~event ~form text =
           ])
 
 let digest =
-  string_size
-    ~gen:(oneof_list (List.of_seq (String.to_seq "0123456789abcdef")))
-    (return 64)
+  map
+    (fun s -> Option.get (Photo.digest s))
+    (string_size
+       ~gen:(oneof_list (List.of_seq (String.to_seq "0123456789abcdef")))
+       (return 64))
 
 let photo uploader =
   map

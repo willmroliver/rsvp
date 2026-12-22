@@ -176,16 +176,19 @@ let suite =
              G.map2
                (fun p node -> Domain.Mail.Add (p, node))
                path
-               (G.oneof_list (Mail.blanks ~events ~forms ~photos ~albums));
+               (G.oneof_list (Mail.blanks { events; forms; photos; albums }));
              G.map (fun p -> Domain.Mail.Remove p) path;
              G.map (fun p -> Domain.Mail.Up p) path;
              G.map (fun p -> Domain.Mail.Down p) path;
            ])
         (round_trips
            (Mail.edit_codec
-              ~events:[ Domain.Event.Id 1; Domain.Event.Id 2 ]
-              ~forms:[ Domain.Form.Id 3 ] ~photos:[ Domain.Photo.Id 4 ]
-              ~albums:[ Domain.Photo.Album.Id 5 ]));
+              {
+                events = [ Domain.Event.Id 1; Domain.Event.Id 2 ];
+                forms = [ Domain.Form.Id 3 ];
+                photos = [ Domain.Photo.Id 4 ];
+                albums = [ Domain.Photo.Album.Id 5 ];
+              }));
       case "an event needs a complete address" (fun () ->
           let fields =
             Event.encode Language.En_gb (QCheck2.Gen.generate1 Gen.event)

@@ -30,13 +30,16 @@ let decode (key, (name, (uploader, (kind, (w, (h, (at, (text, ())))))))) =
     Result.map_error (fun e -> Errors.one field (Invalid e)) r
   in
   let+ format = invalid "format" (Wire.Photo.format_codec.decode kind)
+  and+ digest =
+    invalid "digest"
+      (Option.to_result ~none:("not a digest: " ^ name) (D.Photo.digest name))
   and+ taken =
     invalid "taken"
       ((Encoding.Field.optional Wire.Calendar.codec).decode (opt at))
   and+ caption = Wire.Photo.decode [ (W.name Caption, opt text) ] in
   ({
      id = D.Photo.Id key;
-     digest = name;
+     digest;
      uploader = Option.map (fun u -> D.User.Id u) uploader;
      format;
      dims = { width = w; height = h };
@@ -45,14 +48,46 @@ let decode (key, (name, (uploader, (kind, (w, (h, (at, (text, ())))))))) =
    }
     : _ D.Photo.t)
 
+let joined () =
+  let key, key_ref = Expr.as_ id ~name:"photo_pk" in
+  let name, name_ref = Expr.as_ digest ~name:"digest" in
+  let by, by_ref = Expr.as_ (Expr.nullable uploader_id) ~name:"uploader_id" in
+  let kind, kind_ref = Expr.as_ format ~name:"format" in
+  let w, w_ref = Expr.as_ width ~name:"width" in
+  let h, h_ref = Expr.as_ height ~name:"height" in
+  let at, at_ref = Expr.as_ (Expr.nullable taken) ~name:"taken" in
+  let text, text_ref =
+    Expr.as_ (Expr.nullable caption) ~name:(W.name Caption)
+  in
+  ( Query.select Expr.[ key; name; by; kind; w; h; at; text ] ~from:table,
+    key_ref,
+    Expr.[ key_ref; name_ref; by_ref; kind_ref; w_ref; h_ref; at_ref; text_ref ]
+  )
+
 let list ~db = select () |> collect db decode
+
+let outside ~db album =
+  select ()
+  |> Query.where
+       Expr.(
+         not
+           (in_ id
+              (Query.select
+                 [ Table.Album_photo.photo_id ]
+                 ~from:Table.Album_photo.table
+              |> Query.where
+                   Expr.(
+                     Table.Album_photo.album_id
+                     = i (D.Photo.Album.id_to_int album)))))
+  |> collect db decode
+  |> Lwt_result.map D.Photo.chronological
 
 let get ~db p =
   select () |> Query.where Expr.(id = i (D.Photo.id_to_int p)) |> find db decode
 
-let of_digest ~db d =
+let of_digest ~db (d : D.Photo.digest) =
   select ()
-  |> Query.where Expr.(digest = s d)
+  |> Query.where Expr.(digest = s (d :> string))
   |> collect db decode
   |> Lwt_result.map (function p :: _ -> Some p | [] -> None)
 
@@ -65,7 +100,7 @@ let insert ~db (p : D.Photo.draft D.Photo.t) =
   Query.insert ~table
     ~values:
       [
-        Expr.(digest := s p.digest);
+        Expr.(digest := s (p.digest :> string));
         Option.fold ~none:(Expr.unset uploader_id)
           ~some:(fun u -> Expr.(uploader_id := i (D.User.id_to_int u)))
           p.uploader;

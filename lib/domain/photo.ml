@@ -19,6 +19,12 @@ type format = Jpeg | Heic | Png | Webp | Avif
 let formats = [ Jpeg; Heic; Png; Webp; Avif ]
 
 type dims = { width : int; height : int }
+type digest = string
+
+let hex = function '0' .. '9' | 'a' .. 'f' -> true | _ -> false
+
+let digest s =
+  if String.length s = 64 && String.for_all hex s then Some s else None
 
 let fit size dims =
   let long = max dims.width dims.height in
@@ -32,7 +38,7 @@ let fit size dims =
 
 type 'id t = {
   id : 'id;
-  digest : string;
+  digest : digest;
   uploader : User.id option;
   format : format;
   dims : dims;
@@ -73,7 +79,7 @@ let chronological photos = List.sort taken_order photos
 let around photos id =
   let rec go before = function
     | p :: rest when p.id = id ->
-        Some (before, p, match rest with next :: _ -> Some next | [] -> None)
+        Some (before, match rest with next :: _ -> Some next | [] -> None)
     | p :: rest -> go (Some p) rest
     | [] -> None
   in
@@ -89,12 +95,13 @@ module Album = struct
 
   let accesses = [ Hidden; Viewing; Sharing ]
 
-  type group =
-    | User of User.id
-    | Household of Household.id
-    | Event of Event.id
-    | Form of Form.id
+  type ('user, 'household, 'event, 'form) member =
+    | User of 'user
+    | Household of 'household
+    | Event of 'event
+    | Form of 'form
 
+  type group = (User.id, Household.id, Event.id, Form.id) member
   type audience = Everyone | Only of group Proof.Lists.non_empty
 
   let audience groups =
@@ -158,9 +165,11 @@ module Album = struct
     match a.access with Sharing -> Some a | Hidden | Viewing -> None
 end
 
-type selection =
+type ('user, 'household, 'event, 'album) within =
   | Everything
-  | Uploaded_by of User.id
-  | Household of Household.id
-  | During of Event.id
-  | Album of Album.id
+  | Uploaded_by of 'user
+  | Household of 'household
+  | During of 'event
+  | Album of 'album
+
+type selection = (User.id, Household.id, Event.id, Album.id) within

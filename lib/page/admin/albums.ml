@@ -3,7 +3,7 @@ open Platform.Ui
 module D = Domain
 module A = D.Photo.Album
 
-let list (albums, choices) (ctx : Common.Context.t) =
+let list albums (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.albums
     ~actions:
       [
@@ -22,7 +22,7 @@ let list (albums, choices) (ctx : Common.Context.t) =
             ctx.lang.albums.audience;
             ctx.lang.nav.photos;
           ]
-        ~row:(fun ((a : A.id A.t), photos) ->
+        ~row:(fun ({ album = a; photos; audience } : Core.Albums.listed) ->
           [
             [
               Forms.link
@@ -30,7 +30,7 @@ let list (albums, choices) (ctx : Common.Context.t) =
                 [ txt (D.Text.local ctx.lang.language a.title) ];
             ];
             [ txt (Record.Album.access ctx.lang a.access) ];
-            [ txt (Record.Album.audience ctx.lang choices a) ];
+            [ txt (Record.Album.audience ctx.lang audience) ];
             [ txt (ctx.lang.albums.photos ~count:(List.length photos)) ];
           ])
         albums;
@@ -60,19 +60,14 @@ let library (ctx : Common.Context.t) (v : Core.Albums.edited) =
           (summary [ txt ctx.lang.albums.add_existing ])
           [
             Forms.form ~csrf:ctx.csrf
-              ~action:(Path.link Path.admin_photos_added ())
+              ~action:(Path.link Path.admin_album_chosen v.listed.album.id)
               ~submit:[ txt ctx.lang.albums.add_chosen ]
-              [
-                Forms.hidden
-                  ( Wire.Photo.Album.within,
-                    Wire.Photo.Album.id_codec.encode v.album.id );
-                Part.Photo.pick ctx ~name:Wire.Photo.chosen others;
-              ];
+              [ Part.Photo.pick ctx ~name:Wire.Photo.chosen others ];
           ];
       ]
 
 let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
-  let a = v.album in
+  let a = v.listed.album in
   Layout.admin
     ~title:(D.Text.local ctx.lang.language a.title)
     ~crumbs:[ (ctx.lang.nav.albums, Path.link Path.admin_albums ()) ]
@@ -88,7 +83,7 @@ let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
         [
           Editable.view ~id:"album" ~editing:(Panel.editing () focus)
             ~values:(Wire.Photo.Album.encode ctx.lang.language a)
-            (Details.view (Record.Album.display ctx.lang v.choices a))
+            (Details.view (Record.Album.display ctx.lang v.listed))
             (fun entry ->
               Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
                 ~action:(Path.link Path.admin_album a.id)
@@ -97,9 +92,12 @@ let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
         ];
       Card.view
         ([
-           h2 [ txt (ctx.lang.albums.photos ~count:(List.length v.photos)) ];
+           h2
+             [
+               txt (ctx.lang.albums.photos ~count:(List.length v.listed.photos));
+             ];
            Part.Photo.upload ctx (Path.link Path.admin_album_photos a.id);
-           Part.Photo.grid ctx ~link:(Photos.photo (Album a.id)) v.photos;
+           Part.Photo.grid ctx ~link:(Photos.photo (Album a.id)) v.listed.photos;
          ]
         @ library ctx v);
     ]

@@ -3,25 +3,25 @@ open Domain
 open Lwt_result.Syntax
 module Album = Photo.Album
 
-type shown = {
-  album : Album.id Album.t option;
-  before : Photo.id Photo.t option;
-  photo : Photo.id Photo.t;
-  after : Photo.id Photo.t option;
-  uploader : User.id User.t option;
-}
+type member =
+  (User.id User.t, Household.t, Event.id Event.t, Form.id Form.t) Album.member
 
-type edited = {
-  album : Album.id Album.t;
-  photos : Photo.id Photo.t list;
-  others : Photo.id Photo.t list;
-  choices : choices;
-}
-
-and choices = {
+type choices = {
   households : Household.t list;
   events : Event.id Event.t list;
   forms : Form.id Form.t list;
+}
+
+type listed = {
+  album : Album.id Album.t;
+  photos : Photo.id Photo.t list;
+  audience : member list;
+}
+
+type edited = {
+  listed : listed;
+  others : Photo.id Photo.t list;
+  choices : choices;
 }
 
 module Make
@@ -40,6 +40,32 @@ struct
   open Context
   module Photos = Photos.Make (Context) (S)
 
+  let choices ctx () =
+    let* households = S.Households.list ~db:ctx.db in
+    let* events = S.Events.list ~db:ctx.db in
+    let+ forms = S.Forms.list ~db:ctx.db in
+    { households; events; forms }
+
+  let member (c : choices) : Album.group -> member option = function
+    | User u ->
+        Option.map
+          (fun x -> Album.User x)
+          (List.find_opt
+             (fun (x : _ User.t) -> x.id = u)
+             (Household.users c.households))
+    | Household h ->
+        Option.map
+          (fun x -> Album.Household x)
+          (List.find_opt (fun (x : Household.t) -> x.id = h) c.households)
+    | Event e ->
+        Option.map
+          (fun x -> Album.Event x)
+          (List.find_opt (fun (x : _ Event.t) -> x.id = e) c.events)
+    | Form f ->
+        Option.map
+          (fun x -> Album.Form x)
+          (List.find_opt (fun (x : _ Form.t) -> x.id = f) c.forms)
+
   let with_photos ctx albums =
     let+ photos =
       S.Album_photos.of_albums ~db:ctx.db
@@ -53,39 +79,31 @@ struct
             photos ))
       albums
 
-  let one ctx album =
-    let+ photos = S.Album_photos.of_albums ~db:ctx.db [ album.Album.id ] in
-    (album, List.map snd photos)
-
-  let list ctx () =
-    let* albums = S.Albums.list ~db:ctx.db in
-    with_photos ctx albums
-
-  let choices ctx () =
-    let* households = S.Households.list ~db:ctx.db in
-    let* events = S.Events.list ~db:ctx.db in
-    let+ forms = S.Forms.list ~db:ctx.db in
-    { households; events; forms }
-
-  let create ctx album = S.Albums.insert ~db:ctx.db album
-
-  let get ctx id =
-    let* album = S.Albums.get ~db:ctx.db id in
-    let* album, photos = one ctx album in
-    let* all = S.Photos.list ~db:ctx.db in
-    let+ choices = choices ctx () in
+  let listed choices ((album : _ Album.t), photos) =
     {
       album;
       photos;
-      others =
-        List.filter_map
-          (fun (p : _ Photo.t) ->
-            match List.find_opt (fun (q : _ Photo.t) -> q.id = p.id) photos with
-            | Some _ -> None
-            | None -> Some p)
-          (Photo.chronological all);
-      choices;
+      audience = List.filter_map (member choices) (Album.groups album.audience);
     }
+
+  let list ctx () =
+    let* albums = S.Albums.list ~db:ctx.db in
+    let* choices = choices ctx () in
+    let+ shown = with_photos ctx albums in
+    List.map (listed choices) shown
+
+  let create ctx album = S.Albums.insert ~db:ctx.db album
+
+  let photos_of ctx (album : _ Album.t) =
+    let+ photos = S.Album_photos.of_albums ~db:ctx.db [ album.id ] in
+    List.map snd photos
+
+  let get ctx id =
+    let* album = S.Albums.get ~db:ctx.db id in
+    let* choices = choices ctx () in
+    let* photos = photos_of ctx album in
+    let+ others = S.Photos.outside ~db:ctx.db id in
+    { listed = listed choices (album, photos); others; choices }
 
   let update ctx language id album =
     let* old = S.Albums.get ~db:ctx.db id in
@@ -94,9 +112,14 @@ struct
   let delete ctx id = S.Albums.delete ~db:ctx.db id
   let add ctx id photos = S.Album_photos.insert ~db:ctx.db id photos
 
+  let add_selection ctx id selection =
+    let* subject = Photos.resolve ctx selection in
+    let* photos = Photos.photos ctx subject in
+    add ctx id (List.map (fun (p : _ Photo.t) -> p.id) photos)
+
   let upload ctx ~bucket ~file id uploads =
     let* ids = Photos.create ctx ~bucket ~file uploads in
-    let+ () = S.Album_photos.insert ~db:ctx.db id ids in
+    let+ () = add ctx id ids in
     ids
 
   let person ctx (link : _ Auth.link) user =
@@ -123,7 +146,9 @@ struct
   let view ctx person id =
     let* album = S.Albums.get ~db:ctx.db id in
     match Album.reaches person album with
-    | Some album -> one ctx album
+    | Some album ->
+        let+ photos = photos_of ctx album in
+        (album, photos)
     | None -> Lwt_result.fail Error.Not_found
 
   let share ctx ~bucket ~file person id uploads =
@@ -149,16 +174,8 @@ struct
     in
     match (chosen, Photo.uploaded_by user p) with
     | None, None -> Lwt_result.fail Error.Not_found
-    | Some a, _ -> (
-        let* _, photos = one ctx a in
-        let+ uploader = Photos.uploader ctx p in
-        match Photo.around photos id with
-        | Some (before, photo, after) ->
-            { album = Some a; before; photo; after; uploader }
-        | None ->
-            { album = Some a; before = None; photo = p; after = None; uploader }
-        )
-    | None, Some p ->
-        let+ uploader = Photos.uploader ctx p in
-        { album = None; before = None; photo = p; after = None; uploader }
+    | Some a, _ ->
+        let* photos = photos_of ctx a in
+        Photos.view ctx (Some a) photos p
+    | None, Some p -> Photos.view ctx None [] p
 end

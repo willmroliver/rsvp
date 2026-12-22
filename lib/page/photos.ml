@@ -2,7 +2,8 @@ open Tyxml.Html
 open Platform.Ui
 module D = Domain
 
-let view focus (s : Core.Albums.shown) (ctx : Common.Context.t) =
+let view focus (s : D.Photo.Album.id D.Photo.Album.t option Core.Photos.view)
+    (ctx : Common.Context.t) =
   let p = s.photo in
   let yours =
     Option.bind ctx.user (fun (u : _ D.User.t) -> D.Photo.uploaded_by u.id p)
@@ -16,7 +17,7 @@ let view focus (s : Core.Albums.shown) (ctx : Common.Context.t) =
                ( D.Text.local ctx.lang.language a.title,
                  Path.link Path.album_view a.id );
              ])
-           s.album)
+           s.within)
     ctx
     ([
        Part.Photo.view ctx p;
@@ -25,7 +26,7 @@ let view focus (s : Core.Albums.shown) (ctx : Common.Context.t) =
            Option.fold
              ~none:(Path.link Path.photo_view p.id)
              ~some:(fun a -> Albums.photo_link a p)
-             s.album)
+             s.within)
          s.before s.after;
        Card.view
          [

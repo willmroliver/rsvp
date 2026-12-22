@@ -58,7 +58,7 @@ let downloads (ctx : Common.Context.t) (p : _ D.Photo.t) =
         (file p)
         [ txt ctx.lang.photos.download_original ];
       Platform.Ui.Forms.button_link
-        ~a:[ a_download (Some (p.digest ^ ".jpeg")) ]
+        ~a:[ a_download (Some ((p.digest :> string) ^ ".jpeg")) ]
         (source ~format:"jpeg" ctx Xl p)
         [ txt ctx.lang.photos.download_jpeg ];
     ]
@@ -97,16 +97,9 @@ let pick (ctx : Common.Context.t) ~name photos =
 let step (ctx : Common.Context.t) ~link icon label = function
   | Some (p : _ D.Photo.t) ->
       [
-        Platform.Ui.Forms.link
-          ~a:
-            [
-              a_class
-                [
-                  Platform.Ui.Forms.Class.button; Platform.Ui.Forms.Class.quiet;
-                ];
-              a_aria "label" [ label ];
-              a_title label;
-            ]
+        Platform.Ui.Forms.button_link
+          ~classes:[ Platform.Ui.Forms.Class.quiet ]
+          ~a:[ a_aria "label" [ label ]; a_title label ]
           (link p)
           [ Platform.Ui.Icon.view icon ];
       ]

@@ -154,26 +154,37 @@ let albums =
           Wire.Photo.Album.decode Language.En_gb
             (Wire.Photo.Album.encode Language.En_gb a)
           = Ok a);
-      property "a photo is shown between its neighbours in time"
+      property
+        "photos are in the order taken, the undated last, each between the \
+         photos beside it"
         G.(list_size (int_range 1 8) (Gen.photo None))
         (fun drafts ->
           let photos =
             P.chronological
               (List.mapi (fun i (p : _ P.t) -> { p with id = P.Id i }) drafts)
           in
-          List.for_all
-            (fun (p : _ P.t) ->
-              match P.around photos p.id with
-              | Some (before, q, after) ->
-                  q = p
-                  && Option.fold ~none:true
-                       ~some:(fun b -> P.taken_order b p < 0)
-                       before
-                  && Option.fold ~none:true
-                       ~some:(fun n -> P.taken_order p n < 0)
-                       after
-              | None -> false)
-            photos);
+          let dated, undated =
+            List.partition_map
+              (fun (p : _ P.t) ->
+                Option.fold ~none:(Either.Right p)
+                  ~some:(fun t -> Either.Left t)
+                  p.taken)
+              photos
+          in
+          List.sort
+            Domain.Calendar.(
+              fun a b -> match compare a b with LT -> -1 | Eq -> 0 | GT -> 1)
+            dated
+          = dated
+          && List.for_all (fun (p : _ P.t) -> p.taken = None) undated
+          && List.length dated + List.length undated = List.length photos
+          && List.for_all
+               (fun (i, (p : _ P.t)) ->
+                 P.around photos p.id
+                 = Some
+                     ( (if i = 0 then None else List.nth_opt photos (i - 1)),
+                       List.nth_opt photos (i + 1) ))
+               (List.mapi (fun i p -> (i, p)) photos));
     ]
 
 module Photos =
@@ -313,7 +324,8 @@ let service =
                      Check.holds "not stepping within the album"
                        (id inside.before = Some p1 && id inside.after = None);
                      Check.holds "not falling back to every photo"
-                       (outside.overview.selection = Everything
+                       (Core.Photos.selection outside.within.subject
+                        = Everything
                        && id outside.before = Some p1
                        && id outside.after = Some p3);
                    ])));

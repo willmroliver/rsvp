@@ -112,3 +112,101 @@ let suite =
               Check.equal ~expected:None (local "https://evil.example");
             ]);
     ]
+
+let page html (ctx : Page.Common.Context.t) =
+  Format.asprintf "%a" (Tyxml.Html.pp ()) (html ctx)
+
+let tags html =
+  List.filter_map
+    (fun chunk ->
+      match String.index_opt chunk '>' with
+      | Some i -> Some (String.sub chunk 0 i)
+      | None -> None)
+    (List.tl (String.split_on_char '<' html))
+
+let classes tag =
+  List.length
+    (List.filter
+       (String.starts_with ~prefix:"class=\"")
+       (String.split_on_char ' ' tag))
+
+let context : Page.Common.Context.t =
+  {
+    csrf = "token";
+    path = Path.link Path.home ();
+    theme = Default;
+    stylesheet = Path.link Path.home ();
+    notices = [];
+    user = None;
+    lang = Lang.en_gb;
+    maps = None;
+    images = Transformed;
+  }
+
+let photos = G.list_size (G.int_range 1 4) (Gen.photo None)
+
+let numbered drafts =
+  List.mapi
+    (fun i (p : _ Domain.Photo.t) -> { p with id = Domain.Photo.Id i })
+    drafts
+
+let album =
+  G.map
+    (fun (a : _ Domain.Photo.Album.t) ->
+      { a with id = Domain.Photo.Album.Id 1 })
+    (Gen.album (G.return []))
+
+let pages =
+  Harness.suite "Pages"
+    [
+      property ~count:50
+        "no element on a gallery page carries two class attributes"
+        G.(pair photos album)
+        (fun (drafts, a) ->
+          let shown = numbered drafts in
+          let p = List.hd shown in
+          let view within : _ Core.Photos.view =
+            {
+              within;
+              photo = p;
+              uploader = None;
+              before = None;
+              after = List.nth_opt shown 1;
+            }
+          in
+          let listed : Core.Albums.listed =
+            { album = a; photos = shown; audience = [] }
+          in
+          let choices : Core.Albums.choices =
+            { households = []; events = []; forms = [] }
+          in
+          let overview : Core.Photos.overview =
+            {
+              selection = Album a.id;
+              photos = shown;
+              uploads = [];
+              events = [];
+              albums = [ a ];
+            }
+          in
+          List.for_all
+            (fun html ->
+              List.for_all
+                (fun tag -> classes tag <= 1)
+                (tags (page html context)))
+            [
+              Page.Albums.list [ (a, shown) ];
+              Page.Albums.view (a, shown);
+              Page.Photos.view Viewing (view (Some a));
+              Page.Admin.Photos.list overview;
+              Page.Admin.Photos.view Viewing
+                (view
+                   {
+                     Core.Photos.subject = Album a;
+                     albums = [ a ];
+                     chosen = [ a.id ];
+                   });
+              Page.Admin.Albums.list [ listed ];
+              Page.Admin.Albums.view Viewing { listed; others = shown; choices };
+            ]);
+    ]

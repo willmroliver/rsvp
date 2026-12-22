@@ -138,7 +138,7 @@ let text_name = named "text"
 let level_name = named "level"
 let blank = Text (None, "")
 
-let blanks ~events ~forms ~photos ~albums =
+let blanks (a : (_, _, _, _) available) =
   [
     blank;
     Header (H2, (None, ""));
@@ -148,14 +148,16 @@ let blanks ~events ~forms ~photos ~albums =
     Row (Lists.singleton blank);
     Col (Lists.singleton blank);
   ]
-  @ List.map (fun e -> Event e) events
-  @ List.map (fun f -> Form f) forms
-  @ List.map (fun p -> Photo p) photos
-  @ List.map (fun p -> Attachment p) photos
-  @ List.map (fun a -> Album a) albums
+  @ List.map (fun e -> Event e) a.events
+  @ List.map (fun f -> Form f) a.forms
+  @ List.map (fun p -> Photo p) a.photos
+  @ List.map (fun p -> Attachment p) a.photos
+  @ List.map (fun a -> Album a) a.albums
 
-let blank_codec ~events ~forms ~photos ~albums =
-  Codec.enum ~all:(blanks ~events ~forms ~photos ~albums) (function
+let attachment = "attachment"
+
+let blank_codec available =
+  Codec.enum ~all:(blanks available) (function
     | Text _ -> "text"
     | Header _ -> "header"
     | Divider -> "divider"
@@ -163,14 +165,14 @@ let blank_codec ~events ~forms ~photos ~albums =
     | Replies -> "replies"
     | Row _ -> "row"
     | Col _ -> "column"
-    | Event e -> "event-" ^ Event.id_codec.encode e
-    | Form f -> "form-" ^ Form.id_codec.encode f
-    | Photo p -> "photo-" ^ Photo.id_codec.encode p
-    | Attachment p -> "attachment-" ^ Photo.id_codec.encode p
-    | Album a -> "album-" ^ Photo.Album.id_codec.encode a)
+    | Event e -> Codec.tag Event.tag (Domain.Event.id_to_int e)
+    | Form f -> Codec.tag Form.tag (Domain.Form.id_to_int f)
+    | Photo p -> Codec.tag Photo.tag (Domain.Photo.id_to_int p)
+    | Attachment p -> Codec.tag attachment (Domain.Photo.id_to_int p)
+    | Album a -> Codec.tag Photo.Album.tag (Domain.Photo.Album.id_to_int a))
 
-let edit_codec ~events ~forms ~photos ~albums =
-  let blank = blank_codec ~events ~forms ~photos ~albums in
+let edit_codec available =
+  let blank = blank_codec available in
   Codec.
     {
       encode =
@@ -196,10 +198,8 @@ let edit_codec ~events ~forms ~photos ~albums =
           | _ -> Error ("not an edit: " ^ s));
     }
 
-let edit ~events ~forms ~photos ~albums fields =
-  one ~missing:""
-    (optional (edit_codec ~events ~forms ~photos ~albums))
-    fields action
+let edit available fields =
+  one ~missing:"" (optional (edit_codec available)) fields action
 
 let chosen fields = one hook_codec fields hook
 

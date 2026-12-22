@@ -3,13 +3,34 @@ open Domain
 module Lists = Proof.Lists
 open Lwt_result.Syntax
 
-type letter = {
-  mail : (Mail.id, Localised.id) Mail.t;
-  events : Event.id Event.t list;
-  forms : Form.id Form.t list;
-  photos : Photo.id Photo.t list;
-  albums : Photo.Album.id Photo.Album.t list;
-}
+type available =
+  ( Event.id Event.t,
+    Form.id Form.t,
+    Photo.id Photo.t,
+    Photo.Album.id Photo.Album.t )
+  Mail.available
+
+type letter = { mail : (Mail.id, Localised.id) Mail.t; available : available }
+
+let ids (a : available) : (_, _, _, _) Mail.available =
+  {
+    events = List.map (fun (e : _ Event.t) -> e.id) a.events;
+    forms = List.map (fun (f : _ Form.t) -> f.id) a.forms;
+    photos = List.map (fun (p : _ Photo.t) -> p.id) a.photos;
+    albums = List.map (fun (b : _ Photo.Album.t) -> b.id) a.albums;
+  }
+
+let event (a : available) id =
+  List.find_opt (fun (e : _ Event.t) -> e.id = id) a.events
+
+let form (a : available) id =
+  List.find_opt (fun (f : _ Form.t) -> f.id = id) a.forms
+
+let photo (a : available) id =
+  List.find_opt (fun (p : _ Photo.t) -> p.id = id) a.photos
+
+let album (a : available) id =
+  List.find_opt (fun (b : _ Photo.Album.t) -> b.id = id) a.albums
 
 type recipient = {
   user : User.id User.t;
@@ -58,7 +79,7 @@ struct
   open Context
   module Responses = Responses.Make (Context) (S)
 
-  let available ctx =
+  let available ctx : available io =
     let* events = S.Events.list ~db:ctx.db in
     let* forms = S.Forms.list ~db:ctx.db in
     let* households = S.Households.list ~db:ctx.db in
@@ -67,19 +88,24 @@ struct
     let admins =
       List.filter (fun (u : _ User.t) -> u.admin) (Household.users households)
     in
-    ( events,
-      forms,
-      List.filter_map
-        (fun p ->
-          List.find_map (fun (u : _ User.t) -> Photo.uploaded_by u.id p) admins)
-        photos,
-      albums )
+    {
+      Mail.events;
+      forms;
+      photos =
+        List.filter_map
+          (fun p ->
+            List.find_map
+              (fun (u : _ User.t) -> Photo.uploaded_by u.id p)
+              admins)
+          photos;
+      albums;
+    }
 
   let of_hook ctx hook =
     let* id = S.Hooks.get ~db:ctx.db hook in
     let* mail = S.Mails.get ~db:ctx.db id in
-    let+ events, forms, photos, albums = available ctx in
-    { mail; events; forms; photos; albums }
+    let+ available = available ctx in
+    { mail; available }
 
   let hooked ctx =
     all
@@ -109,10 +135,9 @@ struct
 
   let get ctx id =
     let* mail = S.Mails.get ~db:ctx.db id in
-    let* events, forms, photos, albums = available ctx in
+    let* available = available ctx in
     let* hooks = S.Hooks.list ~db:ctx.db in
-    Lwt_result.return
-      { letter = { mail; events; forms; photos; albums }; hooks }
+    Lwt_result.return { letter = { mail; available }; hooks }
 
   let create ctx (m : (Mail.draft, Localised.id option) Mail.t) =
     S.Mails.insert ~db:ctx.db
@@ -137,7 +162,7 @@ struct
   let sending ctx id audience =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
-    let* events, forms, _, _ = available ctx in
+    let* { Mail.events; forms; _ } = available ctx in
     let* households = S.Households.list ~db in
     let* links = S.Links.list ~db in
     let* event_users = S.Event_users.list ~db in
@@ -171,7 +196,7 @@ struct
   let send ctx id chosen =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
-    let* events, forms, photos, albums = available ctx in
+    let* available = available ctx in
     let* households = S.Households.list ~db in
     let* links = S.Links.list ~db in
     let addressed, unaddressed =
@@ -198,12 +223,7 @@ struct
     in
     let* recipients = recipients ctx targets in
     Lwt_result.return
-      {
-        letter = { mail; events; forms; photos; albums };
-        recipients;
-        unaddressed;
-        unlinked;
-      }
+      { letter = { mail; available }; recipients; unaddressed; unlinked }
 
   let record ctx (letter : letter) (r : recipient) =
     S.Mail_users.insert ~db:ctx.db letter.mail.id r.user.id

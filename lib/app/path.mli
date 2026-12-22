@@ -23,7 +23,7 @@ val auth_email : unit route
 val auth_code : unit route
 val welcome_contact : unit route
 val stylesheet : string route
-val original : (string * Domain.Photo.format) route
+val original : (Domain.Photo.digest * Domain.Photo.format) route
 val health : unit route
 val favicon : unit route
 val mail_signature : unit route
@@ -85,3 +85,4 @@ val admin_album_new : unit route
 val admin_album : Domain.Photo.Album.id route
 val admin_album_delete : Domain.Photo.Album.id route
 val admin_album_photos : Domain.Photo.Album.id route
+val admin_album_chosen : Domain.Photo.Album.id route

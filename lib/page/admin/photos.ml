@@ -9,11 +9,11 @@ let href selection =
 let photo selection (p : _ D.Photo.t) =
   Part.Photo.within selection (Path.link Path.admin_photo p.id)
 
-let shown (o : Core.Photos.overview) text selection =
+let tab (o : Core.Photos.overview) text selection =
   (text, href selection, selection = o.selection)
 
 let filters (o : Core.Photos.overview) (l : Lang.t) =
-  [ Tabs.view ~label:l.photos.all [ shown o l.photos.all Everything ] ]
+  [ Tabs.view ~label:l.photos.all [ tab o l.photos.all Everything ] ]
   @ (match o.events with
     | [] -> []
     | events ->
@@ -22,7 +22,7 @@ let filters (o : Core.Photos.overview) (l : Lang.t) =
           Tabs.view ~label:l.photos.taken_during
             (List.map
                (fun (e : _ D.Event.t) ->
-                 shown o (D.Text.local l.language e.title) (During e.id))
+                 tab o (D.Text.local l.language e.title) (During e.id))
                events);
         ])
   @
@@ -34,7 +34,7 @@ let filters (o : Core.Photos.overview) (l : Lang.t) =
         Tabs.view ~label:l.photos.in_albums
           (List.map
              (fun (a : _ A.t) ->
-               shown o (D.Text.local l.language a.title) (Album a.id))
+               tab o (D.Text.local l.language a.title) (Album a.id))
              albums);
       ]
 
@@ -76,15 +76,12 @@ let guests (o : Core.Photos.overview) (l : Lang.t) =
 let add (o : Core.Photos.overview) (ctx : Common.Context.t) =
   match (o.photos, o.albums) with
   | [], _ | _, [] -> []
-  | photos, albums ->
+  | _ :: _, albums ->
       [
         Forms.form ~csrf:ctx.csrf
           ~action:(Path.link Path.admin_photos_added ())
           ~submit:[ txt ctx.lang.photos.add ]
-          (List.map
-             (fun (p : _ D.Photo.t) ->
-               Forms.hidden (Wire.Photo.chosen, Wire.Photo.id_codec.encode p.id))
-             photos
+          (List.map Forms.hidden (Wire.Photo.selection_query o.selection)
           @ [
               Widget.render ~words:ctx.lang.words ~name:Wire.Photo.Album.within
                 ~label:ctx.lang.photos.add_to_album
@@ -110,43 +107,23 @@ let list (o : Core.Photos.overview) (ctx : Common.Context.t) =
         :: add o ctx);
     ]
 
-let named (l : Lang.t) (o : Core.Photos.overview) =
-  let users =
-    List.concat_map (fun (_, counts) -> List.map fst counts) o.uploads
-  in
-  let title text = D.Text.local l.language text in
-  function
-  | D.Photo.Everything -> None
-  | Uploaded_by u ->
-      Option.map D.User.full_name
-        (List.find_opt (fun (x : _ D.User.t) -> x.id = u) users)
-  | Household h ->
-      Option.map
-        (fun (x, _) -> Record.Household.title x)
-        (List.find_opt (fun ((x : D.Household.t), _) -> x.id = h) o.uploads)
-  | During e ->
-      Option.map
-        (fun (x : _ D.Event.t) -> title x.title)
-        (List.find_opt (fun (x : _ D.Event.t) -> x.id = e) o.events)
+let crumbs (l : Lang.t) (subject : Core.Photos.subject) =
+  let photos = (l.nav.photos, Path.link Path.admin_photos ()) in
+  let within name = [ photos; (name, href (Core.Photos.selection subject)) ] in
+  match subject with
+  | Everything -> [ photos ]
+  | Uploaded_by u -> within (D.User.full_name u)
+  | Household h -> within (Record.Household.title h)
+  | During e -> within (D.Text.local l.language e.title)
   | Album a ->
-      Option.map
-        (fun (x : _ A.t) -> title x.title)
-        (List.find_opt (fun (x : _ A.t) -> x.id = a) o.albums)
-
-let crumbs (l : Lang.t) (o : Core.Photos.overview) =
-  match (o.selection, named l o o.selection) with
-  | Album a, Some name ->
       [
         (l.nav.albums, Path.link Path.admin_albums ());
-        (name, Path.link Path.admin_album a);
+        (D.Text.local l.language a.title, Path.link Path.admin_album a.id);
       ]
-  | selection, Some name ->
-      [ (l.nav.photos, Path.link Path.admin_photos ()); (name, href selection) ]
-  | _, None -> [ (l.nav.photos, Path.link Path.admin_photos ()) ]
 
-let albums (ctx : Common.Context.t) (v : Core.Photos.shown) =
-  let p = v.photo and chosen = v.chosen in
-  match v.overview.albums with
+let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
+  let filed = v.within in
+  match filed.albums with
   | [] -> []
   | all ->
       [
@@ -154,8 +131,9 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.shown) =
           [
             Forms.form ~csrf:ctx.csrf
               ~action:
-                (Part.Photo.within v.overview.selection
-                   (Path.link Path.admin_photo_albums p.id))
+                (Part.Photo.within
+                   (Core.Photos.selection filed.subject)
+                   (Path.link Path.admin_photo_albums v.photo.id))
               ~submit:[ txt ctx.lang.words.save ]
               [
                 Widget.render ~words:ctx.lang.words
@@ -171,15 +149,16 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.shown) =
                         (fun a ->
                           ( Wire.Photo.Album.within,
                             Wire.Photo.Album.id_codec.encode a ))
-                        chosen));
+                        filed.chosen));
               ];
           ];
       ]
 
-let view focus (v : Core.Photos.shown) (ctx : Common.Context.t) =
-  let p = v.photo in
+let view focus (v : Core.Photos.filed Core.Photos.view) (ctx : Common.Context.t)
+    =
+  let p = v.photo and selection = Core.Photos.selection v.within.subject in
   Layout.admin ~title:(Part.Photo.alt ctx p)
-    ~crumbs:(crumbs ctx.lang v.overview)
+    ~crumbs:(crumbs ctx.lang v.within.subject)
     ~actions:
       [
         Part.Photo.downloads ctx p;
@@ -190,7 +169,7 @@ let view focus (v : Core.Photos.shown) (ctx : Common.Context.t) =
     ctx
     ([
        Part.Photo.view ctx p;
-       Part.Photo.steps ctx ~link:(photo v.overview.selection) v.before v.after;
+       Part.Photo.steps ctx ~link:(photo selection) v.before v.after;
        Card.view
          [
            Editable.view ~id:"photo" ~editing:(Panel.editing () focus)
@@ -201,7 +180,7 @@ let view focus (v : Core.Photos.shown) (ctx : Common.Context.t) =
              (fun entry ->
                Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
                  ~action:
-                   (Part.Photo.within v.overview.selection
+                   (Part.Photo.within selection
                       (Path.link Path.admin_photo p.id))
                  entry
                  (Record.Photo.inputs ctx.lang ~scope:"photo" entry));

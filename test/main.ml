@@ -13,6 +13,7 @@ let () =
       Question_test.suite;
       Localised_test.suite;
       Html_test.suite;
+      Html_test.pages;
       Persistence_test.suite;
       Config_test.suite;
       Mail_test.suite;
