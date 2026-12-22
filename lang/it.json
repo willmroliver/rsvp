@@ -469,11 +469,13 @@
     "send_explained": "Ogni ospite scelto riceve la sua copia, nella sua lingua, appena invii. Chi ha già ricevuto questa email parte non selezionato.",
     "send_to_chosen": "Invia agli ospiti scelti",
     "photo": "Foto: {name}",
-    "photo_note": "Mostrata nell’email, larga quanto ci sta.",
-    "attachment": "Foto allegata: {name}",
-    "attachment_note": "Allegata all’email a grandezza piena, da conservare.",
+    "photo_note": "Nell’email si vede larga quanto ci sta; allegata, arriva a grandezza piena, da conservare.",
     "album": "Album: {title}",
-    "album_note": "Un pulsante per l’album, che li fa accedere strada facendo e li invita ad aggiungere le loro foto finché l’album le accetta; non compare finché l’album è nascosto."
+    "album_note": "Un pulsante per l’album, che li fa accedere strada facendo e li invita ad aggiungere le loro foto finché l’album le accetta; non compare finché l’album è nascosto.",
+    "placement": "Dove",
+    "in_the_email": "Nell’email",
+    "attached": "Allegata",
+    "choose_photo": "Scegli una foto"
   },
   "preview": {
     "nothing_saved_or_sent": "Anteprima: niente di quello che fai qui viene salvato o inviato.",
@@ -525,6 +527,7 @@
     "add_yours": "Aggiungi le tue foto",
     "nothing_yet": "Non ci sono ancora foto da vedere. Torna il giorno del matrimonio!",
     "add_existing": "Aggiungi foto già caricate",
-    "add_chosen": "Aggiungi le foto scelte"
+    "add_chosen": "Aggiungi le foto scelte",
+    "not_in_album": "Non in un album"
   }
 }

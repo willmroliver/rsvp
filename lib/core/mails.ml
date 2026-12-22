@@ -40,7 +40,20 @@ type recipient = {
   joined : Event.id Event.t list;
 }
 
-type view = { letter : letter; hooks : (Mail.hook * Mail.id) list }
+module Ids = Set.Make (struct
+  type t = Photo.id
+
+  let compare = compare
+end)
+
+type grouped =
+  (Photo.Album.id Photo.Album.t option * Photo.id Photo.t list) list
+
+type view = {
+  letter : letter;
+  hooks : (Mail.hook * Mail.id) list;
+  grouped : grouped;
+}
 
 type sending = {
   mail : (Mail.id, Localised.id) Mail.t;
@@ -74,6 +87,7 @@ module Make
       module Mail_users : Stores.Mail_users with type db = Context.db
       module Photos : Stores.Photos with type db = Context.db
       module Albums : Stores.Albums with type db = Context.db
+      module Album_photos : Stores.Album_photos with type db = Context.db
     end) =
 struct
   open Context
@@ -82,24 +96,39 @@ struct
   let available ctx : available io =
     let* events = S.Events.list ~db:ctx.db in
     let* forms = S.Forms.list ~db:ctx.db in
-    let* households = S.Households.list ~db:ctx.db in
     let* photos = S.Photos.list ~db:ctx.db in
     let+ albums = S.Albums.list ~db:ctx.db in
-    let admins =
-      List.filter (fun (u : _ User.t) -> u.admin) (Household.users households)
+    { Mail.events; forms; photos = Photo.chronological photos; albums }
+
+  let grouped ctx (a : available) : grouped io =
+    let+ filed =
+      S.Album_photos.of_albums ~db:ctx.db
+        (List.map (fun (b : _ Photo.Album.t) -> b.id) a.albums)
     in
-    {
-      Mail.events;
-      forms;
-      photos =
-        List.filter_map
-          (fun p ->
-            List.find_map
-              (fun (u : _ User.t) -> Photo.uploaded_by u.id p)
-              admins)
-          photos;
-      albums;
-    }
+    List.filter_map
+      (fun (b : _ Photo.Album.t) ->
+        match
+          List.filter_map
+            (fun (k, p) -> if k = b.id then Some p else None)
+            filed
+        with
+        | [] -> None
+        | photos -> Some (Some b, photos))
+      a.albums
+    @
+    let ids = Ids.of_list (List.map (fun (_, (p : _ Photo.t)) -> p.id) filed) in
+    match
+      List.filter_map
+        (fun (p : _ Photo.t) -> if Ids.mem p.id ids then None else Some p)
+        a.photos
+    with
+    | [] -> []
+    | unfiled -> [ (None, unfiled) ]
+
+  let drafting ctx =
+    let* available = available ctx in
+    let+ grouped = grouped ctx available in
+    (available, grouped)
 
   let of_hook ctx hook =
     let* id = S.Hooks.get ~db:ctx.db hook in
@@ -137,7 +166,8 @@ struct
     let* mail = S.Mails.get ~db:ctx.db id in
     let* available = available ctx in
     let* hooks = S.Hooks.list ~db:ctx.db in
-    Lwt_result.return { letter = { mail; available }; hooks }
+    let+ grouped = grouped ctx available in
+    { letter = { mail; available }; hooks; grouped }
 
   let create ctx (m : (Mail.draft, Localised.id option) Mail.t) =
     S.Mails.insert ~db:ctx.db

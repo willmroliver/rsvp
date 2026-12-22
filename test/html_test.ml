@@ -208,5 +208,12 @@ let pages =
                    });
               Page.Admin.Albums.list [ listed ];
               Page.Admin.Albums.view Viewing { listed; others = shown; choices };
+              Page.Admin.Mails.create
+                ~available:
+                  { events = []; forms = []; photos = shown; albums = [ a ] }
+                ~grouped:[ (Some a, shown); (None, shown) ]
+                (Domain.Mail.Col
+                   (Proof.Lists.singleton (Domain.Mail.Photo (Attached, p.id))))
+                Platform.Ui.Entry.blank;
             ]);
     ]

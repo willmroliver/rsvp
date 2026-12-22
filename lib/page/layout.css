@@ -309,9 +309,26 @@
     & h1 { font-size: var(--fs-xl); }
   }
 
-  &[data-area="admin"] [data-title] [data-trail] ol {
-    align-items: baseline;
-    margin: 0;
+  &[data-area="admin"] [data-title] > [data-trail] {
+    flex: 1 1 0;
+    min-inline-size: min(100%, 16rem);
+
+    & ol {
+      flex-wrap: nowrap;
+      align-items: baseline;
+      margin: 0;
+    }
+
+    & li {
+      flex: none;
+      white-space: nowrap;
+    }
+
+    & li[aria-current] {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      white-space: normal;
+    }
 
     & h1 {
       margin: 0;

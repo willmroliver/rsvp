@@ -189,8 +189,9 @@ let suite =
                 invited with
                 content =
                   Col
-                    (Proof.Lists.make (Domain.Mail.Photo shown.id)
-                       [ Attachment kept.id; Attachment lost.id ]);
+                    (Proof.Lists.make
+                       (Domain.Mail.Photo (Inline, shown.id))
+                       [ Photo (Attached, kept.id); Photo (Attached, lost.id) ]);
               }
           in
           let body = Platform.Cloudflare.Email.body config m in

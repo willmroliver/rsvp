@@ -474,7 +474,7 @@ let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
             ],
             [] )
       | None -> ([], []))
-  | Photo id -> (
+  | Photo (Inline, id) -> (
       match Core.Mails.photo available id with
       | Some p ->
           ( [
@@ -487,7 +487,7 @@ let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
             ],
             [] )
       | None -> ([], []))
-  | Attachment _ -> ([], [])
+  | Photo (Attached, _) -> ([], [])
   | Album id ->
       ( Option.fold ~none:[] ~some:(album l ~url) (Core.Mails.album available id),
         [] )

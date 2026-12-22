@@ -32,8 +32,8 @@ let rec expr_encode (text : ('t, string, string) Codec.t) e =
   | Header (level, t) -> part "h" (level_codec.encode level ^ text.encode t)
   | Event id -> part "e" (Event.id_codec.encode id)
   | Form id -> part "f" (Form.id_codec.encode id)
-  | Photo id -> part "p" (Photo.id_codec.encode id)
-  | Attachment id -> part "x" (Photo.id_codec.encode id)
+  | Photo (Inline, id) -> part "p" (Photo.id_codec.encode id)
+  | Photo (Attached, id) -> part "x" (Photo.id_codec.encode id)
   | Album id -> part "g" (Photo.Album.id_codec.encode id)
   | Row l -> part "r" (parts l)
   | Col l -> part "c" (parts l)
@@ -66,9 +66,11 @@ let rec of_part (text : ('t, string, string) Codec.t) = function
   | "f", contents ->
       Result.map (fun id -> Form id) (Form.id_codec.decode contents)
   | "p", contents ->
-      Result.map (fun id -> Photo id) (Photo.id_codec.decode contents)
+      Result.map (fun id -> Photo (Inline, id)) (Photo.id_codec.decode contents)
   | "x", contents ->
-      Result.map (fun id -> Attachment id) (Photo.id_codec.decode contents)
+      Result.map
+        (fun id -> Photo (Attached, id))
+        (Photo.id_codec.decode contents)
   | "g", contents ->
       Result.map (fun id -> Album id) (Photo.Album.id_codec.decode contents)
   | "r", contents -> Result.map (fun l -> Row l) (parts text contents)
@@ -136,6 +138,14 @@ let path_codec =
 let named prefix path = prefix ^ "-" ^ path_codec.encode path
 let text_name = named "text"
 let level_name = named "level"
+let photo_name = named "photo"
+let placement_name = named "placement"
+
+let placement_codec =
+  Codec.enum ~all:placements (function
+    | Inline -> "inline"
+    | Attached -> "attached")
+
 let blank = Text (None, "")
 
 let blanks (a : (_, _, _, _) available) =
@@ -150,11 +160,8 @@ let blanks (a : (_, _, _, _) available) =
   ]
   @ List.map (fun e -> Event e) a.events
   @ List.map (fun f -> Form f) a.forms
-  @ List.map (fun p -> Photo p) a.photos
-  @ List.map (fun p -> Attachment p) a.photos
+  @ (match a.photos with p :: _ -> [ Photo (Inline, p) ] | [] -> [])
   @ List.map (fun a -> Album a) a.albums
-
-let attachment = "attachment"
 
 let blank_codec available =
   Codec.enum ~all:(blanks available) (function
@@ -167,8 +174,7 @@ let blank_codec available =
     | Col _ -> "column"
     | Event e -> Codec.tag Event.tag (Domain.Event.id_to_int e)
     | Form f -> Codec.tag Form.tag (Domain.Form.id_to_int f)
-    | Photo p -> Codec.tag Photo.tag (Domain.Photo.id_to_int p)
-    | Attachment p -> Codec.tag attachment (Domain.Photo.id_to_int p)
+    | Photo _ -> Photo.tag
     | Album a -> Codec.tag Photo.Album.tag (Domain.Photo.Album.id_to_int a))
 
 let edit_codec available =
@@ -214,8 +220,11 @@ let rec fill (text : ('t, string, string) Codec.t) make fields path = function
       Header (level, make id t)
   | Event e -> Ok (Event e)
   | Form f -> Ok (Form f)
-  | Photo p -> Ok (Photo p)
-  | Attachment p -> Ok (Attachment p)
+  | Photo _ ->
+      let open Decode in
+      let+ placement = one placement_codec fields (placement_name path)
+      and+ photo = one Photo.id_codec fields (photo_name path) in
+      Photo (placement, photo)
   | Album a -> Ok (Album a)
   | Invite -> Ok Invite
   | Replies -> Ok Replies
@@ -258,9 +267,12 @@ let rec inputs path = function
   | Row l | Col l ->
       List.concat
         (List.mapi (fun i e -> inputs (path @ [ i ]) e) (Lists.to_list l))
-  | Divider | Event _ | Form _ | Photo _ | Attachment _ | Album _ | Invite
-  | Replies ->
-      []
+  | Photo (placement, photo) ->
+      [
+        (placement_name path, placement_codec.encode placement);
+        (photo_name path, Photo.id_codec.encode photo);
+      ]
+  | Divider | Event _ | Form _ | Album _ | Invite | Replies -> []
 
 let encode subject tree =
   (Model.name Subject, subject)

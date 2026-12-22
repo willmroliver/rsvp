@@ -22,9 +22,9 @@ let list =
 
 let new_ =
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Service.available ctx)
-  @@ Out.html (fun available ->
-      Page.Admin.Mails.create ~available blank
+  @@ pipe Result.ok (fun ctx () -> Service.drafting ctx)
+  @@ Out.html (fun (available, grouped) ->
+      Page.Admin.Mails.create ~available ~grouped blank
         (Entry.of_values (Wire.Mail.encode "" blank)))
 
 let changed page change fields req =
@@ -46,9 +46,9 @@ let invalid page fields errors _ =
 
 let create =
   In.language @@ fun language ->
-  In.form @@ In.load Service.available
-  @@ fun available fields req ->
-  let page = Page.Admin.Mails.create ~available in
+  In.form @@ In.load Service.drafting
+  @@ fun (available, grouped) fields req ->
+  let page = Page.Admin.Mails.create ~available ~grouped in
   match edit available fields with
   | Error errors -> respond req (Invalid errors)
   | Ok (Some change) -> changed page change fields req

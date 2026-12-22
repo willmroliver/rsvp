@@ -21,7 +21,7 @@
     object-fit: cover;
   }
 
-  &[data-pick] label:has(> [type="checkbox"]) {
+  &[data-pick] label:has(> :is([type="checkbox"], [type="radio"])) {
     display: block;
     min-block-size: 0;
     padding: 0;
@@ -31,7 +31,7 @@
     outline-offset: calc(-3 * var(--bw));
     cursor: pointer;
 
-    &:has(> [type="checkbox"]:checked) {
+    &:has(> :is([type="checkbox"], [type="radio"]):checked) {
       background: var(--field-bg);
       box-shadow: none;
       outline-width: calc(3 * var(--bw));
@@ -40,7 +40,7 @@
     &:has(:focus-visible) { box-shadow: var(--ring); }
   }
 
-  & input[type="checkbox"] {
+  & input:is([type="checkbox"], [type="radio"]) {
     position: absolute;
     inset: var(--p-xs) auto auto var(--p-xs);
     z-index: 1;

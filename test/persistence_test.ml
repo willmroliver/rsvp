@@ -1059,7 +1059,9 @@ let suite =
         (fun () ->
           with_db (fun db ->
               let* p = Repo.Photo.insert ~db (one (Gen.photo None)) in
-              let* _ = Repo.Mails.insert ~db (mail (D.Mail.Photo p)) in
+              let* _ =
+                Repo.Mails.insert ~db (mail (D.Mail.Photo (Inline, p)))
+              in
               Repo.Photo.delete ~db p)
           |> expect_error conflict);
       case "a 1.0.8 database gains albums, in the schema of a new one"

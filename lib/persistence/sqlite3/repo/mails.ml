@@ -11,8 +11,7 @@ let rec traverse f = function
       Lwt_result.map (fun t -> D.Mail.Header (level, t)) (f t)
   | Event e -> Lwt_result.return (D.Mail.Event e)
   | Form f -> Lwt_result.return (D.Mail.Form f)
-  | Photo p -> Lwt_result.return (D.Mail.Photo p)
-  | Attachment p -> Lwt_result.return (D.Mail.Attachment p)
+  | Photo (placement, p) -> Lwt_result.return (D.Mail.Photo (placement, p))
   | Album a -> Lwt_result.return (D.Mail.Album a)
   | Invite -> Lwt_result.return D.Mail.Invite
   | Replies -> Lwt_result.return D.Mail.Replies

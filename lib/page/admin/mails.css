@@ -1,4 +1,6 @@
 .mails {
+  & [popover]:has([data-pick]) { inline-size: min(40rem, 90vw); }
+
   & [data-part] > img {
     inline-size: 8rem;
     border-radius: var(--field-r);

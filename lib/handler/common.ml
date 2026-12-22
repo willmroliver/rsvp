@@ -100,12 +100,12 @@ let fetched (config : Config.t) (letter : Core.Mails.letter) =
     (List.filter_map
        (fun node ->
          match node with
-         | Domain.Mail.Photo id ->
+         | Domain.Mail.Photo (Inline, id) ->
              Option.map
                (fun p ->
                  (Platform.Mail.Inline (Page.Mail.cid p), Page.Mail.size, p))
                (Core.Mails.photo letter.available id)
-         | Attachment id ->
+         | Photo (Attached, id) ->
              Option.map
                (fun p -> (Platform.Mail.Attached, Page.Mail.attached, p))
                (Core.Mails.photo letter.available id)

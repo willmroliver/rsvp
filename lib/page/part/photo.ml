@@ -71,23 +71,26 @@ let upload ?label (ctx : Common.Context.t) action =
     ~label:(Option.value ~default:ctx.lang.photos.choose_photos label)
     ~accept
 
-let pick (ctx : Common.Context.t) ~name photos =
+let pick ?(kind = `Checkbox) ?(chosen = []) (ctx : Common.Context.t) ~name
+    photos =
   ul
     ~a:[ Css.cls style; a_user_data "pick" "" ]
     (List.map
        (fun (p : _ D.Photo.t) ->
+         let value = Wire.Photo.id_codec.encode p.id in
          li
            [
              label
                [
                  input
                    ~a:
-                     [
-                       a_input_type `Checkbox;
-                       a_name name;
-                       a_value (Wire.Photo.id_codec.encode p.id);
-                       a_aria "label" [ alt ctx p ];
-                     ]
+                     ([
+                        a_input_type kind;
+                        a_name name;
+                        a_value value;
+                        a_aria "label" [ alt ctx p ];
+                      ]
+                     @ if List.mem value chosen then [ a_checked () ] else [])
                    ();
                  image ~sizes:"(min-width: 48rem) 12rem, 33vw" ctx p;
                ];

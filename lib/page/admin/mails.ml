@@ -66,8 +66,7 @@ let named (l : Lang.t) ~available = function
              (Option.map
                 (fun (f : _ D.Form.t) -> f.title)
                 (Core.Mails.form available id)))
-  | Photo id -> l.mails.photo ~name:(photo l ~available id)
-  | Attachment id -> l.mails.attachment ~name:(photo l ~available id)
+  | Photo (_, id) -> l.mails.photo ~name:(photo l ~available id)
   | Album id ->
       l.mails.album
         ~title:
@@ -86,8 +85,8 @@ let icon = function
   | Divider -> Minus
   | Event _ -> CalendarOutline
   | Form _ -> ClipboardTextOutline
-  | Photo _ -> ImageOutline
-  | Attachment _ -> Paperclip
+  | Photo (Inline, _) -> ImageOutline
+  | Photo (Attached, _) -> Paperclip
   | Album _ -> ImageMultipleOutline
   | Invite -> EmailOpenOutline
   | Replies -> AccountCheckOutline
@@ -100,10 +99,32 @@ let group (l : Lang.t) = function
   | Row _ | Col _ -> l.mails.layout
   | Event _ -> l.nav.events
   | Form _ -> l.nav.forms
-  | Photo _ | Attachment _ -> l.nav.photos
+  | Photo _ -> l.nav.photos
   | Album _ -> l.nav.albums
 
-let rec part (ctx : Common.Context.t) ~available entry ~siblings path e =
+let chooser (ctx : Common.Context.t) ~grouped path id =
+  Menu.view ~id:(W.named "choose" path)
+    [ Icon.view ImageOutline; txt ctx.lang.mails.choose_photo ]
+    (List.map
+       (fun (album, photos) ->
+         details
+           (summary
+              [
+                txt
+                  (Option.fold ~none:ctx.lang.albums.not_in_album
+                     ~some:(fun (a : _ D.Photo.Album.t) ->
+                       D.Text.local ctx.lang.language a.title)
+                     album);
+              ])
+           [
+             Part.Photo.pick ~kind:`Radio
+               ~chosen:[ Wire.Photo.id_codec.encode id ]
+               ctx ~name:(W.photo_name path) photos;
+           ])
+       grouped)
+
+let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
+    =
   let l = ctx.lang in
   let ids = Core.Mails.ids available in
   let action ?(tone = Forms.Class.quiet) change =
@@ -166,9 +187,21 @@ let rec part (ctx : Common.Context.t) ~available entry ~siblings path e =
         ]
     | Event _ -> note l.mails.event_note
     | Form _ -> note l.mails.form_note
-    | Photo id -> thumbnail ctx ~available id @ note l.mails.photo_note
-    | Attachment id ->
-        thumbnail ctx ~available id @ note l.mails.attachment_note
+    | Photo (_, id) ->
+        thumbnail ctx ~available id
+        @ [
+            Widget.render ~words:l.words ~name:(W.placement_name path)
+              ~label:l.mails.placement
+              ~encode:(fun p -> [ W.placement_codec.encode p ])
+              (Segments
+                 [
+                   (D.Mail.Inline, l.mails.in_the_email);
+                   (Attached, l.mails.attached);
+                 ])
+              entry;
+            chooser ctx ~grouped path id;
+          ]
+        @ note l.mails.photo_note
     | Album _ -> note l.mails.album_note
     | Invite -> note l.mails.invitation_note
     | Replies -> note l.mails.replies_note
@@ -176,7 +209,7 @@ let rec part (ctx : Common.Context.t) ~available entry ~siblings path e =
     | Row children | Col children ->
         List.mapi
           (fun i child ->
-            part ctx ~available entry ~siblings:(Lists.length children)
+            part ctx ~available ~grouped entry ~siblings:(Lists.length children)
               (path @ [ i ]) child)
           (Lists.to_list children)
         @
@@ -192,7 +225,10 @@ let rec part (ctx : Common.Context.t) ~available entry ~siblings path e =
                       (fun blank ->
                         button
                           (Add (path, blank))
-                          (icon blank) (named l ~available blank))
+                          (icon blank)
+                          (match blank with
+                          | D.Mail.Photo _ -> l.photos.photo
+                          | blank -> named l ~available blank))
                       (Lists.to_list blanks)))
                (Lists.group (group l) (W.blanks ids)));
         ]
@@ -206,7 +242,7 @@ let rec part (ctx : Common.Context.t) ~available entry ~siblings path e =
          | _ -> [ Icon.view (icon e); span [ txt (named l ~available e) ] ]))
     (controls @ body)
 
-let editor (ctx : Common.Context.t) ~action ~available tree entry =
+let editor (ctx : Common.Context.t) ~action ~available ~grouped tree entry =
   let l = ctx.lang in
   let content = W.Model.name D.Mail.Content in
   Forms.form
@@ -233,10 +269,10 @@ let editor (ctx : Common.Context.t) ~action ~available tree entry =
           (Input { kind = Text; placeholder = "" })
           entry;
         Forms.hidden (content, Entry.value entry content);
-        part ctx ~available entry ~siblings:1 [] tree;
+        part ctx ~available ~grouped entry ~siblings:1 [] tree;
       ])
 
-let create ~available tree entry (ctx : Common.Context.t) =
+let create ~available ~grouped tree entry (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.mails.new_email
     ~crumbs:[ (ctx.lang.nav.mails, Path.link Path.admin_mails ()) ]
     ctx
@@ -245,7 +281,7 @@ let create ~available tree entry (ctx : Common.Context.t) =
         [
           editor ctx
             ~action:(Path.link Path.admin_mails ())
-            ~available tree entry;
+            ~available ~grouped tree entry;
         ];
     ]
 
@@ -308,7 +344,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
         [
           editor ctx
             ~action:(Path.link Path.admin_mail mail.id)
-            ~available:v.letter.available tree entry;
+            ~available:v.letter.available ~grouped:v.grouped tree entry;
         ];
       Card.view
         (h2 [ txt l.mails.when_its_sent ]

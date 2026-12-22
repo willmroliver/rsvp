@@ -169,7 +169,12 @@ let expr ?photo ?album ~event ~form text =
     oneof
       (Option.fold ~none:[]
          ~some:(fun p ->
-           [ map (fun p -> Mail.Photo p) p; map (fun p -> Mail.Attachment p) p ])
+           [
+             map2
+               (fun placement p -> Mail.Photo (placement, p))
+               (oneof_list Mail.placements)
+               p;
+           ])
          photo
       @ Option.fold ~none:[]
           ~some:(fun a -> [ map (fun a -> Mail.Album a) a ])
