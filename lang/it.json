@@ -20,7 +20,10 @@
     "valid_start_and_end": "Indica un inizio e una fine validi",
     "only_one_answer": "Dai una sola risposta",
     "unexpected_answer": "Risposta non prevista",
-    "fill_this_in": "Compila questo campo"
+    "fill_this_in": "Compila questo campo",
+    "upload": "Carica",
+    "uploading": "{sent} di {total} caricate…",
+    "not_uploaded": "Impossibile caricare {name}."
   },
   "nav": {
     "home": "Home",
@@ -37,7 +40,8 @@
     "language": "Lingua",
     "close": "Chiudi",
     "mails": "Email",
-    "preview_invitation": "Anteprima dell’invito"
+    "preview_invitation": "Anteprima dell’invito",
+    "photos": "Foto"
   },
   "site": {
     "glad_youre_here": "Siamo felicissimi che tu sia qui. Ci vorranno solo pochi minuti: ti chiederemo se puoi venire, qualcosa su di te e dove spedirti le cose.",
@@ -80,7 +84,10 @@
     "sign_in_code": "Il tuo invito è protetto: ti invieremo un codice via email per accedere.",
     "code_wrong": "Il codice non ha funzionato. Controllalo o richiedine uno nuovo.",
     "sign_in_reset": "Accesso reimpostato",
-    "codes_capped": "Hai già chiesto alcuni codici. Riprova tra un’ora."
+    "codes_capped": "Hai già chiesto alcuni codici. Riprova tra un’ora.",
+    "photos_uploaded": "{count, plural, =0 {Nessuna foto caricata} one {# foto caricata} other {# foto caricate}}",
+    "photos_refused": "Non è stato possibile leggere come foto: {names}",
+    "photo_deleted": "Foto eliminata"
   },
   "home": {
     "getting_married": "Ci sposiamo!",
@@ -454,5 +461,20 @@
     "nothing_saved_or_sent": "Anteprima: niente di quello che fai qui viene salvato o inviato.",
     "not_invited_yet": "Non sei ancora invitato a nessun evento, quindi non c’è niente da vedere in anteprima.",
     "end_of_preview": "Fine dell’anteprima. Non è stato salvato niente."
+  },
+  "photos": {
+    "choose_photos": "Scegli le foto",
+    "no_photos_yet": "Ancora nessuna foto",
+    "photo": "Foto",
+    "uploaded_by": "Caricata da",
+    "unknown": "Sconosciuto",
+    "taken": "Scattata",
+    "size": "Dimensioni",
+    "dimensions": "{width, number} × {height, number}",
+    "format": "Formato",
+    "caption": "Didascalia",
+    "download_original": "Scarica l’originale",
+    "download_jpeg": "Scarica in JPEG",
+    "delete_photo": "Elimina foto"
   }
 }

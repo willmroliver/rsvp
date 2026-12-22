@@ -12,3 +12,4 @@ module Codes = Repo.Code
 module Mails = Repo.Mails
 module Hooks = Repo.Hook
 module Mail_users = Repo.Mail_user
+module Photos = Repo.Photo

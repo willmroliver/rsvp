@@ -191,3 +191,26 @@ let expr ~event ~form text =
             map (fun l -> Mail.Row l) children;
             map (fun l -> Mail.Col l) children;
           ])
+
+let digest =
+  string_size
+    ~gen:(oneof_list (List.of_seq (String.to_seq "0123456789abcdef")))
+    (return 64)
+
+let photo uploader =
+  map
+    (fun (digest, (format, (width, height)), (taken, caption)) ->
+      ({
+         id = ();
+         digest;
+         uploader;
+         format;
+         dims = { width; height };
+         taken;
+         caption;
+       }
+        : Photo.draft Photo.t))
+    (triple digest
+       (pair (oneof_list Photo.formats)
+          (pair (int_range 1 9000) (int_range 1 9000)))
+       (pair (option datetime) (option text)))

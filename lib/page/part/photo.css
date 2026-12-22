@@ -1,0 +1,36 @@
+.photo {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(30%, 12rem), 1fr));
+  gap: var(--gap-sm);
+  padding: 0;
+  list-style: none;
+
+  & a {
+    display: block;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--field-r);
+    background: var(--field-bg);
+  }
+
+  & img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+}
+
+.photo-view {
+  display: grid;
+  place-items: center;
+
+  & img {
+    display: block;
+    max-inline-size: 100%;
+    max-block-size: 80vh;
+    inline-size: auto;
+    block-size: auto;
+    border-radius: var(--field-r);
+  }
+}

@@ -1,0 +1,14 @@
+.upload {
+  gap: var(--gap-md);
+
+  & [data-status] {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+
+  & input[type="file"] {
+    padding-block: var(--p-md);
+    border-style: dashed;
+    cursor: pointer;
+  }
+}

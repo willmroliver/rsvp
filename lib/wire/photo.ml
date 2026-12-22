@@ -1,0 +1,119 @@
+open Domain.Photo
+open Encoding
+open Field
+open Field.GADT
+
+let id_codec = Codec.map id_to_int (fun v -> Id v) int_codec
+
+let format_codec =
+  Codec.enum ~all:formats (function
+    | Jpeg -> "jpeg"
+    | Heic -> "heic"
+    | Png -> "png"
+    | Webp -> "webp"
+    | Avif -> "avif")
+
+let kind format = "image/" ^ format_codec.encode format
+let name (digest, format) = digest ^ "." ^ format_codec.encode format
+
+let of_name v =
+  match String.split_on_char '.' v with
+  | [ digest; extension ]
+    when String.length digest = 64
+         && String.for_all
+              (function '0' .. '9' | 'a' .. 'f' -> true | _ -> false)
+              digest ->
+      Result.to_option
+        (Result.map (fun f -> (digest, f)) (format_codec.decode extension))
+  | _ -> None
+
+let file (p : _ t) = (p.digest, p.format)
+let stored ((_, format) as file) = ("originals/" ^ name file, kind format)
+
+let brands =
+  [
+    ("heic", Heic);
+    ("heix", Heic);
+    ("heim", Heic);
+    ("heis", Heic);
+    ("hevc", Heic);
+    ("hevx", Heic);
+    ("avif", Avif);
+    ("avis", Avif);
+  ]
+
+let at bytes offset s =
+  String.length bytes >= offset + String.length s
+  && String.sub bytes offset (String.length s) = s
+
+let ftyp bytes =
+  let size =
+    if String.length bytes >= 8 then
+      min (String.length bytes) (Int32.to_int (String.get_int32_be bytes 0))
+    else 0
+  in
+  List.filter_map
+    (fun offset ->
+      if offset + 4 <= size then Some (String.sub bytes offset 4) else None)
+    (8 :: List.init (max 0 ((size - 16) / 4)) (fun i -> 16 + (4 * i)))
+
+let sniff bytes =
+  List.find_map
+    (fun (signature, format) ->
+      if List.for_all (fun (offset, s) -> at bytes offset s) signature then
+        format ()
+      else None)
+    [
+      ([ (0, "\xFF\xD8\xFF") ], fun () -> Some Jpeg);
+      ([ (0, "\x89PNG\r\n\x1a\n") ], fun () -> Some Png);
+      ([ (0, "RIFF"); (8, "WEBP") ], fun () -> Some Webp);
+      ( [ (4, "ftyp") ],
+        fun () -> List.find_map (fun b -> List.assoc_opt b brands) (ftyp bytes)
+      );
+    ]
+
+let upright orientation rotation width height =
+  match (orientation, rotation) with
+  | ("5" | "6" | "7" | "8"), _ | _, ("90" | "270") ->
+      { width = height; height = width }
+  | _ -> { width; height }
+
+let taken v =
+  Scanf.sscanf_opt v "%4d:%2d:%2d %2d:%2d" (fun year month day hour minute ->
+      Result.to_option
+        (Domain.Calendar.make_datetime ~year ~month ~day ~hour ~minute))
+  |> Option.join
+
+let tags =
+  [
+    "ImageWidth";
+    "ImageHeight";
+    "Orientation";
+    "Rotation";
+    "DateTimeOriginal";
+    "CreateDate";
+  ]
+
+let exif line =
+  match String.split_on_char '\t' (String.trim line) with
+  | [ width; height; orientation; rotation; original; created ] -> (
+      match (int_of_string_opt width, int_of_string_opt height) with
+      | Some w, Some h when w > 0 && h > 0 ->
+          Ok
+            ( upright orientation rotation w h,
+              List.find_map taken [ original; created ] )
+      | _ -> Error ("no dimensions in " ^ line))
+  | _ -> Error ("unexpected metadata: " ^ line)
+
+module Model =
+  Make
+    (Domain.Photo)
+    (struct
+      let name : type a. a field -> string = function Caption -> "caption"
+
+      let wire : type a. a field -> a wire = function
+        | Caption -> One (optional Text.codec)
+    end)
+
+let encode = Model.encode
+let decode = strict Model.names (fun fields -> Model.field fields Caption)

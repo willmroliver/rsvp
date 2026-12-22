@@ -32,4 +32,5 @@
   (cohttp-lwt-unix (>= 6.0))
   lwt_ssl
   (base64 (>= 3.1))
+  (digestif (>= 1.2))
   (qcheck-core (and :with-test (>= 0.91)))))

@@ -19,4 +19,7 @@ type t = {
   only_one_answer : string;
   unexpected_answer : string;
   fill_this_in : string;
+  upload : string;
+  uploading : sent:string -> total:string -> string;
+  not_uploaded : name:string -> string;
 }

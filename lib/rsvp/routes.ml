@@ -99,6 +99,11 @@ let pages (config : Config.t) =
            post Path.admin_question_move Handler.Admin.Questions.move;
            get Path.admin_responses Handler.Admin.Responses.overview;
            get Path.admin_answers Handler.Admin.Responses.answers;
+           get Path.admin_photos Handler.Admin.Photos.list;
+           post Path.admin_photos (Handler.Admin.Photos.create config);
+           get Path.admin_photo Handler.Admin.Photos.show;
+           post Path.admin_photo Handler.Admin.Photos.update;
+           post Path.admin_photo_delete (Handler.Admin.Photos.delete config);
            get Path.admin_translations Handler.Admin.Translations.list;
            get Path.admin_translation (Handler.Admin.Translations.show config);
            post Path.admin_translation Handler.Admin.Translations.update;
@@ -114,6 +119,7 @@ let router config =
       get Path.health Handler.Site.health;
       get Path.calendar (Handler.Site.calendar config);
       get Path.static Handler.Site.static;
+      get Path.original (Handler.Uploads.original config);
       get Path.favicon Handler.Site.favicon;
       get Path.mail_signature Handler.Site.mail_signature;
       get Path.stylesheet Handler.Site.stylesheet;

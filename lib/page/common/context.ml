@@ -7,4 +7,5 @@ type t = {
   user : Domain.User.id Domain.User.t option;
   lang : Lang.t;
   maps : string option;
+  images : Platform.Cloudflare.Images.delivery;
 }

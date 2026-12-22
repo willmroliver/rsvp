@@ -9,6 +9,9 @@ type t = {
   maps : string option;
   mail : Platform.Cloudflare.Email.config option;
   ai : Platform.Cloudflare.Ai.config option;
+  files : Platform.Files.bucket;
+  images : Platform.Cloudflare.Images.delivery;
+  cache : Platform.Cloudflare.Cache.config option;
 }
 
 let database =
@@ -75,6 +78,39 @@ let ai env =
         (fun account -> Platform.Cloudflare.Ai.{ account; token })
         (Field.one Codec.identity env account))
 
+let endpoint =
+  Codec.
+    {
+      encode = Uri.to_string;
+      decode =
+        (fun v ->
+          let u = Uri.of_string v in
+          match (Uri.scheme u, Uri.host u) with
+          | Some "https", Some _ -> Ok u
+          | _ -> Error ("not an https endpoint: " ^ v));
+    }
+
+let folder db = Filename.concat (Filename.dirname (Uri.path db)) "files"
+
+let files env =
+  let open Decode in
+  let one c name = Field.one c env name in
+  Result.map
+    (Option.fold
+       ~none:(fun db -> Platform.Files.Folder (folder db))
+       ~some:(fun r2 _ -> Platform.Files.R2 r2))
+    (with_token "R2_SECRET_ACCESS_KEY" env (fun secret_key ->
+         let+ endpoint = one endpoint "R2_ENDPOINT"
+         and+ bucket = one Codec.identity "R2_BUCKET"
+         and+ access_key = one Codec.identity "R2_ACCESS_KEY_ID" in
+         Platform.Cloudflare.R2.{ endpoint; bucket; access_key; secret_key }))
+
+let cache env =
+  with_token "CACHE_TOKEN" env (fun token ->
+      Result.map
+        (fun zone -> Platform.Cloudflare.Cache.{ zone; token })
+        (Field.one Codec.identity env "CLOUDFLARE_ZONE"))
+
 let decode env =
   let open Decode in
   let one ?missing c name = Field.one ?missing c env name in
@@ -84,8 +120,26 @@ let decode env =
   and+ origin, passkeys = one origin "ORIGIN"
   and+ maps = one ~missing:"" (Field.optional Codec.identity) "MAPS_KEY"
   and+ mail = mail env
-  and+ ai = ai env in
-  { port; db; secret; origin; passkeys; maps; mail; ai }
+  and+ ai = ai env
+  and+ images =
+    one
+      ~missing:(Platform.Cloudflare.Images.delivery.encode Direct)
+      Platform.Cloudflare.Images.delivery "IMAGES"
+  and+ cache = cache env
+  and+ files = files env in
+  {
+    port;
+    db;
+    secret;
+    origin;
+    passkeys;
+    maps;
+    mail;
+    ai;
+    files = files db;
+    images;
+    cache;
+  }
 
 let environment () = List.map Field.pair (Array.to_list (Unix.environment ()))
 
@@ -108,6 +162,9 @@ let local () =
     maps = None;
     mail = None;
     ai = None;
+    files = Folder (folder db);
+    images = Direct;
+    cache = None;
   }
 
 let secure t = Uri.scheme t.origin = Some "https"

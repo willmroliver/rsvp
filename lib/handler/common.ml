@@ -32,6 +32,9 @@ type session =
 let session : session Dream.field = Dream.new_field ~name:"session" ()
 let maps : string Dream.field = Dream.new_field ~name:"maps" ()
 
+let images : Platform.Cloudflare.Images.delivery Dream.field =
+  Dream.new_field ~name:"images" ()
+
 type 'id purpose = { name : string; to_int : 'id -> int; of_int : int -> 'id }
 
 let token (config : Config.t) purpose id =
@@ -153,6 +156,9 @@ let context req : Page.Common.Context.t =
         (Dream.field req session);
     lang = lang req;
     maps = Dream.field req maps;
+    images =
+      Option.value ~default:Platform.Cloudflare.Images.Direct
+        (Dream.field req images);
   }
 
 let render ?status req page =
@@ -252,10 +258,10 @@ module In = struct
   let query pipeline =
     source (fun req -> Lwt.return_ok (Dream.all_queries req)) pipeline
 
-  let form pipeline =
+  let submitted read pipeline =
     source
       (fun req ->
-        match%lwt Dream.form req with
+        match%lwt read req with
         | `Ok fields -> Lwt.return_ok fields
         | `Expired _ | `Wrong_session _ | `Invalid_token _ ->
             Lwt.return_error Stale
@@ -263,6 +269,9 @@ module In = struct
         | `Many_tokens _ -> Lwt.return_error (Rejected "several csrf tokens")
         | `Wrong_content_type -> Lwt.return_error (Rejected "not a form"))
       pipeline
+
+  let form pipeline = submitted (fun req -> Dream.form req) pipeline
+  let multipart pipeline = submitted (fun req -> Dream.multipart req) pipeline
 
   let param route pipeline =
     source

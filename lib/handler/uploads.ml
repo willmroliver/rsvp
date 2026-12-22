@@ -1,0 +1,106 @@
+open Common
+module D = Domain
+
+module Stores = struct
+  include Persistence.Sqlite3.Stores
+  module Files = Platform.Files
+end
+
+let field = "photos"
+let file p = Wire.Photo.stored (Wire.Photo.file p)
+
+let parse uploader content =
+  match Wire.Photo.sniff content with
+  | None -> Lwt.return_error "not a photo"
+  | Some format -> (
+      match%lwt Platform.Exiftool.read ~tags:Wire.Photo.tags content with
+      | Error e -> Lwt.return_error e
+      | Ok line -> (
+          match Wire.Photo.exif line with
+          | Error e -> Lwt.return_error e
+          | Ok (dims, taken) ->
+              Lwt_result.map
+                (fun stripped ->
+                  ( ({
+                       id = ();
+                       digest = Platform.Files.digest content;
+                       uploader = Some uploader;
+                       format;
+                       dims;
+                       taken;
+                       caption = None;
+                     }
+                      : D.Photo.draft D.Photo.t),
+                    stripped ))
+                (Platform.Exiftool.strip ~groups:[ "gps"; "location" ] content))
+      )
+
+let uploads uploader pipeline =
+  In.multipart @@ fun parts ->
+  In.source
+    (fun _ ->
+      let%lwt parsed =
+        Lwt_list.map_s
+          (fun (name, content) ->
+            let name = Option.value ~default:"?" name in
+            match%lwt parse uploader content with
+            | Ok upload -> Lwt.return (Either.Left upload)
+            | Error e ->
+                Dream.log "upload %s refused: %s" name e;
+                Lwt.return (Either.Right name))
+          (Option.value ~default:[] (List.assoc_opt field parts))
+      in
+      Lwt.return_ok (List.partition_map Fun.id parsed))
+    pipeline
+
+let uploaded destination (refused : string list) (ids : D.Photo.id list) req =
+  let l = lang req in
+  let said =
+    String.concat " "
+      ((match ids with
+         | [] -> []
+         | ids -> [ l.notice.photos_uploaded ~count:(List.length ids) ])
+      @
+      match refused with
+      | [] -> []
+      | names -> [ l.notice.photos_refused ~names:(String.concat ", " names) ])
+  in
+  match (Dream.header req "Accept", ids) with
+  | Some "text/plain", [] -> Dream.respond ~status:`Bad_Request said
+  | Some "text/plain", _ :: _ -> Dream.respond said
+  | _ -> Out.to_path ~notice:(Fun.const said) destination () req
+
+let urls (config : Config.t) p =
+  List.map
+    (fun path -> Uri.to_string (Path.absolute config.origin path))
+    (Page.Part.Photo.file p
+    :: List.map
+         (fun size ->
+           Platform.Cloudflare.Images.path Transformed (D.Photo.edge size)
+             (Page.Part.Photo.file p))
+         D.Photo.sizes)
+
+let purge (config : Config.t) p =
+  match config.cache with
+  | Some cache -> (
+      match%lwt Platform.Cloudflare.Cache.purge cache (urls config p) with
+      | Ok () -> Lwt.return_unit
+      | Error e ->
+          Dream.log "photo %d not purged: %s" (D.Photo.id_to_int p.id) e;
+          Lwt.return_unit)
+  | None -> Lwt.return_unit
+
+let original (config : Config.t) =
+  In.param Path.original @@ fun ((_, format) as file) _ ->
+  match%lwt
+    Platform.Files.get ~bucket:config.files (fst (Wire.Photo.stored file))
+  with
+  | Ok content ->
+      Dream.respond
+        ~headers:[ ("Content-Type", Wire.Photo.kind format); immutable ]
+        content
+  | Error Not_found -> Dream.empty `Not_Found
+  | Error e ->
+      Dream.log "original %s: %s" (Wire.Photo.name file)
+        (Core_error.to_string e);
+      Dream.empty `Internal_Server_Error

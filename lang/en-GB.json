@@ -20,7 +20,10 @@
     "valid_start_and_end": "Please give a valid start and end",
     "only_one_answer": "Please give only one answer",
     "unexpected_answer": "Unexpected answer",
-    "fill_this_in": "Please fill this in"
+    "fill_this_in": "Please fill this in",
+    "upload": "Upload",
+    "uploading": "{sent} of {total} uploaded…",
+    "not_uploaded": "Couldn’t upload {name}."
   },
   "nav": {
     "home": "Home",
@@ -37,7 +40,8 @@
     "language": "Language",
     "close": "Close",
     "mails": "Emails",
-    "preview_invitation": "Preview invitation"
+    "preview_invitation": "Preview invitation",
+    "photos": "Photos"
   },
   "site": {
     "glad_youre_here": "We're so happy you're here. This will only take a few minutes: we'll ask whether you can come, a little about you, and where to send things.",
@@ -80,7 +84,10 @@
     "sign_in_code": "Your invitation is protected, so we'll email you a code to sign in.",
     "code_wrong": "That code didn't work. Check it, or ask for a new one.",
     "sign_in_reset": "Sign-in reset",
-    "codes_capped": "You've asked for a few codes already. Please try again in an hour."
+    "codes_capped": "You've asked for a few codes already. Please try again in an hour.",
+    "photos_uploaded": "{count, plural, =0 {No photos uploaded} one {# photo uploaded} other {# photos uploaded}}",
+    "photos_refused": "Couldn’t read these as photos: {names}",
+    "photo_deleted": "Photo deleted"
   },
   "home": {
     "getting_married": "We're getting married!",
@@ -454,5 +461,20 @@
     "nothing_saved_or_sent": "Preview: nothing you do here is saved or sent.",
     "not_invited_yet": "You aren't invited to any events yet, so there's nothing to preview.",
     "end_of_preview": "That's the end of the preview. Nothing was saved."
+  },
+  "photos": {
+    "choose_photos": "Choose photos",
+    "no_photos_yet": "No photos yet",
+    "photo": "Photo",
+    "uploaded_by": "Uploaded by",
+    "unknown": "Unknown",
+    "taken": "Taken",
+    "size": "Size",
+    "dimensions": "{width, number} × {height, number}",
+    "format": "Format",
+    "caption": "Caption",
+    "download_original": "Download original",
+    "download_jpeg": "Download JPEG",
+    "delete_photo": "Delete photo"
   }
 }

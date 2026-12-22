@@ -184,3 +184,15 @@ module type Mail_users = sig
   val insert : db:db -> Mail.id -> User.id -> unit io
   val of_mail : db:db -> Mail.id -> User.id list io
 end
+
+module type Photos = sig
+  type db
+
+  val list : db:db -> Photo.id Photo.t list io
+  val get : db:db -> Photo.id -> Photo.id Photo.t io
+  val of_digest : db:db -> string -> Photo.id Photo.t option io
+  val of_uploader : db:db -> User.id -> Photo.id Photo.t list io
+  val insert : db:db -> Photo.draft Photo.t -> Photo.id io
+  val update : db:db -> Photo.id Photo.t -> unit io
+  val delete : db:db -> Photo.id -> unit io
+end

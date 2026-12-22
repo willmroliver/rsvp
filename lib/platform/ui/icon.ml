@@ -39,6 +39,9 @@ type t =
   | ShieldAccountOutline
   | ShieldOffOutline
   | KeyRemove
+  | ImageMultipleOutline
+  | Upload
+  | ImageOutline
 
 let all =
   [
@@ -82,6 +85,9 @@ let all =
     ShieldAccountOutline;
     ShieldOffOutline;
     KeyRemove;
+    ImageMultipleOutline;
+    Upload;
+    ImageOutline;
   ]
 
 let id = function
@@ -125,6 +131,9 @@ let id = function
   | ShieldAccountOutline -> "icon-shield-account-outline"
   | ShieldOffOutline -> "icon-shield-off-outline"
   | KeyRemove -> "icon-key-remove"
+  | ImageMultipleOutline -> "icon-image-multiple-outline"
+  | Upload -> "icon-upload"
+  | ImageOutline -> "icon-image-outline"
 
 let style = Css.icon
 let file = Digest.to_hex (Digest.string Sprite.svg) ^ ".svg"

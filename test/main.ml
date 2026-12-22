@@ -24,4 +24,5 @@ let () =
       Answers_test.suite;
       Lookup_test.suite;
       Welcome_test.suite;
+      Photo_test.suite;
     ]

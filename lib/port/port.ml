@@ -18,3 +18,11 @@ module type Context = sig
   type db
   type t = { db : db }
 end
+
+module type Files = sig
+  type bucket
+
+  val put : bucket:bucket -> kind:string -> string -> string -> unit io
+  val get : bucket:bucket -> string -> string io
+  val delete : bucket:bucket -> string -> unit io
+end

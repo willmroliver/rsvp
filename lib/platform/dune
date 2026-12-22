@@ -2,7 +2,9 @@
  (name platform)
  (libraries
   encoding
+  port
   proof
+  digestif
   dream
   tyxml
   webauthn
@@ -13,6 +15,7 @@
   uri
   lwt
   lwt.unix
+  unix
   cohttp
   cohttp-lwt
   cohttp-lwt-unix)

@@ -25,7 +25,8 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let forms = [ "DROP TABLE mail_form" ] in
+  let photos = [ "DROP TABLE photo" ] in
+  let forms = photos @ [ "DROP TABLE mail_form" ] in
   let sign_in =
     forms @ [ "DROP TABLE code"; "ALTER TABLE user DROP COLUMN sign_in" ]
   in
@@ -39,6 +40,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.7", photos);
     ("1.0.6", forms);
     ("1.0.5", sign_in);
     ("1.0.4", log);
@@ -1025,6 +1027,41 @@ let suite =
       case
         "a 1.0.6 database gains the forms its mails link to, in the schema of \
          a new one" (fun () -> gains "1.0.6");
+      case "a 1.0.7 database gains photos, in the schema of a new one"
+        (fun () -> gains "1.0.7");
+      property ~count "a photo round-trips, and is found by its digest"
+        (Gen.photo None) (fun p ->
+          holds
+          @@ with_db (fun db ->
+              let* id = Repo.Photo.insert ~db p in
+              let* got = Repo.Photo.get ~db id in
+              let* found = Repo.Photo.of_digest ~db p.digest in
+              let* missing = Repo.Photo.of_digest ~db (String.make 64 'x') in
+              Lwt_result.return
+                (got = { p with id } && found = Some got && missing = None)));
+      case "a digest is stored once" (fun () ->
+          let p = one (Gen.photo None) in
+          with_db (fun db ->
+              let* _ = Repo.Photo.insert ~db p in
+              Repo.Photo.insert ~db p)
+          |> expect_error conflict);
+      case "a photo outlives its uploader, as uploaded by nobody" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* h = found db (one Gen.user) in
+              let* users = members db h in
+              let u = List.hd users in
+              let* id = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
+              let* mine = Repo.Photo.of_uploader ~db u in
+              let* () = Repo.User.delete ~db u in
+              let* p = Repo.Photo.get ~db id in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~pp:string_of_int ~expected:1
+                       (List.length mine);
+                     Check.holds "still has an uploader" (p.uploader = None);
+                   ])));
       property ~count:10 "a 1.0.5 database's users all sign in by link"
         ~print:Show.(list user)
         G.(list_size (int_range 1 4) Gen.user)

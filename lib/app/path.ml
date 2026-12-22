@@ -26,6 +26,9 @@ let text =
 let auth_link =
   id_param ~to_int:Domain.Auth.id_to_int ~of_int:(fun i -> Domain.Auth.Id i)
 
+let photo =
+  id_param ~to_int:Domain.Photo.id_to_int ~of_int:(fun i -> Domain.Photo.Id i)
+
 let mail =
   id_param ~to_int:Domain.Mail.id_to_int ~of_int:(fun i -> Domain.Mail.Id i)
 
@@ -55,6 +58,15 @@ let welcome_contact = Static [ "welcome"; "contact" ]
 let stylesheet =
   Param
     { before = [ "assets" ]; after = []; print = Fun.id; read = Option.some }
+
+let original =
+  Param
+    {
+      before = [ "originals" ];
+      after = [];
+      print = Wire.Photo.name;
+      read = Wire.Photo.of_name;
+    }
 
 let health = Static [ "health" ]
 let favicon = Static [ "favicon.ico" ]
@@ -117,3 +129,7 @@ let translations = [ "admin"; "translations" ]
 let admin_translations = Static translations
 let admin_translation = text translations []
 let admin_translation_suggest = text translations [ "suggest" ]
+let photos = [ "admin"; "photos" ]
+let admin_photos = Static photos
+let admin_photo = photo photos []
+let admin_photo_delete = photo photos [ "delete" ]

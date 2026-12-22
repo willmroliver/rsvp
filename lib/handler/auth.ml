@@ -177,6 +177,7 @@ let code config =
 
 let identify (config : Config.t) inner req =
   Option.iter (Dream.set_field req maps) config.maps;
+  Dream.set_field req images config.images;
   match Platform.Auth.Session.read ~secure:(Config.secure config) req with
   | None -> inner req
   | Some (id, user) ->

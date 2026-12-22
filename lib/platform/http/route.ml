@@ -62,6 +62,7 @@ let id_param ~to_int ~of_int before after =
     }
 
 let with_fragment f t = t ^ "#" ^ f
+let under segments t = join segments ^ t
 
 let sprite =
   Param { before = [ "icons" ]; after = []; print = Fun.id; read = Option.some }

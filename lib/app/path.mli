@@ -23,6 +23,7 @@ val auth_email : unit route
 val auth_code : unit route
 val welcome_contact : unit route
 val stylesheet : string route
+val original : (string * Domain.Photo.format) route
 val health : unit route
 val favicon : unit route
 val mail_signature : unit route
@@ -69,3 +70,6 @@ val admin_answers : unit route
 val admin_translations : unit route
 val admin_translation : Domain.Localised.id route
 val admin_translation_suggest : Domain.Localised.id route
+val admin_photos : unit route
+val admin_photo : Domain.Photo.id route
+val admin_photo_delete : Domain.Photo.id route

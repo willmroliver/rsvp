@@ -1,0 +1,63 @@
+open Tyxml.Html
+module D = Domain
+
+let style = Css.photo
+let file (p : _ D.Photo.t) = Path.link Path.original (Wire.Photo.file p)
+
+let source ?format (ctx : Common.Context.t) size p =
+  Platform.Cloudflare.Images.path ?format ctx.images (D.Photo.edge size)
+    (file p)
+
+let alt (ctx : Common.Context.t) (p : _ D.Photo.t) =
+  Option.fold ~none:ctx.lang.photos.photo ~some:D.Text.to_string p.caption
+
+let image ~sizes (ctx : Common.Context.t) (p : _ D.Photo.t) =
+  img
+    ~src:(Path.to_string (source ctx Md p))
+    ~alt:(alt ctx p)
+    ~a:
+      [
+        a_srcset
+          (List.map
+             (fun size ->
+               `Url_width
+                 ( Path.to_string (source ctx size p),
+                   (D.Photo.fit size p.dims).width ))
+             D.Photo.sizes);
+        a_img_sizes [ sizes ];
+        a_width p.dims.width;
+        a_height p.dims.height;
+        a_loading `Lazy;
+        a_decoding `Async;
+      ]
+    ()
+
+let grid ctx ~link photos =
+  ul
+    ~a:[ Css.cls style ]
+    (List.map
+       (fun (p : _ D.Photo.t) ->
+         li
+           [
+             a
+               ~a:[ a_href (Path.to_string (link p)) ]
+               [ image ~sizes:"(min-width: 48rem) 12rem, 33vw" ctx p ];
+           ])
+       photos)
+
+let view ctx p =
+  div ~a:[ Css.cls Css.photo_view ] [ image ~sizes:"min(100vw, 64rem)" ctx p ]
+
+let downloads (ctx : Common.Context.t) (p : _ D.Photo.t) =
+  [
+    Platform.Ui.Forms.button_link
+      ~a:[ a_download (Some (Wire.Photo.name (Wire.Photo.file p))) ]
+      (file p)
+      [
+        Platform.Ui.Icon.(view Download); txt ctx.lang.photos.download_original;
+      ];
+    Platform.Ui.Forms.button_link
+      ~a:[ a_download (Some (p.digest ^ ".jpeg")) ]
+      (source ~format:"jpeg" ctx Xl p)
+      [ Platform.Ui.Icon.(view Download); txt ctx.lang.photos.download_jpeg ];
+  ]

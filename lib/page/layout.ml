@@ -26,7 +26,10 @@ let fonts =
     ]
 
 let transition = Path.link Path.static "transition.js"
-let scripts = List.map (Path.link Path.static) [ "copy.js"; "passkey.js" ]
+
+let scripts =
+  List.map (Path.link Path.static) [ "copy.js"; "passkey.js"; "upload.js" ]
+
 let favicon = "favicon.ico"
 
 let favicons =
@@ -56,6 +59,7 @@ let admin_links (l : Lang.t) =
     (l.nav.events, Path.link Path.admin_events ());
     (l.nav.forms, Path.link Path.admin_forms ());
     (l.nav.responses, Path.link Path.admin_responses ());
+    (l.nav.photos, Path.link Path.admin_photos ());
     (l.nav.translations, Path.link Path.admin_translations ());
     (l.nav.mails, Path.link Path.admin_mails ());
     (l.nav.preview_invitation, Path.link Path.admin_preview ());
