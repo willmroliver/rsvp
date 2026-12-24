@@ -94,7 +94,7 @@ let partial =
   and+ city = option text
   and+ country = option text
   and+ post_code = option text in
-  Address.partial ~line_1 ~line_2 ~city ~country ~post_code
+  ({ line_1; line_2; city; country; post_code } : Address.partial)
 
 let complete =
   let+ line_1 = text
@@ -102,10 +102,7 @@ let complete =
   and+ city = option text
   and+ country = option text
   and+ post_code = text in
-  Result.get_ok
-  @@ Address.complete
-       (Address.partial ~line_1:(Some line_1) ~line_2 ~city ~country
-          ~post_code:(Some post_code))
+  ({ line_1; line_2; city; country; post_code } : Address.complete)
 
 let settings =
   let+ name = option text and+ address = option complete in

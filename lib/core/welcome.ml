@@ -5,7 +5,7 @@ type view = {
   event_users : Event.user list;
   profile : Form.((Question.id, Choice.id) Question.t) list;
   answers : Form.Answer.t list;
-  address : Address.complete Address.t option;
+  address : Address.complete option;
 }
 
 open Lwt_result.Syntax

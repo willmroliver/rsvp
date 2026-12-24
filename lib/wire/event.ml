@@ -29,7 +29,8 @@ module Model =
     end)
 
 let encode language e =
-  Model.encode (language, e) @ Address.Model.encode e.address
+  Model.encode (language, e)
+  @ Address.Model.encode (Domain.Address.partial e.address)
 
 let parse language fields =
   let+ title = Model.field fields Title

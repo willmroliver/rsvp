@@ -4,7 +4,13 @@ let lines a =
   String.concat ", " (List.map Domain.Text.to_string (Domain.Address.lines a))
 
 include Spec.Make (struct
-  include Domain.Address
+  type 'k t = Domain.Address.partial
+  type 'a field = 'a Domain.Address.field
+  type any = Domain.Address.any = Any : _ field -> any
+
+  let all = Domain.Address.all
+  let get = Domain.Address.get
+
   include Wire.Address.Model
 
   type lang = Lang.t

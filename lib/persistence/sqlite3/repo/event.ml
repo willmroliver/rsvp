@@ -73,11 +73,11 @@ let values (e : _ Domain.Event.t) (heading, details) =
     Expr.(starts := s (Wire.Calendar.codec.encode e.schedule.from));
     Expr.(ends := s (Wire.Calendar.codec.encode e.schedule.until));
     Expr.(venue := s (Domain.Text.to_string e.venue));
-    maybe line_1 (text e.address.line_1);
+    Expr.(line_1 := s (Domain.Text.to_string e.address.line_1));
     maybe line_2 (text e.address.line_2);
     maybe city (text e.address.city);
     maybe country (text e.address.country);
-    maybe post_code (text e.address.post_code);
+    Expr.(post_code := s (Domain.Text.to_string e.address.post_code));
   ]
 
 let by_id e = Expr.(id = i (Domain.Event.id_to_int e))

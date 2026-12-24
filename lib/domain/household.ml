@@ -4,11 +4,7 @@ type id = Id of int
 
 let id_to_int (Id id) = id
 
-type settings = {
-  name : Text.t option;
-  address : Address.complete Address.t option;
-}
-
+type settings = { name : Text.t option; address : Address.complete option }
 type _ field = Name : Text.t option field
 type any = Any : _ field -> any
 

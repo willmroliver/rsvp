@@ -31,16 +31,15 @@ let decode (key, (named, (first, (second, (town, (nation, (code, ()))))))) =
 
 let values (settings : Domain.Household.settings) =
   let line field =
-    Option.bind settings.address (fun a ->
-        Option.map Domain.Text.to_string (field a))
+    Option.map Domain.Text.to_string (Option.bind settings.address field)
   in
   [
     maybe name (Option.map Domain.Text.to_string settings.name);
-    maybe line_1 (line (fun (a : _ Domain.Address.t) -> a.line_1));
+    maybe line_1 (line (fun (a : Domain.Address.complete) -> Some a.line_1));
     maybe line_2 (line (fun a -> a.line_2));
     maybe city (line (fun a -> a.city));
     maybe country (line (fun a -> a.country));
-    maybe post_code (line (fun a -> a.post_code));
+    maybe post_code (line (fun a -> Some a.post_code));
   ]
 
 let by_id h = Expr.(id = i (Domain.Household.id_to_int h))

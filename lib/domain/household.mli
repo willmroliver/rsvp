@@ -2,11 +2,7 @@ type id = Id of int
 
 val id_to_int : id -> int
 
-type settings = {
-  name : Text.t option;
-  address : Address.complete Address.t option;
-}
-
+type settings = { name : Text.t option; address : Address.complete option }
 type _ field = Name : Text.t option field
 type any = Any : _ field -> any
 

@@ -8,7 +8,7 @@ type 'id t = {
   title : Text.t Localised.t;
   schedule : Calendar.span;
   venue : Text.t;
-  address : Address.complete Address.t;
+  address : Address.complete;
   description : Text.t Localised.t option;
   forms : Form.(id t) list;
 }

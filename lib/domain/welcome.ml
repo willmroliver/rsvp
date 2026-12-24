@@ -13,7 +13,7 @@ and step =
   | Confirm of {
       answers : Form.Answer.t list;
       profile : Form.Answer.t list;
-      address : Address.complete Address.t option;
+      address : Address.complete option;
     }
 
 type t = { user : User.(id t); stage : stage }
