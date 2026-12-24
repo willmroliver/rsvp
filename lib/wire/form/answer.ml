@@ -12,13 +12,16 @@ let name g q =
 
 let names id = List.map (fun q -> name id (Domain.Form.Question.id q))
 
-let addressed v =
-  match String.split_on_char '-' v with
-  | [ p; u; q ] when p = prefix ->
-      let open Option.Syntax in
-      let+ u = int_of_string_opt u and+ q = int_of_string_opt q in
-      (Domain.User.Id.of_int u, Domain.Form.Question.Id.of_int q)
-  | _ -> None
+let addressed users questions field =
+  List.find_map
+    (fun u ->
+      List.find_map
+        (fun (Domain.Form.Question.Question q) ->
+          match q.kind with
+          | Photos when name u q.id = field -> Some (u, q.id)
+          | Photos | One _ | Many _ | Free -> None)
+        questions)
+    users
 
 let decode fields user (Domain.Form.Question.Question q) =
   let name = name user q.id in

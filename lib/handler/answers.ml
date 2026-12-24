@@ -2,8 +2,6 @@ open Persistence.Sqlite3
 open Common
 module Service = Core.Answers.Make (Context) (Uploads.Stores)
 
-let answering (v : Core.Answers.view) = Option.to_list v.yours @ v.others
-
 let show =
   In.session @@ fun { link; user = me; _ } ->
   In.param Path.answers @@ fun id ->
@@ -12,7 +10,8 @@ let show =
   @@ fun v ->
   Out.html (Page.Answers.view v)
     (Entry.of_values
-       (Wire.Form.Answer.encode (List.concat_map snd (answering v))))
+       (Wire.Form.Answer.encode
+          (List.concat_map snd (Core.Answers.answering v))))
 
 let update (config : Config.t) =
   In.session @@ fun { link; user = me; _ } ->
@@ -20,23 +19,24 @@ let update (config : Config.t) =
   In.multipart
   @@ In.load (fun ctx -> Service.get ctx link ~by:me.id id)
   @@ fun v parts req ->
+  let answering =
+    List.map (fun ((u : Domain.User.t), _) -> u.id) (Core.Answers.answering v)
+  in
   let%lwt uploads, refused =
     Uploads.parse_all me.id
       (List.filter_map
          (fun (field, name, content) ->
            Option.map
              (fun key -> (key, name, content))
-             (Wire.Form.Answer.addressed field))
+             (Wire.Form.Answer.addressed answering v.form.questions field))
          (Uploads.files parts))
   in
   pipe
     ~invalid:(Invalid.page (Page.Answers.view v))
-    (Wire.Form.Answer.form
-       (List.map (fun ((u : Domain.User.t), _) -> u.id) (answering v))
-       v.form.questions)
+    (Wire.Form.Answer.form answering v.form.questions)
     (fun ctx answers ->
-      Service.update ctx link ~by:me.id ~bucket:config.files ~file:Uploads.file
-        id answers uploads)
+      Service.update ctx ~bucket:config.files ~file:Uploads.file v answers
+        uploads)
     (fun deleted req ->
       let%lwt () = Lwt_list.iter_s (Uploads.purge config) deleted in
       Out.to_path

@@ -12,6 +12,8 @@ type view = {
   photos : Photo.(id t) list;
 }
 
+let answering v = Option.to_list v.yours @ v.others
+
 module Make
     (Context : Context)
     (S : sig
@@ -106,43 +108,31 @@ struct
       (fun (p, albums) -> match albums with [] -> Some p | _ :: _ -> None)
       placed
 
-  let update ctx link ~by ~bucket ~file id answers uploads =
-    let* form, people = asked ctx link id in
-    let answerable, _ = split ~by people in
-    let mine = List.map User.id answerable in
-    let theirs user v =
-      match List.find_opt (( = ) user) mine with
-      | Some _ -> Either.Left v
-      | None -> Right v
+  let update ctx ~bucket ~file v answers uploads =
+    let previous = List.concat_map snd (answering v) in
+    let* added =
+      all
+        (fun ((u, q), upload) ->
+          let+ ids = Photos.create ctx ~bucket ~file [ upload ] in
+          List.map (fun p -> (u, q, p)) ids)
+        uploads
     in
-    match
-      ( mine,
-        List.partition_map (fun a -> theirs (Form.Answer.user a) a) answers,
-        List.partition_map (fun (((u, _), _) as v) -> theirs u v) uploads )
-    with
-    | _ :: _, (answers, []), (uploads, []) ->
-        let* previous = S.Answers.of_users ~db:ctx.db form.questions mine in
-        let* added =
-          all
-            (fun ((u, q), upload) ->
-              let+ ids = Photos.create ctx ~bucket ~file [ upload ] in
-              List.map (fun p -> (u, q, p)) ids)
-            uploads
-        in
-        let answers = List.map (kept previous (List.concat added)) answers in
-        let after = List.concat_map Form.Answer.photos answers in
-        let* () = S.Answers.save ~db:ctx.db mine id answers in
-        let* removed =
-          unused ctx
-            (List.filter
-               (fun p -> not (List.mem p after))
-               (List.concat_map Form.Answer.photos previous))
-        in
-        all
-          (fun id ->
-            let* p = S.Photos.get ~db:ctx.db id in
-            Photos.remove ctx ~bucket ~file p)
-          removed
-    | [], _, _ | _, (_, _ :: _), _ | _, _, (_, _ :: _) ->
-        Lwt_result.fail (Error.Conflict "only they can answer for themselves")
+    let answers = List.map (kept previous (List.concat added)) answers in
+    let after = List.concat_map Form.Answer.photos answers in
+    let* () =
+      S.Answers.save ~db:ctx.db
+        (List.map (fun ((u : User.t), _) -> u.id) (answering v))
+        v.form.id answers
+    in
+    let* removed =
+      unused ctx
+        (List.filter
+           (fun p -> not (List.mem p after))
+           (List.concat_map Form.Answer.photos previous))
+    in
+    all
+      (fun id ->
+        let* p = S.Photos.get ~db:ctx.db id in
+        Photos.remove ctx ~bucket ~file p)
+      removed
 end

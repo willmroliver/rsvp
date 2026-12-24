@@ -8,9 +8,9 @@ module Answers = Core.Answers.Make (Migrate.Context) (Handler.Uploads.Stores)
 let bucket = Platform.Files.Folder (Filename.get_temp_dir_name ())
 
 let update ctx link ~by id answers =
-  Lwt_result.map ignore
-    (Answers.update ctx link ~by ~bucket ~file:Handler.Uploads.file id answers
-       [])
+  Lwt_result.bind (Answers.get ctx link ~by id) (fun v ->
+      Lwt_result.map ignore
+        (Answers.update ctx ~bucket ~file:Handler.Uploads.file v answers []))
 
 open Lwt_result.Syntax
 
@@ -57,11 +57,6 @@ let refused = function
   | Error e -> Lwt_result.fail e
   | Ok _ -> Lwt_result.return false
 
-let conflicted = function
-  | Error (Error.Conflict _) -> Lwt_result.return true
-  | Error e -> Lwt_result.fail e
-  | Ok _ -> Lwt_result.return false
-
 let photo db uploader =
   Repo.Photo.insert ~db
     { (G.generate1 (Gen.photo (Some uploader))) with taken = None }
@@ -69,6 +64,27 @@ let photo db uploader =
 let suite =
   suite "Forms on their own page"
     [
+      property
+        "an upload is addressed only to a photo question of someone answering"
+        G.(
+          let* n = int_range 0 4 in
+          flatten_list
+            (List.init n (fun i ->
+                 Gen.question (Domain.Form.Question.Id.of_int (i + 1)))))
+        (fun questions ->
+          let user = Domain.User.Id.of_int in
+          let answering = [ user 1; user 2 ] in
+          List.for_all
+            (fun (u, Domain.Form.Question.Question q) ->
+              Wire.Form.Answer.addressed answering questions
+                (Wire.Form.Answer.name u q.id)
+              =
+              match q.kind with
+              | Photos when List.mem u answering -> Some (u, q.id)
+              | Photos | One _ | Many _ | Free -> None)
+            (List.concat_map
+               (fun u -> List.map (fun q -> (u, q)) questions)
+               [ user 1; user 2; user 3 ]));
       case
         "a photo answer keeps only the photos it had, adds those uploaded, and \
          deletes those taken back unless an album has them" (fun () ->
@@ -109,9 +125,9 @@ let suite =
               let upload =
                 ((a.id, q), (G.generate1 (Gen.photo (Some a.id)), "bytes"))
               in
+              let* before = Answers.get ctx link ~by:a.id f in
               let* deleted =
-                Answers.update ctx link ~by:a.id ~bucket
-                  ~file:Handler.Uploads.file f
+                Answers.update ctx ~bucket ~file:Handler.Uploads.file before
                   (answer [ kept; forged ])
                   [ upload ]
               in
@@ -147,8 +163,7 @@ let suite =
               let* ctx, link, a, b = couple db in
               let* form = asking db Alone in
               let* v = Answers.get ctx link ~by:a.id form.id in
-              let answering = Option.to_list v.yours @ v.others
-              and others = v.locked in
+              let answering = Core.Answers.answering v and others = v.locked in
               let* profile = Repo.Forms.profile ~db in
               Lwt_result.return
                 (Check.all
@@ -186,8 +201,7 @@ let suite =
               in
               let* () = Repo.Event_users.update ~db replies answers in
               let* v = Answers.get ctx link ~by:b.id form.id in
-              let answering = Option.to_list v.yours @ v.others
-              and others = v.locked in
+              let answering = Core.Answers.answering v and others = v.locked in
               Lwt_result.return
                 (Check.all
                    [
@@ -205,13 +219,10 @@ let suite =
               let* link = Repo.Links.get ~db link.id in
               let* form = asking db Alone in
               let* v = Answers.get ctx link ~by:a.id form.id in
-              let answering = Option.to_list v.yours @ v.others
-              and others = v.locked in
-              let* forged =
-                Lwt.bind
-                  (update ctx link ~by:a.id form.id
-                     (answer form b.id "mine now"))
-                  conflicted
+              let answering = Core.Answers.answering v and others = v.locked in
+              let forged =
+                Wire.Form.Answer.form (ids answering) form.questions
+                  (Wire.Form.Answer.encode (answer form b.id "mine now"))
               in
               let* () =
                 update ctx link ~by:a.id form.id (answer form a.id "first")
@@ -225,7 +236,7 @@ let suite =
                    [
                      Check.equal ~expected:[ a.id ] (ids answering);
                      Check.equal ~expected:[ b.id ] (ids others);
-                     Check.holds "answering for them is refused" forged;
+                     Check.error forged;
                      Check.equal ~pp:Show.fields
                        ~expected:
                          (Wire.Form.Answer.encode (answer form a.id "second"))
