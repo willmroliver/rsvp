@@ -119,7 +119,7 @@ let albums =
         "an album reaches someone in its audience, or everyone, unless hidden"
         G.(pair person album)
         (fun (person, a) ->
-          let reached = Domain.Photo.Album.reaches person a <> None in
+          let reached = Domain.Photo.Album.reaches person a in
           match (a.access, a.audience) with
           | Hidden, _ -> not reached
           | _, Everyone -> reached
@@ -142,10 +142,10 @@ let albums =
         (fun ((Domain.Form.Question.Question q as question), place) ->
           match (q.kind, place) with
           | Photos, (Builtin _ | Event _) ->
-              Domain.Form.accepts place question = None
-          | _ -> Domain.Form.accepts place question = Some question);
+              not (Domain.Form.accepts place question)
+          | _ -> Domain.Form.accepts place question);
       property "only a sharing album takes photos" album (fun a ->
-          Domain.Photo.Album.sharing a <> None = (a.access = Sharing));
+          Domain.Photo.Album.sharing a = (a.access = Sharing));
       property "a group round-trips" Gen.group (fun g ->
           Wire.Photo.Album.group_codec.decode
             (Wire.Photo.Album.group_codec.encode g)
@@ -254,7 +254,6 @@ let service =
             { (G.generate1 (Gen.photo None)) with taken = Option.bind taken at }
           in
           Domain.Photo.during (span from until) p
-          <> None
           = Option.fold ~none:false
               ~some:(fun t -> from <= t && t <= until)
               taken);

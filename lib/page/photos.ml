@@ -5,8 +5,9 @@ let view focus (s : Domain.Photo.Album.(id t) option Core.Photos.view)
     (ctx : Common.Context.t) =
   let p = s.photo in
   let yours =
-    Option.bind ctx.user (fun (u : _ Domain.User.t) ->
-        Domain.Photo.uploaded_by u.id p)
+    Option.exists
+      (fun (u : _ Domain.User.t) -> Domain.Photo.uploaded_by u.id p)
+      ctx.user
   in
   Layout.page ~title:(Part.Photo.alt ctx p)
     ~crumbs:
@@ -34,22 +35,22 @@ let view focus (s : Domain.Photo.Album.(id t) option Core.Photos.view)
            Part.Photo.downloads ctx p;
          ];
      ]
-    @ Option.fold ~none:[]
-        ~some:(fun (p : _ Domain.Photo.t) ->
+    @
+    if yours then
+      [
+        Card.view
           [
-            Card.view
-              [
-                Editable.view ~id:"photo" ~editing:(Panel.editing () focus)
-                  ~values:(Wire.Photo.encode p)
-                  (Details.view (Record.Photo.display ctx.lang p))
-                  (fun entry ->
-                    Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
-                      ~action:(Path.link Path.photo_view p.id)
-                      entry
-                      (Record.Photo.inputs ctx.lang ~scope:"photo" entry));
-                Delete.standalone ~label:ctx.lang.photos.delete_photo
-                  (Delete.make ~id:"photo" (Path.link Path.photo_delete p.id))
-                  ~csrf:ctx.csrf;
-              ];
-          ])
-        yours)
+            Editable.view ~id:"photo" ~editing:(Panel.editing () focus)
+              ~values:(Wire.Photo.encode p)
+              (Details.view (Record.Photo.display ctx.lang p))
+              (fun entry ->
+                Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
+                  ~action:(Path.link Path.photo_view p.id)
+                  entry
+                  (Record.Photo.inputs ctx.lang ~scope:"photo" entry));
+            Delete.standalone ~label:ctx.lang.photos.delete_photo
+              (Delete.make ~id:"photo" (Path.link Path.photo_delete p.id))
+              ~csrf:ctx.csrf;
+          ];
+      ]
+    else [])

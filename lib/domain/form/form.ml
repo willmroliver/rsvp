@@ -35,7 +35,7 @@ let rec shift id direction = function
 let move id direction f = { f with questions = shift id direction f.questions }
 let questions forms = List.concat_map (fun f -> f.questions) forms
 
-let accepts place (Question.Question q as question) =
+let accepts place (Question.Question q) =
   match (q.kind, place) with
-  | Photos, (Builtin _ | Event _) -> None
-  | (One _ | Many _ | Free), _ | Photos, Alone -> Some question
+  | Photos, (Builtin _ | Event _) -> false
+  | (One _ | Many _ | Free), _ | Photos, Alone -> true

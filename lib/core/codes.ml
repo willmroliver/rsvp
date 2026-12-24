@@ -20,7 +20,7 @@ struct
     | None -> Lwt_result.return None
 
   let check ctx ~now ~matches codes =
-    let live = List.filter_map (Code.live ~now) codes in
+    let live = List.filter (Code.live ~now) codes in
     match List.find_opt matches live with
     | Some (c : _ Code.t) ->
         let+ () = S.Codes.delete ~db:ctx.db c.user in

@@ -56,16 +56,15 @@ let view ((a : Album.(id t)), (photos : _ Encoding.Listing.page))
          ~some:(fun d -> [ p [ txt (Domain.Text.local ctx.lang.language d) ] ])
          a.description)
     ctx
-    (Option.fold ~none:[]
-       ~some:(fun (a : _ Album.t) ->
-         [
-           Card.view
-             [
-               Part.Photo.upload ~label:ctx.lang.albums.add_yours ctx
-                 (Path.link Path.album_photos a.id);
-             ];
-         ])
-       (Album.sharing a)
+    ((if Album.sharing a then
+        [
+          Card.view
+            [
+              Part.Photo.upload ~label:ctx.lang.albums.add_yours ctx
+                (Path.link Path.album_photos a.id);
+            ];
+        ]
+      else [])
     @ [
         Part.Photo.grid ctx ~link:(photo_link a) photos.items;
         Part.Photo.pages (Path.link Path.album_view a.id) ctx photos;

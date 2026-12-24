@@ -76,9 +76,9 @@ struct
     | None -> Lwt_result.return None
 
   let by users photos =
-    List.filter_map
+    List.filter
       (fun p ->
-        List.find_map (fun (u : _ User.t) -> Photo.uploaded_by u.id p) users)
+        List.exists (fun (u : _ User.t) -> Photo.uploaded_by u.id p) users)
       photos
 
   let found make r =
@@ -113,7 +113,7 @@ struct
         by (Proof.Lists.to_list h.users) all
     | During e ->
         let+ all = S.Photos.list ~db:ctx.db in
-        List.filter_map (Photo.during e.schedule) all
+        List.filter (Photo.during e.schedule) all
     | Album a ->
         let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a ] in
         List.concat_map snd photos
@@ -189,9 +189,8 @@ struct
     match by with
     | None -> Lwt_result.return p
     | Some user ->
-        Option.fold
-          ~none:(Lwt_result.fail Error.Not_found)
-          ~some:Lwt_result.return (Photo.uploaded_by user p)
+        if Photo.uploaded_by user p then Lwt_result.return p
+        else Lwt_result.fail Error.Not_found
 
   let update ?by ctx id caption =
     let* p = own ?by ctx id in

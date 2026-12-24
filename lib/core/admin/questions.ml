@@ -26,12 +26,9 @@ struct
 
   let placed ctx form question =
     let* (f : _ Form.t) = S.Forms.get ~db:ctx.db form in
-    Option.fold
-      ~none:
-        (Lwt_result.fail
-           (Error.Conflict "photos are asked on a form of their own"))
-      ~some:Lwt_result.return
-      (Form.accepts f.place question)
+    if Form.accepts f.place question then Lwt_result.return question
+    else
+      Lwt_result.fail (Error.Conflict "photos are asked on a form of their own")
 
   let create ctx form question =
     let* question = placed ctx form question in

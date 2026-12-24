@@ -33,8 +33,8 @@ type any = Any : _ field -> any
 
 val all : any list
 val get : 'id t -> 'a field -> 'a
-val during : Calendar.span -> 'id t -> 'id t option
-val uploaded_by : User.id -> 'id t -> 'id t option
+val during : Calendar.span -> 'id t -> bool
+val uploaded_by : User.id -> 'id t -> bool
 val chronological : 'id t list -> 'id t list
 val around : 'id t list -> 'id -> ('id t option * 'id t option) option
 
@@ -87,8 +87,8 @@ module Album : sig
     forms:Form_id.t list ->
     group list
 
-  val reaches : group list -> 'id t -> 'id t option
-  val sharing : 'id t -> 'id t option
+  val reaches : group list -> 'id t -> bool
+  val sharing : 'id t -> bool
 end
 
 type ('user, 'household, 'event, 'album, 'form) within =

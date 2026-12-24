@@ -53,15 +53,16 @@ let all = [ Any Caption ]
 let get : type a. _ t -> a field -> a = fun p -> function Caption -> p.caption
 
 let during (span : Calendar.span) p =
-  Option.bind p.taken (fun taken ->
+  match p.taken with
+  | Some taken -> (
       match
         (Calendar.compare span.from taken, Calendar.compare taken span.until)
       with
-      | (LT | Eq), (LT | Eq) -> Some p
-      | _ -> None)
+      | (LT | Eq), (LT | Eq) -> true
+      | _ -> false)
+  | None -> false
 
-let uploaded_by user p =
-  match p.uploader with Some u when u = user -> Some p | Some _ | None -> None
+let uploaded_by user p = p.uploader = Some user
 
 let taken_order a b =
   match (a.taken, b.taken) with
@@ -154,15 +155,13 @@ module Album = struct
 
   let reaches person a =
     match (a.access, a.audience) with
-    | Hidden, _ -> None
-    | (Viewing | Sharing), Everyone -> Some a
+    | Hidden, _ -> false
+    | (Viewing | Sharing), Everyone -> true
     | (Viewing | Sharing), Only gs ->
-        List.find_map
-          (fun g -> if List.mem g person then Some a else None)
-          (Proof.Lists.to_list gs)
+        List.exists (fun g -> List.mem g person) (Proof.Lists.to_list gs)
 
   let sharing a =
-    match a.access with Sharing -> Some a | Hidden | Viewing -> None
+    match a.access with Sharing -> true | Hidden | Viewing -> false
 end
 
 type ('user, 'household, 'event, 'album, 'form) within =

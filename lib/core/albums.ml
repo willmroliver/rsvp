@@ -134,7 +134,7 @@ struct
 
   let reachable ctx person =
     let+ albums = S.Albums.list ~db:ctx.db in
-    List.filter_map (Album.reaches person) albums
+    List.filter (Album.reaches person) albums
 
   let visible ctx person () =
     let* albums = reachable ctx person in
@@ -142,17 +142,16 @@ struct
 
   let view ctx person id args =
     let* album = S.Albums.get ~db:ctx.db id in
-    match Album.reaches person album with
-    | Some album ->
-        let+ photos = photos_of ctx album in
-        (album, Encoding.Listing.of_list args photos)
-    | None -> Lwt_result.fail Error.Not_found
+    if Album.reaches person album then
+      let+ photos = photos_of ctx album in
+      (album, Encoding.Listing.of_list args photos)
+    else Lwt_result.fail Error.Not_found
 
   let share ctx ~bucket ~file person id uploads =
     let* album = S.Albums.get ~db:ctx.db id in
-    match Option.bind (Album.reaches person album) Album.sharing with
-    | Some album -> upload ctx ~bucket ~file album.id uploads
-    | None -> Lwt_result.fail Error.Not_found
+    if Album.reaches person album && Album.sharing album then
+      upload ctx ~bucket ~file album.id uploads
+    else Lwt_result.fail Error.Not_found
 
   let photo ctx person ~user ~album id =
     let* p = S.Photos.get ~db:ctx.db id in
@@ -170,9 +169,9 @@ struct
       | None -> List.nth_opt among 0
     in
     match (chosen, Photo.uploaded_by user p) with
-    | None, None -> Lwt_result.fail Error.Not_found
+    | None, false -> Lwt_result.fail Error.Not_found
     | Some a, _ ->
         let* photos = photos_of ctx a in
         Photos.view ctx (Some a) photos p
-    | None, Some p -> Photos.view ctx None [] p
+    | None, true -> Photos.view ctx None [] p
 end

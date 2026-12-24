@@ -27,5 +27,5 @@ let make ~now ~user ~digest codes =
     Some { id = (); user; digest; expires = now + lifetime; tries = 0 }
   else None
 
-let live ~now c = if now < c.expires && c.tries < attempts then Some c else None
+let live ~now c = now < c.expires && c.tries < attempts
 let tried c = { c with tries = c.tries + 1 }
