@@ -1,5 +1,25 @@
 module Year : Proof.Ints.S
-module Month : Proof.Ints.S
+
+module Month : sig
+  type t =
+    | January
+    | February
+    | March
+    | April
+    | May
+    | June
+    | July
+    | August
+    | September
+    | October
+    | November
+    | December
+
+  val all : t list
+  val to_int : t -> int
+  val of_int : int -> t option
+end
+
 module Hour : Proof.Ints.S
 module Minute : Proof.Ints.S
 

@@ -11,27 +11,25 @@ let weekday (l : Lang.t) : Calendar.weekday -> string = function
   | Saturday -> l.day.saturday
   | Sunday -> l.day.sunday
 
-let months (l : Lang.t) =
-  [
-    l.month.january;
-    l.month.february;
-    l.month.march;
-    l.month.april;
-    l.month.may;
-    l.month.june;
-    l.month.july;
-    l.month.august;
-    l.month.september;
-    l.month.october;
-    l.month.november;
-    l.month.december;
-  ]
+let month (l : Lang.t) : Calendar.Month.t -> string = function
+  | January -> l.month.january
+  | February -> l.month.february
+  | March -> l.month.march
+  | April -> l.month.april
+  | May -> l.month.may
+  | June -> l.month.june
+  | July -> l.month.july
+  | August -> l.month.august
+  | September -> l.month.september
+  | October -> l.month.october
+  | November -> l.month.november
+  | December -> l.month.december
 
 let date (l : Lang.t) (d : Calendar.date) =
   l.date
     ~weekday:(weekday l (Calendar.weekday d))
     ~day:(d.day :> int)
-    ~month:(List.nth (months l) (Calendar.Month.to_int d.month - 1))
+    ~month:(month l d.month)
     ~year:(Calendar.Year.to_int d.year)
 
 let time (t : Calendar.time) =

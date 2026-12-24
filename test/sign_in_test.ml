@@ -44,9 +44,11 @@ let shared db =
   (Migrate.context db, a, b, email)
 
 let refused = function
-  | Error Error.Not_found -> Lwt_result.return true
+  | Ok None -> Lwt_result.return true
+  | Ok (Some _) -> Lwt_result.return false
   | Error e -> Lwt_result.fail e
-  | Ok _ -> Lwt_result.return false
+
+let accepted r = Lwt_result.map Option.get r
 
 let suite =
   suite "Sign-in"
@@ -119,7 +121,8 @@ let suite =
                   refused
               in
               let* person, _ =
-                Codes.verify ctx ~now ~matches:(matches (code b.id)) email
+                accepted
+                  (Codes.verify ctx ~now ~matches:(matches (code b.id)) email)
               in
               let* again =
                 Lwt.bind
@@ -129,7 +132,8 @@ let suite =
               let* reloaded = Repo.User.get ~db b.id in
               let* other = Repo.User.get ~db a.id in
               let* first, _ =
-                Codes.verify ctx ~now ~matches:(matches (code a.id)) email
+                accepted
+                  (Codes.verify ctx ~now ~matches:(matches (code a.id)) email)
               in
               Lwt_result.return
                 (Check.all
@@ -200,9 +204,10 @@ let suite =
                   refused
               in
               let* confirmed =
-                Codes.confirm ctx ~now
-                  ~matches:(matches (code a.id))
-                  a fresh_address
+                accepted
+                  (Codes.confirm ctx ~now
+                     ~matches:(matches (code a.id))
+                     a fresh_address)
               in
               let* reloaded = Repo.User.get ~db a.id in
               Lwt_result.return

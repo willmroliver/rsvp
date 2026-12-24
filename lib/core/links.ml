@@ -18,10 +18,12 @@ struct
     let+ proof =
       match user with
       | Some (u, (Auth.Passkey k as proof)) ->
-          Lwt_result.ok
-            (Lwt.map
-               (function Ok _ -> proof | Error _ -> Auth.Link)
-               (S.Passkeys.get ~db:ctx.db u k))
+          Lwt.map
+            (function
+              | Ok _ -> Ok proof
+              | Error Error.Not_found -> Ok Auth.Link
+              | Error e -> Error e)
+            (S.Passkeys.get ~db:ctx.db u k)
       | Some (_, ((Auth.Link | Auth.Email) as proof)) -> Lwt_result.return proof
       | None -> Lwt_result.return Auth.Link
     in

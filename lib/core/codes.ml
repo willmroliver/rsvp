@@ -24,12 +24,12 @@ struct
     match List.find_opt matches live with
     | Some (c : _ Code.t) ->
         let+ () = S.Codes.delete ~db:ctx.db c.user in
-        c
+        Some c
     | None ->
-        let* () =
+        let+ () =
           each (fun c -> S.Codes.update ~db:ctx.db (Code.tried c)) live
         in
-        Lwt_result.fail Error.Not_found
+        None
 
   let found ctx email =
     let* people = S.Links.of_email ~db:ctx.db email in
@@ -50,22 +50,30 @@ struct
 
   let verify ctx ~now ~matches email =
     let* people, codes = found ctx email in
-    let* c = check ctx ~now ~matches codes in
-    match List.find_opt (fun ((u : _ User.t), _) -> u.id = c.user) people with
-    | Some (((u : _ User.t), _) as person) ->
-        let+ () =
-          match u.sign_in with
-          | Link -> S.Users.update_sign_in ~db:ctx.db u.id Email
-          | Email | Passkey -> Lwt_result.return ()
-        in
-        person
-    | None -> Lwt_result.fail Error.Not_found
+    let* checked = check ctx ~now ~matches codes in
+    match checked with
+    | None -> Lwt_result.return None
+    | Some c -> (
+        match
+          List.find_opt (fun ((u : _ User.t), _) -> u.id = c.user) people
+        with
+        | Some (((u : _ User.t), _) as person) ->
+            let+ () =
+              match u.sign_in with
+              | Link -> S.Users.update_sign_in ~db:ctx.db u.id Email
+              | Email | Passkey -> Lwt_result.return ()
+            in
+            Some person
+        | None -> Lwt_result.fail Error.Not_found)
 
   let confirm ctx ~now ~matches (u : _ User.t) email =
     let* codes = S.Codes.of_users ~db:ctx.db [ u.id ] in
-    let* _ = check ctx ~now ~matches codes in
-    let confirmed = { u with email = Some email; sign_in = Email } in
-    let* () = S.Users.update ~db:ctx.db confirmed in
-    let+ () = S.Users.update_sign_in ~db:ctx.db u.id Email in
-    confirmed
+    let* checked = check ctx ~now ~matches codes in
+    match checked with
+    | None -> Lwt_result.return None
+    | Some _ ->
+        let confirmed = { u with email = Some email; sign_in = Email } in
+        let* () = S.Users.update ~db:ctx.db confirmed in
+        let+ () = S.Users.update_sign_in ~db:ctx.db u.id Email in
+        Some confirmed
 end

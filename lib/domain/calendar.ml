@@ -6,13 +6,53 @@ module Year =
     end)
     ()
 
-module Month =
-  Proof.Ints.Bounded
-    (struct
-      let min = 1
-      let max = 12
-    end)
-    ()
+module Month = struct
+  type t =
+    | January
+    | February
+    | March
+    | April
+    | May
+    | June
+    | July
+    | August
+    | September
+    | October
+    | November
+    | December
+
+  let all =
+    [
+      January;
+      February;
+      March;
+      April;
+      May;
+      June;
+      July;
+      August;
+      September;
+      October;
+      November;
+      December;
+    ]
+
+  let to_int = function
+    | January -> 1
+    | February -> 2
+    | March -> 3
+    | April -> 4
+    | May -> 5
+    | June -> 6
+    | July -> 7
+    | August -> 8
+    | September -> 9
+    | October -> 10
+    | November -> 11
+    | December -> 12
+
+  let of_int n = List.find_opt (fun m -> to_int m = n) all
+end
 
 module Hour =
   Proof.Ints.Bounded
@@ -46,12 +86,13 @@ open Result.Syntax
 
 let parse of_int err v = Option.to_result ~none:(err v) (of_int v)
 
-let days_in_month year month =
+let days_in_month year (month : Month.t) =
   let y = Year.to_int year in
-  match Month.to_int month with
-  | 2 -> if (y mod 4 = 0 && y mod 100 <> 0) || y mod 400 = 0 then 29 else 28
-  | 4 | 6 | 9 | 11 -> 30
-  | _ -> 31
+  match month with
+  | February ->
+      if (y mod 4 = 0 && y mod 100 <> 0) || y mod 400 = 0 then 29 else 28
+  | April | June | September | November -> 30
+  | January | March | May | July | August | October | December -> 31
 
 let make_date ~year ~month ~day =
   let* year = parse Year.of_int (fun v -> BadYear v) year in

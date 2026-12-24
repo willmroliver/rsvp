@@ -176,8 +176,8 @@ let code config =
                   (digest config e c.user code))
               e)
       with
-      | Ok (u, l) -> enter config ~user:(u, Email) l req
-      | Error Core_error.Not_found ->
+      | Ok (Some (u, l)) -> enter config ~user:(u, Email) l req
+      | Ok None ->
           Out.html
             (Page.Sign_in.code ~notice:(fun l -> l.notice.code_wrong))
             e req

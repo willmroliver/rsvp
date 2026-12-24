@@ -86,11 +86,11 @@ let confirm (config : Config.t) (s : session) e fields req =
                   (Auth.digest config e c.user code))
               s.user e)
       with
-      | Ok user ->
+      | Ok (Some user) ->
           Auth.prove config { s with user } Email
             (journey { s with user } (Moved Next))
             req
-      | Error Core_error.Not_found ->
+      | Ok None ->
           shown ~notice:(fun l -> l.notice.code_wrong) (Entry.of_values fields)
       | Error err -> respond req (Failed err))
 
