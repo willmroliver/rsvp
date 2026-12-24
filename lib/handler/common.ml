@@ -44,8 +44,8 @@ let of_token (config : Config.t) purpose token =
 let auth_link =
   {
     name = "auth-link";
-    to_int = Domain.Auth.id_to_int;
-    of_int = (fun n -> Domain.Auth.Id n);
+    to_int = Domain.Auth.Id.to_int;
+    of_int = Domain.Auth.Id.of_int;
   }
 
 let sign_in (config : Config.t) ?path id =
@@ -62,8 +62,8 @@ let sign_in (config : Config.t) ?path id =
 let calendar_user =
   {
     name = "calendar-user";
-    to_int = Domain.User.id_to_int;
-    of_int = (fun n -> Domain.User.Id n);
+    to_int = Domain.User.Id.to_int;
+    of_int = Domain.User.Id.of_int;
   }
 
 let calendar (config : Config.t) id language =

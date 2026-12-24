@@ -18,16 +18,17 @@ let decode texts choices (f, (asked, (key, (builtin, (shape, ()))))) =
      and+ choices = all (List.map (Choice.decode texts) (under key choices)) in
      Wire.Form.Question.make ?builtin prompt kind choices
      |> Result.map (fun q ->
-         ( Domain.Form.Id f,
-           Domain.Form.Question.with_id (Domain.Form.Question.Id key) q )))
+         ( Domain.Form.Id.of_int f,
+           Domain.Form.Question.with_id (Domain.Form.Question.Id.of_int key) q
+         )))
 
-let by_id q = Expr.(id = i (Domain.Form.Question.id_to_int q))
+let by_id q = Expr.(id = i (Domain.Form.Question.Id.to_int q))
 let get ~db q = select () |> Query.where (by_id q) |> find db Result.ok
 let list ~db = select () |> collect db Result.ok
 
 let of_forms ~db forms =
   select ()
-  |> Query.where (one_of form_id (List.map Domain.Form.id_to_int forms))
+  |> Query.where (one_of form_id (List.map Domain.Form.Id.to_int forms))
   |> collect db Result.ok
 
 let ids_of_forms forms =
@@ -35,34 +36,34 @@ let ids_of_forms forms =
 
 let ids_of_form form =
   Query.select Expr.[ id ] ~from:table
-  |> Query.where Expr.(form_id = i (Domain.Form.id_to_int form))
+  |> Query.where Expr.(form_id = i (Domain.Form.Id.to_int form))
 
 let form ~db q =
   Query.select Expr.[ form_id ] ~from:table
   |> Query.where (by_id q)
-  |> find db (fun (f, ()) -> Ok (Domain.Form.Id f))
+  |> find db (fun (f, ()) -> Ok (Domain.Form.Id.of_int f))
 
 let builtin ~db form name =
   select ()
   |> Query.where
-       Expr.(form_id = i (Domain.Form.id_to_int form) && named = s name)
+       Expr.(form_id = i (Domain.Form.Id.to_int form) && named = s name)
   |> collect db Result.ok
 
 let values (Domain.Form.Question.Question q) asked =
   [
-    Expr.(prompt := i (Domain.Localised.id_to_int asked));
+    Expr.(prompt := i (Domain.Localised.Id.to_int asked));
     Expr.(kind := s Wire.Form.Question.Kind.(codec.encode (tag q.kind)));
   ]
 
 let insert ~db form q asked position_ =
   Query.insert ~table
     ~values:
-      (Expr.(form_id := i (Domain.Form.id_to_int form))
+      (Expr.(form_id := i (Domain.Form.Id.to_int form))
       :: Expr.(position := i position_)
       :: maybe named (Domain.Form.Question.builtin q)
       :: values q asked)
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.Form.Question.Id i)
+  |> Lwt_result.map Domain.Form.Question.Id.of_int
 
 let update ~db q asked =
   Query.update ~table ~set:(values q asked)

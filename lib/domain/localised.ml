@@ -1,7 +1,6 @@
-type id = Id of int
+module Id = Proof.Ints.Id ()
 
-let id_to_int (Id id) = id
-
+type id = Id.t
 type 'a translation = { text : 'a; stale : bool }
 
 type 'a t = {

@@ -6,7 +6,7 @@ module G = QCheck2.Gen
 
 let form id questions : Form.(id t) =
   {
-    id = Form.Id id;
+    id = Form.Id.of_int id;
     place = Alone;
     title = Gen.english (Option.get (Text.parse "Dinner"));
     questions;
@@ -16,10 +16,10 @@ let invitation i =
   let open G in
   let* event = Gen.event in
   let* asks = bool in
-  let+ q = Gen.question (Form.Question.Id i) in
+  let+ q = Gen.question (Form.Question.Id.of_int i) in
   {
     event with
-    id = Event.Id i;
+    id = Event.Id.of_int i;
     forms = [ form i (if asks then [ q ] else []) ];
   }
 

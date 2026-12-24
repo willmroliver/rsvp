@@ -3,7 +3,7 @@ open Petrol.Sqlite3
 open Sql
 open Table.Link_user
 
-let of_links links = one_of link_id (List.map Domain.Auth.id_to_int links)
+let of_links links = one_of link_id (List.map Domain.Auth.Id.to_int links)
 
 let users ~db links =
   let users, key, user = User.joined () in
@@ -11,14 +11,14 @@ let users ~db links =
   |> Query.join users ~on:Expr.(user_id = key)
   |> Query.where (of_links links)
   |> collect db (fun (l, row) ->
-      Result.map (fun u -> (Domain.Auth.Id l, u)) (User.decode row))
+      Result.map (fun u -> (Domain.Auth.Id.of_int l, u)) (User.decode row))
 
 let of_users ~db users =
   Query.select Expr.[ link_id ] ~from:table
-  |> Query.where (one_of user_id (List.map Domain.User.id_to_int users))
-  |> collect db (fun (l, ()) -> Ok (Domain.Auth.Id l))
+  |> Query.where (one_of user_id (List.map Domain.User.Id.to_int users))
+  |> collect db (fun (l, ()) -> Ok (Domain.Auth.Id.of_int l))
 
 let replace ~db l users =
   Sql.replace db table
-    (link_id, Domain.Auth.id_to_int l)
-    (user_id, List.map Domain.User.id_to_int users)
+    (link_id, Domain.Auth.Id.to_int l)
+    (user_id, List.map Domain.User.Id.to_int users)

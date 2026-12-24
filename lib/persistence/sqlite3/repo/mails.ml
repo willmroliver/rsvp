@@ -30,7 +30,7 @@ let assemble ~db rows =
          rows)
   in
   let found t =
-    Lwt.return (corrupt (Texts.find texts (Domain.Localised.id_to_int t)))
+    Lwt.return (corrupt (Texts.find texts (Domain.Localised.Id.to_int t)))
   in
   Port.all
     (fun (id, heading, body) ->
@@ -54,30 +54,30 @@ let get ~db m =
   Lwt.return (Option.to_result ~none:Error.Not_found (List.nth_opt mails 0))
 
 let references ~db m body =
-  let mail = Domain.Mail.id_to_int m in
+  let mail = Domain.Mail.Id.to_int m in
   let* () =
     Table.Mail_text.(
       replace db table (mail_id, mail)
-        (text_id, List.map Domain.Localised.id_to_int (Domain.Mail.texts body)))
+        (text_id, List.map Domain.Localised.Id.to_int (Domain.Mail.texts body)))
   in
   let* () =
     Table.Mail_event.(
       replace db table (mail_id, mail)
-        (event_id, List.map Domain.Event.id_to_int (Domain.Mail.events body)))
+        (event_id, List.map Domain.Event.Id.to_int (Domain.Mail.events body)))
   in
   let* () =
     Table.Mail_form.(
       replace db table (mail_id, mail)
-        (form_id, List.map Domain.Form.id_to_int (Domain.Mail.forms body)))
+        (form_id, List.map Domain.Form.Id.to_int (Domain.Mail.forms body)))
   in
   let* () =
     Table.Mail_photo.(
       replace db table (mail_id, mail)
-        (photo_id, List.map Domain.Photo.id_to_int (Domain.Mail.photos body)))
+        (photo_id, List.map Domain.Photo.Id.to_int (Domain.Mail.photos body)))
   in
   Table.Mail_album.(
     replace db table (mail_id, mail)
-      (album_id, List.map Domain.Photo.Album.id_to_int (Domain.Mail.albums body)))
+      (album_id, List.map Domain.Photo.Album.Id.to_int (Domain.Mail.albums body)))
 
 let insert ~db (m : Domain.Mail.((draft, unit) t)) =
   transaction db (fun () ->

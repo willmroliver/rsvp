@@ -156,7 +156,7 @@ let answer i (Domain.Form.Question.Question q) =
 let reply i events =
   List.map (fun (r : Domain.Event.user) -> (r.event, r.user.id)) events
   |> List.concat_map (fun ((e : _ Domain.Event.t), u) ->
-      let n = Domain.User.id_to_int u + i in
+      let n = Domain.User.Id.to_int u + i in
       let coming = n mod 5 <> 3 in
       ( Wire.Event.response_name u e.id,
         if coming then "accepted" else "declined" )
@@ -289,7 +289,7 @@ let seed db =
             in
             Repo.Event_users.update ~db replies answers)
     in
-    let* couple = Repo.Households.get ~db (Domain.Household.Id 1) in
+    let* couple = Repo.Households.get ~db (Domain.Household.Id.of_int 1) in
     let* () =
       each
         (fun (u : Domain.User.t) -> Repo.User.promote ~db u.id)
@@ -320,7 +320,7 @@ let () =
   with
   | Ok () ->
       print_endline ("seeded " ^ Uri.to_string config.db);
-      let sign_in n = Handler.Common.sign_in config (Domain.Auth.Id n) in
+      let sign_in n = Handler.Common.sign_in config (Domain.Auth.Id.of_int n) in
       print_endline ("sign in as an admin: " ^ sign_in 1);
       print_endline ("sign in as a guest:  " ^ sign_in 2);
       print_endline ("sign in as a guest who hasn't replied: " ^ sign_in 10)

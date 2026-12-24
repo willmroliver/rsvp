@@ -49,7 +49,7 @@ let url = "https://wedding.example/auth/1-0123456789abcdef0123456789abcdef"
 let onward = function None -> url | Some p -> url ^ "?to=" ^ Path.to_string p
 
 let link (h : Domain.Household.t) =
-  Domain.Auth.with_id (Domain.Auth.Id 1)
+  Domain.Auth.with_id (Domain.Auth.Id.of_int 1)
     (Option.get
        (Domain.Auth.make h ~links:[]
           (List.map
@@ -101,7 +101,7 @@ let suite =
               (compose { (recipient h email) with joined } replied).attachments
           in
           attached [] = []
-          && attached [ { e with id = Domain.Event.Id 1 } ]
+          && attached [ { e with id = Domain.Event.Id.of_int 1 } ]
              = [ Page.Calendar.media ]);
       property
         "an rsvp email shows each guest's reply, and carries its link in both \
@@ -115,7 +115,7 @@ let suite =
                 Domain.Event.
                   {
                     user;
-                    event = { e with id = Id 1 };
+                    event = { e with id = Id.of_int 1 };
                     response = Some Accepted;
                   })
               h.users
@@ -143,7 +143,7 @@ let suite =
       property "a mail shows the events it names, and attaches each once"
         G.(triple Gen.household Gen.email Gen.event)
         (fun (h, email, e) ->
-          let e = { e with id = Domain.Event.Id 1 } in
+          let e = { e with id = Domain.Event.Id.of_int 1 } in
           let shown = Domain.Mail.Event e.id in
           let m =
             compose ~events:[ e ] (recipient h email)
@@ -157,7 +157,12 @@ let suite =
         G.(triple Gen.household Gen.email Gen.localised)
         (fun (h, email, title) ->
           let f : _ Domain.Form.t =
-            { id = Domain.Form.Id 4; place = Alone; title; questions = [] }
+            {
+              id = Domain.Form.Id.of_int 4;
+              place = Alone;
+              title;
+              questions = [];
+            }
           in
           let m =
             compose ~forms:[ f ] (recipient h email)
@@ -174,9 +179,9 @@ let suite =
          leaving out any it couldn't fetch"
         G.(triple Gen.household Gen.email (Gen.photo None))
         (fun (h, email, p) ->
-          let shown = { p with id = Domain.Photo.Id 5 }
-          and kept = { p with id = Domain.Photo.Id 6 }
-          and lost = { p with id = Domain.Photo.Id 7 } in
+          let shown = { p with id = Domain.Photo.Id.of_int 5 }
+          and kept = { p with id = Domain.Photo.Id.of_int 6 }
+          and lost = { p with id = Domain.Photo.Id.of_int 7 } in
           let m =
             compose ~photos:[ shown; kept; lost ]
               ~fetched:
@@ -210,7 +215,7 @@ let suite =
          their photos only while it takes them, and not at all while hidden"
         G.(triple Gen.household Gen.email (Gen.album (return [])))
         (fun (h, email, a) ->
-          let a = { a with id = Domain.Photo.Album.Id 3 } in
+          let a = { a with id = Domain.Photo.Album.Id.of_int 3 } in
           let m =
             compose ~albums:[ a ] (recipient h email)
               {
@@ -256,7 +261,7 @@ let suite =
         (fun (language, subject, texts) ->
           let old : Domain.((Mail.id, Localised.id) Mail.t) =
             {
-              id = Domain.Mail.Id 1;
+              id = Domain.Mail.Id.of_int 1;
               subject;
               content =
                 Col
@@ -265,7 +270,10 @@ let suite =
                         (List.mapi
                            (fun i text ->
                              Domain.Mail.Text
-                               ({ id = Domain.Localised.Id (i + 1); text }
+                               ({
+                                  id = Domain.Localised.Id.of_int (i + 1);
+                                  text;
+                                }
                                  : (_, _) Domain.Localised.text))
                            texts)));
             }
@@ -301,7 +309,9 @@ let suite =
       case
         "an audience picks the guests it names, leaving out those who've had \
          the mail" (fun () ->
-          let e = { (G.generate1 Gen.event) with id = Domain.Event.Id 1 } in
+          let e =
+            { (G.generate1 Gen.event) with id = Domain.Event.Id.of_int 1 }
+          in
           let user i = Gen.with_id i (G.generate1 Gen.profile) in
           let a, b, c = (user 1, user 2, user 3) in
           let row (u : Domain.User.t) response : Domain.Event.user =
@@ -309,19 +319,19 @@ let suite =
           in
           let f : _ Domain.Form.t =
             {
-              id = Domain.Form.Id 1;
+              id = Domain.Form.Id.of_int 1;
               place = Event e.id;
               title = Gen.english (Option.get (Domain.Text.parse "Songs"));
               questions = [];
             }
           in
-          let alone = { f with id = Domain.Form.Id 2; place = Alone } in
+          let alone = { f with id = Domain.Form.Id.of_int 2; place = Alone } in
           let answers =
             [
               Domain.Form.Answer.Answer
                 {
                   user = c.id;
-                  question = Domain.Form.Question.Id 1;
+                  question = Domain.Form.Question.Id.of_int 1;
                   kind = Free;
                   value = None;
                 };

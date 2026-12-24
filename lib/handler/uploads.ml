@@ -119,7 +119,7 @@ let purge (config : Config.t) p =
       match%lwt Platform.Cloudflare.Cache.purge cache (urls config p) with
       | Ok () -> Lwt.return_unit
       | Error e ->
-          Dream.log "photo %d not purged: %s" (Domain.Photo.id_to_int p.id) e;
+          Dream.log "photo %d not purged: %s" (Domain.Photo.Id.to_int p.id) e;
           Lwt.return_unit)
   | None -> Lwt.return_unit
 

@@ -29,7 +29,7 @@ let fetch (config : Config.t) (disposition, size, (p : _ Domain.Photo.t)) =
   match got with
   | Ok content -> Lwt.return_some (disposition, p, content)
   | Error e ->
-      Dream.log "photo %d not attached: %s" (Domain.Photo.id_to_int p.id) e;
+      Dream.log "photo %d not attached: %s" (Domain.Photo.Id.to_int p.id) e;
       Lwt.return_none
 
 let fetched (config : Config.t) (letter : Core.Mails.letter) =
@@ -60,8 +60,8 @@ let deliver (config : Config.t) m =
 
 let send (config : Config.t) req ~fetched (letter : Core.Mails.letter)
     (r : Core.Mails.recipient) =
-  let mail = Domain.Mail.id_to_int letter.mail.id in
-  let user = Domain.User.id_to_int r.user.id in
+  let mail = Domain.Mail.Id.to_int letter.mail.id in
+  let user = Domain.User.Id.to_int r.user.id in
   let m =
     compose config
       (Lang.get r.user.profile.language)

@@ -39,11 +39,11 @@ let insert ~db (e : _ Domain.Event.t) =
 let update ~db (e : Domain.Event.(id t)) =
   transaction db (fun () ->
       let* title, (details, _) = Event.get ~db e.id in
-      let title = Domain.Localised.Id title in
+      let title = Domain.Localised.Id.of_int title in
       let* () = Texts.update ~db { id = title; text = e.title } in
       let* description =
         Texts.save ~db
-          (Option.map (fun d -> Domain.Localised.Id d) details)
+          (Option.map Domain.Localised.Id.of_int details)
           e.description
       in
       let* () = Event.update ~db e (title, description) in

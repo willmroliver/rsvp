@@ -47,7 +47,7 @@ let events =
       and+ description = option utf_8_text in
       ({
          e with
-         id = Domain.Event.Id id;
+         id = Domain.Event.Id.of_int id;
          title = Gen.english title;
          venue;
          description = Option.map Gen.english description;
@@ -62,7 +62,7 @@ let wedding title =
   in
   {
     (G.generate1 Gen.event) with
-    id = Domain.Event.Id 1;
+    id = Domain.Event.Id.of_int 1;
     title = Gen.english (Option.get (Domain.Text.parse title));
     schedule = make_span (at 14 30) (at 23 0);
   }

@@ -8,7 +8,7 @@ let users n =
   List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.profile))
 
 let make n =
-  Household.make (Household.Id 1) (G.generate1 Gen.settings) (users n)
+  Household.make (Household.Id.of_int 1) (G.generate1 Gen.settings) (users n)
 
 let suite =
   suite "Domain.Household"
@@ -22,7 +22,7 @@ let suite =
           List.for_all
             (fun (g : User.t) -> Option.is_some (Household.user h g.id))
             (Lists.to_list h.users)
-          && Option.is_none (Household.user h (User.Id 999)));
+          && Option.is_none (Household.user h (User.Id.of_int 999)));
       property "completeness names exactly the missing required lines"
         Gen.partial (fun a ->
           let missing =
@@ -66,5 +66,5 @@ let suite =
               && Option.is_none (Household.user rest first)
           | None -> false);
       property "removing someone outside the household is refused" Gen.household
-        (fun h -> Option.is_none (Household.remove h (User.Id 999)));
+        (fun h -> Option.is_none (Household.remove h (User.Id.of_int 999)));
     ]

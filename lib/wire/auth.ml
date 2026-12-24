@@ -2,7 +2,7 @@ open Domain.Auth
 open Encoding
 open Field
 
-let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
 
 let proof =
   Codec.
@@ -11,7 +11,7 @@ let proof =
         (function
         | Link -> "link"
         | Email -> "email"
-        | Passkey k -> string_of_int (Domain.Passkey.id_to_int k));
+        | Passkey k -> string_of_int (Domain.Passkey.Id.to_int k));
       decode =
         (function
         | "link" -> Ok Link
@@ -19,7 +19,7 @@ let proof =
         | v ->
             Option.to_result ~none:("not a proof: " ^ v)
               (Option.map
-                 (fun k -> Passkey (Domain.Passkey.Id k))
+                 (fun k -> Passkey (Domain.Passkey.Id.of_int k))
                  (int_of_string_opt v)));
     }
 

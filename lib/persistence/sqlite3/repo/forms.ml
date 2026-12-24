@@ -7,7 +7,8 @@ let fill questions (f : Domain.Form.(id t)) =
 
 let assemble ~db rows =
   let* texts =
-    Texts.of_ids ~db (List.map (fun (t, _) -> Domain.Localised.Id t) rows)
+    Texts.of_ids ~db
+      (List.map (fun (t, _) -> Domain.Localised.Id.of_int t) rows)
   in
   let* forms =
     Lwt.return
@@ -46,7 +47,7 @@ let insert ~db (form : Domain.Form.(draft t)) =
 
 let rename ~db form name =
   let* title, _ = Form.get ~db form in
-  Texts.update ~db { id = Domain.Localised.Id title; text = name }
+  Texts.update ~db { id = Domain.Localised.Id.of_int title; text = name }
 
 let delete ~db form =
   transaction db (fun () ->

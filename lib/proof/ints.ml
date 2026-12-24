@@ -38,3 +38,17 @@ module Positive =
       let max = max_int
     end)
     ()
+
+module type Id = sig
+  type t
+
+  val of_int : int -> t
+  val to_int : t -> int
+end
+
+module Id () = struct
+  type t = int
+
+  let of_int n = n
+  let to_int n = n
+end

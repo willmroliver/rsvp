@@ -1,12 +1,10 @@
 module Question = Question
 module Answer = Answer
 module Choice = Choice
+module Id = Form_id
 
-type id = Form_id.t = Id of int
+type id = Id.t
 type draft = unit
-
-let id_to_int (Id id) = id
-
 type place = Builtin of string | Event of Event_id.t | Alone
 
 type 'id t = {

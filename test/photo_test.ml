@@ -134,10 +134,12 @@ let albums =
       property "photos are asked on a form of its own, and nowhere else"
         G.(
           pair
-            (Gen.question (Domain.Form.Question.Id 1))
+            (Gen.question (Domain.Form.Question.Id.of_int 1))
             (oneof_list
                [
-                 Domain.Form.Alone; Builtin "profile"; Event (Domain.Event.Id 1);
+                 Domain.Form.Alone;
+                 Builtin "profile";
+                 Event (Domain.Event.Id.of_int 1);
                ]))
         (fun ((Domain.Form.Question.Question q as question), place) ->
           match (q.kind, place) with
@@ -179,7 +181,7 @@ let albums =
             Domain.Photo.chronological
               (List.mapi
                  (fun i (p : _ Domain.Photo.t) ->
-                   { p with id = Domain.Photo.Id i })
+                   { p with id = Domain.Photo.Id.of_int i })
                  drafts)
           in
           let dated, undated =
@@ -237,13 +239,21 @@ let service =
           oneof
             [
               return Domain.Photo.Everything;
-              map (fun n -> Domain.Photo.Uploaded_by (Domain.User.Id n)) Gen.id;
               map
-                (fun n -> Domain.Photo.Household (Domain.Household.Id n))
+                (fun n -> Domain.Photo.Uploaded_by (Domain.User.Id.of_int n))
                 Gen.id;
-              map (fun n -> Domain.Photo.During (Domain.Event.Id n)) Gen.id;
-              map (fun n -> Domain.Photo.Album (Domain.Photo.Album.Id n)) Gen.id;
-              map (fun n -> Domain.Photo.Answered (Domain.Form.Id n)) Gen.id;
+              map
+                (fun n -> Domain.Photo.Household (Domain.Household.Id.of_int n))
+                Gen.id;
+              map
+                (fun n -> Domain.Photo.During (Domain.Event.Id.of_int n))
+                Gen.id;
+              map
+                (fun n -> Domain.Photo.Album (Domain.Photo.Album.Id.of_int n))
+                Gen.id;
+              map
+                (fun n -> Domain.Photo.Answered (Domain.Form.Id.of_int n))
+                Gen.id;
             ])
         (fun s -> Wire.Photo.selection (Wire.Photo.selection_query s) = s);
       property "a photo is taken during a span exactly when it falls within it"

@@ -1,1 +1,1 @@
-type t = Id of int
+include Proof.Ints.Id ()

@@ -14,21 +14,21 @@ let decode (event, (answer, user)) =
       answer
     |> Result.map_error (fun m -> Errors.one "response" (Invalid m))
   in
-  (Domain.Event.Id event, user, response)
+  (Domain.Event.Id.of_int event, user, response)
 
 let select () =
   let users, key, user = User.joined () in
   Query.select Expr.(event_id :: nullable response :: user) ~from:table
   |> Query.join users ~on:Expr.(user_id = key)
 
-let users ids = one_of user_id (List.map Domain.User.id_to_int ids)
-let events ids = one_of event_id (List.map Domain.Event.id_to_int ids)
+let users ids = one_of user_id (List.map Domain.User.Id.to_int ids)
+let events ids = one_of event_id (List.map Domain.Event.Id.to_int ids)
 let list ~db = select () |> collect db decode
 let of_users ~db ids = select () |> Query.where (users ids) |> collect db decode
 
 let of_event ~db e =
   select ()
-  |> Query.where Expr.(event_id = i (Domain.Event.id_to_int e))
+  |> Query.where Expr.(event_id = i (Domain.Event.Id.to_int e))
   |> collect db decode
 
 let insert ~db u e =
@@ -36,8 +36,8 @@ let insert ~db u e =
     ~values:
       Expr.
         [
-          user_id := i (Domain.User.id_to_int u);
-          event_id := i (Domain.Event.id_to_int e);
+          user_id := i (Domain.User.Id.to_int u);
+          event_id := i (Domain.Event.Id.to_int e);
         ]
   |> exec db
 
@@ -46,8 +46,8 @@ let update ~db (r : Domain.Event.user) answer =
     ~set:Expr.[ response := s (Wire.Event.response_codec.encode answer) ]
   |> Query.where
        Expr.(
-         user_id = i (Domain.User.id_to_int r.user.id)
-         && event_id = i (Domain.Event.id_to_int r.event.id))
+         user_id = i (Domain.User.Id.to_int r.user.id)
+         && event_id = i (Domain.Event.Id.to_int r.event.id))
   |> exec db
 
 let delete ~db ids ~except =

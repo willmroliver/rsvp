@@ -38,7 +38,7 @@ let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
       (fun e -> Errors.one "sign_in" (Invalid e))
       (Wire.User.sign_in_codec.decode way)
   in
-  ({ id = Domain.User.Id key; profile; admin = is_admin; sign_in }
+  ({ id = Domain.User.Id.of_int key; profile; admin = is_admin; sign_in }
     : Domain.User.t)
 
 let values (p : Domain.User.profile) =
@@ -75,7 +75,7 @@ let joined () =
         way_ref;
       ] )
 
-let by_id u = Expr.(id = i (Domain.User.id_to_int u))
+let by_id u = Expr.(id = i (Domain.User.Id.to_int u))
 let get ~db u = select () |> Query.where (by_id u) |> find db decode
 let list ~db = select () |> collect db decode
 
@@ -89,24 +89,24 @@ let within ~db ids =
 
 let of_households ~db ids =
   Query.select Expr.(household_id :: columns) ~from:table
-  |> Query.where (one_of household_id (List.map Domain.Household.id_to_int ids))
+  |> Query.where (one_of household_id (List.map Domain.Household.Id.to_int ids))
   |> collect db (fun (h, row) ->
-      Result.map (fun u -> (Domain.Household.Id h, u)) (decode row))
+      Result.map (fun u -> (Domain.Household.Id.of_int h, u)) (decode row))
 
 let household ~db u =
   Query.select Expr.[ household_id ] ~from:table
   |> Query.where (by_id u)
-  |> find db (fun (h, ()) -> Ok (Domain.Household.Id h))
+  |> find db (fun (h, ()) -> Ok (Domain.Household.Id.of_int h))
 
 let insert ~db h profile =
   Query.insert ~table
     ~values:
-      (Expr.(household_id := i (Domain.Household.id_to_int h))
+      (Expr.(household_id := i (Domain.Household.Id.to_int h))
       :: Expr.(admin := false_)
       :: Expr.(sign_in := s (Wire.User.sign_in_codec.encode Link))
       :: values profile)
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.User.Id i)
+  |> Lwt_result.map Domain.User.Id.of_int
 
 let update ~db u profile =
   Query.update ~table ~set:(values profile) |> Query.where (by_id u) |> exec db

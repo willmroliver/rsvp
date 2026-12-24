@@ -8,8 +8,7 @@ let assemble ~db rows =
   in
   let* texts =
     Texts.of_ids ~db
-      (List.map
-         (fun t -> Domain.Localised.Id t)
+      (List.map Domain.Localised.Id.of_int
          (List.map (fun (_, (prompt, _)) -> prompt) rows
          @ List.map (fun (_, (label, _)) -> label) choices))
   in
@@ -56,16 +55,16 @@ let insert ~db form (Domain.Form.Question.Question d as q) =
 let update ~db (Domain.Form.Question.Question q as question) =
   let* _, (prompt, _) = Question.get ~db q.id in
   let* () =
-    Texts.update ~db { id = Domain.Localised.Id prompt; text = q.prompt }
+    Texts.update ~db { id = Domain.Localised.Id.of_int prompt; text = q.prompt }
   in
-  let* () = Question.update ~db question (Domain.Localised.Id prompt) in
+  let* () = Question.update ~db question (Domain.Localised.Id.of_int prompt) in
   let* stored =
-    Choice.of_questions ~db [ Domain.Form.Question.id_to_int q.id ]
+    Choice.of_questions ~db [ Domain.Form.Question.Id.to_int q.id ]
   in
   let labels =
     List.map
       (fun (_, (label, (key, _))) ->
-        (Domain.Form.Choice.Id key, Domain.Localised.Id label))
+        (Domain.Form.Choice.Id.of_int key, Domain.Localised.Id.of_int label))
       stored
   in
   let kept, added =

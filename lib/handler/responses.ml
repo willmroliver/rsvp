@@ -40,7 +40,7 @@ let confirm (config : Config.t) (s : session) ~notice route req =
         with
         | Error e ->
             Dream.log "rsvp for user %d not emailed: %s"
-              (Domain.User.id_to_int s.user.id)
+              (Domain.User.Id.to_int s.user.id)
               (Core_error.to_string e);
             unsent ()
         | Ok (letter, r) -> (

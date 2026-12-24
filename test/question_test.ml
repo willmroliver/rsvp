@@ -25,13 +25,13 @@ let value : type a. Form.((Choice.id, a) Question.kind) -> a G.t =
 let answered =
   let open G in
   let* (Form.Question.Question q as question) =
-    Gen.question (Form.Question.Id 1)
+    Gen.question (Form.Question.Id.of_int 1)
   in
   let+ value = value q.kind in
   ( question,
     Form.Answer.Answer
       {
-        user = User.Id 1;
+        user = User.Id.of_int 1;
         question = Form.Question.id question;
         kind = q.kind;
         value;
@@ -62,7 +62,7 @@ let without_first (Form.Question.Question q as question) =
 let rows =
   let open G in
   let* (Form.Question.Question q as question) =
-    Gen.question (Form.Question.Id 1)
+    Gen.question (Form.Question.Id.of_int 1)
   in
   let* kept =
     flatten_list
@@ -77,7 +77,7 @@ let rows =
   let+ added =
     list_size (int_range 0 3)
       (pair
-         (option (map (fun i -> Form.Choice.Id (i + 100)) nat_small))
+         (option (map (fun i -> Form.Choice.Id.of_int (i + 100)) nat_small))
          Gen.text)
   in
   (question, List.concat kept @ added)
@@ -87,17 +87,17 @@ let form =
   let* n = int_range 1 6 in
   let* questions =
     flatten_list
-      (List.init n (fun i -> Gen.question (Form.Question.Id (i + 1))))
+      (List.init n (fun i -> Gen.question (Form.Question.Id.of_int (i + 1))))
   in
   let+ pick = int_range 1 n and+ direction = oneof_list Form.[ Up; Down ] in
   ( ({
-       id = Form.Id 1;
+       id = Form.Id.of_int 1;
        place = Alone;
        title = Gen.english (text "Form");
        questions;
      }
       : Form.(id t)),
-    Form.Question.Id pick,
+    Form.Question.Id.of_int pick,
     direction )
 
 let suite =
@@ -117,7 +117,8 @@ let suite =
                   (Form.Question.choices q.kind)
             | [] -> []));
       property "editing keeps the question's identity"
-        (Gen.question (Form.Question.Id 1)) (fun question ->
+        (Gen.question (Form.Question.Id.of_int 1))
+        (fun question ->
           Form.Question.id (edit question Free) = Form.Question.id question);
       property "an answer's wire form reads back unchanged" answered
         (fun (_, Form.Answer.Answer a) ->

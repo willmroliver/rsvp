@@ -1,7 +1,7 @@
-type id = Id of int
-type draft = unit
+module Id = Proof.Ints.Id ()
 
-let id_to_int (Id id) = id
+type id = Id.t
+type draft = unit
 
 type 'id t = {
   id : 'id;

@@ -435,7 +435,7 @@ let event (l : Lang.t) answers (rows : Domain.Event.user Lists.non_empty) =
        (Lists.to_list rows)
 
 let cid (p : _ Domain.Photo.t) =
-  "photo-" ^ string_of_int (Domain.Photo.id_to_int p.id)
+  "photo-" ^ string_of_int (Domain.Photo.Id.to_int p.id)
 
 let size = Domain.Photo.Sm
 let attached = Domain.Photo.Lg
@@ -542,7 +542,7 @@ let attachment (l : Lang.t) (disposition, (p : _ Domain.Photo.t), content) =
         | Inline id -> id ^ ".jpeg"
         | Attached ->
             l.mail.photo_file
-              ~number:(string_of_int (Domain.Photo.id_to_int p.id)));
+              ~number:(string_of_int (Domain.Photo.Id.to_int p.id)));
       kind = Wire.Photo.kind Jpeg;
       content;
       disposition;

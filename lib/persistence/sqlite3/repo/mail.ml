@@ -12,7 +12,8 @@ let select () =
 
 let decode (key, (heading, (body, ()))) =
   Result.map
-    (fun body -> (Domain.Mail.Id key, Domain.Localised.Id heading, body))
+    (fun body ->
+      (Domain.Mail.Id.of_int key, Domain.Localised.Id.of_int heading, body))
     (Result.map_error
        (fun e ->
          Errors.one (Wire.Mail.Model.name Domain.Mail.Content) (Invalid e))
@@ -20,18 +21,18 @@ let decode (key, (heading, (body, ()))) =
 
 let values heading body =
   [
-    Expr.(subject := i (Domain.Localised.id_to_int heading));
+    Expr.(subject := i (Domain.Localised.Id.to_int heading));
     Expr.(content := s (codec.encode body));
   ]
 
-let by_id m = Expr.(id = i (Domain.Mail.id_to_int m))
+let by_id m = Expr.(id = i (Domain.Mail.Id.to_int m))
 let get ~db m = select () |> Query.where (by_id m) |> find db decode
 let list ~db = select () |> collect db decode
 
 let insert ~db heading body =
   Query.insert ~table ~values:(values heading body)
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.Mail.Id i)
+  |> Lwt_result.map Domain.Mail.Id.of_int
 
 let update ~db m heading body =
   Query.update ~table ~set:(values heading body)

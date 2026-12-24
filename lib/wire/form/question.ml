@@ -4,15 +4,13 @@ open Field
 module Lists = Proof.Lists
 module Choice = Domain.Form.Choice
 
-let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
 
 let choice_codec =
-  Encoding.Codec.map Choice.id_to_int (fun v -> Choice.Id v) int_codec
+  Encoding.Codec.map Choice.Id.to_int Choice.Id.of_int int_codec
 
 let photo_codec =
-  Encoding.Codec.map Domain.Photo.id_to_int
-    (fun v -> Domain.Photo.Id v)
-    int_codec
+  Encoding.Codec.map Domain.Photo.Id.to_int Domain.Photo.Id.of_int int_codec
 
 module Kind = struct
   type t = One | Many | Free | Photos

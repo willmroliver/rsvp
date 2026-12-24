@@ -137,22 +137,22 @@ let questions id choice =
       map (fun cs -> pack (Many cs) prompt) options;
     ]
 
-let question id = questions id (fun n -> Form.Choice.Id (n + 1))
+let question id = questions id (fun n -> Form.Choice.Id.of_int (n + 1))
 let draft_question = questions () (fun _ -> ())
 
 let with_id i profile : User.t =
-  { id = User.Id i; profile; admin = false; sign_in = Link }
+  { id = User.Id.of_int i; profile; admin = false; sign_in = Link }
 
 let household =
   let+ s = settings and+ users = list_size (int_range 1 4) profile in
   Option.get
-    (Household.make (Household.Id 1) s
+    (Household.make (Household.Id.of_int 1) s
        (List.mapi (fun i g -> with_id (i + 1) g) users))
 
-let event_id = map (fun i -> Event.Id i) id
-let form_id = map (fun i -> Form.Id i) id
-let photo_id = map (fun i -> Photo.Id i) id
-let album_id = map (fun i -> Photo.Album.Id i) id
+let event_id = map Event.Id.of_int id
+let form_id = map Form.Id.of_int id
+let photo_id = map Photo.Id.of_int id
+let album_id = map Photo.Album.Id.of_int id
 
 let expr ?photo ?album ~event ~form text =
   let terminal =
@@ -224,10 +224,10 @@ let photo uploader =
 let group =
   oneof
     [
-      map (fun n -> Photo.Album.User (User.Id n)) id;
-      map (fun n -> Photo.Album.Household (Household.Id n)) id;
-      map (fun n -> Photo.Album.Event (Event.Id n)) id;
-      map (fun n -> Photo.Album.Form (Form.Id n)) id;
+      map (fun n -> Photo.Album.User (User.Id.of_int n)) id;
+      map (fun n -> Photo.Album.Household (Household.Id.of_int n)) id;
+      map (fun n -> Photo.Album.Event (Event.Id.of_int n)) id;
+      map (fun n -> Photo.Album.Form (Form.Id.of_int n)) id;
     ]
 
 let album groups =

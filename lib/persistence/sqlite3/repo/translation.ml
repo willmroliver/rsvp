@@ -11,12 +11,12 @@ let decode (key, (tag, (written, (outdated, ())))) =
   in
   let+ language = invalid "language" (Wire.Localised.language.decode tag)
   and+ text = invalid "value" (Wire.Text.codec.decode written) in
-  ( Domain.Localised.Id key,
+  ( Domain.Localised.Id.of_int key,
     (language, ({ text; stale = outdated } : _ Domain.Localised.translation)) )
 
 let of_texts ~db ids =
   Query.select Expr.[ text_id; language; value; stale ] ~from:table
-  |> Query.where (one_of text_id (List.map Domain.Localised.id_to_int ids))
+  |> Query.where (one_of text_id (List.map Domain.Localised.Id.to_int ids))
   |> collect db decode
 
 let rows (localised : Domain.Text.t Domain.Localised.t) =
@@ -26,7 +26,7 @@ let rows (localised : Domain.Text.t Domain.Localised.t) =
 
 let values t (l, (found : _ Domain.Localised.translation)) =
   [
-    Expr.(text_id := i (Domain.Localised.id_to_int t));
+    Expr.(text_id := i (Domain.Localised.Id.to_int t));
     Expr.(language := s (Wire.Localised.language.encode l));
     Expr.(value := s (Domain.Text.to_string found.text));
     Expr.(stale := vl_stat ~ty:Type.bool found.stale);
@@ -44,7 +44,7 @@ let update ~db t localised =
         Query.update ~table ~set:(values t row)
         |> Query.where
              Expr.(
-               text_id = i (Domain.Localised.id_to_int t)
+               text_id = i (Domain.Localised.Id.to_int t)
                && language = s (Wire.Localised.language.encode l)
                && (value <> s (Domain.Text.to_string found.text)
                   || stale <> vl_stat ~ty:Type.bool found.stale))

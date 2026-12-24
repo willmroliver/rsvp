@@ -10,10 +10,10 @@ let write config ?user response req (l : link) =
     ?user:
       (Option.map
          (fun ((u : Domain.User.t), proof) ->
-           (Domain.User.id_to_int u.id, Wire.Auth.proof.encode proof))
+           (Domain.User.Id.to_int u.id, Wire.Auth.proof.encode proof))
          user)
     response req
-    (Domain.Auth.id_to_int l.id)
+    (Domain.Auth.Id.to_int l.id)
 
 let onward req =
   let path =
@@ -107,7 +107,7 @@ let digest (config : Config.t) email user code =
     ~purpose:
       (String.concat "-"
          [ "code"; Wire.Contact.email_codec.encode email; code ])
-    (Domain.User.id_to_int user)
+    (Domain.User.Id.to_int user)
 
 let fresh config email user =
   let code = Platform.Auth.Code.fresh ~digits:Domain.Code.digits in
@@ -132,7 +132,7 @@ let mail (config : Config.t) req email codes =
                 (String.concat ", "
                    (List.map
                       (fun ((u : Domain.User.t), _) ->
-                        string_of_int (Domain.User.id_to_int u.id))
+                        string_of_int (Domain.User.Id.to_int u.id))
                       codes))
                 reason;
               Lwt.return_unit)
@@ -197,10 +197,11 @@ let identify (config : Config.t) inner req =
             (Option.fold ~none:(Ok Domain.Auth.Link)
                ~some:Wire.Auth.proof.decode proof)
         in
-        (Domain.User.Id u, p)
+        (Domain.User.Id.of_int u, p)
       in
       let%lwt found =
-        sql req (fun ctx -> Service.identify ctx (Domain.Auth.Id id) claimed)
+        sql req (fun ctx ->
+            Service.identify ctx (Domain.Auth.Id.of_int id) claimed)
       in
       Result.iter
         (fun ((l : link), user) ->

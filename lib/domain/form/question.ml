@@ -1,9 +1,8 @@
 module Lists = Proof.Lists
+module Id = Proof.Ints.Id ()
 
-type id = Id of int
+type id = Id.t
 type draft = unit
-
-let id_to_int (Id id) = id
 
 type ('c, _) kind =
   | One : 'c Choice.t Lists.non_empty -> ('c, Choice.id) kind

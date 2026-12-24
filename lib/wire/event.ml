@@ -4,7 +4,7 @@ open Decode
 open Field
 open Field.GADT
 
-let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
 let tag = "event"
 
 module Model =
@@ -58,7 +58,7 @@ let response_codec =
     | Declined -> "declined")
 
 let response_name u e =
-  Printf.sprintf "response-%d-%d" (Domain.User.id_to_int u) (id_to_int e)
+  Printf.sprintf "response-%d-%d" (Domain.User.Id.to_int u) (Id.to_int e)
 
 let responses users fields =
   let* users =

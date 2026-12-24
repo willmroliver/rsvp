@@ -1,7 +1,7 @@
-type id = Id of int
-type draft = unit
+module Id : Proof.Ints.Id
 
-val id_to_int : id -> int
+type id = Id.t
+type draft = unit
 
 type 'id link = private {
   id : 'id;

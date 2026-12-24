@@ -46,7 +46,7 @@ let event (l : Lang.t) zone ~origin ~stamp (e : Domain.Event.(id t)) =
   block "VEVENT"
     ([
        Printf.sprintf "UID:%d@%s"
-         (Domain.Event.id_to_int e.id)
+         (Domain.Event.Id.to_int e.id)
          (Uri.host_with_default origin);
        "DTSTAMP:" ^ stamp;
        at "DTSTART" e.schedule.from;

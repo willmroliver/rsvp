@@ -169,10 +169,10 @@ let blank_codec available =
     | Replies -> "replies"
     | Row _ -> "row"
     | Col _ -> "column"
-    | Event e -> Codec.tag Event.tag (Domain.Event.id_to_int e)
-    | Form f -> Codec.tag Form.tag (Domain.Form.id_to_int f)
+    | Event e -> Codec.tag Event.tag (Domain.Event.Id.to_int e)
+    | Form f -> Codec.tag Form.tag (Domain.Form.Id.to_int f)
     | Photo _ -> Photo.tag
-    | Album a -> Codec.tag Photo.Album.tag (Domain.Photo.Album.id_to_int a))
+    | Album a -> Codec.tag Photo.Album.tag (Domain.Photo.Album.Id.to_int a))
 
 let edit_codec available =
   let blank = blank_codec available in

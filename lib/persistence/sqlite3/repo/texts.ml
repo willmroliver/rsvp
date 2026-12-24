@@ -28,7 +28,7 @@ let use ~db t =
     Port.all
       (fun (use, column, table) ->
         Query.select Expr.[ column ] ~from:table
-        |> Query.where Expr.(column = i (Domain.Localised.id_to_int t))
+        |> Query.where Expr.(column = i (Domain.Localised.Id.to_int t))
         |> collect db (fun _ -> Ok use))
       Text.references
   in
@@ -44,7 +44,7 @@ let find texts key =
        (fun (t : (_, _) Domain.Localised.text) -> t.text)
        (List.find_opt
           (fun (t : (_, _) Domain.Localised.text) ->
-            t.id = Domain.Localised.Id key)
+            t.id = Domain.Localised.Id.of_int key)
           texts))
 
 let insert ~db (localised : Domain.Text.t Domain.Localised.t) =

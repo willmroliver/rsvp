@@ -5,7 +5,7 @@ module Lists = Proof.Lists
 
 let form e questions : Form.(id t) =
   {
-    id = Form.Id (Event.id_to_int e);
+    id = Form.Id.of_int (Event.Id.to_int e);
     place = Alone;
     title = Gen.english (Option.get (Text.parse "Questions"));
     questions;
@@ -47,13 +47,15 @@ let scenario =
       (List.init n (fun i ->
            let* asks = bool in
            if asks then
-             map (fun q -> [ q ]) (Gen.question (Form.Question.Id (i + 1)))
+             map
+               (fun q -> [ q ])
+               (Gen.question (Form.Question.Id.of_int (i + 1)))
            else pure []))
   in
   let events =
     List.mapi
       (fun i qs ->
-        let id = Event.Id (i + 1) in
+        let id = Event.Id.of_int (i + 1) in
         { base with id; forms = [ form id qs ] })
       questions
   in
@@ -90,13 +92,15 @@ let accepted fields =
 
 let grouping =
   let open G in
-  let* q = Gen.question (Form.Question.Id 1) in
+  let* q = Gen.question (Form.Question.Id.of_int 1) in
   let+ fields =
     flatten_list
       (List.init 5 (fun i ->
            map
              (List.map (fun v ->
-                  ( Wire.Form.Answer.name (User.Id (i + 1)) (Form.Question.Id 1),
+                  ( Wire.Form.Answer.name
+                      (User.Id.of_int (i + 1))
+                      (Form.Question.Id.of_int 1),
                     v )))
              (answer q)))
   in
@@ -106,7 +110,8 @@ let audience =
   List.init 5 (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.profile))
 
 let decoded q fields =
-  List.init 5 (fun i -> Wire.Form.Answer.decode fields (User.Id (i + 1)) q)
+  List.init 5 (fun i ->
+      Wire.Form.Answer.decode fields (User.Id.of_int (i + 1)) q)
   |> List.filter_map Result.to_option
 
 let suite =
@@ -154,7 +159,9 @@ let suite =
                     Scanf.sscanf k "response-%d-%d" (fun u e ->
                         List.concat_map
                           (fun (r : Event.user) ->
-                            if r.event.id = Event.Id e && r.user.id = User.Id u
+                            if
+                              r.event.id = Event.Id.of_int e
+                              && r.user.id = User.Id.of_int u
                             then Form.questions r.event.forms
                             else [])
                           events
@@ -178,19 +185,22 @@ let suite =
         (fun (_, events, fields) ->
           Result.is_error
             (Wire.Event.responses events
-               ((Wire.Event.response_name (User.Id 999) (Event.Id 1), "accepted")
+               (( Wire.Event.response_name (User.Id.of_int 999)
+                    (Event.Id.of_int 1),
+                  "accepted" )
                :: fields)));
       case "a choice must be one of its options" (fun () ->
-          let e = Event.Id 1 in
+          let e = Event.Id.of_int 1 in
           let h = G.generate1 Gen.household in
           let g = (List.hd (Lists.to_list h.users) : User.t) in
           let q =
-            Form.Question.with_id (Form.Question.Id 1)
+            Form.Question.with_id
+              (Form.Question.Id.of_int 1)
               (Form.Question.make
                  (Gen.english (Option.get (Text.parse "Main")))
                  (One
                     (Gen.choices
-                       (fun n -> Form.Choice.Id (n + 1))
+                       (fun n -> Form.Choice.Id.of_int (n + 1))
                        [ Option.get (Text.parse "Fish") ])))
           in
           let fields answer =
@@ -200,7 +210,10 @@ let suite =
                   if m.id = g.id then "accepted" else "declined" )
                 ::
                 (if m.id = g.id then
-                   [ (Wire.Form.Answer.name m.id (Form.Question.Id 1), answer) ]
+                   [
+                     ( Wire.Form.Answer.name m.id (Form.Question.Id.of_int 1),
+                       answer );
+                   ]
                  else []))
               (Lists.to_list h.users)
           in
@@ -238,7 +251,8 @@ let suite =
       property "answers to other questions are ignored" grouping
         (fun (q, fields) ->
           let other =
-            Form.Question.with_id (Form.Question.Id 2)
+            Form.Question.with_id
+              (Form.Question.Id.of_int 2)
               (Form.Question.make
                  (Gen.english (Option.get (Text.parse "Other")))
                  Free)
@@ -246,9 +260,11 @@ let suite =
           let noise =
             Wire.Form.Answer.decode
               [
-                (Wire.Form.Answer.name (User.Id 1) (Form.Question.Id 2), "hello");
+                ( Wire.Form.Answer.name (User.Id.of_int 1)
+                    (Form.Question.Id.of_int 2),
+                  "hello" );
               ]
-              (User.Id 1) other
+              (User.Id.of_int 1) other
             |> Result.to_list
           in
           let own = decoded q fields in
@@ -267,10 +283,10 @@ let suite =
           triple
             (oneof
                [
-                 map (fun i -> Event.Scope.Event (Event.Id i)) Gen.id;
-                 map (fun i -> Event.Scope.Form (Form.Id i)) Gen.id;
+                 map (fun i -> Event.Scope.Event (Event.Id.of_int i)) Gen.id;
+                 map (fun i -> Event.Scope.Form (Form.Id.of_int i)) Gen.id;
                ])
-            (option (map (fun i -> Form.Question.Id i) Gen.id))
+            (option (map Form.Question.Id.of_int Gen.id))
             (option
                (map
                   (fun n -> Option.get (Proof.Ints.Positive.of_int n))
@@ -304,7 +320,7 @@ let rows =
       (fun i ((e : Event.(draft t)), response) : Event.user ->
         {
           user = List.hd audience;
-          event = { e with id = Event.Id (i + 1) };
+          event = { e with id = Event.Id.of_int (i + 1) };
           response;
         })
       events )

@@ -1,8 +1,7 @@
-type id = Id of int
+module Id = Proof.Ints.Id ()
+
+type id = Id.t
 type draft = unit
-
-let id_to_int (Id id) = id
-
 type size = Xs | Sm | Md | Lg | Xl
 
 let sizes = [ Xs; Sm; Md; Lg; Xl ]
@@ -87,11 +86,10 @@ let around photos id =
   go None photos
 
 module Album = struct
-  type id = Id of int
+  module Id = Proof.Ints.Id ()
+
+  type id = Id.t
   type draft = unit
-
-  let id_to_int (Id id) = id
-
   type access = Hidden | Viewing | Sharing
 
   let accesses = [ Hidden; Viewing; Sharing ]

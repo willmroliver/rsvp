@@ -65,7 +65,8 @@ let suite =
            (Form.Question.decode Language.En_gb)
            (Form.Question.encode Language.En_gb ~key:(Fun.const "")));
       property "a question's options come back with the choices they name"
-        ~print:Show.question (Gen.question (Domain.Form.Question.Id 1))
+        ~print:Show.question
+        (Gen.question (Domain.Form.Question.Id.of_int 1))
         (fun (Domain.Form.Question.Question q as question) ->
           match
             Form.Question.revision Language.En_gb
@@ -120,8 +121,8 @@ let suite =
                        Text (text "a: <b>");
                        Row
                          (Proof.Lists.make
-                            (Domain.Mail.Event (Domain.Event.Id 3))
-                            [ Divider; Form (Domain.Form.Id 4) ]);
+                            (Domain.Mail.Event (Domain.Event.Id.of_int 3))
+                            [ Divider; Form (Domain.Form.Id.of_int 4) ]);
                        Invite;
                        Replies;
                      ]))));
@@ -141,14 +142,14 @@ let suite =
         ~print:Mail.content_codec.encode
         (Gen.expr ~photo:Gen.photo_id ~album:Gen.album_id ~event:Gen.event_id
            ~form:Gen.form_id
-           (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id)))
+           (G.option (G.map Domain.Localised.Id.of_int Gen.id)))
         (round_trips Mail.content_codec);
       property "a mail editor's fields decode to the tree they encode"
         ~print:(fun tree -> Show.fields (Mail.encode "" tree))
         (Gen.expr ~photo:Gen.photo_id ~album:Gen.album_id ~event:Gen.event_id
            ~form:Gen.form_id
            (G.pair
-              (G.option (G.map (fun i -> Domain.Localised.Id i) Gen.id))
+              (G.option (G.map Domain.Localised.Id.of_int Gen.id))
               G.string))
         (fun tree -> Mail.draft (Mail.encode "Hello" tree) = Ok tree);
       property "a mail's audience round-trips through its query"
@@ -166,10 +167,10 @@ let suite =
             ])
         (fun a -> Mail.audience (Mail.audience_query a) = Ok a);
       property "every edit of a mail round-trips through its button"
-        (let events = [ Domain.Event.Id 1; Domain.Event.Id 2 ]
-         and forms = [ Domain.Form.Id 3 ]
-         and photos = [ Domain.Photo.Id 4 ]
-         and albums = [ Domain.Photo.Album.Id 5 ] in
+        (let events = [ Domain.Event.Id.of_int 1; Domain.Event.Id.of_int 2 ]
+         and forms = [ Domain.Form.Id.of_int 3 ]
+         and photos = [ Domain.Photo.Id.of_int 4 ]
+         and albums = [ Domain.Photo.Album.Id.of_int 5 ] in
          let path = G.(list_size (int_range 0 3) (int_range 0 5)) in
          G.oneof
            [
@@ -184,10 +185,10 @@ let suite =
         (round_trips
            (Mail.edit_codec
               {
-                events = [ Domain.Event.Id 1; Domain.Event.Id 2 ];
-                forms = [ Domain.Form.Id 3 ];
-                photos = [ Domain.Photo.Id 4 ];
-                albums = [ Domain.Photo.Album.Id 5 ];
+                events = [ Domain.Event.Id.of_int 1; Domain.Event.Id.of_int 2 ];
+                forms = [ Domain.Form.Id.of_int 3 ];
+                photos = [ Domain.Photo.Id.of_int 4 ];
+                albums = [ Domain.Photo.Album.Id.of_int 5 ];
               }));
       case "an event needs a complete address" (fun () ->
           let fields =

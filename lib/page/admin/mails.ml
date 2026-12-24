@@ -468,7 +468,7 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
                      ~name:Wire.Mail.guest
                      ~id:
                        ("household-"
-                       ^ string_of_int (Domain.Household.id_to_int h.id))
+                       ^ string_of_int (Domain.Household.Id.to_int h.id))
                      ~legend:
                        (Option.fold
                           ~none:(Record.Household.names h.users)

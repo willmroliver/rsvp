@@ -13,8 +13,8 @@ let select () =
 let decode (p, (u, (credential, (key, (counter, ()))))) =
   Ok
     ({
-       id = Domain.Passkey.Id p;
-       user = Domain.User.Id u;
+       id = Domain.Passkey.Id.of_int p;
+       user = Domain.User.Id.of_int u;
        credential;
        key;
        counter;
@@ -23,15 +23,15 @@ let decode (p, (u, (credential, (key, (counter, ()))))) =
 
 let of_user ~db u =
   select ()
-  |> Query.where Expr.(user_id = i (Domain.User.id_to_int u))
+  |> Query.where Expr.(user_id = i (Domain.User.Id.to_int u))
   |> collect db decode
 
 let get ~db u p =
   select ()
   |> Query.where
        Expr.(
-         user_id = i (Domain.User.id_to_int u)
-         && id = i (Domain.Passkey.id_to_int p))
+         user_id = i (Domain.User.Id.to_int u)
+         && id = i (Domain.Passkey.Id.to_int p))
   |> find db decode
 
 let insert ~db (p : Domain.Passkey.(draft t)) =
@@ -39,20 +39,20 @@ let insert ~db (p : Domain.Passkey.(draft t)) =
     ~values:
       Expr.
         [
-          user_id := i (Domain.User.id_to_int p.user);
+          user_id := i (Domain.User.Id.to_int p.user);
           credential_id := b p.credential;
           public_key := b p.key;
           counter := i p.counter;
         ]
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.Passkey.Id i)
+  |> Lwt_result.map Domain.Passkey.Id.of_int
 
 let update ~db (p : Domain.Passkey.(id t)) =
   Query.update ~table ~set:Expr.[ counter := i p.counter ]
-  |> Query.where Expr.(id = i (Domain.Passkey.id_to_int p.id))
+  |> Query.where Expr.(id = i (Domain.Passkey.Id.to_int p.id))
   |> exec db
 
 let delete ~db u =
   Query.delete ~from:table
-  |> Query.where Expr.(user_id = i (Domain.User.id_to_int u))
+  |> Query.where Expr.(user_id = i (Domain.User.Id.to_int u))
   |> exec db

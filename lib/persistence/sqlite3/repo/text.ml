@@ -8,22 +8,22 @@ let select () = Query.select Expr.[ id; source ] ~from:table
 
 let decode (key, (tag, ())) =
   Wire.Localised.language.decode tag
-  |> Result.map (fun language -> (Domain.Localised.Id key, language))
+  |> Result.map (fun language -> (Domain.Localised.Id.of_int key, language))
   |> Result.map_error (fun m -> Errors.one "source" (Invalid m))
 
-let by_id t = Expr.(id = i (Domain.Localised.id_to_int t))
+let by_id t = Expr.(id = i (Domain.Localised.Id.to_int t))
 let list ~db = select () |> collect db decode
 
 let of_ids ~db ids =
   select ()
-  |> Query.where (one_of id (List.map Domain.Localised.id_to_int ids))
+  |> Query.where (one_of id (List.map Domain.Localised.Id.to_int ids))
   |> collect db decode
 
 let insert ~db language =
   Query.insert ~table
     ~values:Expr.[ source := s (Wire.Localised.language.encode language) ]
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.Localised.Id i)
+  |> Lwt_result.map Domain.Localised.Id.of_int
 
 let update ~db t language =
   let tag = Wire.Localised.language.encode language in

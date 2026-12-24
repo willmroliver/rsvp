@@ -39,9 +39,9 @@ let decode (key, (name, (uploader, (kind, (w, (h, (at, (text, ())))))))) =
     Wire.Photo.decode [ (Wire.Photo.Model.name Caption, opt text) ]
   in
   ({
-     id = Domain.Photo.Id key;
+     id = Domain.Photo.Id.of_int key;
      digest;
-     uploader = Option.map (fun u -> Domain.User.Id u) uploader;
+     uploader = Option.map Domain.User.Id.of_int uploader;
      format;
      dims = { width = w; height = h };
      taken;
@@ -79,13 +79,13 @@ let outside ~db album =
               |> Query.where
                    Expr.(
                      Table.Album_photo.album_id
-                     = i (Domain.Photo.Album.id_to_int album)))))
+                     = i (Domain.Photo.Album.Id.to_int album)))))
   |> collect db decode
   |> Lwt_result.map Domain.Photo.chronological
 
 let get ~db p =
   select ()
-  |> Query.where Expr.(id = i (Domain.Photo.id_to_int p))
+  |> Query.where Expr.(id = i (Domain.Photo.Id.to_int p))
   |> find db decode
 
 let of_digest ~db (d : Domain.Photo.digest) =
@@ -96,7 +96,7 @@ let of_digest ~db (d : Domain.Photo.digest) =
 
 let of_uploader ~db u =
   select ()
-  |> Query.where Expr.(uploader_id = i (Domain.User.id_to_int u))
+  |> Query.where Expr.(uploader_id = i (Domain.User.Id.to_int u))
   |> collect db decode
 
 let insert ~db (p : Domain.Photo.(draft t)) =
@@ -105,7 +105,7 @@ let insert ~db (p : Domain.Photo.(draft t)) =
       [
         Expr.(digest := s (p.digest :> string));
         Option.fold ~none:(Expr.unset uploader_id)
-          ~some:(fun u -> Expr.(uploader_id := i (Domain.User.id_to_int u)))
+          ~some:(fun u -> Expr.(uploader_id := i (Domain.User.Id.to_int u)))
           p.uploader;
         Expr.(format := s (Wire.Photo.format_codec.encode p.format));
         Expr.(width := i p.dims.width);
@@ -114,20 +114,20 @@ let insert ~db (p : Domain.Photo.(draft t)) =
         maybe caption (Option.map Domain.Text.to_string p.caption);
       ]
   |> Sql.insert db
-  |> Lwt_result.map (fun n -> Domain.Photo.Id n)
+  |> Lwt_result.map Domain.Photo.Id.of_int
 
 let update ~db (p : Domain.Photo.(id t)) =
   Query.update ~table
     ~set:[ maybe caption (Option.map Domain.Text.to_string p.caption) ]
-  |> Query.where Expr.(id = i (Domain.Photo.id_to_int p.id))
+  |> Query.where Expr.(id = i (Domain.Photo.Id.to_int p.id))
   |> exec db
 
 let delete ~db p =
   Query.delete ~from:table
-  |> Query.where Expr.(id = i (Domain.Photo.id_to_int p))
+  |> Query.where Expr.(id = i (Domain.Photo.Id.to_int p))
   |> exec db
 
 let of_ids ~db ids =
   select ()
-  |> Query.where (one_of id (List.map Domain.Photo.id_to_int ids))
+  |> Query.where (one_of id (List.map Domain.Photo.Id.to_int ids))
   |> collect db decode

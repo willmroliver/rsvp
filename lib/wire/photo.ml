@@ -3,7 +3,7 @@ open Encoding
 open Field
 open Field.GADT
 
-let id_codec = Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Codec.map Id.to_int Id.of_int int_codec
 
 let format_codec =
   Codec.enum ~all:formats (function
@@ -132,7 +132,7 @@ module Album = struct
   open Domain.Photo.Album
   open Decode
 
-  let id_codec = Codec.map id_to_int (fun v -> Id v) int_codec
+  let id_codec = Codec.map Id.to_int Id.of_int int_codec
 
   let access_codec =
     Codec.enum ~all:accesses (function
@@ -145,15 +145,15 @@ module Album = struct
   let group_codec =
     Codec.tagged
       (function
-        | User u -> (User.tag, Domain.User.id_to_int u)
-        | Household h -> (Household.tag, Domain.Household.id_to_int h)
-        | Event e -> (Event.tag, Domain.Event.id_to_int e)
-        | Form f -> (Form.tag, Domain.Form.id_to_int f))
+        | User u -> (User.tag, Domain.User.Id.to_int u)
+        | Household h -> (Household.tag, Domain.Household.Id.to_int h)
+        | Event e -> (Event.tag, Domain.Event.Id.to_int e)
+        | Form f -> (Form.tag, Domain.Form.Id.to_int f))
       [
-        (User.tag, fun n -> User (Domain.User.Id n));
-        (Household.tag, fun n -> Household (Domain.Household.Id n));
-        (Event.tag, fun n -> Event (Domain.Event.Id n));
-        (Form.tag, fun n -> Form (Domain.Form.Id n));
+        (User.tag, fun n -> User (Domain.User.Id.of_int n));
+        (Household.tag, fun n -> Household (Domain.Household.Id.of_int n));
+        (Event.tag, fun n -> Event (Domain.Event.Id.of_int n));
+        (Form.tag, fun n -> Form (Domain.Form.Id.of_int n));
       ]
 
   module Model =
@@ -202,17 +202,17 @@ let selection_name = "selection"
 let selection_query = function
   | Everything -> []
   | Uploaded_by u ->
-      [ (selection_name, Codec.tag User.tag (Domain.User.id_to_int u)) ]
+      [ (selection_name, Codec.tag User.tag (Domain.User.Id.to_int u)) ]
   | Household h ->
       [
-        (selection_name, Codec.tag Household.tag (Domain.Household.id_to_int h));
+        (selection_name, Codec.tag Household.tag (Domain.Household.Id.to_int h));
       ]
   | During e ->
-      [ (selection_name, Codec.tag Event.tag (Domain.Event.id_to_int e)) ]
+      [ (selection_name, Codec.tag Event.tag (Domain.Event.Id.to_int e)) ]
   | Album a ->
-      [ (selection_name, Codec.tag Album.tag (Domain.Photo.Album.id_to_int a)) ]
+      [ (selection_name, Codec.tag Album.tag (Domain.Photo.Album.Id.to_int a)) ]
   | Answered f ->
-      [ (selection_name, Codec.tag Form.tag (Domain.Form.id_to_int f)) ]
+      [ (selection_name, Codec.tag Form.tag (Domain.Form.Id.to_int f)) ]
 
 let selection q =
   Option.fold ~none:Everything
@@ -220,11 +220,11 @@ let selection q =
       Result.value ~default:Everything
         (Codec.untag
            [
-             (User.tag, fun n -> Uploaded_by (Domain.User.Id n));
-             (Household.tag, fun n -> Household (Domain.Household.Id n));
-             (Event.tag, fun n -> During (Domain.Event.Id n));
-             (Album.tag, fun n -> Album (Domain.Photo.Album.Id n));
-             (Form.tag, fun n -> Answered (Domain.Form.Id n));
+             (User.tag, fun n -> Uploaded_by (Domain.User.Id.of_int n));
+             (Household.tag, fun n -> Household (Domain.Household.Id.of_int n));
+             (Event.tag, fun n -> During (Domain.Event.Id.of_int n));
+             (Album.tag, fun n -> Album (Domain.Photo.Album.Id.of_int n));
+             (Form.tag, fun n -> Answered (Domain.Form.Id.of_int n));
            ]
            v))
     (List.assoc_opt selection_name q)

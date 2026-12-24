@@ -13,7 +13,11 @@ let replies =
          (fun (u : User.t) ->
            map
              (fun response ->
-               ({ user = u; event = { event with id = Event.Id 1 }; response }
+               ({
+                  user = u;
+                  event = { event with id = Event.Id.of_int 1 };
+                  response;
+                }
                  : Event.user))
              (option (oneof_list Event.responses)))
          (Lists.to_list h.users))
@@ -44,10 +48,10 @@ let suite =
           in
           List.map snd placed = users
           && List.for_all (fun ((x : Household.t), _) -> x.id = h.id) placed
-          && Household.within [ h ] Fun.id [ User.Id 999 ] = []);
+          && Household.within [ h ] Fun.id [ User.Id.of_int 999 ] = []);
       property "an answer is found by its person and question, and only those"
         replies (fun (h, _) ->
-          let q n = Form.Question.Id n in
+          let q n = Form.Question.Id.of_int n in
           let answer (u : User.t) n =
             Form.Answer.Answer
               {

@@ -27,7 +27,7 @@ let decode (key, (named, (first, (second, (town, (nation, (code, ()))))))) =
       (Wire.Address.Model.name Country, opt nation);
       (Wire.Address.Model.name PostCode, opt code);
     ]
-  |> Result.map (fun settings -> (Domain.Household.Id key, settings))
+  |> Result.map (fun settings -> (Domain.Household.Id.of_int key, settings))
 
 let values (settings : Domain.Household.settings) =
   let line field =
@@ -42,7 +42,7 @@ let values (settings : Domain.Household.settings) =
     maybe post_code (line (fun a -> Some a.post_code));
   ]
 
-let by_id h = Expr.(id = i (Domain.Household.id_to_int h))
+let by_id h = Expr.(id = i (Domain.Household.Id.to_int h))
 let get ~db h = select () |> Query.where (by_id h) |> find db decode
 let list ~db = select () |> collect db decode
 let page ~db args = Sql.page db table (select ()) decode args
@@ -50,7 +50,7 @@ let page ~db args = Sql.page db table (select ()) decode args
 let insert ~db settings =
   Query.insert ~table ~values:(values settings)
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.Household.Id i)
+  |> Lwt_result.map Domain.Household.Id.of_int
 
 let update ~db h settings =
   Query.update ~table ~set:(values settings) |> Query.where (by_id h) |> exec db

@@ -1,7 +1,7 @@
 open Tyxml.Html
 open Platform.Ui
 
-let anchor id = "user-" ^ string_of_int (Domain.User.id_to_int id)
+let anchor id = "user-" ^ string_of_int (Domain.User.Id.to_int id)
 
 let card ?delete ?controls ?(fields = Domain.User.all) ~key ~focus ~action
     (ctx : Common.Context.t) questions ((g : Domain.User.t), answers) =

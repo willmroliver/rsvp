@@ -77,7 +77,7 @@ let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
 
 let question focus (ctx : Common.Context.t) ~place answers ~first ~last
     (Domain.Form.Question.Question q as question) =
-  let id = "question-" ^ string_of_int (Domain.Form.Question.id_to_int q.id) in
+  let id = "question-" ^ string_of_int (Domain.Form.Question.Id.to_int q.id) in
   let given = Domain.Form.Answer.to_question question answers in
   let shown =
     div

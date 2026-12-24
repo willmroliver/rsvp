@@ -11,7 +11,7 @@ let by_hook h = Expr.(hook = s (codec.encode h))
 
 let decode (named, (m, ())) =
   Result.map
-    (fun h -> (h, Domain.Mail.Id m))
+    (fun h -> (h, Domain.Mail.Id.of_int m))
     (Result.map_error
        (fun e -> Errors.one "hook" (Invalid e))
        (codec.decode named))
@@ -22,16 +22,16 @@ let list ~db =
 let get ~db h =
   Query.select Expr.[ mail_id ] ~from:table
   |> Query.where (by_hook h)
-  |> find db (fun (m, ()) -> Ok (Domain.Mail.Id m))
+  |> find db (fun (m, ()) -> Ok (Domain.Mail.Id.of_int m))
 
 let insert ~db h m =
   Query.insert ~table
     ~values:
       Expr.
-        [ hook := s (codec.encode h); mail_id := i (Domain.Mail.id_to_int m) ]
+        [ hook := s (codec.encode h); mail_id := i (Domain.Mail.Id.to_int m) ]
   |> exec db
 
 let update ~db h m =
-  Query.update ~table ~set:Expr.[ mail_id := i (Domain.Mail.id_to_int m) ]
+  Query.update ~table ~set:Expr.[ mail_id := i (Domain.Mail.Id.to_int m) ]
   |> Query.where (by_hook h)
   |> exec db

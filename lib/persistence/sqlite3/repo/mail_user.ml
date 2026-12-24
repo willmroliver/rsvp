@@ -15,14 +15,14 @@ let insert ~db m u =
     ~values:
       Expr.
         [
-          mail_id := i (Domain.Mail.id_to_int m);
-          user_id := i (Domain.User.id_to_int u);
+          mail_id := i (Domain.Mail.Id.to_int m);
+          user_id := i (Domain.User.Id.to_int u);
           sent := s (now ());
         ]
   |> exec db
 
 let of_mail ~db m =
   Query.select Expr.[ user_id ] ~from:table
-  |> Query.where Expr.(mail_id = i (Domain.Mail.id_to_int m))
-  |> collect db (fun (u, ()) -> Ok (Domain.User.Id u))
+  |> Query.where Expr.(mail_id = i (Domain.Mail.Id.to_int m))
+  |> collect db (fun (u, ()) -> Ok (Domain.User.Id.of_int u))
   |> Lwt_result.map (List.sort_uniq compare)

@@ -22,7 +22,7 @@ let select () =
     ~from:table
 
 let texts (heading, (details, _)) =
-  List.map (fun t -> Domain.Localised.Id t) (heading :: Option.to_list details)
+  List.map Domain.Localised.Id.of_int (heading :: Option.to_list details)
 
 let decode texts
     ( heading,
@@ -53,7 +53,7 @@ let decode texts
   and+ venue = Wire.Event.Model.field fields Venue
   and+ address = Wire.Address.parse_complete fields in
   ({
-     id = Domain.Event.Id key;
+     id = Domain.Event.Id.of_int key;
      title;
      schedule;
      venue;
@@ -66,9 +66,9 @@ let decode texts
 let values (e : _ Domain.Event.t) (heading, details) =
   let text = Option.map Domain.Text.to_string in
   [
-    Expr.(title := i (Domain.Localised.id_to_int heading));
+    Expr.(title := i (Domain.Localised.Id.to_int heading));
     Option.fold ~none:(Expr.unset description)
-      ~some:(fun d -> Expr.(description := i (Domain.Localised.id_to_int d)))
+      ~some:(fun d -> Expr.(description := i (Domain.Localised.Id.to_int d)))
       details;
     Expr.(starts := s (Wire.Calendar.codec.encode e.schedule.from));
     Expr.(ends := s (Wire.Calendar.codec.encode e.schedule.until));
@@ -80,14 +80,14 @@ let values (e : _ Domain.Event.t) (heading, details) =
     Expr.(post_code := s (Domain.Text.to_string e.address.post_code));
   ]
 
-let by_id e = Expr.(id = i (Domain.Event.id_to_int e))
+let by_id e = Expr.(id = i (Domain.Event.Id.to_int e))
 let get ~db e = select () |> Query.where (by_id e) |> find db Result.ok
 let list ~db = select () |> collect db Result.ok
 
 let insert ~db e texts =
   Query.insert ~table ~values:(values e texts)
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.Event.Id i)
+  |> Lwt_result.map Domain.Event.Id.of_int
 
 let update ~db (e : Domain.Event.(id t)) texts =
   Query.update ~table ~set:(values e texts)

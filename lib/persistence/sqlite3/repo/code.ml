@@ -8,8 +8,8 @@ type db = Caqti_lwt.connection
 let decode (c, (u, (d, (e, (t, ()))))) =
   Ok
     ({
-       id = Domain.Code.Id c;
-       user = Domain.User.Id u;
+       id = Domain.Code.Id.of_int c;
+       user = Domain.User.Id.of_int u;
        digest = d;
        expires = e;
        tries = t;
@@ -18,7 +18,7 @@ let decode (c, (u, (d, (e, (t, ()))))) =
 
 let of_users ~db users =
   Query.select Expr.[ id; user_id; digest; expires; tries ] ~from:table
-  |> Query.where (one_of user_id (List.map Domain.User.id_to_int users))
+  |> Query.where (one_of user_id (List.map Domain.User.Id.to_int users))
   |> collect db decode
 
 let insert ~db (c : Domain.Code.(draft t)) =
@@ -26,20 +26,20 @@ let insert ~db (c : Domain.Code.(draft t)) =
     ~values:
       Expr.
         [
-          user_id := i (Domain.User.id_to_int c.user);
+          user_id := i (Domain.User.Id.to_int c.user);
           digest := s c.digest;
           expires := i c.expires;
           tries := i c.tries;
         ]
   |> Sql.insert db
-  |> Lwt_result.map (fun n -> Domain.Code.Id n)
+  |> Lwt_result.map Domain.Code.Id.of_int
 
 let update ~db (c : Domain.Code.(id t)) =
   Query.update ~table ~set:Expr.[ tries := i c.tries ]
-  |> Query.where Expr.(id = i (Domain.Code.id_to_int c.id))
+  |> Query.where Expr.(id = i (Domain.Code.Id.to_int c.id))
   |> exec db
 
 let delete ~db u =
   Query.delete ~from:table
-  |> Query.where Expr.(user_id = i (Domain.User.id_to_int u))
+  |> Query.where Expr.(user_id = i (Domain.User.Id.to_int u))
   |> exec db

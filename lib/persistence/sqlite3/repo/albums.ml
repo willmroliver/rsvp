@@ -18,32 +18,32 @@ let links =
       table = Table.Album_user.table;
       album = Table.Album_user.album_id;
       other = Table.Album_user.user_id;
-      group = (fun n -> User (Domain.User.Id n));
-      id = (function User u -> Some (Domain.User.id_to_int u) | _ -> None);
+      group = (fun n -> User (Domain.User.Id.of_int n));
+      id = (function User u -> Some (Domain.User.Id.to_int u) | _ -> None);
     };
     {
       table = Table.Album_household.table;
       album = Table.Album_household.album_id;
       other = Table.Album_household.household_id;
-      group = (fun n -> Household (Domain.Household.Id n));
+      group = (fun n -> Household (Domain.Household.Id.of_int n));
       id =
         (function
-        | Household h -> Some (Domain.Household.id_to_int h)
+        | Household h -> Some (Domain.Household.Id.to_int h)
         | _ -> None);
     };
     {
       table = Table.Album_event.table;
       album = Table.Album_event.album_id;
       other = Table.Album_event.event_id;
-      group = (fun n -> Event (Domain.Event.Id n));
-      id = (function Event e -> Some (Domain.Event.id_to_int e) | _ -> None);
+      group = (fun n -> Event (Domain.Event.Id.of_int n));
+      id = (function Event e -> Some (Domain.Event.Id.to_int e) | _ -> None);
     };
     {
       table = Table.Album_form.table;
       album = Table.Album_form.album_id;
       other = Table.Album_form.form_id;
-      group = (fun n -> Form (Domain.Form.Id n));
-      id = (function Form f -> Some (Domain.Form.id_to_int f) | _ -> None);
+      group = (fun n -> Form (Domain.Form.Id.of_int n));
+      id = (function Form f -> Some (Domain.Form.Id.to_int f) | _ -> None);
     };
   ]
 
@@ -54,14 +54,14 @@ let groups ~db albums =
          Query.select Expr.[ l.album; l.other ] ~from:l.table
          |> Query.where (one_of l.album albums)
          |> collect db (fun (a, (n, ())) ->
-             Ok (Domain.Photo.Album.Id a, l.group n)))
+             Ok (Domain.Photo.Album.Id.of_int a, l.group n)))
        links)
 
 let assemble ~db rows =
   let* texts = Texts.of_ids ~db (List.concat_map Album.texts rows) in
   let* groups =
     groups ~db
-      (List.map (fun r -> Domain.Photo.Album.id_to_int (Album.key r)) rows)
+      (List.map (fun r -> Domain.Photo.Album.Id.to_int (Album.key r)) rows)
   in
   Lwt.return
     (corrupt (Encoding.Decode.all (List.map (Album.decode texts groups) rows)))
@@ -78,7 +78,7 @@ let audience ~db a (audience : Domain.Photo.Album.audience) =
   Port.each
     (fun l ->
       replace db l.table
-        (l.album, Domain.Photo.Album.id_to_int a)
+        (l.album, Domain.Photo.Album.Id.to_int a)
         (l.other, List.filter_map l.id groups))
     links
 
@@ -93,11 +93,11 @@ let insert ~db (a : _ Domain.Photo.Album.t) =
 let update ~db (a : Domain.Photo.Album.(id t)) =
   transaction db (fun () ->
       let* title, (details, _) = Album.get ~db a.id in
-      let title = Domain.Localised.Id title in
+      let title = Domain.Localised.Id.of_int title in
       let* () = Texts.update ~db { id = title; text = a.title } in
       let* description =
         Texts.save ~db
-          (Option.map (fun d -> Domain.Localised.Id d) details)
+          (Option.map Domain.Localised.Id.of_int details)
           a.description
       in
       let* () = Album.update ~db a (title, description) in

@@ -14,10 +14,12 @@ let of_albums ~db albums =
          (one_of album_id
             (List.map
                (fun (a : _ Domain.Photo.Album.t) ->
-                 Domain.Photo.Album.id_to_int a.id)
+                 Domain.Photo.Album.Id.to_int a.id)
                albums))
     |> collect db (fun (a, row) ->
-        Result.map (fun p -> (Domain.Photo.Album.Id a, p)) (Photo.decode row))
+        Result.map
+          (fun p -> (Domain.Photo.Album.Id.of_int a, p))
+          (Photo.decode row))
   in
   List.map
     (fun (a : _ Domain.Photo.Album.t) ->
@@ -26,8 +28,8 @@ let of_albums ~db albums =
 
 let of_photo ~db p =
   Query.select Expr.[ album_id ] ~from:table
-  |> Query.where Expr.(photo_id = i (Domain.Photo.id_to_int p))
-  |> collect db (fun (a, ()) -> Ok (Domain.Photo.Album.Id a))
+  |> Query.where Expr.(photo_id = i (Domain.Photo.Id.to_int p))
+  |> collect db (fun (a, ()) -> Ok (Domain.Photo.Album.Id.of_int a))
 
 let insert ~db a photos =
   Port.each
@@ -36,13 +38,13 @@ let insert ~db a photos =
         ~values:
           Expr.
             [
-              album_id := i (Domain.Photo.Album.id_to_int a);
-              photo_id := i (Domain.Photo.id_to_int p);
+              album_id := i (Domain.Photo.Album.Id.to_int a);
+              photo_id := i (Domain.Photo.Id.to_int p);
             ]
       |> exec db)
     photos
 
 let replace ~db p albums =
   Sql.replace db table
-    (photo_id, Domain.Photo.id_to_int p)
-    (album_id, List.map Domain.Photo.Album.id_to_int albums)
+    (photo_id, Domain.Photo.Id.to_int p)
+    (album_id, List.map Domain.Photo.Album.Id.to_int albums)

@@ -6,8 +6,8 @@ let name g q =
   String.concat "-"
     [
       prefix;
-      string_of_int (Domain.User.id_to_int g);
-      string_of_int (Domain.Form.Question.id_to_int q);
+      string_of_int (Domain.User.Id.to_int g);
+      string_of_int (Domain.Form.Question.Id.to_int q);
     ]
 
 let names id = List.map (fun q -> name id (Domain.Form.Question.id q))
@@ -17,7 +17,7 @@ let addressed v =
   | [ p; u; q ] when p = prefix ->
       let open Option.Syntax in
       let+ u = int_of_string_opt u and+ q = int_of_string_opt q in
-      (Domain.User.Id u, Domain.Form.Question.Id q)
+      (Domain.User.Id.of_int u, Domain.Form.Question.Id.of_int q)
   | _ -> None
 
 let decode fields user (Domain.Form.Question.Question q) =

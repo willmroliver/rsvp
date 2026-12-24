@@ -49,7 +49,7 @@ let suggest (config : Config.t) =
           Out.html (Page.Admin.Translations.edit (On suggested)) t req
       | Error reason ->
           Dream.log "text %d not suggested: %s"
-            (Domain.Localised.id_to_int id)
+            (Domain.Localised.Id.to_int id)
             reason;
           Out.to_path
             ~notice:(fun l -> l.notice.not_suggested)

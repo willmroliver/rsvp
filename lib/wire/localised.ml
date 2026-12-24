@@ -1,8 +1,7 @@
 open Encoding
 
 let id_codec =
-  Codec.map Domain.Localised.id_to_int
-    (fun v -> Domain.Localised.Id v)
+  Codec.map Domain.Localised.Id.to_int Domain.Localised.Id.of_int
     Field.int_codec
 
 let language = Codec.enum ~all:Language.all Language.tag

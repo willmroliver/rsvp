@@ -155,7 +155,7 @@ let suite =
       property "a sign-in URL is the origin followed by the token's path"
         G.(int_range 1 100_000)
         (fun n ->
-          let id = Domain.Auth.Id n in
+          let id = Domain.Auth.Id.of_int n in
           Handler.Common.sign_in config id
           = Uri.to_string config.origin
             ^ Path.to_string

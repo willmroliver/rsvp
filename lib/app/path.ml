@@ -3,39 +3,33 @@ include Platform.Http.Route
 let static = static Static.digest
 
 let household =
-  id_param ~to_int:Domain.Household.id_to_int ~of_int:(fun i ->
-      Domain.Household.Id i)
+  id_param ~to_int:Domain.Household.Id.to_int ~of_int:Domain.Household.Id.of_int
 
-let user =
-  id_param ~to_int:Domain.User.id_to_int ~of_int:(fun i -> Domain.User.Id i)
+let user = id_param ~to_int:Domain.User.Id.to_int ~of_int:Domain.User.Id.of_int
 
 let event =
-  id_param ~to_int:Domain.Event.id_to_int ~of_int:(fun i -> Domain.Event.Id i)
+  id_param ~to_int:Domain.Event.Id.to_int ~of_int:Domain.Event.Id.of_int
 
 let question =
-  id_param ~to_int:Domain.Form.Question.id_to_int ~of_int:(fun i ->
-      Domain.Form.Question.Id i)
+  id_param ~to_int:Domain.Form.Question.Id.to_int
+    ~of_int:Domain.Form.Question.Id.of_int
 
-let form =
-  id_param ~to_int:Domain.Form.id_to_int ~of_int:(fun i -> Domain.Form.Id i)
+let form = id_param ~to_int:Domain.Form.Id.to_int ~of_int:Domain.Form.Id.of_int
 
 let text =
-  id_param ~to_int:Domain.Localised.id_to_int ~of_int:(fun i ->
-      Domain.Localised.Id i)
+  id_param ~to_int:Domain.Localised.Id.to_int ~of_int:Domain.Localised.Id.of_int
 
 let auth_link =
-  id_param ~to_int:Domain.Auth.id_to_int ~of_int:(fun i -> Domain.Auth.Id i)
+  id_param ~to_int:Domain.Auth.Id.to_int ~of_int:Domain.Auth.Id.of_int
 
 let photo =
-  id_param ~to_int:Domain.Photo.id_to_int ~of_int:(fun i -> Domain.Photo.Id i)
+  id_param ~to_int:Domain.Photo.Id.to_int ~of_int:Domain.Photo.Id.of_int
 
 let album =
-  id_param ~to_int:Domain.Photo.Album.id_to_int ~of_int:(fun i ->
-      Domain.Photo.Album.Id i)
+  id_param ~to_int:Domain.Photo.Album.Id.to_int
+    ~of_int:Domain.Photo.Album.Id.of_int
 
-let mail =
-  id_param ~to_int:Domain.Mail.id_to_int ~of_int:(fun i -> Domain.Mail.Id i)
-
+let mail = id_param ~to_int:Domain.Mail.Id.to_int ~of_int:Domain.Mail.Id.of_int
 let home = Static []
 let responses = Static [ "rsvp" ]
 let welcome = Static [ "welcome" ]

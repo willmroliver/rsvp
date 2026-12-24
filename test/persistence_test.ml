@@ -464,8 +464,8 @@ let suite =
         G.(
           pair Gen.localised
             (Gen.expr
-               ~event:(map (fun i -> Domain.Event.Id i) (int_range 1 2))
-               ~form:(map (fun i -> Domain.Form.Id i) (int_range 1 2))
+               ~event:(map Domain.Event.Id.of_int (int_range 1 2))
+               ~form:(map Domain.Form.Id.of_int (int_range 1 2))
                (map
                   (fun text ->
                     ({ id = (); text } : (_, _) Domain.Localised.text))
@@ -730,7 +730,8 @@ let suite =
                      Check.equal ~pp:string_of_int ~expected:0 (List.length xs);
                    ])));
       case "a missing row is Not_found" (fun () ->
-          with_db (fun db -> Repo.Households.get ~db (Domain.Household.Id 42))
+          with_db (fun db ->
+              Repo.Households.get ~db (Domain.Household.Id.of_int 42))
           |> expect_error (( = ) Error.Not_found));
       case "pages report the total, not the page size" (fun () ->
           outcome
@@ -753,7 +754,7 @@ let suite =
       case "an invitation needs an existing event" (fun () ->
           with_db (fun db ->
               let* p = found db (one Gen.profile) in
-              invite db p [ Domain.Event.Id 99 ])
+              invite db p [ Domain.Event.Id.of_int 99 ])
           |> expect_error (function Error.Conflict _ -> true | _ -> false));
       case "deleting a household deletes its guests" (fun () ->
           outcome

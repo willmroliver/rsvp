@@ -113,7 +113,9 @@ let admin ?passkeys proof =
       (fun (u : Domain.User.t) -> { u with admin = true })
       (Proof.Lists.to_list h.users)
   in
-  let l = Option.get (Domain.Auth.stored (Domain.Auth.Id 1) h.id users) in
+  let l =
+    Option.get (Domain.Auth.stored (Domain.Auth.Id.of_int 1) h.id users)
+  in
   let req = Dream.request "" in
   Dream.set_field req Handler.Common.session
     { link = l; user = List.hd users; proof };
@@ -180,7 +182,8 @@ let suite =
               Check.equal ~expected:(303, Some "/passkey")
                 (admin ~passkeys:webauthn Email);
               Check.equal ~expected:(200, None)
-                (admin ~passkeys:webauthn (Passkey (Domain.Passkey.Id 1)));
+                (admin ~passkeys:webauthn
+                   (Passkey (Domain.Passkey.Id.of_int 1)));
             ]);
       case "a second passkey needs the first, and nobody resets their own"
         (fun () ->

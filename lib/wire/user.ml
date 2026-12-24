@@ -3,7 +3,7 @@ open Encoding
 open Field
 open Field.GADT
 
-let id_codec = Encoding.Codec.map id_to_int (fun v -> Id v) int_codec
+let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
 let tag = "user"
 
 let sign_in_codec =

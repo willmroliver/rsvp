@@ -11,16 +11,16 @@ let proof =
     [
       G.pure Domain.Auth.Link;
       G.pure Domain.Auth.Email;
-      G.map (fun n -> Domain.Auth.Passkey (Domain.Passkey.Id n)) Gen.id;
+      G.map (fun n -> Domain.Auth.Passkey (Domain.Passkey.Id.of_int n)) Gen.id;
     ]
 
-let code user = Printf.sprintf "%06d" (Domain.User.id_to_int user)
+let code user = Printf.sprintf "%06d" (Domain.User.Id.to_int user)
 let fresh user = (code user, "digest-" ^ code user)
 let matches given (c : _ Domain.Code.t) = c.digest = "digest-" ^ given
 let now = 1_000_000
 
 let issued user expires : Domain.Code.(id t) =
-  { id = Domain.Code.Id 1; user; digest = ""; expires; tries = 0 }
+  { id = Domain.Code.Id.of_int 1; user; digest = ""; expires; tries = 0 }
 
 let shared db =
   let* h = Auth_test.household db 3 in
@@ -73,9 +73,10 @@ let suite =
                 Domain.User.Change (f, Domain.User.get draft f))
               Domain.User.all
           in
-          let self = Domain.User.revise ~by:(Domain.User.Id 1) current changes
+          let self =
+            Domain.User.revise ~by:(Domain.User.Id.of_int 1) current changes
           and other =
-            Domain.User.revise ~by:(Domain.User.Id 2) current changes
+            Domain.User.revise ~by:(Domain.User.Id.of_int 2) current changes
           in
           match sign_in with
           | Link -> self = Some draft && other = self
@@ -112,10 +113,10 @@ let suite =
           Wire.Auth.proof.decode (Wire.Auth.proof.encode p) = Ok p);
       case "an older session's key reads as a passkey" (fun () ->
           Check.equal
-            ~expected:(Ok (Domain.Auth.Passkey (Domain.Passkey.Id 12)))
+            ~expected:(Ok (Domain.Auth.Passkey (Domain.Passkey.Id.of_int 12)))
             (Wire.Auth.proof.decode "12"));
       case "a person may ask for three codes an hour" (fun () ->
-          let a = Domain.User.Id 1 and b = Domain.User.Id 2 in
+          let a = Domain.User.Id.of_int 1 and b = Domain.User.Id.of_int 2 in
           let made codes =
             Option.is_some (Domain.Code.make ~now ~user:a ~digest:"" codes)
           in

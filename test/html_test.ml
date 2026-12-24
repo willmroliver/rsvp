@@ -2,7 +2,7 @@ open Harness
 module G = QCheck2.Gen
 
 let render el = Format.asprintf "%a" (Tyxml.Html.pp_elt ()) el
-let household_id = G.map (fun i -> Domain.Household.Id i) Gen.id
+let household_id = G.map Domain.Household.Id.of_int Gen.id
 
 let mentions css parts =
   Check.all (List.map (fun part -> Check.holds part (contains css part)) parts)
@@ -86,7 +86,7 @@ let suite =
                  (String.concat ""
                     (List.map render
                        (Page.Part.Event.view Lang.en_gb (Some "key")
-                          { e with id = Domain.Event.Id 1 }))))
+                          { e with id = Domain.Event.Id.of_int 1 }))))
           in
           sources <> []
           && List.for_all
@@ -147,13 +147,13 @@ let photos = G.list_size (G.int_range 1 4) (Gen.photo None)
 
 let numbered drafts =
   List.mapi
-    (fun i (p : _ Domain.Photo.t) -> { p with id = Domain.Photo.Id i })
+    (fun i (p : _ Domain.Photo.t) -> { p with id = Domain.Photo.Id.of_int i })
     drafts
 
 let album =
   G.map
     (fun (a : _ Domain.Photo.Album.t) ->
-      { a with id = Domain.Photo.Album.Id 1 })
+      { a with id = Domain.Photo.Album.Id.of_int 1 })
     (Gen.album (G.return []))
 
 let pages =

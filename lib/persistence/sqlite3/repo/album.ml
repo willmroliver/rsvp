@@ -8,9 +8,9 @@ let select () =
   Query.select Expr.[ title; nullable description; id; access ] ~from:table
 
 let texts (heading, (details, _)) =
-  List.map (fun t -> Domain.Localised.Id t) (heading :: Option.to_list details)
+  List.map Domain.Localised.Id.of_int (heading :: Option.to_list details)
 
-let key (_, (_, (k, _))) = Domain.Photo.Album.Id k
+let key (_, (_, (k, _))) = Domain.Photo.Album.Id.of_int k
 
 let decode texts groups (heading, (details, (k, (way, ())))) =
   let open Encoding.Decode in
@@ -25,25 +25,26 @@ let decode texts groups (heading, (details, (k, (way, ())))) =
       Access
   in
   ({
-     id = Domain.Photo.Album.Id k;
+     id = Domain.Photo.Album.Id.of_int k;
      title;
      description;
      audience =
-       Domain.Photo.Album.audience (under (Domain.Photo.Album.Id k) groups);
+       Domain.Photo.Album.audience
+         (under (Domain.Photo.Album.Id.of_int k) groups);
      access;
    }
     : _ Domain.Photo.Album.t)
 
 let values (a : _ Domain.Photo.Album.t) (heading, details) =
   [
-    Expr.(title := i (Domain.Localised.id_to_int heading));
+    Expr.(title := i (Domain.Localised.Id.to_int heading));
     Option.fold ~none:(Expr.unset description)
-      ~some:(fun d -> Expr.(description := i (Domain.Localised.id_to_int d)))
+      ~some:(fun d -> Expr.(description := i (Domain.Localised.Id.to_int d)))
       details;
     Expr.(access := s (Wire.Photo.Album.access_codec.encode a.access));
   ]
 
-let by_id a = Expr.(id = i (Domain.Photo.Album.id_to_int a))
+let by_id a = Expr.(id = i (Domain.Photo.Album.Id.to_int a))
 let get ~db a = select () |> Query.where (by_id a) |> find db Result.ok
 
 let list ~db =
@@ -52,7 +53,7 @@ let list ~db =
 let insert ~db a texts =
   Query.insert ~table ~values:(values a texts)
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> Domain.Photo.Album.Id i)
+  |> Lwt_result.map Domain.Photo.Album.Id.of_int
 
 let update ~db (a : Domain.Photo.Album.(id t)) texts =
   Query.update ~table ~set:(values a texts)

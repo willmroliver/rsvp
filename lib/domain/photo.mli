@@ -1,8 +1,7 @@
-type id = Id of int
+module Id : Proof.Ints.Id
+
+type id = Id.t
 type draft = unit
-
-val id_to_int : id -> int
-
 type size = Xs | Sm | Md | Lg | Xl
 
 val sizes : size list
@@ -39,11 +38,10 @@ val chronological : 'id t list -> 'id t list
 val around : 'id t list -> 'id -> ('id t option * 'id t option) option
 
 module Album : sig
-  type id = Id of int
+  module Id : Proof.Ints.Id
+
+  type id = Id.t
   type draft = unit
-
-  val id_to_int : id -> int
-
   type access = Hidden | Viewing | Sharing
 
   val accesses : access list

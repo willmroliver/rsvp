@@ -19,11 +19,9 @@ let suite =
       property "identity round-trips" G.string_printable
         (round_trips Codec.identity);
       property "map round-trips through an isomorphism"
-        (G.map (fun i -> Domain.User.Id i) G.int)
+        (G.map Domain.User.Id.of_int G.int)
         (round_trips
-           (Codec.map Domain.User.id_to_int
-              (fun i -> Domain.User.Id i)
-              int_codec));
+           (Codec.map Domain.User.Id.to_int Domain.User.Id.of_int int_codec));
       property "product round-trips componentwise"
         G.(pair int string_printable)
         (round_trips (Codec.product int_codec Codec.identity));

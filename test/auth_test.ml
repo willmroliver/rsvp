@@ -41,7 +41,8 @@ let suite =
         (fun h ->
           Option.is_some (Domain.Auth.make h ~links:[] (ids h))
           && Option.is_none
-               (Domain.Auth.make h ~links:[] (Domain.User.Id 999 :: ids h))
+               (Domain.Auth.make h ~links:[]
+                  (Domain.User.Id.of_int 999 :: ids h))
           && Option.is_none (Domain.Auth.make h ~links:[] []));
       property "a link has its people's language only when they all share it"
         Gen.household (fun h ->
@@ -59,12 +60,12 @@ let suite =
       property "a token signs in as its link and nothing else"
         G.(int_range 1 100_000)
         (fun n ->
-          let id = Domain.Auth.Id n in
+          let id = Domain.Auth.Id.of_int n in
           let config = Config_test.config in
           let link = Handler.Common.auth_link in
           let token = Handler.Common.token config link id in
           let other =
-            Handler.Common.token config link (Domain.Auth.Id (n + 1))
+            Handler.Common.token config link (Domain.Auth.Id.of_int (n + 1))
           in
           let forged =
             Wire.Auth.id_codec.encode id
@@ -80,7 +81,9 @@ let suite =
           let config = Config_test.config in
           let calendar = Handler.Common.calendar_user in
           let link = Handler.Common.auth_link in
-          let token = Handler.Common.token config calendar (Domain.User.Id n) in
+          let token =
+            Handler.Common.token config calendar (Domain.User.Id.of_int n)
+          in
           let segment =
             List.nth
               (String.split_on_char '/'
@@ -90,10 +93,10 @@ let suite =
           Option.bind
             (Path.parse Path.calendar (Fun.const segment))
             (Handler.Common.of_token config calendar)
-          = Some (Domain.User.Id n)
+          = Some (Domain.User.Id.of_int n)
           && Handler.Common.of_token config link token = None
           && Handler.Common.of_token config calendar
-               (Handler.Common.token config link (Domain.Auth.Id n))
+               (Handler.Common.token config link (Domain.Auth.Id.of_int n))
              = None);
       case "an admin can make and unmake others but not unmake themselves"
         (fun () ->
@@ -214,7 +217,7 @@ let suite =
                     Caqti_request.Infix.(
                       (Caqti_type.int ->. Caqti_type.unit)
                         "UPDATE user SET email = upper(email) WHERE id = ?")
-                    (Domain.User.id_to_int c.id)
+                    (Domain.User.Id.to_int c.id)
                   |> Lwt_result.map_error (fun e ->
                       Error.Backend (Caqti_error.show e))
                 in
@@ -242,7 +245,7 @@ let suite =
         (fun h ->
           let first = List.hd (ids h) in
           let taken = Option.get (Domain.Auth.make h ~links:[] [ first ]) in
-          let saved = Domain.Auth.with_id (Domain.Auth.Id 1) taken in
+          let saved = Domain.Auth.with_id (Domain.Auth.Id.of_int 1) taken in
           Option.is_none (Domain.Auth.make h ~links:[ saved ] [ first ])
           && (not
                 (List.exists
