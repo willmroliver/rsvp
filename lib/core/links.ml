@@ -31,8 +31,9 @@ struct
       let open Option.Syntax in
       let* u, _ = user in
       let* u = Auth.user l u in
-      let+ u = Auth.admit proof u in
-      (u, proof)
+      match Auth.admit proof u with
+      | Admitted -> Some (u, proof)
+      | Moved_on -> None
     in
     (l, admitted)
 end

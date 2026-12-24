@@ -58,11 +58,12 @@ let language l =
   | _ -> None
 
 type proof = Link | Email | Passkey of Passkey.id
+type admission = Admitted | Moved_on
 
 let admit proof (u : User.t) =
   match (proof, u.sign_in) with
-  | Link, (Email | Passkey) -> None
-  | Link, Link | (Email | Passkey _), _ -> Some u
+  | Link, (Email | Passkey) -> Moved_on
+  | Link, Link | (Email | Passkey _), _ -> Admitted
 
 let with_id id l = { l with id }
 

@@ -66,8 +66,8 @@ let sign_in config =
           | Some s, _ when s.user.id = head.id ->
               let%lwt path = onward req in
               Dream.redirect req (Path.to_string path)
-          | _, Some u -> enter config ~user:(u, Link) l req
-          | _, None -> protected req)
+          | _, Admitted -> enter config ~user:(head, Link) l req
+          | _, Moved_on -> protected req)
       | Ok l -> enter_shared config l req
       | Error _ -> respond req Signed_out)
 
@@ -76,8 +76,8 @@ let people config =
   match l.users with
   | { head; tail = [] } -> (
       match Domain.Auth.admit Link head with
-      | Some u -> enter config ~user:(u, Link) l
-      | None -> protected)
+      | Admitted -> enter config ~user:(head, Link) l
+      | Moved_on -> protected)
   | _ ->
       In.unit
       @@ pipe Result.ok (fun ctx () -> Responses.people ctx l)
@@ -97,8 +97,8 @@ let choose config =
         (Domain.Auth.user l user |> Option.to_result ~none:Core_error.Not_found))
   @@ fun (user : Domain.User.t) ->
   match Domain.Auth.admit Link user with
-  | Some u -> enter config ~user:(u, Link) l
-  | None -> protected
+  | Admitted -> enter config ~user:(user, Link) l
+  | Moved_on -> protected
 
 let now () = int_of_float (Unix.time ())
 

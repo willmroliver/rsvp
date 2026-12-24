@@ -144,8 +144,8 @@ let albums =
         (fun ((Domain.Form.Question.Question q as question), place) ->
           match (q.kind, place) with
           | Photos, (Builtin _ | Event _) ->
-              not (Domain.Form.accepts place question)
-          | _ -> Domain.Form.accepts place question);
+              Domain.Form.accepts place question = Photos_alone
+          | _ -> Domain.Form.accepts place question = Accepted);
       property "only a sharing album takes photos" album (fun a ->
           Domain.Photo.Album.sharing a = (a.access = Sharing));
       property "a group round-trips" Gen.group (fun g ->

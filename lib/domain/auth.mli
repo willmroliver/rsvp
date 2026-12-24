@@ -24,7 +24,8 @@ val user : _ link -> User.id -> User.t option
 val language : _ link -> Language.t option
 
 type proof = Link | Email | Passkey of Passkey.id
+type admission = Admitted | Moved_on
 
-val admit : proof -> User.t -> User.t option
+val admit : proof -> User.t -> admission
 val with_id : 'id -> _ link -> 'id link
 val stored : 'id -> Household.id -> User.t list -> 'id link option

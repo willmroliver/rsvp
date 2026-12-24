@@ -58,9 +58,9 @@ let suite =
         (fun (profile, sign_in, p) ->
           let u = { (Gen.with_id 1 profile) with sign_in } in
           match (Domain.Auth.admit p u, p, sign_in) with
-          | None, Link, (Email | Passkey) -> true
-          | Some admitted, _, _ -> admitted = u && (p <> Link || sign_in = Link)
-          | None, _, _ -> false);
+          | Moved_on, Link, (Email | Passkey) -> true
+          | Admitted, _, _ -> p <> Link || sign_in = Link
+          | Moved_on, _, _ -> false);
       property
         "anyone may change a link member's details, but only the member \
          themselves a protected one's, and never their email"
