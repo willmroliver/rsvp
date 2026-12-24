@@ -12,15 +12,15 @@ module Make
 struct
   open Context
 
-  let issue ctx ~now ~fresh codes (u : User.t) =
+  let issue ctx ~now ~fresh (u : User.t) =
+    let* recent = S.Codes.recent ~db:ctx.db ~now u.id in
     let code, digest = fresh u.id in
-    match Code.make ~now ~user:u.id ~digest codes with
+    match Code.make ~now ~user:u.id ~digest recent with
     | Some c ->
         Lwt_result.map (fun _ -> Some (u, code)) (S.Codes.insert ~db:ctx.db c)
     | None -> Lwt_result.return None
 
-  let check ctx ~now ~matches codes =
-    let live = List.filter (Code.live ~now) codes in
+  let check ctx ~matches live =
     match List.find_opt matches live with
     | Some (c : _ Code.t) ->
         let+ () = S.Codes.delete ~db:ctx.db c.user in
@@ -31,26 +31,20 @@ struct
         in
         None
 
-  let found ctx email =
-    let* people = S.Links.of_email ~db:ctx.db email in
-    let+ codes =
-      S.Codes.of_users ~db:ctx.db
-        (List.map (fun ((u : User.t), _) -> u.id) people)
-    in
-    (people, codes)
-
   let create ctx ~now ~fresh email =
-    let* people, codes = found ctx email in
-    let+ sent = all (fun (u, _) -> issue ctx ~now ~fresh codes u) people in
+    let* people = S.Links.of_email ~db:ctx.db email in
+    let+ sent = all (fun (u, _) -> issue ctx ~now ~fresh u) people in
     List.filter_map Fun.id sent
 
-  let create_for ctx ~now ~fresh (u : User.t) =
-    let* codes = S.Codes.of_users ~db:ctx.db [ u.id ] in
-    issue ctx ~now ~fresh codes u
+  let create_for ctx ~now ~fresh u = issue ctx ~now ~fresh u
 
   let verify ctx ~now ~matches email =
-    let* people, codes = found ctx email in
-    let* checked = check ctx ~now ~matches codes in
+    let* people = S.Links.of_email ~db:ctx.db email in
+    let* live =
+      S.Codes.live ~db:ctx.db ~now
+        (List.map (fun ((u : User.t), _) -> u.id) people)
+    in
+    let* checked = check ctx ~matches live in
     match checked with
     | None -> Lwt_result.return None
     | Some c -> (
@@ -65,8 +59,8 @@ struct
         | None -> Lwt_result.fail Error.Not_found)
 
   let confirm ctx ~now ~matches (u : User.t) email =
-    let* codes = S.Codes.of_users ~db:ctx.db [ u.id ] in
-    let* checked = check ctx ~now ~matches codes in
+    let* live = S.Codes.live ~db:ctx.db ~now [ u.id ] in
+    let* checked = check ctx ~matches live in
     match checked with
     | None -> Lwt_result.return None
     | Some _ ->

@@ -16,13 +16,9 @@ let lifetime = 600
 let attempts = 5
 let hour = 3600
 let hourly = 3
+let recent ~now c = c.expires - lifetime > now - hour
 
-let make ~now ~user ~digest codes =
-  let recent =
-    List.filter
-      (fun c -> c.user = user && c.expires - lifetime > now - hour)
-      codes
-  in
+let make ~now ~user ~digest recent =
   if List.length recent < hourly then
     Some { id = (); user; digest; expires = now + lifetime; tries = 0 }
   else None

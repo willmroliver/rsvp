@@ -21,6 +21,12 @@ let of_users ~db users =
   |> Query.where (one_of user_id (List.map Domain.User.Id.to_int users))
   |> collect db decode
 
+let live ~db ~now users =
+  Lwt_result.map (List.filter (Domain.Code.live ~now)) (of_users ~db users)
+
+let recent ~db ~now u =
+  Lwt_result.map (List.filter (Domain.Code.recent ~now)) (of_users ~db [ u ])
+
 let insert ~db (c : Domain.Code.(draft t)) =
   Query.insert ~table
     ~values:

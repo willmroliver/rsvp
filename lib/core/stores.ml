@@ -52,7 +52,8 @@ end
 module type Codes = sig
   type db
 
-  val of_users : db:db -> User.id list -> Code.(id t) list io
+  val live : db:db -> now:int -> User.id list -> Code.(id t) list io
+  val recent : db:db -> now:int -> User.id -> Code.(id t) list io
   val insert : db:db -> Code.(draft t) -> Code.id io
   val update : db:db -> Code.(id t) -> unit io
   val delete : db:db -> User.id -> unit io

@@ -118,7 +118,12 @@ let suite =
       case "a person may ask for three codes an hour" (fun () ->
           let a = Domain.User.Id.of_int 1 and b = Domain.User.Id.of_int 2 in
           let made codes =
-            Option.is_some (Domain.Code.make ~now ~user:a ~digest:"" codes)
+            Option.is_some
+              (Domain.Code.make ~now ~user:a ~digest:""
+                 (List.filter
+                    (fun (c : _ Domain.Code.t) ->
+                      c.user = a && Domain.Code.recent ~now c)
+                    codes))
           in
           let soon = now + Domain.Code.lifetime in
           let long_ago = now - Domain.Code.hour in
