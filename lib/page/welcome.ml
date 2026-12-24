@@ -13,21 +13,21 @@ let submit ?(a = []) action content =
     ~a:
       (a_button_type `Submit :: a_form form_id
       :: a_name Wire.Welcome.action_name
-      :: a_text_value (Wire.Welcome.action_codec.encode action)
+      :: a_text_value (Wire.Welcome.encode_action action)
       :: a)
     content
 
 let next (l : Lang.t) =
-  submit ~a:[ a_user_data "primary" "" ] Next [ txt l.welcome.next ]
+  submit ~a:[ a_user_data "primary" "" ] `Next [ txt l.welcome.next ]
 
 let back (l : Lang.t) =
   submit
     ~a:[ a_class [ Forms.Class.quiet ] ]
-    Back
+    `Back
     [ Icon.(view ArrowLeft); txt l.welcome.back ]
 
 let send (l : Lang.t) =
-  submit ~a:[ a_user_data "primary" "" ] Send [ txt l.welcome.send_rsvp ]
+  submit ~a:[ a_user_data "primary" "" ] `Send [ txt l.welcome.send_rsvp ]
 
 let questions inputs = div ~a:[ a_user_data "questions" "" ] inputs
 
@@ -42,7 +42,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : Domain.Welcome.t) answers
               h3 [ txt title ];
               submit
                 ~a:[ a_class [ Forms.Class.quiet ] ]
-                (Change (Wire.Welcome.name earlier))
+                (`Change (Domain.Welcome.name earlier))
                 [ Icon.(view Pencil); txt l.welcome.change ];
             ];
           Details.view rows;
@@ -132,8 +132,8 @@ let progress (l : Lang.t) t =
 
 let moved = function
   | Opened | Stayed -> []
-  | Moved (Next | Send | Skip) -> [ a_user_data "moved" "next" ]
-  | Moved (Back | Change _) -> [ a_user_data "moved" "back" ]
+  | Moved (`Next | `Send | `Skip) -> [ a_user_data "moved" "next" ]
+  | Moved (`Back | `Change _) -> [ a_user_data "moved" "back" ]
 
 let cover (ctx : Common.Context.t) =
   let l = ctx.lang in
@@ -197,7 +197,7 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
               [
                 submit
                   ~a:[ a_user_data "primary" "" ]
-                  Next
+                  `Next
                   [ txt l.welcome.send_me_a_code ];
               ];
             Toggle.button ~classes:[ Forms.Class.quiet ] ~id:skip
@@ -208,7 +208,7 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
                 small [ txt l.welcome.skip_are_you_sure ];
                 submit
                   ~a:[ a_class [ Forms.Class.quiet ] ]
-                  Skip
+                  `Skip
                   [ txt l.welcome.skip_anyway ];
               ];
           ] )
@@ -225,7 +225,7 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
           [
             submit
               ~a:[ a_user_data "primary" "" ]
-              Next
+              `Next
               [ txt l.welcome.confirm ];
             back l;
           ] )
@@ -278,7 +278,7 @@ let calendar ?passkey mode ~onward feed events (ctx : Common.Context.t) =
           (Path.link onward ())
           [ txt l.welcome.continue ];
       ]
-    mode (Moved Send) ctx
+    mode (Moved `Send) ctx
     ([
        p [ txt l.welcome.add_days_to_calendar ];
        a

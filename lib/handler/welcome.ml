@@ -35,7 +35,7 @@ let get =
   let arrival : Page.Welcome.arrival =
     match s.link.users with
     | { tail = []; _ } -> Opened
-    | { tail = _ :: _; _ } -> Moved Next
+    | { tail = _ :: _; _ } -> Moved `Next
   in
   match (start s v, s.user.sign_in, Dream.session_field req skipped) with
   | None, _, _ -> Out.to_route Path.responses () req
@@ -46,7 +46,7 @@ let get =
 
 let skip (s : session) req =
   let%lwt () = Dream.set_session_field req skipped "skipped" in
-  journey s (Moved Next) req
+  journey s (Moved `Next) req
 
 let ask (config : Config.t) (s : session) fields req =
   let shown ?notice c arrival entry =
@@ -69,7 +69,7 @@ let ask (config : Config.t) (s : session) fields req =
             Asking Stayed (Entry.of_values fields)
       | Ok (Some sent) ->
           Auth.mail config req e [ sent ];
-          shown (Checking e) (Moved Next) (Entry.of_values fields))
+          shown (Checking e) (Moved `Next) (Entry.of_values fields))
 
 let confirm (config : Config.t) (s : session) e fields req =
   let shown ?notice entry =
@@ -88,7 +88,7 @@ let confirm (config : Config.t) (s : session) e fields req =
       with
       | Ok (Some user) ->
           Auth.prove config { s with user } Email
-            (journey { s with user } (Moved Next))
+            (journey { s with user } (Moved `Next))
             req
       | Ok None ->
           shown ~notice:(fun l -> l.notice.code_wrong) (Entry.of_values fields)
@@ -99,17 +99,17 @@ let contact (config : Config.t) =
   In.form @@ fun fields req ->
   match
     ( Wire.Welcome.contact fields,
-      Encoding.Field.one Wire.Welcome.action_codec fields
+      Encoding.Field.one Wire.Welcome.contact_codec fields
         Wire.Welcome.action_name )
   with
-  | Ok _, Ok Skip -> skip s req
-  | Ok (Checking _), Ok Back ->
+  | Ok _, Ok `Skip -> skip s req
+  | Ok (Checking _), Ok `Back ->
       Out.html
-        (Page.Welcome.contact Asking (Moved Back))
+        (Page.Welcome.contact Asking (Moved `Back))
         (Entry.of_values fields) req
-  | Ok Asking, Ok Next -> ask config s fields req
-  | Ok (Checking e), Ok Next -> confirm config s e fields req
-  | Ok _, Ok (Back | Change _ | Send) | Error _, _ | _, Error _ ->
+  | Ok Asking, Ok `Next -> ask config s fields req
+  | Ok (Checking e), Ok `Next -> confirm config s e fields req
+  | Ok Asking, Ok `Back | Error _, _ | _, Error _ ->
       Out.to_route Path.welcome () req
 
 let onward (s : session) =
@@ -131,7 +131,7 @@ let out (config : Config.t) (s : session) (v : Core.Welcome.view) fields =
   function
   | Either.Left (action, t) ->
       Out.html
-        (Page.Welcome.view v Live (Moved action) t)
+        (Page.Welcome.view v Live (Moved (action :> Wire.Welcome.action)) t)
         (Entry.of_values fields)
   | Right (Core.Responses.Sent, t) ->
       let onward, notice = onward s in
@@ -163,10 +163,10 @@ let post (config : Config.t) =
                  entry))
         (fun fields -> Wire.Welcome.move v.profile fields first)
         (fun ctx -> function
-          | Wire.Welcome.Send, t ->
+          | `Send, t ->
               Service.update ctx s.link t
               |> Lwt_result.map (fun sent -> Either.Right (sent, t))
-          | ((Next | Back | Change _ | Skip) as action), t ->
+          | ((`Next | `Back | `Change _) as action), t ->
               Lwt_result.return (Either.Left (action, t)))
         (out config s v fields) fields
 

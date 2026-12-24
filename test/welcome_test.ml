@@ -132,6 +132,11 @@ let suite =
                  | Replied _ -> total = last
                  | Attending _ -> total >= last)
                stages numbers);
+      property "a journey names every stage it passes through, in order" person
+        (fun p ->
+          let stages = journey p in
+          List.map Welcome.name stages
+          = Welcome.journey (List.hd (List.rev stages)));
       property "going back from a stage returns the stage before it" person
         (fun p ->
           let stages = journey p in

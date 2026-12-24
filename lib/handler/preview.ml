@@ -49,7 +49,7 @@ let person =
   | Some user ->
       journey s user (fun v first ->
           Out.html
-            (Page.Welcome.view v Preview (Moved Next) first)
+            (Page.Welcome.view v Preview (Moved `Next) first)
             (Entry.of_values fields))
   | None -> Out.to_route Path.admin_preview ()
 
@@ -60,14 +60,16 @@ let post (config : Config.t) =
   | Some user ->
       journey s user (fun v first ->
           match Wire.Welcome.move v.profile fields first with
-          | Ok (Send, t) ->
+          | Ok (`Send, t) ->
               Welcome.calendar Preview ~onward:Path.admin_households
                 ~notice:(fun l -> l.preview.end_of_preview)
                 config s
                 (Proof.Lists.to_list (Domain.Welcome.event_users t))
-          | Ok (((Next | Back | Change _ | Skip) as action), t) ->
+          | Ok (((`Next | `Back | `Change _) as action), t) ->
               Out.html
-                (Page.Welcome.view v Preview (Moved action) t)
+                (Page.Welcome.view v Preview
+                   (Moved (action :> Wire.Welcome.action))
+                   t)
                 (Entry.of_values fields)
           | Error errors ->
               Out.html

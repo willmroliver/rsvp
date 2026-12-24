@@ -18,6 +18,18 @@ and step =
 
 type t = { user : User.t; stage : stage }
 
+module Name = struct
+  type t = Attending of Event.id | Event_forms | Profile | Address | Confirm
+end
+
+let name t : Name.t =
+  match t.stage with
+  | Attending focus -> Attending (Lists.here focus).event.id
+  | Replied { step = Event_forms _; _ } -> Event_forms
+  | Replied { step = Profile _; _ } -> Profile
+  | Replied { step = Address _; _ } -> Address
+  | Replied { step = Confirm _; _ } -> Confirm
+
 let start (user : User.t) event_users =
   match Event.replied event_users with
   | [] ->
@@ -86,7 +98,7 @@ let back t =
 let rec earlier t =
   Option.fold ~none:[] ~some:(fun p -> earlier p @ [ p ]) (back t)
 
-let progress t =
+let journey t : Name.t list =
   let event_users = Lists.to_list (event_users t) in
   let forms =
     match t.stage with
@@ -94,6 +106,10 @@ let progress t =
         List.concat_map (fun (r : Event.user) -> r.event.forms) event_users
     | Replied _ -> Event.forms event_users
   in
-  ( List.length (earlier t) + 1,
-    List.length event_users
-    + match Form.questions forms with [] -> 3 | _ :: _ -> 4 )
+  List.map (fun (r : Event.user) -> Name.Attending r.event.id) event_users
+  @ (match Form.questions forms with
+    | [] -> []
+    | _ :: _ -> [ Name.Event_forms ])
+  @ [ Name.Profile; Name.Address; Name.Confirm ]
+
+let progress t = (List.length (earlier t) + 1, List.length (journey t))
