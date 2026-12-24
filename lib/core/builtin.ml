@@ -52,18 +52,15 @@ struct
                     name (List.length lost))))
 
   let mail ctx (hook, draft) =
-    let* id = S.Mails.insert ~db:ctx.db draft in
-    S.Hooks.insert ~db:ctx.db hook id
+    match%lwt S.Hooks.get ~db:ctx.db hook with
+    | Ok _ -> Lwt_result.return ()
+    | Error Error.Not_found ->
+        let* id = S.Mails.insert ~db:ctx.db draft in
+        S.Hooks.insert ~db:ctx.db hook id
+    | Error e -> Lwt_result.fail e
 
   let ensure ctx content =
     let* form = form ctx content.title in
     let* () = each (question ctx form) content.questions in
-    let* hooked = S.Hooks.list ~db:ctx.db in
-    each (mail ctx)
-      (List.filter_map
-         (fun (hook, draft) ->
-           match List.assoc_opt hook hooked with
-           | Some _ -> None
-           | None -> Some (hook, draft))
-         content.mails)
+    each (mail ctx) content.mails
 end
