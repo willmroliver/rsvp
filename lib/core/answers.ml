@@ -138,7 +138,11 @@ struct
                (fun p -> not (List.mem p after))
                (List.concat_map Form.Answer.photos previous))
         in
-        all (fun p -> Photos.delete ctx ~bucket ~file p) removed
+        all
+          (fun id ->
+            let* p = S.Photos.get ~db:ctx.db id in
+            Photos.remove ctx ~bucket ~file p)
+          removed
     | [], _, _ | _, (_, _ :: _), _ | _, _, (_, _ :: _) ->
         Lwt_result.fail (Error.Conflict "only they can answer for themselves")
 end

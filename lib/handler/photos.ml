@@ -29,7 +29,8 @@ let update =
             (fun ctx -> shown ctx s ~album:None id)
             (fun v e -> Page.Photos.view (Open ((), e)) v))
        Wire.Photo.decode
-       (fun ctx caption -> Service.update ~by:s.user.id ctx id caption)
+       (fun ctx caption ->
+         Service.update ~by:(Core.Photos.Uploader s.user.id) ctx id caption)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
        (Path.link Path.photo_view id)
@@ -41,8 +42,8 @@ let delete (config : Config.t) =
   @@ pipe
        (fun _ -> Ok id)
        (fun ctx id ->
-         Service.delete ~by:s.user.id ctx ~bucket:config.files
-           ~file:Uploads.file id)
+         Service.delete ~by:(Core.Photos.Uploader s.user.id) ctx
+           ~bucket:config.files ~file:Uploads.file id)
   @@ fun p req ->
   let%lwt () = Uploads.purge config p in
   Out.to_route ~notice:(fun l -> l.notice.photo_deleted) Path.albums () req

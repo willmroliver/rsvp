@@ -38,7 +38,12 @@ let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
       (fun e -> Errors.one "sign_in" (Invalid e))
       (Wire.User.sign_in_codec.decode way)
   in
-  ({ id = Domain.User.Id.of_int key; profile; admin = is_admin; sign_in }
+  ({
+     id = Domain.User.Id.of_int key;
+     profile;
+     role = (match is_admin with true -> Admin | false -> Guest);
+     sign_in;
+   }
     : Domain.User.t)
 
 let values (p : Domain.User.profile) =

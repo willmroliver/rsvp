@@ -110,7 +110,7 @@ let admin ?passkeys proof =
   let h = G.generate1 Gen.household in
   let users =
     List.map
-      (fun (u : Domain.User.t) -> { u with admin = true })
+      (fun (u : Domain.User.t) -> { u with role = Admin })
       (Proof.Lists.to_list h.users)
   in
   let l =
@@ -201,9 +201,11 @@ let suite =
                 Lwt.map Result.ok (Passkeys.create ctx None (passkey "2"))
               in
               let* _ = Passkeys.create ctx (Some first) (passkey "3") in
-              let* own = Lwt.map Result.ok (Passkeys.delete ctx ~by:a a) in
+              let* own =
+                Lwt.map Result.ok (Passkeys.delete ctx ~by:(Gen.admin a) a)
+              in
               let* kept = Passkeys.list ctx a in
-              let* _ = Passkeys.delete ctx ~by:b a in
+              let* _ = Passkeys.delete ctx ~by:(Gen.admin b) a in
               let* reset = Passkeys.list ctx a in
               let* ended = Lwt.map Result.ok (Repo.Passkey.get ~db a first) in
               Lwt_result.return
@@ -246,7 +248,7 @@ let suite =
                   =
                 Passkeys.owned ctx a
               in
-              let* _ = Passkeys.delete ctx ~by:b a in
+              let* _ = Passkeys.delete ctx ~by:(Gen.admin b) a in
               let* reset = Repo.User.get ~db a in
               let* left = Passkeys.list ctx a in
               Lwt_result.return

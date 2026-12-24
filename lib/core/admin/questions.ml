@@ -22,7 +22,7 @@ module Make
 struct
   open Context
 
-  let form ctx id = S.Questions.form ~db:ctx.db id
+  let form ctx ~by:(_ : User.admin) id = S.Questions.form ~db:ctx.db id
 
   let placed ctx form question =
     let* (f : _ Form.t) = S.Forms.get ~db:ctx.db form in
@@ -30,7 +30,7 @@ struct
     else
       Lwt_result.fail (Error.Conflict "photos are asked on a form of their own")
 
-  let create ctx form question =
+  let create ctx ~by:(_ : User.admin) form question =
     let* question = placed ctx form question in
     S.Questions.insert ~db:ctx.db form question
 
@@ -40,7 +40,7 @@ struct
     | None -> Lwt_result.return q
     | Some _ -> Forms.builtin
 
-  let update ctx language id (draft, confirmed) =
+  let update ctx ~by:(_ : User.admin) language id (draft, confirmed) =
     let* old = custom ctx id in
     let* form = S.Questions.form ~db:ctx.db id in
     let* revised = placed ctx form (Form.Question.update language old draft) in
@@ -66,7 +66,7 @@ struct
         let* () = S.Answers.revise ~db:ctx.db revised ~dropping in
         Lwt_result.return (Saved form)
 
-  let move ctx id direction =
+  let move ctx ~by:(_ : User.admin) id direction =
     let* f = S.Questions.form ~db:ctx.db id in
     let* form = S.Forms.get ~db:ctx.db f in
     let* () =
@@ -74,7 +74,7 @@ struct
     in
     Lwt_result.return f
 
-  let delete ctx id =
+  let delete ctx ~by:(_ : User.admin) id =
     let* _ = custom ctx id in
     let* form = S.Questions.form ~db:ctx.db id in
     let* () = S.Questions.delete ~db:ctx.db id in

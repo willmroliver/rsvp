@@ -35,8 +35,8 @@ struct
     let+ passkeys = S.Passkeys.of_user ~db:ctx.db user in
     (person, passkeys)
 
-  let delete ctx ~by id =
-    if by = id then
+  let delete ctx ~(by : User.admin) id =
+    if (by :> User.id) = id then
       Lwt_result.fail (Error.Conflict "an admin cannot reset their own sign-in")
     else
       let* h = S.Households.of_user ~db:ctx.db id in

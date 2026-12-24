@@ -299,14 +299,22 @@ let service =
               let* album =
                 Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
               in
-              let* () = Albums.add ctx album [ p1; p3 ] in
+              let* () =
+                Albums.add ctx
+                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  album [ p1; p3 ]
+              in
               let shown s =
                 Lwt_result.map
                   (fun (o : Core.Photos.overview) -> ids o.photos.items)
-                  (Photos.overview ctx s Encoding.Listing.default)
+                  (Photos.overview ctx
+                     ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                     s Encoding.Listing.default)
               in
               let* everything =
-                Photos.overview ctx Everything Encoding.Listing.default
+                Photos.overview ctx
+                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  Everything Encoding.Listing.default
               in
               let* by_a = shown (Uploaded_by a) in
               let* household = shown (Household h.id) in
@@ -350,10 +358,22 @@ let service =
               let* album =
                 Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
               in
-              let* () = Albums.add ctx album [ p1; p3 ] in
+              let* () =
+                Albums.add ctx
+                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  album [ p1; p3 ]
+              in
               let id = Option.map (fun (p : _ Domain.Photo.t) -> p.id) in
-              let* inside = Photos.get ctx (Album album) p3 in
-              let* outside = Photos.get ctx (Album album) p2 in
+              let* inside =
+                Photos.get ctx
+                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  (Album album) p3
+              in
+              let* outside =
+                Photos.get ctx
+                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  (Album album) p2
+              in
               Lwt_result.return
                 (Check.all
                    [

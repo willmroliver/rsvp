@@ -5,14 +5,16 @@ module Service = Core.Admin.Translations.Make (Context) (Stores)
 let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 let list =
+  In.admin @@ fun by ->
   In.query
-  @@ pipe Encoding.Listing.decode Service.list
+  @@ pipe Encoding.Listing.decode (Service.list ~by)
   @@ Out.html Page.Admin.Translations.view
 
 let show (config : Config.t) =
+  In.admin @@ fun by ->
   In.param Path.admin_translation @@ fun id ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Service.get ctx id)
+  @@ pipe Result.ok (fun ctx () -> Service.get ctx ~by id)
   @@ Out.html
        (Page.Admin.Translations.edit
           (Option.fold ~none:Page.Admin.Translations.Off
@@ -20,13 +22,15 @@ let show (config : Config.t) =
              config.ai))
 
 let update =
+  In.admin @@ fun by ->
   In.param Path.admin_translation @@ fun id ->
   In.form
   @@ pipe Wire.Localised.decode (fun ctx translations ->
-      Service.update ctx id translations)
+      Service.update ctx ~by id translations)
   @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_translations
 
 let suggest (config : Config.t) =
+  In.admin @@ fun by ->
   match config.ai with
   | None -> not_found
   | Some ai -> (
@@ -36,8 +40,8 @@ let suggest (config : Config.t) =
            (fun _ -> Ok id)
            (fun ctx id ->
              let open Lwt_result.Syntax in
-             let* t = Service.get ctx id in
-             let+ use = Service.use ctx id in
+             let* t = Service.get ctx ~by id in
+             let+ use = Service.use ctx ~by id in
              (use, t))
       @@ fun (use, t) req ->
       match%lwt

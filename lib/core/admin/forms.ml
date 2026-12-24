@@ -23,7 +23,7 @@ module Make
 struct
   open Context
 
-  let list ctx () : item list io =
+  let list ctx ~by:(_ : User.admin) () : item list io =
     let* events = S.Events.list ~db:ctx.db in
     let* forms = S.Forms.list ~db:ctx.db in
     Lwt_result.return
@@ -42,7 +42,7 @@ struct
         Lwt_result.map (fun e -> (Some e, form)) (S.Events.get ~db:ctx.db e)
     | Builtin _ | Alone -> Lwt_result.return (None, form)
 
-  let get ctx id =
+  let get ctx ~by:(_ : User.admin) id =
     let* event, form = locate ctx id in
     let* answers = S.Answers.list ~db:ctx.db form.questions in
     Lwt_result.return { form; event; answers }
@@ -53,13 +53,13 @@ struct
     | Event _ | Alone -> Lwt_result.return (event, form)
     | Builtin _ -> builtin
 
-  let create ctx form = S.Forms.insert ~db:ctx.db form
+  let create ctx ~by:(_ : User.admin) form = S.Forms.insert ~db:ctx.db form
 
-  let update ctx language id title =
+  let update ctx ~by:(_ : User.admin) language id title =
     let* _, form = custom ctx id in
     S.Forms.rename ~db:ctx.db id (Localised.update language title form.title)
 
-  let delete ctx id =
+  let delete ctx ~by:(_ : User.admin) id =
     let* event, _ = custom ctx id in
     let* () = S.Forms.delete ~db:ctx.db id in
     Lwt_result.return (Option.map (fun (e : _ Event.t) -> e.id) event)

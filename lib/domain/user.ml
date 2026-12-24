@@ -13,9 +13,14 @@ type profile = {
   language : Language.t;
 }
 
-type t = { id : id; profile : profile; admin : bool; sign_in : sign_in }
+type role = Guest | Admin
+type t = { id : id; profile : profile; role : role; sign_in : sign_in }
 
 let id (u : t) = u.id
+
+type admin = id
+
+let admin u = match u.role with Admin -> Some u.id | Guest -> None
 
 type _ field =
   | FirstName : Text.t field

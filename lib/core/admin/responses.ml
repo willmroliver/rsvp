@@ -35,7 +35,7 @@ module Make
 struct
   open Context
 
-  let overview ctx event =
+  let overview ctx ~by:(_ : User.admin) event =
     let* event_users =
       match event with
       | Some id -> S.Event_users.of_event ~db:ctx.db id
@@ -63,7 +63,7 @@ struct
             Lwt_result.return (Some e, Some f, [ f ])
         | Builtin _ | Alone -> Lwt_result.return (None, Some f, [ f ]))
 
-  let answers ctx selected question =
+  let answers ctx ~by:(_ : User.admin) selected question =
     let db = ctx.db in
     let* households = S.Households.list ~db in
     let* event, form, forms = scope ctx selected in

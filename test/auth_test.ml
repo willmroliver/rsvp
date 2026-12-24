@@ -107,13 +107,15 @@ let suite =
               let a = List.hd (ids h) and b = List.nth (ids h) 1 in
               let admin u (h : Domain.Household.t) =
                 List.exists
-                  (fun (x : Domain.User.t) -> x.id = u && x.admin)
+                  (fun (x : Domain.User.t) -> x.id = u && x.role = Admin)
                   (Lists.to_list h.users)
               in
-              let* _ = Users.promote ctx b in
+              let* _ = Users.promote ctx ~by:(Gen.admin a) b in
               let* promoted = Repo.Households.get ~db h.id in
-              let* self = Lwt.map Result.ok (Users.demote ctx ~by:b b) in
-              let* _ = Users.demote ctx ~by:a b in
+              let* self =
+                Lwt.map Result.ok (Users.demote ctx ~by:(Gen.admin b) b)
+              in
+              let* _ = Users.demote ctx ~by:(Gen.admin a) b in
               let* demoted = Repo.Households.get ~db h.id in
               Lwt_result.return
                 (Check.all

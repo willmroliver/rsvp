@@ -141,7 +141,12 @@ let question id = questions id (fun n -> Form.Choice.Id.of_int (n + 1))
 let draft_question = questions () (fun _ -> ())
 
 let with_id i profile : User.t =
-  { id = User.Id.of_int i; profile; admin = false; sign_in = Link }
+  { id = User.Id.of_int i; profile; role = Guest; sign_in = Link }
+
+let admin id =
+  Option.get
+    (User.admin
+       { id; profile = generate1 profile; role = Admin; sign_in = Link })
 
 let household =
   let+ s = settings and+ users = list_size (int_range 1 4) profile in

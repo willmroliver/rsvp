@@ -686,8 +686,16 @@ let suite =
               let ctx = Migrate.context db in
               let* p = found db (one Gen.profile) in
               let* e = event db in
-              let* () = Invitations.update ctx p [ e ] in
-              let* joined = Users.create ctx p (one Gen.profile) in
+              let* () =
+                Invitations.update ctx
+                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  p [ e ]
+              in
+              let* joined =
+                Users.create ctx
+                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  p (one Gen.profile)
+              in
               let* events = Repo.Event_users.of_users ~db [ joined ] in
               Lwt_result.return
                 (Check.equal ~expected:[ e ]
@@ -996,7 +1004,7 @@ let suite =
               Lwt_result.return
                 (Check.all
                    [
-                     Check.holds "still an admin" got.admin;
+                     Check.holds "still an admin" (got.role = Admin);
                      Check.equal ~expected:p h.id;
                    ])));
       property ~count:10 "a 1.0.1 database keeps its users, now in English"
@@ -1311,6 +1319,6 @@ let suite =
               Lwt_result.return
                 (Check.holds "nobody is an admin"
                    (List.for_all
-                      (fun (u : Domain.User.t) -> not u.admin)
+                      (fun (u : Domain.User.t) -> u.role = Guest)
                       (Proof.Lists.to_list h.users)))));
     ]

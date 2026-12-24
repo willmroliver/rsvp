@@ -16,13 +16,15 @@ let framed handler req =
   Lwt.return res
 
 let list =
+  In.admin @@ fun by ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Service.list ctx)
+  @@ pipe Result.ok (fun ctx () -> Service.list ctx ~by)
   @@ Out.html Page.Admin.Mails.list
 
 let new_ =
+  In.admin @@ fun by ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Service.drafting ctx)
+  @@ pipe Result.ok (fun ctx () -> Service.drafting ctx ~by)
   @@ Out.html (fun (available, grouped) ->
       Page.Admin.Mails.create ~available ~grouped blank
         (Entry.of_values (Wire.Mail.encode "" blank)))
@@ -45,21 +47,24 @@ let invalid page fields errors _ =
        (Entry.invalid fields errors))
 
 let create =
+  In.admin @@ fun by ->
   In.language @@ fun language ->
-  In.form @@ In.load Service.drafting
+  In.form
+  @@ In.load (Service.drafting ~by)
   @@ fun (available, grouped) fields req ->
   let page = Page.Admin.Mails.create ~available ~grouped in
   match edit available fields with
   | Error errors -> respond req (Invalid errors)
   | Ok (Some change) -> changed page change fields req
   | Ok None ->
-      pipe ~invalid:(invalid page) (Wire.Mail.parse language) Service.create
+      pipe ~invalid:(invalid page) (Wire.Mail.parse language)
+        (Service.create ~by)
         (Out.to_route ~notice:(fun l -> l.notice.mail_added) Path.admin_mail)
         fields req
 
-let load (s : session) id ctx =
+let load (s : session) by id ctx =
   let open Lwt_result.Syntax in
-  let* v = Service.get ctx id in
+  let* v = Service.get ctx ~by id in
   let+ recipient =
     match s.user.profile.email with
     | None -> Lwt_result.return None
@@ -80,10 +85,11 @@ let page config req ((v : Core.Mails.view), recipient) =
 let show config =
   framed @@ In.session
   @@ fun s ->
+  In.admin @@ fun by ->
   In.param Path.admin_mail @@ fun id ->
   In.language @@ fun language ->
   In.unit
-  @@ In.load (load s id)
+  @@ In.load (load s by id)
   @@ fun ((v, _) as loaded) () req ->
   let tree = Wire.Mail.editing language v.letter.mail in
   render req
@@ -96,10 +102,11 @@ let show config =
 let update config =
   framed @@ In.session
   @@ fun s ->
+  In.admin @@ fun by ->
   In.param Path.admin_mail @@ fun id ->
   In.language @@ fun language ->
   In.form
-  @@ In.load (load s id)
+  @@ In.load (load s by id)
   @@ fun ((v, _) as loaded) fields req ->
   let view = page config req loaded in
   match edit v.letter.available fields with
@@ -107,39 +114,43 @@ let update config =
   | Ok (Some change) -> changed view change fields req
   | Ok None ->
       pipe ~invalid:(invalid view) (Wire.Mail.parse language)
-        (fun ctx m -> Service.update ctx language id m)
+        (fun ctx m -> Service.update ctx ~by language id m)
         (Out.to_path
            ~notice:(fun l -> l.notice.saved)
            (Path.link Path.admin_mail id))
         fields req
 
 let delete =
+  In.admin @@ fun by ->
   In.param Path.admin_mail_delete @@ fun id ->
   In.form
-  @@ pipe (fun _ -> Ok id) Service.delete
+  @@ pipe (fun _ -> Ok id) (Service.delete ~by)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.mail_deleted)
        (Path.link Path.admin_mails ())
 
 let hook =
+  In.admin @@ fun by ->
   In.param Path.admin_mail_hook @@ fun id ->
   In.form
-  @@ pipe Wire.Mail.chosen (fun ctx h -> Service.hook ctx h id)
+  @@ pipe Wire.Mail.chosen (fun ctx h -> Service.hook ctx ~by h id)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
        (Path.link Path.admin_mail id)
 
 let sending =
+  In.admin @@ fun by ->
   In.param Path.admin_mail_send @@ fun id ->
   In.query
   @@ pipe Wire.Mail.audience (fun ctx audience ->
-      Service.sending ctx id audience)
+      Service.sending ctx ~by id audience)
   @@ Out.html Page.Admin.Mails.send
 
 let send config =
+  In.admin @@ fun by ->
   In.param Path.admin_mail_send @@ fun id ->
   In.form
-  @@ pipe Wire.Mail.guests (fun ctx chosen -> Service.send ctx id chosen)
+  @@ pipe Wire.Mail.guests (fun ctx chosen -> Service.send ctx ~by id chosen)
   @@ fun (s : Core.Mails.sent) req ->
   Lwt.async (fun () ->
       let%lwt fetched = Mail.fetched config s.letter in

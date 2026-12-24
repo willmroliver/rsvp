@@ -207,7 +207,7 @@ let admin_sidebar (ctx : Context.t) =
       [ Icon.view icon ]
   in
   match ctx.user with
-  | Some { admin = true; _ } ->
+  | Some { role = Admin; _ } ->
       [
         div
           ~a:[ a_user_data "admin" "" ]

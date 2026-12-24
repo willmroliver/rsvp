@@ -115,7 +115,7 @@ struct
     | [] -> []
     | unfiled -> [ (None, unfiled) ]
 
-  let drafting ctx =
+  let drafting ctx ~by:(_ : User.admin) =
     let* available = available ctx in
     let+ grouped = grouped ctx available in
     (available, grouped)
@@ -140,7 +140,7 @@ struct
 
   let recipients ctx targets = all (recipient ctx) targets
 
-  let list ctx =
+  let list ctx ~by:(_ : User.admin) =
     let* mails = S.Mails.list ~db:ctx.db in
     let* hooks = S.Hooks.list ~db:ctx.db in
     Lwt_result.return
@@ -152,14 +152,15 @@ struct
                hooks ))
          mails)
 
-  let get ctx id =
+  let get ctx ~by:(_ : User.admin) id =
     let* mail = S.Mails.get ~db:ctx.db id in
     let* available = available ctx in
     let* hooks = S.Hooks.list ~db:ctx.db in
     let+ grouped = grouped ctx available in
     { letter = { mail; available }; hooks; grouped }
 
-  let create ctx (m : Mail.((draft, Localised.id option) t)) =
+  let create ctx ~by:(_ : User.admin)
+      (m : Mail.((draft, Localised.id option) t)) =
     S.Mails.insert ~db:ctx.db
       {
         m with
@@ -169,14 +170,14 @@ struct
             m.content;
       }
 
-  let update ctx language id m =
+  let update ctx ~by:(_ : User.admin) language id m =
     let* old = S.Mails.get ~db:ctx.db id in
     S.Mails.update ~db:ctx.db (Mail.update language old m)
 
-  let delete ctx id = S.Mails.delete ~db:ctx.db id
-  let hook ctx hook id = S.Hooks.update ~db:ctx.db hook id
+  let delete ctx ~by:(_ : User.admin) id = S.Mails.delete ~db:ctx.db id
+  let hook ctx ~by:(_ : User.admin) hook id = S.Hooks.update ~db:ctx.db hook id
 
-  let sending ctx id audience =
+  let sending ctx ~by:(_ : User.admin) id audience =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
     let* { Mail.events; forms; _ } = available ctx in
@@ -210,7 +211,7 @@ struct
             event_users;
       }
 
-  let send ctx id chosen =
+  let send ctx ~by:(_ : User.admin) id chosen =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
     let* available = available ctx in

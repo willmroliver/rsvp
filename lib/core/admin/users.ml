@@ -15,9 +15,10 @@ module Make
 struct
   open Context
 
-  let questions ctx = Lwt_result.map Form.questions (S.Forms.profile ~db:ctx.db)
+  let questions ctx ~by:(_ : User.admin) =
+    Lwt_result.map Form.questions (S.Forms.profile ~db:ctx.db)
 
-  let create ctx id user =
+  let create ctx ~by:(_ : User.admin) id user =
     let* h = S.Households.get ~db:ctx.db id in
     let* event_users =
       S.Event_users.of_users ~db:ctx.db
@@ -26,26 +27,26 @@ struct
     S.Households.join ~db:ctx.db (Household.join h user)
       (Households.invited event_users)
 
-  let update ctx id (profile, answers) =
+  let update ctx ~by:(_ : User.admin) id (profile, answers) =
     let* h = S.Households.of_user ~db:ctx.db id in
     let* () = S.Users.update ~db:ctx.db id profile in
     let* () = S.Answers.save_profile ~db:ctx.db id answers in
     Lwt_result.return h.id
 
-  let promote ctx id =
+  let promote ctx ~by:(_ : User.admin) id =
     let* h = S.Households.of_user ~db:ctx.db id in
     let* () = S.Users.promote ~db:ctx.db id in
     Lwt_result.return h.id
 
-  let demote ctx ~by id =
-    if by = id then
+  let demote ctx ~(by : User.admin) id =
+    if (by :> User.id) = id then
       Lwt_result.fail (Error.Conflict "an admin cannot remove their own admin")
     else
       let* h = S.Households.of_user ~db:ctx.db id in
       let* () = S.Users.demote ~db:ctx.db id in
       Lwt_result.return h.id
 
-  let delete ctx id =
+  let delete ctx ~by:(_ : User.admin) id =
     let* h = S.Households.of_user ~db:ctx.db id in
     match Household.remove h id with
     | Some Emptied ->

@@ -16,7 +16,7 @@ module Make
 struct
   open Context
 
-  let list ctx args =
+  let list ctx ~by:(_ : User.admin) args =
     Lwt_result.map
       (fun texts ->
         let untranslated, stale, translated =
@@ -36,10 +36,10 @@ struct
         })
       (S.Texts.list ~db:ctx.db)
 
-  let get ctx id = S.Texts.get ~db:ctx.db id
-  let use ctx id = S.Texts.use ~db:ctx.db id
+  let get ctx ~by:(_ : User.admin) id = S.Texts.get ~db:ctx.db id
+  let use ctx ~by:(_ : User.admin) id = S.Texts.use ~db:ctx.db id
 
-  let update ctx id translations =
+  let update ctx ~by:(_ : User.admin) id translations =
     let* t = S.Texts.get ~db:ctx.db id in
     S.Texts.update ~db:ctx.db
       {

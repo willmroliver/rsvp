@@ -27,14 +27,14 @@ module Make
 struct
   open Context
 
-  let list ctx args = S.Households.page ~db:ctx.db args
-  let create ctx user = S.Households.create ~db:ctx.db user
+  let list ctx ~by:(_ : User.admin) args = S.Households.page ~db:ctx.db args
+  let create ctx ~by:(_ : User.admin) user = S.Households.create ~db:ctx.db user
 
-  let of_user ctx u =
+  let of_user ctx ~by:(_ : User.admin) u =
     let* h = S.Households.of_user ~db:ctx.db u in
     Lwt_result.return h.id
 
-  let get ctx id =
+  let get ctx ~by:(_ : User.admin) id =
     let db = ctx.db in
     let* household = S.Households.get ~db id in
     let users = Lists.to_list household.users in
@@ -52,9 +52,9 @@ struct
         links;
       }
 
-  let update ctx id settings =
+  let update ctx ~by:(_ : User.admin) id settings =
     let* h = S.Households.get ~db:ctx.db id in
     S.Households.update ~db:ctx.db (Household.update h settings)
 
-  let delete ctx id = S.Households.delete ~db:ctx.db id
+  let delete ctx ~by:(_ : User.admin) id = S.Households.delete ~db:ctx.db id
 end

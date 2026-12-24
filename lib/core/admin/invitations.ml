@@ -12,7 +12,7 @@ module Make
 struct
   open Context
 
-  let update ctx id events =
+  let update ctx ~by:(_ : User.admin) id events =
     let* h = S.Households.get ~db:ctx.db id in
     S.Event_users.replace ~db:ctx.db
       (List.map User.id (Lists.to_list h.users))

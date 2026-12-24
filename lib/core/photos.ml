@@ -31,6 +31,8 @@ type 'within view = {
   after : Photo.(id t) option;
 }
 
+type actor = Admin of User.admin | Uploader of User.id
+
 type filed = {
   subject : subject;
   albums : Album.(id t) list;
@@ -123,7 +125,7 @@ struct
     in
     { within; photo; uploader; before; after }
 
-  let overview ctx selection args =
+  let overview ctx ~by:(_ : User.admin) selection args =
     let* all = S.Photos.list ~db:ctx.db in
     let* households = S.Households.list ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
@@ -162,7 +164,7 @@ struct
           forms;
     }
 
-  let get ctx selection id =
+  let get ctx ~by:(_ : User.admin) selection id =
     let* photo = S.Photos.get ~db:ctx.db id in
     let* subject = resolve ctx selection in
     let* within = photos ctx subject in
@@ -177,27 +179,31 @@ struct
     let* chosen = S.Album_photos.of_photo ~db:ctx.db id in
     view ctx { subject; albums; chosen } (Photo.chronological shown) photo
 
-  let update_albums ctx id albums = S.Album_photos.replace ~db:ctx.db id albums
+  let update_albums ctx ~by:(_ : User.admin) id albums =
+    S.Album_photos.replace ~db:ctx.db id albums
 
-  let own ?by ctx id =
+  let own ~by ctx id =
     let* p = S.Photos.get ~db:ctx.db id in
     match by with
-    | None -> Lwt_result.return p
-    | Some user ->
+    | Admin _ -> Lwt_result.return p
+    | Uploader user ->
         if Photo.uploaded_by user p then Lwt_result.return p
         else Lwt_result.fail Error.Not_found
 
-  let update ?by ctx id caption =
-    let* p = own ?by ctx id in
+  let update ~by ctx id caption =
+    let* p = own ~by ctx id in
     S.Photos.update ~db:ctx.db { p with caption }
 
-  let delete ?by ctx ~bucket ~file id =
-    let* p = own ?by ctx id in
-    let* () = S.Photos.delete ~db:ctx.db id in
+  let remove ctx ~bucket ~file (p : Photo.(id t)) =
+    let* () = S.Photos.delete ~db:ctx.db p.id in
     let+ () =
       Lwt.map
         (function Error Error.Not_found -> Ok () | r -> r)
         (S.Files.delete ~bucket (fst (file (p.digest, p.format))))
     in
     p
+
+  let delete ~by ctx ~bucket ~file id =
+    let* p = own ~by ctx id in
+    remove ctx ~bucket ~file p
 end

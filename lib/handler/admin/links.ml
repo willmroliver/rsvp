@@ -4,41 +4,44 @@ module Service = Core.Admin.Links.Make (Context) (Stores)
 module Mails = Core.Mails.Make (Context) (Stores)
 
 let create config =
+  In.admin @@ fun by ->
   In.param Path.admin_household_links @@ fun id ->
   In.form
   @@ pipe
        ~invalid:
          (Invalid.load
-            (fun ctx -> Households.Service.get ctx id)
+            (fun ctx -> Households.Service.get ctx ~by id)
             (fun v s -> Households.view config (Open (New_link, s)) v))
        Wire.Auth.decode
-       (fun ctx users -> Service.create ctx id users)
+       (fun ctx users -> Service.create ctx ~by id users)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.link_created)
        (Path.link Path.admin_household id)
 
 let update config =
+  In.admin @@ fun by ->
   In.param Path.admin_link @@ fun id ->
   In.form
-  @@ In.load (fun ctx -> Service.get ctx id)
+  @@ In.load (fun ctx -> Service.get ctx ~by id)
   @@ fun link ->
   pipe
     ~invalid:
       (Invalid.load
-         (fun ctx -> Households.Service.get ctx link.household)
+         (fun ctx -> Households.Service.get ctx ~by link.household)
          (fun v s -> Households.view config (Open (Link id, s)) v))
     Wire.Auth.decode
-    (fun ctx users -> Service.update ctx id users)
+    (fun ctx users -> Service.update ctx ~by id users)
   @@ Out.to_route ~notice:(fun l -> l.notice.saved) Path.admin_household
 
 let email config =
+  In.admin @@ fun by ->
   In.param Path.admin_household_links_email @@ fun id ->
   In.form
   @@ pipe
        (fun _ -> Ok id)
        (fun ctx id ->
          let open Lwt_result.Syntax in
-         let* v = Households.Service.get ctx id in
+         let* v = Households.Service.get ctx ~by id in
          let addressed, unaddressed =
            List.partition_map
              (fun ((u : Domain.User.t), l) ->
@@ -75,7 +78,8 @@ let email config =
   Out.to_path (Path.link Path.admin_household id) () req
 
 let delete =
+  In.admin @@ fun by ->
   In.param Path.admin_link_delete @@ fun id ->
   In.form
-  @@ pipe (fun _ -> Ok id) Service.delete
+  @@ pipe (fun _ -> Ok id) (Service.delete ~by)
   @@ Out.to_route ~notice:(fun l -> l.notice.link_deleted) Path.admin_household

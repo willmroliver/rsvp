@@ -196,13 +196,13 @@ let user focus (ctx : Common.Context.t) questions
   in
   Part.User.card ctx questions person ~key:(User g.id) ~focus
     ~controls:
-      (match (ctx.user, g.admin) with
+      (match (ctx.user, g.role) with
       | Some me, _ when me.id = g.id -> []
-      | _, true ->
+      | _, Admin ->
           switch Path.admin_user_demote ShieldOffOutline
             ctx.lang.households.remove_admin
           @ reset
-      | _, false -> (
+      | _, Guest -> (
           switch Path.admin_user_promote ShieldAccountOutline
             ctx.lang.households.make_admin
           @ match g.sign_in with Link -> [] | Email | Passkey -> reset))
