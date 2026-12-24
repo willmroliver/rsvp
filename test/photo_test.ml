@@ -337,7 +337,7 @@ let service =
                             ( h.id,
                               List.map
                                 (fun ((u : Domain.User.t), n) -> (u.id, n))
-                                counts ))
+                                (Proof.Lists.to_list counts) ))
                           everything.uploads
                        = [
                            (h.id, [ (a, 1); (b, 1) ]);

@@ -56,6 +56,7 @@ let guests (o : Core.Photos.overview) (l : Lang.t) =
         Details.rich
           (List.map
              (fun ((h : Domain.Household.t), counts) ->
+               let counts = Proof.Lists.to_list counts in
                ( Record.Household.title h,
                  [
                    Forms.link (href (Household h.id))

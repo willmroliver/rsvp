@@ -84,6 +84,7 @@ module type Forms = sig
 
   val get : db:db -> Form.id -> Form.(id t) io
   val list : db:db -> Form.(id t) list io
+  val with_photos : db:db -> Form.(id t) list io
   val profile : db:db -> Form.(id t) list io
   val builtin : db:db -> string -> Form.(id t) option io
   val insert : db:db -> Form.(draft t) -> Form.id io
@@ -185,7 +186,13 @@ module type Photos = sig
   val list : db:db -> Photo.(id t) list io
   val get : db:db -> Photo.id -> Photo.(id t) io
   val of_digest : db:db -> Photo.digest -> Photo.(id t) option io
-  val of_uploader : db:db -> User.id -> Photo.(id t) list io
+  val of_uploaders : db:db -> User.id list -> Photo.(id t) list io
+  val during : db:db -> Calendar.span -> Photo.(id t) list io
+  val unfiled : db:db -> Photo.(id t) list io
+
+  val uploads :
+    db:db -> (Household.t * (User.t * int) Proof.Lists.non_empty) list io
+
   val outside : db:db -> Photo.Album.id -> Photo.(id t) list io
   val of_ids : db:db -> Photo.id list -> Photo.(id t) list io
   val insert : db:db -> Photo.(draft t) -> Photo.id io

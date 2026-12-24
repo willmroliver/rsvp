@@ -35,12 +35,6 @@ type recipient = {
   joined : Event.(id t) list;
 }
 
-module Ids = Set.Make (struct
-  type t = Photo.id
-
-  let compare = compare
-end)
-
 type grouped = (Photo.Album.(id t) option * Photo.(id t) list) list
 
 type view = {
@@ -95,25 +89,13 @@ struct
     { Mail.events; forms; photos = Photo.chronological photos; albums }
 
   let grouped ctx (a : available) : grouped io =
-    let+ filed = S.Album_photos.of_albums ~db:ctx.db a.albums in
+    let* filed = S.Album_photos.of_albums ~db:ctx.db a.albums in
+    let+ unfiled = S.Photos.unfiled ~db:ctx.db in
     List.filter_map
       (fun (b, photos) ->
         match photos with [] -> None | _ :: _ -> Some (Some b, photos))
       filed
-    @
-    let ids =
-      Ids.of_list
-        (List.concat_map
-           (fun (_, photos) -> List.map (fun (p : _ Photo.t) -> p.id) photos)
-           filed)
-    in
-    match
-      List.filter_map
-        (fun (p : _ Photo.t) -> if Ids.mem p.id ids then None else Some p)
-        a.photos
-    with
-    | [] -> []
-    | unfiled -> [ (None, unfiled) ]
+    @ match unfiled with [] -> [] | _ :: _ -> [ (None, unfiled) ]
 
   let drafting ctx ~by:(_ : User.admin) =
     let* available = available ctx in

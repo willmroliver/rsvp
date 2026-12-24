@@ -1324,7 +1324,7 @@ let suite =
               let* users = members db h in
               let u = List.hd users in
               let* id = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
-              let* mine = Repo.Photo.of_uploader ~db u in
+              let* mine = Repo.Photo.of_uploaders ~db [ u ] in
               let* () = Repo.User.delete ~db u in
               let* p = Repo.Photo.get ~db id in
               Lwt_result.return

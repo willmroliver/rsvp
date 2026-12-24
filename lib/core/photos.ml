@@ -17,7 +17,7 @@ let selection : subject -> Photo.selection = function
 type overview = {
   selection : Photo.selection;
   photos : Photo.(id t) Encoding.Listing.page;
-  uploads : (Household.t * (User.t * int) list) list;
+  uploads : (Household.t * (User.t * int) Proof.Lists.non_empty) list;
   events : Event.(id t) list;
   albums : Album.(id t) list;
   forms : Form.(id t) list;
@@ -72,12 +72,6 @@ struct
         Household.user h u
     | None -> Lwt_result.return None
 
-  let by users photos =
-    List.filter
-      (fun p ->
-        List.exists (fun (u : User.t) -> Photo.uploaded_by u.id p) users)
-      photos
-
   let found make r =
     Lwt.map
       (function
@@ -104,13 +98,11 @@ struct
 
   let photos ctx : subject -> _ = function
     | Everything -> S.Photos.list ~db:ctx.db
-    | Uploaded_by u -> S.Photos.of_uploader ~db:ctx.db u.id
+    | Uploaded_by u -> S.Photos.of_uploaders ~db:ctx.db [ u.id ]
     | Household h ->
-        let+ all = S.Photos.list ~db:ctx.db in
-        by (Proof.Lists.to_list h.users) all
-    | During e ->
-        let+ all = S.Photos.list ~db:ctx.db in
-        List.filter (Photo.during e.schedule) all
+        S.Photos.of_uploaders ~db:ctx.db
+          (List.map User.id (Proof.Lists.to_list h.users))
+    | During e -> S.Photos.during ~db:ctx.db e.schedule
     | Album a ->
         let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a ] in
         List.concat_map snd photos
@@ -126,42 +118,19 @@ struct
     { within; photo; uploader; before; after }
 
   let overview ctx ~by:(_ : User.admin) selection args =
-    let* all = S.Photos.list ~db:ctx.db in
-    let* households = S.Households.list ~db:ctx.db in
+    let* uploads = S.Photos.uploads ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
     let* albums = S.Albums.list ~db:ctx.db in
-    let* forms = S.Forms.list ~db:ctx.db in
+    let* forms = S.Forms.with_photos ~db:ctx.db in
     let* subject = resolve ctx selection in
     let+ shown = photos ctx subject in
     {
       selection;
       photos = Encoding.Listing.of_list args (Photo.chronological shown);
-      uploads =
-        List.filter_map
-          (fun (h : Household.t) ->
-            match
-              List.filter_map
-                (fun (u : User.t) ->
-                  match List.length (by [ u ] all) with
-                  | 0 -> None
-                  | n -> Some (u, n))
-                (Proof.Lists.to_list h.users)
-            with
-            | [] -> None
-            | counts -> Some (h, counts))
-          households;
+      uploads;
       events;
       albums;
-      forms =
-        List.filter
-          (fun (f : _ Form.t) ->
-            List.exists
-              (fun (Form.Question.Question q) ->
-                match q.kind with
-                | Photos -> true
-                | One _ | Many _ | Free -> false)
-              f.questions)
-          forms;
+      forms;
     }
 
   let get ctx ~by:(_ : User.admin) selection id =

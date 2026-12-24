@@ -94,10 +94,44 @@ let of_digest ~db (d : Domain.Photo.digest) =
   |> collect db decode
   |> Lwt_result.map (function p :: _ -> Some p | [] -> None)
 
-let of_uploader ~db u =
+let of_uploaders ~db users =
   select ()
-  |> Query.where Expr.(uploader_id = i (Domain.User.Id.to_int u))
+  |> Query.where (one_of uploader_id (List.map Domain.User.Id.to_int users))
   |> collect db decode
+
+let during ~db span =
+  Lwt_result.map (List.filter (Domain.Photo.during span)) (list ~db)
+
+let unfiled ~db =
+  select ()
+  |> Query.where
+       Expr.(
+         not
+           (in_ id
+              (Query.select
+                 [ Table.Album_photo.photo_id ]
+                 ~from:Table.Album_photo.table)))
+  |> collect db decode
+  |> Lwt_result.map Domain.Photo.chronological
+
+let uploads ~db =
+  let* counts =
+    Query.select Expr.[ uploader_id; count_star ] ~from:table
+    |> Query.where (Expr.is_not_null uploader_id)
+    |> Query.group_by Expr.[ uploader_id ]
+    |> collect db (fun (u, (n, ())) -> Ok (Domain.User.Id.of_int u, n))
+  in
+  let+ households = Households.list ~db in
+  List.filter_map
+    (fun (h : Domain.Household.t) ->
+      Option.map
+        (fun counts -> (h, counts))
+        (Proof.Lists.of_list
+           (List.filter_map
+              (fun (u : Domain.User.t) ->
+                Option.map (fun n -> (u, n)) (List.assoc_opt u.id counts))
+              (Proof.Lists.to_list h.users))))
+    households
 
 let insert ~db (p : Domain.Photo.(draft t)) =
   Query.insert ~table

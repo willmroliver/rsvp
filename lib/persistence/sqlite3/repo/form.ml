@@ -26,6 +26,17 @@ let event_in events = one_of event_id (List.map Domain.Event.Id.to_int events)
 let get ~db form = select () |> Query.where (by_id form) |> find db Result.ok
 let list ~db = select () |> collect db Result.ok
 
+let with_photos ~db =
+  select ()
+  |> Query.where
+       Expr.(
+         in_ id
+           (Query.select [ Table.Question.form_id ] ~from:Table.Question.table
+           |> Query.where
+                (Table.Question.kind
+                = s Wire.Form.Question.Kind.(codec.encode Photos))))
+  |> collect db Result.ok
+
 let profile ~db =
   select () |> Query.where (Expr.is_not_null named) |> collect db Result.ok
 
