@@ -1,7 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
-module A = D.Photo.Album
 
 let list albums (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.nav.albums
@@ -27,7 +25,7 @@ let list albums (ctx : Common.Context.t) =
             [
               Forms.link
                 (Path.link Path.admin_album a.id)
-                [ txt (D.Text.local ctx.lang.language a.title) ];
+                [ txt (Domain.Text.local ctx.lang.language a.title) ];
             ];
             [ txt (Record.Album.access ctx.lang a.access) ];
             [ txt (Record.Album.audience ctx.lang audience) ];
@@ -51,13 +49,14 @@ let create choices state (ctx : Common.Context.t) =
         ];
     ]
 
-let choose ((a : A.id A.t), (others : _ Encoding.Listing.page))
+let choose ((a : Domain.Photo.Album.(id t)), (others : _ Encoding.Listing.page))
     (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.albums.add_existing
     ~crumbs:
       [
         (ctx.lang.nav.albums, Path.link Path.admin_albums ());
-        (D.Text.local ctx.lang.language a.title, Path.link Path.admin_album a.id);
+        ( Domain.Text.local ctx.lang.language a.title,
+          Path.link Path.admin_album a.id );
       ]
     ctx
     [
@@ -79,7 +78,7 @@ let choose ((a : A.id A.t), (others : _ Encoding.Listing.page))
 let view focus (v : Core.Albums.edited) (ctx : Common.Context.t) =
   let a = v.album in
   Layout.admin
-    ~title:(D.Text.local ctx.lang.language a.title)
+    ~title:(Domain.Text.local ctx.lang.language a.title)
     ~crumbs:[ (ctx.lang.nav.albums, Path.link Path.admin_albums ()) ]
     ~actions:
       [

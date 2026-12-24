@@ -1,18 +1,16 @@
 open Platform.Ui
-module D = Domain
-module A = D.Photo.Album
-module W = Wire.Photo.Album.Model
+module Album = Domain.Photo.Album
 
-let access (l : Lang.t) : A.access -> string = function
+let access (l : Lang.t) : Album.access -> string = function
   | Hidden -> l.albums.hidden
   | Viewing -> l.albums.viewing
   | Sharing -> l.albums.sharing
 
 include Spec.Make (struct
-  include A
-  include W
+  include Album
+  include Wire.Photo.Album.Model
 
-  type 'id t = Language.t * 'id A.t
+  type 'id t = Language.t * 'id Album.t
   type lang = Lang.t
 
   let words (l : Lang.t) = l.words
@@ -33,17 +31,17 @@ include Spec.Make (struct
 
   let show : type a. Lang.t -> a field -> a -> string =
    fun l -> function
-    | Title -> D.Text.to_string
-    | Description -> Spec.optional D.Text.to_string
+    | Title -> Domain.Text.to_string
+    | Description -> Spec.optional Domain.Text.to_string
     | Access -> access l
     | Audience -> fun _ -> ""
 end)
 
 let named language : Core.Albums.member -> string = function
-  | User u -> D.User.full_name u
+  | User u -> Domain.User.full_name u
   | Household h -> Household.title h
-  | Event e -> D.Text.local language e.title
-  | Form f -> D.Text.local language f.title
+  | Event e -> Domain.Text.local language e.title
+  | Form f -> Domain.Text.local language f.title
 
 let audience (l : Lang.t) : Core.Albums.member list -> string = function
   | [] -> l.albums.everyone
@@ -51,11 +49,11 @@ let audience (l : Lang.t) : Core.Albums.member list -> string = function
 
 let display (l : Lang.t) album members =
   List.map2
-    (fun (A.Any f) (label, shown) ->
+    (fun (Album.Any f) (label, shown) ->
       match f with
       | Audience -> (label, audience l members)
       | Title | Description | Access -> (label, shown))
-    A.all
+    Album.all
     (display l (l.language, album))
 
 let groups (l : Lang.t) (c : Core.Albums.choices) =
@@ -65,27 +63,29 @@ let groups (l : Lang.t) (c : Core.Albums.choices) =
   [
     ( l.albums.invited_to,
       of_kind
-        (fun e -> A.Event e)
-        (fun (e : _ D.Event.t) -> A.Event e.id)
+        (fun e -> Album.Event e)
+        (fun (e : _ Domain.Event.t) -> Album.Event e.id)
         c.events );
     ( l.albums.asked,
-      of_kind (fun f -> A.Form f) (fun (f : _ D.Form.t) -> A.Form f.id) c.forms
-    );
+      of_kind
+        (fun f -> Album.Form f)
+        (fun (f : _ Domain.Form.t) -> Album.Form f.id)
+        c.forms );
     ( l.albums.households,
       of_kind
-        (fun h -> A.Household h)
-        (fun (h : D.Household.t) -> A.Household h.id)
+        (fun h -> Album.Household h)
+        (fun (h : Domain.Household.t) -> Album.Household h.id)
         c.households );
     ( l.albums.guests,
       of_kind
-        (fun u -> A.User u)
-        (fun (u : _ D.User.t) -> A.User u.id)
-        (D.Household.users c.households) );
+        (fun u -> Album.User u)
+        (fun (u : _ Domain.User.t) -> Album.User u.id)
+        (Domain.Household.users c.households) );
   ]
 
 let inputs (l : Lang.t) ?scope choices entry =
   List.map
-    (fun (A.Any f) ->
+    (fun (Album.Any f) ->
       match f with
       | Audience ->
           Tyxml.Html.div
@@ -100,11 +100,14 @@ let inputs (l : Lang.t) ?scope choices entry =
                             (Tyxml.Html.summary [ Tyxml.Html.txt legend ])
                             [
                               Widget.render ~words:l.words ?scope
-                                ~name:(W.name Audience) ~label:legend
+                                ~name:(Wire.Photo.Album.Model.name Audience)
+                                ~label:legend
                                 ~encode:(fun v ->
-                                  List.map snd (W.encode_field Audience v))
+                                  List.map snd
+                                    (Wire.Photo.Album.Model.encode_field
+                                       Audience v))
                                 (Checks options) entry;
                             ]))
                  (groups l choices))
       | Title | Description | Access -> input l ?scope entry f)
-    A.all
+    Album.all

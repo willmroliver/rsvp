@@ -1,6 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 module Selection = Wire.Selection
 module Ordinal = Selection.Ordinal
 
@@ -9,7 +8,7 @@ let link (selection : Selection.t) =
 
 let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
   Option.fold ~none:[]
-    ~some:(fun (f : _ D.Form.t) ->
+    ~some:(fun (f : _ Domain.Form.t) ->
       [
         Forms.button_link
           (Path.link Path.admin_form f.id)
@@ -17,7 +16,7 @@ let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
       ])
     x.form
   @ Option.fold ~none:[]
-      ~some:(fun (e : _ D.Event.t) ->
+      ~some:(fun (e : _ Domain.Event.t) ->
         [
           Forms.button_link
             (Path.link Path.admin_event e.id)
@@ -31,8 +30,8 @@ let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
 
 let title (l : Lang.t) (x : Core.Admin.Responses.answers) =
   match (x.form, x.event) with
-  | Some f, _ -> D.Text.local l.language f.title
-  | None, Some e -> D.Text.local l.language e.title
+  | Some f, _ -> Domain.Text.local l.language f.title
+  | None, Some e -> Domain.Text.local l.language e.title
   | None, None -> ""
 
 let preview = 12
@@ -41,19 +40,19 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
     (ctx : Common.Context.t) =
   let answers = x.answers in
   let at ?option q =
-    link { selection with question = Some (D.Form.Question.id q); option }
+    link { selection with question = Some (Domain.Form.Question.id q); option }
   in
-  let chart ?chosen (D.Form.Question.Question q as question) groups =
+  let chart ?chosen (Domain.Form.Question.Question q as question) groups =
     match q.kind with
     | Free ->
         Quotes.view ~empty:ctx.lang.answers.nobody_has_written
           (List.map
-             (fun (u, t) -> (D.User.full_name u, D.Text.to_string t))
-             (D.Form.Answer.written question x.audience answers))
+             (fun (u, t) -> (Domain.User.full_name u, Domain.Text.to_string t))
+             (Domain.Form.Answer.written question x.audience answers))
     | Photos -> (
         let selection =
-          Option.fold ~none:D.Photo.Everything
-            ~some:(fun (f : _ D.Form.t) -> D.Photo.Answered f.id)
+          Option.fold ~none:Domain.Photo.Everything
+            ~some:(fun (f : _ Domain.Form.t) -> Domain.Photo.Answered f.id)
             x.form
         in
         match x.photos with
@@ -79,9 +78,9 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
     | One _ | Many _ ->
         Bars.view ~out_of:(List.length x.audience)
           (List.mapi
-             (fun n ((c : _ D.Form.Choice.t), users) ->
+             (fun n ((c : _ Domain.Form.Choice.t), users) ->
                let nth = Ordinal.of_int (n + 1) in
-               ( D.Text.local ctx.lang.language c.label,
+               ( Domain.Text.local ctx.lang.language c.label,
                  List.length users,
                  at ?option:nth question,
                  chosen = nth ))
@@ -95,9 +94,9 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
           ctx.lang.households.household;
           ctx.lang.answers.answer;
         ]
-      ~row:(fun ((h : D.Household.t), (u : _ D.User.t)) ->
+      ~row:(fun ((h : Domain.Household.t), (u : _ Domain.User.t)) ->
         [
-          [ txt (D.User.full_name u) ];
+          [ txt (Domain.User.full_name u) ];
           [
             Forms.link
               (Path.link Path.admin_household h.id)
@@ -106,12 +105,12 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
           [
             txt
               (Part.Question.answer ctx.lang answers u.id
-                 (D.Form.Question.id question));
+                 (Domain.Form.Question.id question));
           ];
         ])
-      (D.Household.within x.households (fun (u : _ D.User.t) -> u.id) users)
+      (Domain.Household.within x.households Domain.User.id users)
   in
-  let detail ((D.Form.Question.Question q as question), groups) =
+  let detail ((Domain.Form.Question.Question q as question), groups) =
     let chosen =
       Option.bind selection.option (fun o ->
           List.nth_opt groups (Ordinal.to_int o - 1))
@@ -121,11 +120,11 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
       ::
       (match (q.kind, chosen) with
       | (Free | Photos), _ -> []
-      | _, Some ((c : _ D.Form.Choice.t), users) ->
+      | _, Some ((c : _ Domain.Form.Choice.t), users) ->
           [
             Stack.view ~dir:Row ~spread:true
               [
-                h3 [ txt (D.Text.local ctx.lang.language c.label) ];
+                h3 [ txt (Domain.Text.local ctx.lang.language c.label) ];
                 Forms.link (at question) [ txt ctx.lang.answers.show_everyone ];
               ];
             roster question users;
@@ -140,10 +139,11 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
           Tabs.view ~label:ctx.lang.forms.questions
             (List.map
                (fun question ->
-                 ( D.Text.local ctx.lang.language
-                     (D.Form.Question.prompt question),
+                 ( Domain.Text.local ctx.lang.language
+                     (Domain.Form.Question.prompt question),
                    at question,
-                   D.Form.Question.id question = D.Form.Question.id current ))
-               (D.Form.questions x.forms));
+                   Domain.Form.Question.id question
+                   = Domain.Form.Question.id current ))
+               (Domain.Form.questions x.forms));
           detail shown;
         ])

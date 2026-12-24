@@ -1,12 +1,5 @@
 open Persistence.Sqlite3
 module Error = Port.Error
-module W = Wire
-module D = Domain
-module E = W.Event.Model
-module L = W.Address.Model
-module G = W.User.Model
-module H = W.Household.Model
-module N = W.Form.Question.Name
 open Lwt_result.Syntax
 
 let rec each f = function
@@ -27,21 +20,30 @@ let lift = function
 
 let event title (starts, ends) venue description =
   [
-    (E.name Title, title);
-    (E.name Schedule, starts);
-    (E.name Schedule, ends);
-    (E.name Venue, venue);
-    (L.name Line1, "1 Church Lane");
-    (L.name Line2, "");
-    (L.name City, "Cambridge");
-    (L.name Country, "United Kingdom");
-    (L.name PostCode, "CB1 1AA");
-    (E.name Description, description);
+    (Wire.Event.Model.name Title, title);
+    (Wire.Event.Model.name Schedule, starts);
+    (Wire.Event.Model.name Schedule, ends);
+    (Wire.Event.Model.name Venue, venue);
+    (Wire.Address.Model.name Line1, "1 Church Lane");
+    (Wire.Address.Model.name Line2, "");
+    (Wire.Address.Model.name City, "Cambridge");
+    (Wire.Address.Model.name Country, "United Kingdom");
+    (Wire.Address.Model.name PostCode, "CB1 1AA");
+    (Wire.Event.Model.name Description, description);
   ]
 
 let question prompt kind options =
-  [ (N.prompt, prompt); (N.kind, W.Form.Question.Kind.codec.encode kind) ]
-  @ List.concat_map (fun o -> [ (N.choice, ""); (N.options, o) ]) options
+  [
+    (Wire.Form.Question.Name.prompt, prompt);
+    (Wire.Form.Question.Name.kind, Wire.Form.Question.Kind.codec.encode kind);
+  ]
+  @ List.concat_map
+      (fun o ->
+        [
+          (Wire.Form.Question.Name.choice, "");
+          (Wire.Form.Question.Name.options, o);
+        ])
+      options
 
 type person = {
   fields : (string * string) list;
@@ -54,11 +56,12 @@ let user ?(diet = "none") ?(allergies = []) ?(language = Language.En_gb) name =
   {
     fields =
       [
-        (G.name FirstName, first);
-        (G.name LastName, last);
-        (G.name Email, String.lowercase_ascii first ^ "@example.com");
-        (G.name Mobile, "");
-        (G.name Language, W.Localised.language.encode language);
+        (Wire.User.Model.name FirstName, first);
+        (Wire.User.Model.name LastName, last);
+        ( Wire.User.Model.name Email,
+          String.lowercase_ascii first ^ "@example.com" );
+        (Wire.User.Model.name Mobile, "");
+        (Wire.User.Model.name Language, Wire.Localised.language.encode language);
       ];
     diet;
     allergies;
@@ -66,25 +69,25 @@ let user ?(diet = "none") ?(allergies = []) ?(language = Language.En_gb) name =
 
 let keyed kind keys =
   List.filter_map
-    (fun (c : _ D.Form.Choice.t) ->
+    (fun (c : _ Domain.Form.Choice.t) ->
       Option.map
-        (fun _ -> W.Form.Question.choice_codec.encode c.id)
+        (fun _ -> Wire.Form.Question.choice_codec.encode c.id)
         (List.find_opt (fun k -> c.key = Some k) keys))
-    (D.Form.Question.choices kind)
+    (Domain.Form.Question.choices kind)
 
-let preferences questions (g : _ D.User.t) m =
+let preferences questions (g : _ Domain.User.t) m =
   let fields =
     List.concat_map
-      (fun (D.Form.Question.Question q) ->
+      (fun (Domain.Form.Question.Question q) ->
         List.map
-          (fun v -> (W.Form.Answer.name g.id q.id, v))
+          (fun v -> (Wire.Form.Answer.name g.id q.id, v))
           (match q.kind with
           | One _ -> keyed q.kind [ m.diet ]
           | Many _ -> keyed q.kind m.allergies
           | Free | Photos -> []))
       questions
   in
-  Encoding.Decode.all (List.map (W.Form.Answer.decode fields g.id) questions)
+  Encoding.Decode.all (List.map (Wire.Form.Answer.decode fields g.id) questions)
 
 type plan = {
   name : string;
@@ -137,11 +140,12 @@ let italian =
 
 let pick i l = List.nth l (i mod List.length l)
 
-let answer i (D.Form.Question.Question q) =
+let answer i (Domain.Form.Question.Question q) =
   let os =
     List.map
-      (fun (c : _ D.Form.Choice.t) -> W.Form.Question.choice_codec.encode c.id)
-      (D.Form.Question.choices q.kind)
+      (fun (c : _ Domain.Form.Choice.t) ->
+        Wire.Form.Question.choice_codec.encode c.id)
+      (Domain.Form.Question.choices q.kind)
   in
   match q.kind with
   | One _ -> [ pick i os ]
@@ -150,17 +154,19 @@ let answer i (D.Form.Question.Question q) =
   | Photos -> []
 
 let reply i events =
-  List.map (fun (r : D.Event.user) -> (r.event, r.user.id)) events
-  |> List.concat_map (fun ((e : _ D.Event.t), u) ->
-      let n = D.User.id_to_int u + i in
+  List.map (fun (r : Domain.Event.user) -> (r.event, r.user.id)) events
+  |> List.concat_map (fun ((e : _ Domain.Event.t), u) ->
+      let n = Domain.User.id_to_int u + i in
       let coming = n mod 5 <> 3 in
-      (W.Event.response_name u e.id, if coming then "accepted" else "declined")
+      ( Wire.Event.response_name u e.id,
+        if coming then "accepted" else "declined" )
       ::
       (if coming then
-         D.Form.questions e.forms
+         Domain.Form.questions e.forms
          |> List.concat_map (fun q ->
              List.map
-               (fun v -> (W.Form.Answer.name u (D.Form.Question.id q), v))
+               (fun v ->
+                 (Wire.Form.Answer.name u (Domain.Form.Question.id q), v))
                (answer n q))
        else []))
 
@@ -172,7 +178,7 @@ let seed db =
   else
     let add fields =
       Lwt_result.bind
-        (parse (W.Event.decode Language.En_gb) fields)
+        (parse (Wire.Event.decode Language.En_gb) fields)
         (Repo.Events.insert ~db)
     in
     let* ceremony =
@@ -190,15 +196,15 @@ let seed db =
     let form title =
       Lwt_result.bind
         (parse
-           (W.Form.decode Language.En_gb (Event reception))
-           [ (W.Form.Model.name Title, title) ])
+           (Wire.Form.decode Language.En_gb (Event reception))
+           [ (Wire.Form.Model.name Title, title) ])
         (Repo.Forms.insert ~db)
     in
     let* travel = form "Travel" in
     let* dinner = form "Dinner" in
     let ask form fields =
       Lwt_result.bind
-        (parse (W.Form.Question.decode Language.En_gb) fields)
+        (parse (Wire.Form.Question.decode Language.En_gb) fields)
         (Repo.Questions.insert ~db form)
     in
     let* _ =
@@ -220,13 +226,16 @@ let seed db =
     let* texts = Repo.Texts.list ~db in
     let* () =
       each
-        (fun (t : (_, _) D.Localised.text) ->
+        (fun (t : (_, _) Domain.Localised.text) ->
           Option.fold ~none:(Lwt_result.return ())
             ~some:(fun it ->
-              let* it = lift (D.Text.parse it) in
+              let* it = lift (Domain.Text.parse it) in
               Repo.Texts.update ~db
-                { t with text = D.Localised.translate Language.It it t.text })
-            (List.assoc_opt (D.Text.to_string (snd t.text.source)) italian))
+                {
+                  t with
+                  text = Domain.Localised.translate Language.It it t.text;
+                })
+            (List.assoc_opt (Domain.Text.to_string (snd t.text.source)) italian))
         texts
     in
     let* forms = Repo.Forms.list ~db in
@@ -234,38 +243,38 @@ let seed db =
       plans
       |> List.mapi (fun i p -> (i, p))
       |> each (fun (i, p) ->
-          let* founder = parse W.User.decode (List.hd p.people).fields in
+          let* founder = parse Wire.User.decode (List.hd p.people).fields in
           let* id = Repo.Households.create ~db founder in
           let* h = Repo.Households.get ~db id in
           let* settings =
-            parse W.Household.decode
-              ((H.name Name, p.name)
-              :: List.map (fun k -> (k, "")) W.Address.Model.names)
+            parse Wire.Household.decode
+              ((Wire.Household.Model.name Name, p.name)
+              :: List.map (fun k -> (k, "")) Wire.Address.Model.names)
           in
-          let h = D.Household.update h settings in
+          let h = Domain.Household.update h settings in
           let* () = Repo.Households.update ~db h in
           let* () =
             each
               (fun m ->
-                let* g = parse W.User.decode m.fields in
+                let* g = parse Wire.User.decode m.fields in
                 Lwt_result.map ignore
-                  (Repo.Households.join ~db (D.Household.join h g) []))
+                  (Repo.Households.join ~db (Domain.Household.join h g) []))
               (List.tl p.people)
           in
           let* profile =
-            Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+            Lwt_result.map Domain.Form.questions (Repo.Forms.profile ~db)
           in
           let* h = Repo.Households.get ~db id in
           let* () =
             each
-              (fun ((g : _ D.User.t), m) ->
+              (fun ((g : _ Domain.User.t), m) ->
                 let* answers = parse (preferences profile g) m in
                 Repo.Answers.save_profile ~db g.id answers)
               (List.combine (Proof.Lists.to_list h.users) p.people)
           in
           let users =
             List.map
-              (fun (u : _ D.User.t) -> u.id)
+              (fun (u : _ Domain.User.t) -> u.id)
               (Proof.Lists.to_list h.users)
           in
           let* () =
@@ -276,23 +285,25 @@ let seed db =
           else
             let* events = Repo.Event_users.of_users ~db users in
             let* replies, answers =
-              parse (W.Event.responses events) (reply i events)
+              parse (Wire.Event.responses events) (reply i events)
             in
             Repo.Event_users.update ~db replies answers)
     in
-    let* couple = Repo.Households.get ~db (D.Household.Id 1) in
+    let* couple = Repo.Households.get ~db (Domain.Household.Id 1) in
     let* () =
       each
-        (fun (u : _ D.User.t) -> Repo.User.promote ~db u.id)
+        (fun (u : _ Domain.User.t) -> Repo.User.promote ~db u.id)
         (Proof.Lists.to_list couple.users)
     in
     let* households = Repo.Households.list ~db in
     each
-      (fun (h : D.Household.t) ->
+      (fun (h : Domain.Household.t) ->
         let users =
-          List.map (fun (u : _ D.User.t) -> u.id) (Proof.Lists.to_list h.users)
+          List.map
+            (fun (u : _ Domain.User.t) -> u.id)
+            (Proof.Lists.to_list h.users)
         in
-        let* link = lift (D.Auth.make h ~links:[] users) in
+        let* link = lift (Domain.Auth.make h ~links:[] users) in
         Lwt_result.map ignore (Repo.Links.insert ~db link))
       households
 
@@ -309,7 +320,7 @@ let () =
   with
   | Ok () ->
       print_endline ("seeded " ^ Uri.to_string config.db);
-      let sign_in n = Handler.Common.sign_in config (D.Auth.Id n) in
+      let sign_in n = Handler.Common.sign_in config (Domain.Auth.Id n) in
       print_endline ("sign in as an admin: " ^ sign_in 1);
       print_endline ("sign in as a guest:  " ^ sign_in 2);
       print_endline ("sign in as a guest who hasn't replied: " ^ sign_in 10)

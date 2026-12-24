@@ -25,9 +25,12 @@ struct
       | Some (_, ((Auth.Link | Auth.Email) as proof)) -> Lwt_result.return proof
       | None -> Lwt_result.return Auth.Link
     in
-    ( l,
-      Option.bind user (fun (u, _) ->
-          Option.map
-            (fun u -> (u, proof))
-            (Option.bind (Auth.user l u) (Auth.admit proof))) )
+    let admitted =
+      let open Option.Syntax in
+      let* u, _ = user in
+      let* u = Auth.user l u in
+      let+ u = Auth.admit proof u in
+      (u, proof)
+    in
+    (l, admitted)
 end

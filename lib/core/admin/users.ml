@@ -21,12 +21,12 @@ struct
     let* h = S.Households.get ~db:ctx.db id in
     let* event_users =
       S.Event_users.of_users ~db:ctx.db
-        (List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users))
+        (List.map User.id (Lists.to_list h.users))
     in
     S.Households.join ~db:ctx.db (Household.join h user)
       (Households.invited event_users)
 
-  let update ctx id ((user : User.draft User.t), answers) =
+  let update ctx id ((user : User.(draft t)), answers) =
     let* h = S.Households.of_user ~db:ctx.db id in
     let* () = S.Users.update ~db:ctx.db { user with id } in
     let* () = S.Answers.save_profile ~db:ctx.db id answers in

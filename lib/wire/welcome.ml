@@ -1,19 +1,13 @@
-module Events = Event
-module Answers = Form.Answer
-module Addresses = Address
-module Contacts = Contact
-module Auths = Auth
-open Domain
 open Encoding
 open Decode
 
 let stage_name = "stage"
 let action_name = "action"
 
-let name (t : Welcome.t) =
+let name (t : Domain.Welcome.t) =
   match t.stage with
   | Attending focus ->
-      "attending-" ^ Events.id_codec.encode (Proof.Lists.here focus).event.id
+      "attending-" ^ Event.id_codec.encode (Proof.Lists.here focus).event.id
   | Replied { step = Event_forms _; _ } -> "event-forms"
   | Replied { step = Profile _; _ } -> "profile"
   | Replied { step = Address _; _ } -> "address"
@@ -43,28 +37,28 @@ let action_codec =
             | _ -> Error ("not an action: " ^ s)));
     }
 
-let names profile (t : Welcome.t) =
+let names profile (t : Domain.Welcome.t) =
   let user = t.user.id in
   match t.stage with
   | Attending focus ->
-      [ Events.response_name user (Proof.Lists.here focus).event.id ]
+      [ Event.response_name user (Proof.Lists.here focus).event.id ]
   | Replied { step = Event_forms { forms }; _ } ->
-      Answers.names user (Form.questions (Proof.Lists.to_list forms))
-  | Replied { step = Profile _; _ } -> Answers.names user profile
-  | Replied { step = Address _; _ } -> Addresses.Model.names
+      Form.Answer.names user (Domain.Form.questions (Proof.Lists.to_list forms))
+  | Replied { step = Profile _; _ } -> Form.Answer.names user profile
+  | Replied { step = Address _; _ } -> Address.Model.names
   | Replied { step = Confirm _; _ } -> []
 
-let next profile fields (t : Welcome.t) =
-  Welcome.next t
+let next profile fields (t : Domain.Welcome.t) =
+  Domain.Welcome.next t
     ~respond:(fun r ->
-      Field.one Events.response_codec fields
-        (Events.response_name r.user.id r.event.id))
+      Field.one Event.response_codec fields
+        (Event.response_name r.user.id r.event.id))
     ~answers:(fun questions ->
-      all (List.map (Answers.decode fields t.user.id) questions))
-    ~profile:(all (List.map (Answers.decode fields t.user.id) profile))
-    ~address:(Addresses.parse_optional fields)
+      all (List.map (Form.Answer.decode fields t.user.id) questions))
+    ~profile:(all (List.map (Form.Answer.decode fields t.user.id) profile))
+    ~address:(Address.parse_optional fields)
 
-let rec path profile fields (t : Welcome.t) =
+let rec path profile fields (t : Domain.Welcome.t) =
   t
   ::
   (match t.stage with
@@ -82,28 +76,31 @@ let at profile fields t =
        (Result.to_option (Field.one Codec.identity fields stage_name))
        (fun stage -> named stage (path profile fields t)))
 
-let move profile fields (t : Welcome.t) =
+let move profile fields (t : Domain.Welcome.t) =
   let here = at profile fields t in
   let* action = Field.one action_codec fields action_name in
   match action with
   | Next -> next profile fields here |> Result.map (fun t -> (Next, t))
-  | Back -> Ok (Back, Option.value ~default:here (Welcome.back here))
+  | Back -> Ok (Back, Option.value ~default:here (Domain.Welcome.back here))
   | Change stage ->
       Ok
         ( Change stage,
-          named stage (Welcome.earlier here) |> Option.value ~default:here )
+          named stage (Domain.Welcome.earlier here)
+          |> Option.value ~default:here )
   | Send -> (
       match here.stage with
       | Replied { step = Confirm _; _ } -> Ok (Send, here)
       | _ -> Error (Error.one action_name (Invalid "not ready to send")))
   | Skip -> Error (Error.one action_name (Invalid "nothing to skip"))
 
-let contact_name = function Welcome.Asking -> "email" | Checking _ -> "code"
+let contact_name = function
+  | Domain.Welcome.Asking -> "email"
+  | Checking _ -> "code"
 
 let contact fields =
   let* stage = Field.one Codec.identity fields stage_name in
-  if stage = contact_name Asking then Ok Welcome.Asking
+  if stage = contact_name Asking then Ok Domain.Welcome.Asking
   else
     Result.map
-      (fun e -> Welcome.Checking e)
-      (Field.one Contacts.email_codec fields Auths.address)
+      (fun e -> Domain.Welcome.Checking e)
+      (Field.one Contact.email_codec fields Auth.address)

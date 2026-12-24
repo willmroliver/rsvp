@@ -86,7 +86,7 @@ let user =
      admin = false;
      sign_in = Link;
    }
-    : User.draft User.t)
+    : User.(draft t))
 
 let partial =
   let+ line_1 = option text
@@ -126,7 +126,7 @@ let event =
      description = Option.map english description;
      forms = [];
    }
-    : Event.draft Event.t)
+    : Event.(draft t))
 
 let choices id labels =
   Option.get
@@ -226,7 +226,7 @@ let photo uploader =
          taken;
          caption;
        }
-        : Photo.draft Photo.t))
+        : Photo.(draft t)))
     (triple digest
        (pair (oneof_list Photo.formats)
           (pair (int_range 1 9000) (int_range 1 9000)))
@@ -251,7 +251,7 @@ let album groups =
          audience = Photo.Album.audience chosen;
          access;
        }
-        : Photo.Album.draft Photo.Album.t))
+        : Photo.Album.(draft t)))
     (pair
        (pair localised (option localised))
        (pair (oneof_list Photo.Album.accesses) groups))

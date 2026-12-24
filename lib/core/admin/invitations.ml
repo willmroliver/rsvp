@@ -15,6 +15,6 @@ struct
   let update ctx id events =
     let* h = S.Households.get ~db:ctx.db id in
     S.Event_users.replace ~db:ctx.db
-      (List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users))
+      (List.map User.id (Lists.to_list h.users))
       events
 end

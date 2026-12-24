@@ -1,7 +1,6 @@
 open Harness
 open Wire
 module G = QCheck2.Gen
-module E = Encoding.Error
 
 let round_trips (c : (_, _, _) Encoding.Codec.t) v =
   c.decode (c.encode v) = Ok v
@@ -22,7 +21,8 @@ let injective name (c : (_, string, _) Encoding.Codec.t) all =
 let errors_for fields decode =
   match decode fields with
   | Ok _ -> []
-  | Error es -> List.map (fun (e : E.t) -> e.field) (Proof.Lists.to_list es)
+  | Error es ->
+      List.map (fun (e : Encoding.Error.t) -> e.field) (Proof.Lists.to_list es)
 
 let listing = Encoding.Listing.decode
 let line_1 = Address.Model.name Line1

@@ -4,8 +4,8 @@ open Lwt_result.Syntax
 
 type view = {
   household : Household.t;
-  questions : (Form.Question.id, Form.Choice.id) Form.Question.t list;
-  users : (User.id User.t * Form.Answer.t list) list;
+  questions : Form.((Question.id, Choice.id) Question.t) list;
+  users : (User.(id t) * Form.Answer.t list) list;
 }
 
 let view household questions users answers =
@@ -36,13 +36,12 @@ struct
     let* household = S.Households.get ~db:ctx.db link.household in
     let* questions = questions ctx in
     let* answers =
-      S.Answers.of_users ~db:ctx.db questions
-        (List.map (fun (u : _ User.t) -> u.id) users)
+      S.Answers.of_users ~db:ctx.db questions (List.map User.id users)
     in
     Lwt_result.return (view household questions users answers)
 
-  let update ctx (link : _ Auth.link) ~by id
-      ((user : User.draft User.t), answers) =
+  let update ctx (link : _ Auth.link) ~by id ((user : User.(draft t)), answers)
+      =
     match Auth.user link id with
     | Some current -> (
         match User.revise ~by current user with
@@ -54,7 +53,7 @@ struct
               (Error.Conflict "only they can change their own details"))
     | None -> Lwt_result.fail Error.Not_found
 
-  let update_language ctx (user : User.id User.t) language =
+  let update_language ctx (user : User.(id t)) language =
     S.Users.update ~db:ctx.db { user with language }
 
   let update_address ctx (link : _ Auth.link) address =

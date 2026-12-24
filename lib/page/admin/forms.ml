@@ -1,8 +1,7 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
-type key = Renaming | Asking | Revising of D.Form.Question.id
+type key = Renaming | Asking | Revising of Domain.Form.Question.id
 type focus = key Panel.focus
 
 let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
@@ -23,12 +22,12 @@ let list (forms : Core.Admin.Forms.item list) (ctx : Common.Context.t) =
             ctx.lang.forms.shown_on;
             ctx.lang.forms.questions;
           ]
-        ~row:(fun (event, (f : _ D.Form.t)) ->
+        ~row:(fun (event, (f : _ Domain.Form.t)) ->
           [
             [
               Forms.link
                 (Path.link Path.admin_form f.id)
-                [ txt (D.Text.local ctx.lang.language f.title) ];
+                [ txt (Domain.Text.local ctx.lang.language f.title) ];
             ];
             [ Record.Form.shown_on ctx.lang event f ];
             [ txt (string_of_int (List.length f.questions)) ];
@@ -51,11 +50,11 @@ let create entry (ctx : Common.Context.t) =
         ];
     ]
 
-let describe (l : Lang.t) (D.Form.Question.Question q) =
+let describe (l : Lang.t) (Domain.Form.Question.Question q) =
   let labels =
     List.map
-      (fun (c : _ D.Form.Choice.t) -> D.Text.local l.language c.label)
-      (D.Form.Question.choices q.kind)
+      (fun (c : _ Domain.Form.Choice.t) -> Domain.Text.local l.language c.label)
+      (Domain.Form.Question.choices q.kind)
   in
   Record.Question.kind l (Wire.Form.Question.Kind.tag q.kind)
   ^ match labels with [] -> "" | ls -> ": " ^ String.concat " · " ls
@@ -77,13 +76,13 @@ let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
     [ Icon.view icon ]
 
 let question focus (ctx : Common.Context.t) ~place answers ~first ~last
-    (D.Form.Question.Question q as question) =
-  let id = "question-" ^ string_of_int (D.Form.Question.id_to_int q.id) in
-  let given = D.Form.Answer.to_question question answers in
+    (Domain.Form.Question.Question q as question) =
+  let id = "question-" ^ string_of_int (Domain.Form.Question.id_to_int q.id) in
+  let given = Domain.Form.Answer.to_question question answers in
   let shown =
     div
       [
-        strong [ txt (D.Text.local ctx.lang.language q.prompt) ];
+        strong [ txt (Domain.Text.local ctx.lang.language q.prompt) ];
         br ();
         small
           ~a:[ Css.cls Css.forms_description ]
@@ -102,7 +101,7 @@ let question focus (ctx : Common.Context.t) ~place answers ~first ~last
         ~a:[ Css.cls Css.forms_movers ]
         (List.map (mover ctx q.id)
            [
-             (D.Form.Up, Icon.ChevronUp, ctx.lang.words.move_up, not first);
+             (Domain.Form.Up, Icon.ChevronUp, ctx.lang.words.move_up, not first);
              (Down, Icon.ChevronDown, ctx.lang.words.move_down, not last);
            ]);
     ]
@@ -127,7 +126,7 @@ let question focus (ctx : Common.Context.t) ~place answers ~first ~last
 
 let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
     (ctx : Common.Context.t) =
-  let title = D.Text.local ctx.lang.language f.title in
+  let title = Domain.Text.local ctx.lang.language f.title in
   Layout.admin ~title
     ~crumbs:[ (ctx.lang.nav.forms, Path.link Path.admin_forms ()) ]
     ~actions:
@@ -199,8 +198,9 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
           ]);
     ]
 
-let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
-    (D.Form.Question.Question q as question) (ctx : Common.Context.t) =
+let lossy form language
+    (lost : (Domain.User.(id t) * Domain.Form.Answer.t) list)
+    (Domain.Form.Question.Question q as question) (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.forms.confirm_change
     ~crumbs:[ (ctx.lang.nav.forms, Path.link Path.admin_forms ()) ]
     ctx
@@ -209,14 +209,14 @@ let lossy form language (lost : (D.User.id D.User.t * D.Form.Answer.t) list)
         [
           Notice.view Warning
             (ctx.lang.forms.change_drops_answers
-               ~prompt:(D.Text.local ctx.lang.language q.prompt)
+               ~prompt:(Domain.Text.local ctx.lang.language q.prompt)
                ~answers:(Record.Question.answers ctx.lang (List.length lost)));
           Table.view ~empty:""
             ~headers:
               [ ctx.lang.table.guest; ctx.lang.forms.answer_being_dropped ]
-            ~row:(fun ((g : _ D.User.t), D.Form.Answer.Answer a) ->
+            ~row:(fun ((g : _ Domain.User.t), Domain.Form.Answer.Answer a) ->
               [
-                [ txt (D.User.full_name g) ];
+                [ txt (Domain.User.full_name g) ];
                 [ txt (Part.Question.show ctx.lang a.kind a.value) ];
               ])
             lost;

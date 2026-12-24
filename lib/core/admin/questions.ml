@@ -7,8 +7,8 @@ type revision =
   | Lossy of {
       form : Form.id;
       language : Language.t;
-      question : (Form.Question.id, Form.Choice.id option) Form.Question.t;
-      lost : (User.id User.t * Form.Answer.t) list;
+      question : Form.((Question.id, Choice.id option) Question.t);
+      lost : (User.(id t) * Form.Answer.t) list;
     }
 
 module Make

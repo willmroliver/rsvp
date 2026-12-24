@@ -61,7 +61,4 @@ let encode (l : _ link) =
     (fun (u : _ Domain.User.t) -> (users, User.id_codec.encode u.id))
     (Proof.Lists.to_list l.users)
 
-let decode =
-  strict [ users ] (fun fields ->
-      (many User.id_codec).decode (Decode.values fields users)
-      |> Result.map_error (fun m -> Error.one users (Invalid m)))
+let decode = strict [ users ] (fun fields -> values User.id_codec fields users)

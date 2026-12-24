@@ -16,6 +16,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 - No comments. If code needs one, improve the types or the names. Licence attribution is the only exception.
 - Run `dune fmt` before finishing.
 - Partial functions (`Option.get`, `Result.get_ok`) only in tests and generators.
+- A type opens the longest module path its parts share and names each part relative to it: `User.(id t)`, `Form.((Question.id, Choice.id) Question.t)`. When its parts share none, it opens its own module: `Mail.((id, Localised.id) t)`.
 - Define every name once (fields, columns, routes, classes) and reference it everywhere else; never repeat a string literal across definitions. A name may recur within the declaration that defines it, such as a column in its table's key; a `.css` selector or `static/` file named from OCaml is the other exception.
 
 ## Naming

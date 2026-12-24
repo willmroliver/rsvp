@@ -11,7 +11,7 @@ module Limit =
 type args = { off : Offset.t; lim : Limit.t }
 type 'a page = { args : args; total : int; items : 'a list }
 
-let default = { off = Offset.min; lim = Option.get @@ Limit.of_int 25 }
+let default = { off = Offset.min; lim = Limit.clamp 25 }
 
 let of_list args items =
   let first = Offset.to_int args.off in
@@ -46,8 +46,6 @@ let decode fields =
   let open Decode in
   let+ () = only [ from; size ] fields and+ args = read fields in
   args
-
-let limit n = Option.value ~default:default.lim (Limit.of_int n)
 
 let encode { off; lim } =
   [

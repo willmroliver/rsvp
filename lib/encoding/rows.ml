@@ -1,9 +1,6 @@
 type edit = Remove of int | Up of int | Down of int
 
-let index s =
-  match int_of_string_opt s with
-  | Some n when n >= 0 && string_of_int n = s -> Ok n
-  | _ -> Error ("not a row: " ^ s)
+let index s = Option.to_result ~none:("not a row: " ^ s) (Field.natural s)
 
 let edit_codec =
   Codec.

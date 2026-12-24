@@ -49,7 +49,8 @@ let stylesheet =
   In.param Path.stylesheet @@ fun file _ ->
   if file = Page.Stylesheet.file then
     Dream.respond
-      ~headers:[ ("Content-Type", "text/css; charset=utf-8"); immutable ]
+      ~headers:
+        [ ("Content-Type", "text/css; charset=utf-8"); Headers.immutable ]
       Page.Stylesheet.css
   else Dream.empty `Not_Found
 
@@ -57,7 +58,7 @@ let sprite =
   In.param Path.sprite @@ fun file _ ->
   if file = Platform.Ui.Icon.file then
     Dream.respond
-      ~headers:(immutable :: Dream.mime_lookup file)
+      ~headers:(Headers.immutable :: Dream.mime_lookup file)
       Platform.Ui.Sprite.svg
   else Dream.empty `Not_Found
 
@@ -66,8 +67,8 @@ let serve cache file =
     ~some:(Dream.respond ~headers:(cache :: Dream.mime_lookup file))
     (List.assoc_opt file Static.files)
 
-let static = In.param Path.static @@ fun file _ -> serve immutable file
-let mail_signature _ = serve daily Page.Mail.signature
+let static = In.param Path.static @@ fun file _ -> serve Headers.immutable file
+let mail_signature _ = serve Headers.daily Page.Mail.signature
 
 let favicon req =
   Dream.redirect req

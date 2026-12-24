@@ -3,12 +3,12 @@ open Domain
 open Lwt_result.Syntax
 
 type view = {
-  form : Form.id Form.t;
-  event : Event.id Event.t option;
+  form : Form.(id t);
+  event : Event.(id t) option;
   answers : Form.Answer.t list;
 }
 
-type item = Event.id Event.t option * Form.id Form.t
+type item = Event.(id t) option * Form.(id t)
 
 let builtin =
   Lwt_result.fail (Error.Conflict "built-in questions are defined in code")

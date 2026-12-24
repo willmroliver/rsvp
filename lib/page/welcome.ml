@@ -1,11 +1,9 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
-module W = Wire.Welcome
 module Lists = Proof.Lists
 
 type mode = Live | Preview
-type arrival = Opened | Moved of W.action | Stayed
+type arrival = Opened | Moved of Wire.Welcome.action | Stayed
 
 let style = Css.welcome
 let form_id = "welcome"
@@ -13,8 +11,9 @@ let form_id = "welcome"
 let submit ?(a = []) action content =
   button
     ~a:
-      (a_button_type `Submit :: a_form form_id :: a_name W.action_name
-      :: a_text_value (W.action_codec.encode action)
+      (a_button_type `Submit :: a_form form_id
+      :: a_name Wire.Welcome.action_name
+      :: a_text_value (Wire.Welcome.action_codec.encode action)
       :: a)
     content
 
@@ -32,8 +31,8 @@ let send (l : Lang.t) =
 
 let questions inputs = div ~a:[ a_user_data "questions" "" ] inputs
 
-let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
-    profile address (earlier : D.Welcome.t) =
+let review (l : Lang.t) (v : Core.Welcome.view) (t : Domain.Welcome.t) answers
+    profile address (earlier : Domain.Welcome.t) =
   let part title rows =
     [
       section
@@ -43,7 +42,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
               h3 [ txt title ];
               submit
                 ~a:[ a_class [ Forms.Class.quiet ] ]
-                (Change (W.name earlier))
+                (Change (Wire.Welcome.name earlier))
                 [ Icon.(view Pencil); txt l.welcome.change ];
             ];
           Details.view rows;
@@ -54,12 +53,12 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
   | Attending focus ->
       let r = Lists.here focus in
       part
-        (D.Text.local l.language r.event.title)
+        (Domain.Text.local l.language r.event.title)
         [ (l.welcome.will_you_join_us, Part.Response.label l r.response) ]
   | Replied { step = Event_forms { forms }; _ } ->
       part l.welcome.your_answers
         (Part.Question.display l
-           (D.Form.questions (Lists.to_list forms))
+           (Domain.Form.questions (Lists.to_list forms))
            answers t.user.id)
   | Replied { step = Profile _; _ } ->
       part l.welcome.about_you
@@ -68,14 +67,15 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : D.Welcome.t) answers
       part l.address.postal [ Record.Address.summary l address ]
   | Replied { step = Confirm _; _ } -> []
 
-let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
+let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : Domain.Welcome.t)
+    =
   match t.stage with
   | Attending focus ->
       let r = Lists.here focus in
       let title, intro, actions =
         match Lists.previous focus with
         | None ->
-            ( l.welcome.hello ~name:(D.Text.to_string t.user.first_name),
+            ( l.welcome.hello ~name:(Domain.Text.to_string t.user.first_name),
               [ p [ txt l.site.glad_youre_here ] ],
               [ next l ] )
         | Some _ -> (l.welcome.and_then, [], [ next l; back l ])
@@ -114,11 +114,11 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : D.Welcome.t) =
       ( l.welcome.confirm,
         List.concat_map
           (review l v t answers profile address)
-          (D.Welcome.earlier t),
+          (Domain.Welcome.earlier t),
         [ send l; back l ] )
 
 let progress (l : Lang.t) t =
-  let n, total = D.Welcome.progress t in
+  let n, total = Domain.Welcome.progress t in
   div
     ~a:
       [
@@ -184,11 +184,11 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
   let l = ctx.lang in
   let title, body, actions =
     match c with
-    | D.Welcome.Asking ->
+    | Domain.Welcome.Asking ->
         ( l.welcome.first_your_email,
           [
             p [ txt l.welcome.why_we_ask_for_email ];
-            Record.User.input l entry D.User.Email;
+            Record.User.input l entry Domain.User.Email;
           ],
           [
             Toggle.control ~id:skip ~checked:false;
@@ -217,7 +217,7 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
             [
               txt
                 (l.welcome.code_sent_to
-                   ~email:(D.Contact.email_to_string email)
+                   ~email:(Domain.Contact.email_to_string email)
                    ~minutes:Part.Code.minutes);
             ]
           :: Part.Code.inputs l email entry,
@@ -239,11 +239,15 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
           ~csrf:ctx.csrf
           ~action:(Path.link Path.welcome_contact ())
           (Entry.problems l.words entry
-          @ (Forms.hidden (W.stage_name, W.contact_name c) :: body));
+          @ Forms.hidden (Wire.Welcome.stage_name, Wire.Welcome.contact_name c)
+            :: body);
       ])
 
 let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
-  let shown = W.stage_name :: W.action_name :: W.names v.profile t in
+  let shown =
+    Wire.Welcome.stage_name :: Wire.Welcome.action_name
+    :: Wire.Welcome.names v.profile t
+  in
   let title, body, actions = stage ctx.lang ctx.maps v entry t in
   page ~title
     ~progress:[ progress ctx.lang t ]
@@ -259,7 +263,7 @@ let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
         (Entry.problems ctx.lang.words entry
         @ List.map Forms.hidden
             (List.filter (fun (k, _) -> not (List.mem k shown)) entry.values)
-        @ [ Forms.hidden (W.stage_name, W.name t) ]
+        @ [ Forms.hidden (Wire.Welcome.stage_name, Wire.Welcome.name t) ]
         @ body);
     ]
 
@@ -281,10 +285,10 @@ let calendar ?passkey mode ~onward feed events (ctx : Common.Context.t) =
          [ Icon.(view CalendarPlusOutline); txt l.home.add_all_to_calendar ];
      ]
     @ List.map
-        (fun (e : D.Event.id D.Event.t) ->
+        (fun (e : Domain.Event.(id t)) ->
           section
             [
-              h3 [ txt (D.Text.local l.language e.title) ];
+              h3 [ txt (Domain.Text.local l.language e.title) ];
               p [ txt (Record.Event.schedule l e.schedule) ];
               Part.Event.calendar l e;
             ])

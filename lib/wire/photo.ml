@@ -23,9 +23,10 @@ let name ((digest : digest), format) =
 let of_name v =
   match String.split_on_char '.' v with
   | [ hex; extension ] ->
-      Option.bind (digest hex) (fun d ->
-          Result.to_option
-            (Result.map (fun f -> (d, f)) (format_codec.decode extension)))
+      let open Option.Syntax in
+      let+ d = digest hex
+      and+ f = Result.to_option (format_codec.decode extension) in
+      (d, f)
   | _ -> None
 
 let file (p : _ t) = (p.digest, p.format)
@@ -229,11 +230,5 @@ let selection q =
     (List.assoc_opt selection_name q)
 
 let chosen = "photo"
-
-let ids name codec fields =
-  Result.map_error
-    (fun m -> Encoding.Error.one name (Invalid m))
-    ((many codec).decode (Decode.values fields name))
-
-let chosen_photos = ids chosen id_codec
-let chosen_albums = ids Album.within Album.id_codec
+let chosen_photos fields = values id_codec fields chosen
+let chosen_albums fields = values Album.id_codec fields Album.within

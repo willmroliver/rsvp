@@ -1,7 +1,6 @@
 open Harness
 open Persistence.Sqlite3
 module G = QCheck2.Gen
-module D = Domain
 module Lists = Proof.Lists
 module Error = Port.Error
 module Answers = Core.Answers.Make (Migrate.Context) (Handler.Uploads.Stores)
@@ -15,7 +14,7 @@ let update ctx link ~by id answers =
 
 open Lwt_result.Syntax
 
-let text s = Gen.english (Option.get (D.Text.parse s))
+let text s = Gen.english (Option.get (Domain.Text.parse s))
 
 let asking db event =
   let* f =
@@ -23,7 +22,8 @@ let asking db event =
       { id = (); place = event; title = text "Songs"; questions = [] }
   in
   let* _ =
-    Repo.Questions.insert ~db f (D.Form.Question.make (text "Which song?") Free)
+    Repo.Questions.insert ~db f
+      (Domain.Form.Question.make (text "Which song?") Free)
   in
   Repo.Forms.get ~db f
 
@@ -35,20 +35,21 @@ let couple db =
     | _ -> failwith "expected two users"
   in
   let* l =
-    Repo.Links.insert ~db (Option.get (D.Auth.make h ~links:[] [ a.id; b.id ]))
+    Repo.Links.insert ~db
+      (Option.get (Domain.Auth.make h ~links:[] [ a.id; b.id ]))
   in
   let* link = Repo.Links.get ~db l in
   Lwt_result.return (Migrate.context db, link, a, b)
 
 let ids people =
-  List.sort compare (List.map (fun ((u : _ D.User.t), _) -> u.id) people)
+  List.sort compare (List.map (fun ((u : _ Domain.User.t), _) -> u.id) people)
 
-let answer (form : _ D.Form.t) user value =
+let answer (form : _ Domain.Form.t) user value =
   match form.questions with
   | [ q ] ->
       Result.get_ok
         (Wire.Form.Answer.form [ user ] form.questions
-           [ (Wire.Form.Answer.name user (D.Form.Question.id q), value) ])
+           [ (Wire.Form.Answer.name user (Domain.Form.Question.id q), value) ])
   | _ -> failwith "expected one question"
 
 let refused = function
@@ -85,7 +86,7 @@ let suite =
               in
               let* q =
                 Repo.Questions.insert ~db f
-                  (D.Form.Question.make (text "A photo of us?") Photos)
+                  (Domain.Form.Question.make (text "A photo of us?") Photos)
               in
               let* kept = photo db a.id in
               let* filed = photo db a.id in
@@ -97,7 +98,7 @@ let suite =
               let* () = Repo.Album_photo.insert ~db album [ filed ] in
               let answer photos =
                 [
-                  D.Form.Answer.Answer
+                  Domain.Form.Answer.Answer
                     { user = a.id; question = q; kind = Photos; value = photos };
                 ]
               in
@@ -118,11 +119,11 @@ let suite =
               let given =
                 Option.fold ~none:[]
                   ~some:(fun (_, answers) ->
-                    List.concat_map D.Form.Answer.photos answers)
+                    List.concat_map Domain.Form.Answer.photos answers)
                   v.yours
               in
               let* remaining = Repo.Photo.list ~db in
-              let ids = List.map (fun (p : _ D.Photo.t) -> p.id) in
+              let ids = List.map (fun (p : _ Domain.Photo.t) -> p.id) in
               Lwt_result.return
                 (Check.all
                    [
@@ -157,7 +158,7 @@ let suite =
                        (ids answering);
                      Check.equal ~expected:[] (ids others);
                      Check.equal ~expected:[]
-                       (List.map (fun (f : _ D.Form.t) -> f.id) profile);
+                       (List.map (fun (f : _ Domain.Form.t) -> f.id) profile);
                    ])));
       case
         "an event's form is asked only of those on the link who accepted the \

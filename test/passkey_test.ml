@@ -1,7 +1,6 @@
 open Harness
 open Persistence.Sqlite3
 module G = QCheck2.Gen
-module D = Domain
 module Passkey = Platform.Auth.Passkey
 module Session = Platform.Auth.Session
 open Lwt_result.Syntax
@@ -111,10 +110,10 @@ let admin ?passkeys proof =
   let h = G.generate1 Gen.household in
   let users =
     List.map
-      (fun (u : _ D.User.t) -> { u with admin = true })
+      (fun (u : _ Domain.User.t) -> { u with admin = true })
       (Proof.Lists.to_list h.users)
   in
-  let l = Option.get (D.Auth.stored (D.Auth.Id 1) h.id users) in
+  let l = Option.get (Domain.Auth.stored (Domain.Auth.Id 1) h.id users) in
   let req = Dream.request "" in
   Dream.set_field req Handler.Common.session
     { link = l; user = List.hd users; proof };
@@ -181,7 +180,7 @@ let suite =
               Check.equal ~expected:(303, Some "/passkey")
                 (admin ~passkeys:webauthn Email);
               Check.equal ~expected:(200, None)
-                (admin ~passkeys:webauthn (Passkey (D.Passkey.Id 1)));
+                (admin ~passkeys:webauthn (Passkey (Domain.Passkey.Id 1)));
             ]);
       case "a second passkey needs the first, and nobody resets their own"
         (fun () ->
@@ -191,7 +190,7 @@ let suite =
               let* h = Auth_test.household db 2 in
               let a = List.hd (Auth_test.ids h)
               and b = List.nth (Auth_test.ids h) 1 in
-              let passkey credential : D.Passkey.draft D.Passkey.t =
+              let passkey credential : Domain.Passkey.(draft t) =
                 { id = (); user = a; credential; key = ""; counter = 0 }
               in
               let* first = Passkeys.create ctx None (passkey "1") in
@@ -233,14 +232,15 @@ let suite =
               and b = List.nth (Auth_test.ids h) 1 in
               let* l =
                 Repo.Links.insert ~db
-                  (Option.get (D.Auth.make h ~links:[] [ a; b ]))
+                  (Option.get (Domain.Auth.make h ~links:[] [ a; b ]))
               in
-              let passkey : D.Passkey.draft D.Passkey.t =
+              let passkey : Domain.Passkey.(draft t) =
                 { id = (); user = a; credential = "1"; key = ""; counter = 0 }
               in
               let* _ = Passkeys.create ctx None passkey in
               let* saved = Repo.User.get ~db a in
-              let* ((owner : _ D.User.t), (link : _ D.Auth.link)), keys =
+              let* ( ((owner : _ Domain.User.t), (link : _ Domain.Auth.link)),
+                     keys ) =
                 Passkeys.owned ctx a
               in
               let* _ = Passkeys.delete ctx ~by:b a in

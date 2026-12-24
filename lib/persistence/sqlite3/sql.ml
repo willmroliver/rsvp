@@ -27,8 +27,8 @@ let exec db query =
   query |> Request.make_zero |> exec db |> Lwt_result.map_error of_caqti
 
 let value (db : Caqti_lwt.connection) row statement =
-  let module C = (val db) in
-  C.find Caqti_request.Infix.((Caqti_type.unit ->! row) statement) ()
+  let module Db = (val db) in
+  Db.find Caqti_request.Infix.((Caqti_type.unit ->! row) statement) ()
   |> Lwt_result.map_error of_caqti
 
 let ping db = value db Caqti_type.int "SELECT 1" |> Lwt_result.map ignore
@@ -61,6 +61,16 @@ let insert (db : Caqti_lwt.connection) query =
   let* () = exec db query in
   Db.find last_insert_id () |> Lwt_result.map_error of_caqti
 
+let replace db table (column, owner) (other, ids) =
+  let* () =
+    Query.delete ~from:table |> Query.where Expr.(column = i owner) |> exec db
+  in
+  Port.each
+    (fun n ->
+      Query.insert ~table ~values:Expr.[ column := i owner; other := i n ]
+      |> exec db)
+    (List.sort_uniq Int.compare ids)
+
 let count db table =
   Query.select Expr.[ count_star ] ~from:table
   |> Request.make_one |> Petrol.find db
@@ -68,19 +78,19 @@ let count db table =
   |> Lwt_result.map (fun (n, ()) -> n)
 
 let page db table select decode (args : Encoding.Listing.args) =
-  let module L = Encoding.Listing in
   let* total = count db table in
   let* items =
     select
-    |> Query.offset (Expr.i @@ L.Offset.to_int args.off)
-    |> Query.limit (Expr.i @@ L.Limit.to_int args.lim)
+    |> Query.offset (Expr.i @@ Encoding.Listing.Offset.to_int args.off)
+    |> Query.limit (Expr.i @@ Encoding.Listing.Limit.to_int args.lim)
     |> collect db decode
   in
-  Lwt_result.return ({ args; total; items } : _ L.page)
+  Lwt_result.return ({ args; total; items } : _ Encoding.Listing.page)
 
 let transaction (db : Caqti_lwt.connection) f =
-  let module C = (val db) in
-  C.with_transaction (fun () -> f () |> Lwt_result.map_error (fun e -> `Core e))
+  let module Db = (val db) in
+  Db.with_transaction (fun () ->
+      f () |> Lwt_result.map_error (fun e -> `Core e))
   |> Lwt_result.map_error (function
     | `Core e -> e
     | #Caqti_error.transact as e -> of_caqti e)

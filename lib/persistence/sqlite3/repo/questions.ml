@@ -1,5 +1,4 @@
 open Sql
-module D = Domain
 
 type db = Caqti_lwt.connection
 
@@ -10,7 +9,7 @@ let assemble ~db rows =
   let* texts =
     Texts.of_ids ~db
       (List.map
-         (fun t -> D.Localised.Id t)
+         (fun t -> Domain.Localised.Id t)
          (List.map (fun (_, (prompt, _)) -> prompt) rows
          @ List.map (fun (_, (label, _)) -> label) choices))
   in
@@ -39,50 +38,54 @@ let builtin ~db form name =
     (fun questions -> Option.map snd (List.nth_opt questions 0))
     (Lwt_result.bind (Question.builtin ~db form name) (assemble ~db))
 
-let insert_choice ~db q (n, (c : D.Form.Choice.draft D.Form.Choice.t)) =
+let insert_choice ~db q (n, (c : Domain.Form.Choice.(draft t))) =
   let* label = Texts.insert ~db c.label in
   Choice.insert ~db q n c label
 
-let insert ~db form (D.Form.Question.Question d as q) =
+let insert ~db form (Domain.Form.Question.Question d as q) =
   transaction db (fun () ->
       let* siblings = Question.of_forms ~db [ form ] in
       let* prompt = Texts.insert ~db d.prompt in
       let* id = Question.insert ~db form q prompt (List.length siblings) in
       let* () =
         Port.each (insert_choice ~db id)
-          (List.mapi (fun n c -> (n, c)) (D.Form.Question.choices d.kind))
+          (List.mapi (fun n c -> (n, c)) (Domain.Form.Question.choices d.kind))
       in
       Lwt_result.return id)
 
-let update ~db (D.Form.Question.Question q as question) =
+let update ~db (Domain.Form.Question.Question q as question) =
   let* _, (prompt, _) = Question.get ~db q.id in
-  let* () = Texts.update ~db { id = D.Localised.Id prompt; text = q.prompt } in
-  let* () = Question.update ~db question (D.Localised.Id prompt) in
-  let* stored = Choice.of_questions ~db [ D.Form.Question.id_to_int q.id ] in
+  let* () =
+    Texts.update ~db { id = Domain.Localised.Id prompt; text = q.prompt }
+  in
+  let* () = Question.update ~db question (Domain.Localised.Id prompt) in
+  let* stored =
+    Choice.of_questions ~db [ Domain.Form.Question.id_to_int q.id ]
+  in
   let labels =
     List.map
       (fun (_, (label, (key, _))) ->
-        (D.Form.Choice.Id key, D.Localised.Id label))
+        (Domain.Form.Choice.Id key, Domain.Localised.Id label))
       stored
   in
   let kept, added =
     List.partition_map
-      (fun (n, (c : _ D.Form.Choice.t)) ->
+      (fun (n, (c : _ Domain.Form.Choice.t)) ->
         match
           Option.bind c.id (fun id ->
               Option.map (fun label -> (id, label)) (List.assoc_opt id labels))
         with
         | Some (id, label) -> Either.Left (n, { c with id }, label)
         | None -> Right (n, { c with id = () }))
-      (List.mapi (fun n c -> (n, c)) (D.Form.Question.choices q.kind))
+      (List.mapi (fun n c -> (n, c)) (Domain.Form.Question.choices q.kind))
   in
   let* () =
     Choice.delete ~db q.id
-      ~except:(List.map (fun (_, (c : _ D.Form.Choice.t), _) -> c.id) kept)
+      ~except:(List.map (fun (_, (c : _ Domain.Form.Choice.t), _) -> c.id) kept)
   in
   let* () =
     Port.each
-      (fun (n, (c : _ D.Form.Choice.t), label) ->
+      (fun (n, (c : _ Domain.Form.Choice.t), label) ->
         let* () = Texts.update ~db { id = label; text = c.label } in
         Choice.update ~db n c)
       kept

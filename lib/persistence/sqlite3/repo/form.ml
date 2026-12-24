@@ -2,18 +2,15 @@ open Petrol
 open Petrol.Sqlite3
 open Sql
 open Table.Form
-module D = Domain
-
-type db = Caqti_lwt.connection
 
 let select () =
   Query.select Expr.[ title; id; nullable named; nullable event_id ] ~from:table
 
 let place builtin event =
   match (builtin, event) with
-  | Some name, None -> Ok (D.Form.Builtin name)
-  | None, Some e -> Ok (D.Form.Event (D.Event.Id e))
-  | None, None -> Ok D.Form.Alone
+  | Some name, None -> Ok (Domain.Form.Builtin name)
+  | None, Some e -> Ok (Domain.Form.Event (Domain.Event.Id e))
+  | None, None -> Ok Domain.Form.Alone
   | Some _, Some _ ->
       Error
         (Encoding.Error.one "event_id" (Invalid "a built-in form has no event"))
@@ -21,10 +18,10 @@ let place builtin event =
 let decode texts (heading, (key, (builtin, (event, ())))) =
   let open Encoding.Decode in
   let+ title = Texts.find texts heading and+ place = place builtin event in
-  ({ id = D.Form.Id key; place; title; questions = [] } : _ D.Form.t)
+  ({ id = Domain.Form.Id key; place; title; questions = [] } : _ Domain.Form.t)
 
-let by_id form = Expr.(id = i (D.Form.id_to_int form))
-let event_in events = one_of event_id (List.map D.Event.id_to_int events)
+let by_id form = Expr.(id = i (Domain.Form.id_to_int form))
+let event_in events = one_of event_id (List.map Domain.Event.id_to_int events)
 let get ~db form = select () |> Query.where (by_id form) |> find db Result.ok
 let list ~db = select () |> collect db Result.ok
 
@@ -47,17 +44,17 @@ let ids_of_other_events events =
 let ids_of_profile () =
   Query.select Expr.[ id ] ~from:table |> Query.where (Expr.is_not_null named)
 
-let insert ~db (form : D.Form.draft D.Form.t) heading =
+let insert ~db (form : Domain.Form.(draft t)) heading =
   Query.insert ~table
     ~values:
-      (Expr.(title := i (D.Localised.id_to_int heading))
+      (Expr.(title := i (Domain.Localised.id_to_int heading))
       ::
       (match form.place with
       | Builtin name -> [ Expr.(named := s name) ]
-      | Event e -> [ Expr.(event_id := i (D.Event.id_to_int e)) ]
+      | Event e -> [ Expr.(event_id := i (Domain.Event.id_to_int e)) ]
       | Alone -> []))
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> D.Form.Id i)
+  |> Lwt_result.map (fun i -> Domain.Form.Id i)
 
 let delete ~db form =
   Query.delete ~from:table |> Query.where (by_id form) |> exec db

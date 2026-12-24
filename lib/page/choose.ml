@@ -1,8 +1,7 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
-let person mode (ctx : Common.Context.t) ((u : _ D.User.t), replied) =
+let person mode (ctx : Common.Context.t) ((u : _ Domain.User.t), replied) =
   Forms.button_form ~csrf:ctx.csrf
     ~action:
       (match (mode : Welcome.mode) with
@@ -10,7 +9,7 @@ let person mode (ctx : Common.Context.t) ((u : _ D.User.t), replied) =
       | Preview -> Path.link Path.admin_preview_person ())
     ~fields:[ (Wire.Auth.user, Wire.User.id_codec.encode u.id) ]
     [
-      txt (D.User.full_name u);
+      txt (Domain.User.full_name u);
       small
         [
           txt

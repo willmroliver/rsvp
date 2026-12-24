@@ -1,5 +1,4 @@
 open Sql
-module D = Domain
 
 type db = Caqti_lwt.connection
 
@@ -9,8 +8,8 @@ let with_events ~db rows =
     (List.filter_map
        (fun (event, user, response) ->
          Option.map
-           (fun event -> ({ user; event; response } : D.Event.user))
-           (List.find_opt (fun (e : _ D.Event.t) -> e.id = event) events))
+           (fun event -> ({ user; event; response } : Domain.Event.user))
+           (List.find_opt (fun (e : _ Domain.Event.t) -> e.id = event) events))
        rows)
 
 let list ~db = Lwt_result.bind (Event_user.list ~db) (with_events ~db)
@@ -35,7 +34,7 @@ let replace ~db users events =
            (fun (u, e) ->
              not
                (List.exists
-                  (fun (event, (user : _ D.User.t), _) ->
+                  (fun (event, (user : _ Domain.User.t), _) ->
                     user.id = u && event = e)
                   current))
            (List.concat_map (fun e -> List.map (fun u -> (u, e)) users) events)))
@@ -44,12 +43,12 @@ let update ~db users answers =
   transaction db (fun () ->
       let* () =
         Port.each
-          (fun ((r : D.Event.user), response) ->
+          (fun ((r : Domain.Event.user), response) ->
             let* () = Event_user.update ~db r response in
             Answer.delete_within ~db [ r.user.id ]
               (Question.ids_of_forms (Form.ids_of_events [ r.event.id ])))
           (List.filter_map
-             (fun (r : D.Event.user) ->
+             (fun (r : Domain.Event.user) ->
                Option.map (fun response -> (r, response)) r.response)
              users)
       in

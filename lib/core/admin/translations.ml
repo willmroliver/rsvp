@@ -3,9 +3,9 @@ open Domain
 open Lwt_result.Syntax
 
 type view = {
-  untranslated : (Localised.id, Text.t) Localised.text list;
-  stale : (Localised.id, Text.t) Localised.text list;
-  translated : (Localised.id, Text.t) Localised.text Encoding.Listing.page;
+  untranslated : Localised.((id, Text.t) text) list;
+  stale : Localised.((id, Text.t) text) list;
+  translated : Localised.((id, Text.t) text) Encoding.Listing.page;
 }
 
 module Make

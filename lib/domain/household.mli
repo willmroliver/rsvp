@@ -17,19 +17,19 @@ val default : settings
 type t = private {
   id : id;
   settings : settings;
-  users : User.id User.t Proof.Lists.non_empty;
+  users : User.(id t) Proof.Lists.non_empty;
 }
 
-val make : id -> settings -> User.id User.t list -> t option
+val make : id -> settings -> User.(id t) list -> t option
 val update : t -> settings -> t
 
 type removal = Emptied | Remains of t
 
 val remove : t -> User.id -> removal option
-val user : t -> User.id -> User.id User.t option
+val user : t -> User.id -> User.(id t) option
 
-type joining = private { household : id; user : User.draft User.t }
+type joining = private { household : id; user : User.(draft t) }
 
-val join : t -> User.draft User.t -> joining
+val join : t -> User.(draft t) -> joining
 val within : t list -> ('a -> User.id) -> 'a list -> (t * 'a) list
-val users : t list -> User.id User.t list
+val users : t list -> User.(id t) list

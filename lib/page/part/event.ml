@@ -1,6 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
 let style = Css.event
 
@@ -15,8 +14,8 @@ let offsite ?(a = []) url content =
       @ a)
     content
 
-let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
-  let venue = D.Text.to_string e.venue in
+let view (l : Lang.t) maps (e : Domain.Event.(id t)) =
+  let venue = Domain.Text.to_string e.venue in
   let address = Record.Address.lines e.address in
   let location = Record.Event.location e in
   let apple =
@@ -27,7 +26,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
       [ Icon.(view Apple); txt l.event.apple_maps ]
   in
   [
-    h2 [ txt (D.Text.local l.language e.title) ];
+    h2 [ txt (Domain.Text.local l.language e.title) ];
     Stack.view ~gap:Small
       [
         p [ txt (Record.Event.schedule l e.schedule) ];
@@ -36,7 +35,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
       ];
   ]
   @ Option.fold ~none:[]
-      ~some:(fun d -> [ p [ txt (D.Text.local l.language d) ] ])
+      ~some:(fun d -> [ p [ txt (Domain.Text.local l.language d) ] ])
       e.description
   @ [
       div
@@ -77,7 +76,7 @@ let view (l : Lang.t) maps (e : D.Event.id D.Event.t) =
             ]);
     ]
 
-let calendar (l : Lang.t) (e : D.Event.id D.Event.t) =
+let calendar (l : Lang.t) (e : Domain.Event.(id t)) =
   div
     ~a:[ Css.cls Css.event_calendar ]
     [

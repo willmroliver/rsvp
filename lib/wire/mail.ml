@@ -39,9 +39,7 @@ let rec expr_encode (text : ('t, string, string) Codec.t) e =
   | Col l -> part "c" (parts l)
 
 let length digits =
-  match int_of_string_opt digits with
-  | Some n when n >= 0 && string_of_int n = digits -> Ok n
-  | _ -> Error ("not a length: " ^ digits)
+  Option.to_result ~none:("not a length: " ^ digits) (natural digits)
 
 let part s =
   let tag, s = String.cut_first 1 s in
@@ -104,7 +102,7 @@ module Model =
     (struct
       include Domain.Mail
 
-      type 'id t = Language.t * ('id, Domain.Localised.id option) Domain.Mail.t
+      type 'id t = Language.t * Domain.(('id, Localised.id option) Mail.t)
     end)
     (struct
       let name : type a. a field -> string = function
@@ -127,9 +125,8 @@ let path_codec =
         (fun s ->
           List.fold_right
             (fun part found ->
-              match (int_of_string_opt part, found) with
-              | Some n, Ok path when n >= 0 && string_of_int n = part ->
-                  Ok (n :: path)
+              match (natural part, found) with
+              | Some n, Ok path -> Ok (n :: path)
               | _ -> Error ("not a path: " ^ s))
             (match s with "" -> [] | s -> String.split_on_char '-' s)
             (Ok []));
@@ -335,6 +332,4 @@ let audience_query a =
   @ Option.to_list
       (Option.map (fun f -> (Selection.Name.form, Form.id_codec.encode f)) form)
 
-let guests fields =
-  (many User.id_codec).decode (Decode.values fields guest)
-  |> Result.map_error (fun m -> Error.one guest (Invalid m))
+let guests fields = values User.id_codec fields guest

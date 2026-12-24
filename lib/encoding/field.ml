@@ -7,6 +7,11 @@ let int_codec =
           int_of_string_opt v |> Option.to_result ~none:("not a number: " ^ v));
     }
 
+let natural s =
+  match int_of_string_opt s with
+  | Some n when n >= 0 && string_of_int n = s -> Some n
+  | Some _ | None -> None
+
 let optional (c : _ Codec.t) =
   Codec.
     {
@@ -50,6 +55,10 @@ let one ?missing (c : (_, string, string) Codec.t) fields name =
       c.decode v |> Result.map_error (fun m -> Error.one name (Invalid m))
   | [], None -> Error (Error.one name Missing)
   | _ -> Error (Error.one name Duplicate)
+
+let values c fields name =
+  (many c).decode (Decode.values fields name)
+  |> Result.map_error (fun m -> Error.one name (Invalid m))
 
 let strict names parse fields =
   let open Decode in

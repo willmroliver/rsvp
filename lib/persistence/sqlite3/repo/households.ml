@@ -1,5 +1,4 @@
 open Sql
-module D = Domain
 
 type db = Caqti_lwt.connection
 
@@ -9,7 +8,7 @@ let assemble ~db rows =
     (fun (h, settings) ->
       Lwt.return
         (Option.to_result ~none:(Error.Backend "household without users")
-           (D.Household.make h settings (under h users))))
+           (Domain.Household.make h settings (under h users))))
     rows
 
 let get ~db h =
@@ -28,15 +27,15 @@ let page ~db args =
 
 let create ~db founder =
   transaction db (fun () ->
-      let* h = Household.insert ~db D.Household.default in
+      let* h = Household.insert ~db Domain.Household.default in
       let* _ = User.insert ~db h founder in
       Lwt_result.return h)
 
-let join ~db (j : D.Household.joining) events =
+let join ~db (j : Domain.Household.joining) events =
   transaction db (fun () ->
       let* u = User.insert ~db j.household j.user in
       let* () = Port.each (fun e -> Event_user.insert ~db u e) events in
       Lwt_result.return u)
 
-let update ~db (h : D.Household.t) = Household.update ~db h.id h.settings
+let update ~db (h : Domain.Household.t) = Household.update ~db h.id h.settings
 let delete = Household.delete

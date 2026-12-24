@@ -1,6 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
 let email ?passkey (ctx : Common.Context.t) =
   let l = ctx.lang in
@@ -23,7 +22,7 @@ let email ?passkey (ctx : Common.Context.t) =
             Forms.form ~csrf:ctx.csrf
               ~action:(Path.link Path.auth_email ())
               ~submit:[ txt l.sign_in.email_me_a_code ]
-              [ Record.User.input l Entry.blank D.User.Email ];
+              [ Record.User.input l Entry.blank Domain.User.Email ];
           ];
       ])
 
@@ -40,7 +39,7 @@ let code ?notice email (ctx : Common.Context.t) =
               [
                 txt
                   (l.sign_in.email_with_code_sent
-                     ~email:(D.Contact.email_to_string email)
+                     ~email:(Domain.Contact.email_to_string email)
                      ~minutes:Part.Code.minutes);
               ];
             Forms.form ~csrf:ctx.csrf

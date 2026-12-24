@@ -254,7 +254,7 @@ let suite =
           triple Gen.language Gen.localised
             (list_size (int_range 1 4) Gen.localised))
         (fun (language, subject, texts) ->
-          let old : (Domain.Mail.id, Domain.Localised.id) Domain.Mail.t =
+          let old : Domain.((Mail.id, Localised.id) Mail.t) =
             {
               id = Domain.Mail.Id 1;
               subject;
@@ -270,8 +270,7 @@ let suite =
                            texts)));
             }
           in
-          let posted :
-              (Domain.Mail.draft, Domain.Localised.id option) Domain.Mail.t =
+          let posted : Domain.((Mail.draft, Localised.id option) Mail.t) =
             {
               id = ();
               subject =

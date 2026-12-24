@@ -1,10 +1,6 @@
 module type S = sig
-  type 'k t
-  type _ field
-  type any = Any : _ field -> any
+  include Encoding.Field.GADT.Record
 
-  val all : any list
-  val get : 'k t -> 'a field -> 'a
   val name : 'a field -> string
   val encode_field : 'a field -> 'a -> (string * string) list
 

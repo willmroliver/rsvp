@@ -1,7 +1,6 @@
 open Harness
 open Persistence.Sqlite3
 module G = QCheck2.Gen
-module D = Domain
 module Error = Port.Error
 open Lwt_result.Syntax
 
@@ -153,30 +152,30 @@ let lift = function
   | Some v -> Lwt_result.return v
   | None -> Lwt_result.fail (Error.Conflict "invariant")
 
-let data (g : _ D.User.t) = { g with id = () }
+let data (g : _ Domain.User.t) = { g with id = () }
 let event db = Repo.Events.insert ~db (one Gen.event)
-let text s = Option.get (D.Text.parse s)
+let text s = Option.get (Domain.Text.parse s)
 let prompt s = Gen.english (text s)
 
 let options l =
   Proof.Lists.map
-    (fun (c : _ D.Form.Choice.t) ->
-      { c with key = Some (D.Text.local Language.En_gb c.label) })
+    (fun (c : _ Domain.Form.Choice.t) ->
+      { c with key = Some (Domain.Text.local Language.En_gb c.label) })
     (Gen.choices (fun _ -> ()) (List.map text l))
 
-let rows (D.Form.Question.Question old) labels =
+let rows (Domain.Form.Question.Question old) labels =
   Proof.Lists.map
-    (fun (c : _ D.Form.Choice.t) ->
+    (fun (c : _ Domain.Form.Choice.t) ->
       {
         c with
         id =
           Option.map
-            (fun (o : _ D.Form.Choice.t) -> o.id)
+            (fun (o : _ Domain.Form.Choice.t) -> o.id)
             (List.find_opt
-               (fun (o : _ D.Form.Choice.t) ->
-                 D.Localised.get Language.En_gb o.label
-                 = D.Localised.get Language.En_gb c.label)
-               (D.Form.Question.choices old.kind));
+               (fun (o : _ Domain.Form.Choice.t) ->
+                 Domain.Localised.get Language.En_gb o.label
+                 = Domain.Localised.get Language.En_gb c.label)
+               (Domain.Form.Question.choices old.kind));
       })
     (options labels)
 
@@ -185,12 +184,13 @@ let form db e =
     { id = (); place = Event e; title = prompt "Dinner"; questions = [] }
 
 let leaf s =
-  D.Mail.Text ({ id = (); text = prompt s } : (_, _) D.Localised.text)
+  Domain.Mail.Text ({ id = (); text = prompt s } : (_, _) Domain.Localised.text)
 
-let mail content : (D.Mail.draft, unit) D.Mail.t =
+let mail content : Domain.Mail.((draft, unit) t) =
   { id = (); subject = prompt "News"; content }
 
-let written e = D.Mail.map (fun (t : (_, _) D.Localised.text) -> t.text) e
+let written e =
+  Domain.Mail.map (fun (t : (_, _) Domain.Localised.text) -> t.text) e
 
 let decoded = function
   | Ok v -> Lwt_result.return v
@@ -200,7 +200,7 @@ let decoded = function
 let members db p =
   let* h = Repo.Households.get ~db p in
   Lwt_result.return
-    (List.map (fun (u : _ D.User.t) -> u.id) (Proof.Lists.to_list h.users))
+    (List.map (fun (u : _ Domain.User.t) -> u.id) (Proof.Lists.to_list h.users))
 
 let invite db p events =
   let* users = members db p in
@@ -218,17 +218,17 @@ let invited db p =
   Lwt_result.return
     (List.sort compare
        (List.sort_uniq compare
-          (List.map (fun (r : D.Event.user) -> r.event.id) events)))
+          (List.map (fun (r : Domain.Event.user) -> r.event.id) events)))
 
-let chose (D.Form.Question.Question q) key =
+let chose (Domain.Form.Question.Question q) key =
   List.find_map
-    (fun (c : _ D.Form.Choice.t) ->
+    (fun (c : _ Domain.Form.Choice.t) ->
       if c.key = Some key then
         Some (Wire.Form.Question.choice_codec.encode c.id)
       else None)
-    (D.Form.Question.choices q.kind)
+    (Domain.Form.Question.choices q.kind)
 
-let answer g (D.Form.Question.Question q as question) keys =
+let answer g (Domain.Form.Question.Question q as question) keys =
   decoded
     (Wire.Form.Answer.decode
        (List.map
@@ -242,7 +242,7 @@ let builtin db name kind =
   let* f = Rsvp.Builtin.Service.form (Migrate.context db) title in
   let* () =
     Rsvp.Builtin.Service.question (Migrate.context db) f
-      (D.Form.Question.make ~builtin:name (prompt "Main") kind)
+      (Domain.Form.Question.make ~builtin:name (prompt "Main") kind)
   in
   let* q = Repo.Questions.builtin ~db f name in
   lift q
@@ -258,14 +258,16 @@ let suite =
               let* h = Repo.Households.get ~db p in
               Lwt_result.return
                 (List.map data (Proof.Lists.to_list h.users) = [ g ]
-                && h.settings = D.Household.default)));
+                && h.settings = Domain.Household.default)));
       property ~count "household settings and address round-trip"
         ~print:Show.settings Gen.settings (fun s ->
           holds
           @@ with_db (fun db ->
               let* id = found db (one Gen.user) in
               let* h = Repo.Households.get ~db id in
-              let* () = Repo.Households.update ~db (D.Household.update h s) in
+              let* () =
+                Repo.Households.update ~db (Domain.Household.update h s)
+              in
               let* got = Repo.Households.get ~db id in
               Lwt_result.return (got.settings = s)));
       property ~count "everyone who joins a household is in it"
@@ -280,7 +282,7 @@ let suite =
                 Port.each
                   (fun u ->
                     Lwt_result.map ignore
-                      (Repo.Households.join ~db (D.Household.join h u) []))
+                      (Repo.Households.join ~db (Domain.Household.join h u) []))
                   joining
               in
               let* h = Repo.Households.get ~db id in
@@ -294,7 +296,9 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db a in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
+              let g : _ Domain.User.t =
+                Proof.Lists.to_list h.users |> List.hd
+              in
               let* () = Repo.User.update ~db { b with id = g.id } in
               let* got = Repo.User.get ~db g.id in
               Lwt_result.return (data got = b)));
@@ -318,21 +322,22 @@ let suite =
               let* f = form db e in
               let* _ =
                 Repo.Questions.insert ~db f
-                  (D.Form.Question.make (prompt "Coach?")
+                  (Domain.Form.Question.make (prompt "Coach?")
                      (One (options [ "Yes please"; "No thanks" ])))
               in
               let* _ = Repo.Mails.insert ~db (mail (leaf "Hello all")) in
               let* texts = Repo.Texts.list ~db in
               let* uses =
                 Port.all
-                  (fun (t : (_, _) D.Localised.text) ->
+                  (fun (t : (_, _) Domain.Localised.text) ->
                     Lwt_result.map
-                      (fun use -> (D.Text.local Language.En_gb t.text, use))
+                      (fun use ->
+                        (Domain.Text.local Language.En_gb t.text, use))
                       (Repo.Texts.use ~db t.id))
                   texts
               in
               let expected =
-                D.Localised.
+                Domain.Localised.
                   [
                     ("Ceremony", Event_title);
                     ("Smart dress, please", Event_description);
@@ -360,7 +365,7 @@ let suite =
               let* f = form db e in
               let* _ =
                 Repo.Questions.insert ~db f
-                  (D.Form.Question.make (prompt "Coach?")
+                  (Domain.Form.Question.make (prompt "Coach?")
                      (One (options [ "Yes"; "No" ])))
               in
               let* () = Repo.Events.delete ~db e in
@@ -375,18 +380,18 @@ let suite =
               let* got = Repo.Events.get ~db id in
               Lwt_result.return (got = { e with id })));
       property ~count "questions round-trip" ~print:Show.question
-        Gen.draft_question (fun (D.Form.Question.Question q) ->
+        Gen.draft_question (fun (Domain.Form.Question.Question q) ->
           holds
           @@ with_db (fun db ->
               let* event = event db in
               let* f = form db event in
-              let question = D.Form.Question.make q.prompt q.kind in
+              let question = Domain.Form.Question.make q.prompt q.kind in
               let* id = Repo.Questions.insert ~db f question in
               let* got = Repo.Forms.get ~db f in
               Lwt_result.return
                 (List.map
                    (fun q ->
-                     ( D.Form.Question.id q,
+                     ( Domain.Form.Question.id q,
                        Wire.Form.Question.encode Language.En_gb
                          ~key:(Fun.const "") q ))
                    got.questions
@@ -405,14 +410,14 @@ let suite =
                   Repo.Forms.insert ~db
                     { id = (); place; title = prompt "Songs"; questions = [] }
                 in
-                let+ (got : _ D.Form.t) = Repo.Forms.get ~db f in
+                let+ (got : _ Domain.Form.t) = Repo.Forms.get ~db f in
                 got.place
               in
               let* at_event = placed (Event e) in
               let* alone = placed Alone in
               let+ built_in = placed (Builtin "songs") in
               Check.equal
-                ~expected:[ D.Form.Event e; Alone; Builtin "songs" ]
+                ~expected:[ Domain.Form.Event e; Alone; Builtin "songs" ]
                 [ at_event; alone; built_in ]));
       case "an edit keeps the choices of the rows it keeps and adds the rest"
         (fun () ->
@@ -422,21 +427,21 @@ let suite =
               let* f = form db e in
               let* id =
                 Repo.Questions.insert ~db f
-                  (D.Form.Question.make (prompt "Coach?")
+                  (Domain.Form.Question.make (prompt "Coach?")
                      (One (options [ "Yes"; "No" ])))
               in
               let* old = Repo.Questions.get ~db id in
               let* () =
                 Repo.Questions.update ~db
-                  (D.Form.Question.update Language.En_gb old
-                     (D.Form.Question.make (prompt "Coach?")
+                  (Domain.Form.Question.update Language.En_gb old
+                     (Domain.Form.Question.make (prompt "Coach?")
                         (One (rows old [ "Maybe"; "Yes" ]))))
               in
               let* edited = Repo.Questions.get ~db id in
-              let ids (D.Form.Question.Question q) =
+              let ids (Domain.Form.Question.Question q) =
                 List.map
-                  (fun (c : _ D.Form.Choice.t) -> c.id)
-                  (D.Form.Question.choices q.kind)
+                  (fun (c : _ Domain.Form.Choice.t) -> c.id)
+                  (Domain.Form.Question.choices q.kind)
               in
               Lwt_result.return
                 (match (ids old, ids edited) with
@@ -461,10 +466,11 @@ let suite =
         G.(
           pair Gen.localised
             (Gen.expr
-               ~event:(map (fun i -> D.Event.Id i) (int_range 1 2))
-               ~form:(map (fun i -> D.Form.Id i) (int_range 1 2))
+               ~event:(map (fun i -> Domain.Event.Id i) (int_range 1 2))
+               ~form:(map (fun i -> Domain.Form.Id i) (int_range 1 2))
                (map
-                  (fun text -> ({ id = (); text } : (_, _) D.Localised.text))
+                  (fun text ->
+                    ({ id = (); text } : (_, _) Domain.Localised.text))
                   Gen.localised)))
         (fun (subject, content) ->
           holds
@@ -498,7 +504,7 @@ let suite =
               let* m = Repo.Mails.get ~db id in
               let* kept, dropped =
                 lift
-                  (match D.Mail.texts m.content with
+                  (match Domain.Mail.texts m.content with
                   | [ k; d ] -> Some (k, d)
                   | _ -> None)
               in
@@ -507,7 +513,7 @@ let suite =
                   {
                     kept with
                     text =
-                      D.Localised.translate Language.It (text "Tenuto")
+                      Domain.Localised.translate Language.It (text "Tenuto")
                         kept.text;
                   }
               in
@@ -519,14 +525,17 @@ let suite =
                     content =
                       Row
                         (Proof.Lists.make
-                           (D.Mail.Text { kept with id = Some kept.id })
-                           [ D.Mail.Text { id = None; text = prompt "Added" } ]);
+                           (Domain.Mail.Text { kept with id = Some kept.id })
+                           [
+                             Domain.Mail.Text
+                               { id = None; text = prompt "Added" };
+                           ]);
                   }
               in
               let* edited = Repo.Mails.get ~db id in
               let* gone = Lwt_result.ok (Repo.Texts.get ~db dropped.id) in
               Lwt_result.return
-                (match (D.Mail.texts edited.content, gone) with
+                (match (Domain.Mail.texts edited.content, gone) with
                 | [ k; a ], Error Error.Not_found ->
                     Check.all
                       [
@@ -552,7 +561,7 @@ let suite =
               let* title =
                 lift
                   (List.find_opt
-                     (fun (t : (_, _) D.Localised.text) ->
+                     (fun (t : (_, _) Domain.Localised.text) ->
                        t.text = prompt "Ceremony")
                      texts)
               in
@@ -563,7 +572,8 @@ let suite =
                   {
                     m with
                     content =
-                      D.Mail.Text { id = Some title.id; text = prompt "Taken" };
+                      Domain.Mail.Text
+                        { id = Some title.id; text = prompt "Taken" };
                   }
               in
               let* event = Repo.Events.get ~db e in
@@ -574,9 +584,9 @@ let suite =
                      Check.equal ~expected:(prompt "Ceremony") event.title;
                      Check.holds "the mail has a text of its own"
                        (List.for_all
-                          (fun (t : (_, _) D.Localised.text) ->
+                          (fun (t : (_, _) Domain.Localised.text) ->
                             t.id <> title.id)
-                          (D.Mail.texts edited.content));
+                          (Domain.Mail.texts edited.content));
                    ])));
       case "deleting a mail deletes its texts" (fun () ->
           outcome
@@ -594,11 +604,11 @@ let suite =
           outcome
           @@ with_db (fun db ->
               let* e = event db in
-              let* id = Repo.Mails.insert ~db (mail (D.Mail.Event e)) in
+              let* id = Repo.Mails.insert ~db (mail (Domain.Mail.Event e)) in
               let* refused = Lwt_result.ok (Repo.Events.delete ~db e) in
               let* m = Repo.Mails.get ~db id in
               let* () =
-                Repo.Mails.update ~db { m with content = D.Mail.Divider }
+                Repo.Mails.update ~db { m with content = Domain.Mail.Divider }
               in
               let* deleted = Lwt_result.ok (Repo.Events.delete ~db e) in
               Lwt_result.return
@@ -617,7 +627,8 @@ let suite =
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~expected:D.Mail.hooks (List.map fst hooks);
+                     Check.equal ~expected:Domain.Mail.hooks
+                       (List.map fst hooks);
                      Check.equal ~pp:string_of_int ~expected:2
                        (List.length mails);
                    ])));
@@ -682,7 +693,7 @@ let suite =
               let* events = Repo.Event_users.of_users ~db [ joined ] in
               Lwt_result.return
                 (Check.equal ~expected:[ e ]
-                   (List.map (fun (r : D.Event.user) -> r.event.id) events))));
+                   (List.map (fun (r : Domain.Event.user) -> r.event.id) events))));
       case "a submission is read back, and replaced on resubmission" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -691,7 +702,7 @@ let suite =
               let* () = invite db p [ e ] in
               let* f = form db e in
               let draft =
-                D.Form.Question.make (prompt "Coach?")
+                Domain.Form.Question.make (prompt "Coach?")
                   (One (options [ "Yes"; "No" ]))
               in
               let* q = Repo.Questions.insert ~db f draft in
@@ -713,12 +724,15 @@ let suite =
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~expected:[ Some D.Event.Declined ]
-                       (List.map (fun (r : D.Event.user) -> r.response) events);
+                     Check.equal
+                       ~expected:[ Some Domain.Event.Declined ]
+                       (List.map
+                          (fun (r : Domain.Event.user) -> r.response)
+                          events);
                      Check.equal ~pp:string_of_int ~expected:0 (List.length xs);
                    ])));
       case "a missing row is Not_found" (fun () ->
-          with_db (fun db -> Repo.Households.get ~db (D.Household.Id 42))
+          with_db (fun db -> Repo.Households.get ~db (Domain.Household.Id 42))
           |> expect_error (( = ) Error.Not_found));
       case "pages report the total, not the page size" (fun () ->
           outcome
@@ -741,7 +755,7 @@ let suite =
       case "an invitation needs an existing event" (fun () ->
           with_db (fun db ->
               let* p = found db (one Gen.user) in
-              invite db p [ D.Event.Id 99 ])
+              invite db p [ Domain.Event.Id 99 ])
           |> expect_error (function Error.Conflict _ -> true | _ -> false));
       case "deleting a household deletes its guests" (fun () ->
           outcome
@@ -756,11 +770,11 @@ let suite =
           outcome
           @@ with_db (fun db ->
               let* qs =
-                Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+                Lwt_result.map Domain.Form.questions (Repo.Forms.profile ~db)
               in
               let* () = Rsvp.Builtin.ensure db in
               let* again =
-                Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+                Lwt_result.map Domain.Form.questions (Repo.Forms.profile ~db)
               in
               Lwt_result.return
                 (Check.all
@@ -778,7 +792,7 @@ let suite =
               let* users = members db p in
               let g = List.hd users in
               let* profile =
-                Lwt_result.map D.Form.questions (Repo.Forms.profile ~db)
+                Lwt_result.map Domain.Form.questions (Repo.Forms.profile ~db)
               in
               let diet = List.hd profile in
               let* answer = answer g diet [ "vegan" ] in
@@ -795,7 +809,9 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
+              let g : _ Domain.User.t =
+                Proof.Lists.to_list h.users |> List.hd
+              in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
               let* () = Repo.Answers.save_profile ~db g.id [ a ] in
@@ -806,8 +822,9 @@ let suite =
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~expected:(D.Form.Question.id old)
-                       (D.Form.Question.id revised);
+                     Check.equal
+                       ~expected:(Domain.Form.Question.id old)
+                       (Domain.Form.Question.id revised);
                      Check.equal ~pp:string_of_int ~expected:1
                        (List.length kept);
                    ])));
@@ -815,7 +832,9 @@ let suite =
           with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
+              let g : _ Domain.User.t =
+                Proof.Lists.to_list h.users |> List.hd
+              in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
               let* () = Repo.Answers.save_profile ~db g.id [ a ] in
@@ -826,7 +845,7 @@ let suite =
           @@ with_db (fun db ->
               let* f = Rsvp.Builtin.Service.form (Migrate.context db) title in
               let draft =
-                D.Form.Question.make (prompt "Main?")
+                Domain.Form.Question.make (prompt "Main?")
                   (One (options [ "Fish"; "Beef" ]))
               in
               let* id = Repo.Questions.insert ~db f draft in
@@ -834,20 +853,22 @@ let suite =
               let user choice =
                 let* p = found db (one Gen.user) in
                 let* h = Repo.Households.get ~db p in
-                let g : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
+                let g : _ Domain.User.t =
+                  Proof.Lists.to_list h.users |> List.hd
+                in
                 let* a = answer g.id q [ choice ] in
                 let* () = Repo.Answers.save_profile ~db g.id [ a ] in
                 Lwt_result.return g.id
               in
               let* _ = user "Fish" in
               let* beef = user "Beef" in
-              let (D.Form.Question.Question d) = q in
+              let (Domain.Form.Question.Question d) = q in
               let revised =
-                D.Form.Question.update Language.En_gb q
-                  (D.Form.Question.make d.prompt (One (rows q [ "Beef" ])))
+                Domain.Form.Question.update Language.En_gb q
+                  (Domain.Form.Question.make d.prompt (One (rows q [ "Beef" ])))
               in
               let* answers = Repo.Answers.of_question ~db q in
-              let _, lost = D.Form.Answer.migrate answers revised in
+              let _, lost = Domain.Form.Answer.migrate answers revised in
               let* () = Repo.Answers.revise ~db revised ~dropping:lost in
               let* stored = Repo.Questions.get ~db id in
               let* left = Repo.Answers.of_question ~db stored in
@@ -861,7 +882,9 @@ let suite =
                        (Wire.Form.Question.encode Language.En_gb
                           ~key:(Fun.const "") stored);
                      Check.equal ~expected:[ beef ]
-                       (List.map (fun (D.Form.Answer.Answer a) -> a.user) left);
+                       (List.map
+                          (fun (Domain.Form.Answer.Answer a) -> a.user)
+                          left);
                    ])));
       case "deleting a form takes its questions and answers with it" (fun () ->
           outcome
@@ -871,7 +894,7 @@ let suite =
               let* () = invite db p [ e ] in
               let* f = form db e in
               let draft =
-                D.Form.Question.make (prompt "Coach?")
+                Domain.Form.Question.make (prompt "Coach?")
                   (One (options [ "Yes"; "No" ]))
               in
               let* id = Repo.Questions.insert ~db f draft in
@@ -908,7 +931,7 @@ let suite =
               let* () = invite db p [ a; b ] in
               let* f = form db b in
               let draft =
-                D.Form.Question.make (prompt "Coach?")
+                Domain.Form.Question.make (prompt "Coach?")
                   (One (options [ "Yes"; "No" ]))
               in
               let* id = Repo.Questions.insert ~db f draft in
@@ -941,7 +964,9 @@ let suite =
               let ask prompt =
                 Lwt_result.bind
                   (Repo.Questions.insert ~db f
-                     (D.Form.Question.make (Gen.english (text prompt)) Free))
+                     (Domain.Form.Question.make
+                        (Gen.english (text prompt))
+                        Free))
                   (Repo.Questions.get ~db)
               in
               let* a = ask "First" in
@@ -949,14 +974,14 @@ let suite =
               let* c = ask "Third" in
               let* added =
                 Repo.Forms.get ~db f
-                |> Lwt_result.map (fun (f : _ D.Form.t) -> f.questions)
+                |> Lwt_result.map (fun (f : _ Domain.Form.t) -> f.questions)
               in
               let* () = Repo.Questions.reorder ~db [ c; a; b ] in
               let* moved =
                 Repo.Forms.get ~db f
-                |> Lwt_result.map (fun (f : _ D.Form.t) -> f.questions)
+                |> Lwt_result.map (fun (f : _ Domain.Form.t) -> f.questions)
               in
-              let ids = List.map D.Form.Question.id in
+              let ids = List.map Domain.Form.Question.id in
               Lwt_result.return
                 (Check.all
                    [
@@ -968,7 +993,9 @@ let suite =
           @@ with_db (fun db ->
               let* p = found db (one Gen.user) in
               let* h = Repo.Households.get ~db p in
-              let u : _ D.User.t = Proof.Lists.to_list h.users |> List.hd in
+              let u : _ Domain.User.t =
+                Proof.Lists.to_list h.users |> List.hd
+              in
               let* () = Repo.User.promote ~db u.id in
               let* () =
                 Repo.User.update ~db { (one Gen.user) with id = u.id }
@@ -994,7 +1021,7 @@ let suite =
                 Port.each
                   (fun u ->
                     Lwt_result.map ignore
-                      (Repo.Households.join ~db (D.Household.join h u) []))
+                      (Repo.Households.join ~db (Domain.Household.join h u) []))
                   (List.tl users)
               in
               let* () = downgrade db "1.0.1" in
@@ -1006,7 +1033,7 @@ let suite =
               Lwt_result.return
                 (List.map data got
                  = List.map
-                     (fun (u : _ D.User.t) ->
+                     (fun (u : _ Domain.User.t) ->
                        { u with language = Language.En_gb })
                      users
                 && at = current)));
@@ -1024,7 +1051,7 @@ let suite =
                   (fun s ->
                     let* id = found db (one Gen.user) in
                     let* h = Repo.Households.get ~db id in
-                    Repo.Households.update ~db (D.Household.update h s))
+                    Repo.Households.update ~db (Domain.Household.update h s))
                   settings
               in
               let* before = Repo.Households.list ~db in
@@ -1068,14 +1095,14 @@ let suite =
               in
               let* q =
                 Repo.Questions.insert ~db f
-                  (D.Form.Question.make (prompt "A photo?") Photos)
+                  (Domain.Form.Question.make (prompt "A photo?") Photos)
               in
               let* first = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
               let* second = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
               let* () =
                 Repo.Answers.save ~db [ u ] f
                   [
-                    D.Form.Answer.Answer
+                    Domain.Form.Answer.Answer
                       {
                         user = u;
                         question = q;
@@ -1092,10 +1119,11 @@ let suite =
                 (Check.all
                    [
                      Check.holds "not read back"
-                       (List.concat_map D.Form.Answer.photos before
+                       (List.concat_map Domain.Form.Answer.photos before
                        = [ first; second ]);
                      Check.holds "not left"
-                       (List.concat_map D.Form.Answer.photos after = [ second ]);
+                       (List.concat_map Domain.Form.Answer.photos after
+                       = [ second ]);
                    ])));
       case "a 1.0.10 database gains the albums its mails link to" (fun () ->
           gains "1.0.10");
@@ -1103,7 +1131,7 @@ let suite =
         (fun () ->
           with_db (fun db ->
               let* a = Repo.Albums.insert ~db (one (Gen.album (G.return []))) in
-              let* _ = Repo.Mails.insert ~db (mail (D.Mail.Album a)) in
+              let* _ = Repo.Mails.insert ~db (mail (Domain.Mail.Album a)) in
               Repo.Albums.delete ~db a)
           |> expect_error conflict);
       case "a 1.0.9 database gains the photos its mails show" (fun () ->
@@ -1113,7 +1141,7 @@ let suite =
           with_db (fun db ->
               let* p = Repo.Photo.insert ~db (one (Gen.photo None)) in
               let* _ =
-                Repo.Mails.insert ~db (mail (D.Mail.Photo (Inline, p)))
+                Repo.Mails.insert ~db (mail (Domain.Mail.Photo (Inline, p)))
               in
               Repo.Photo.delete ~db p)
           |> expect_error conflict);
@@ -1134,20 +1162,22 @@ let suite =
               let groups =
                 List.map
                   (function
-                    | 0 -> D.Photo.Album.User (List.hd users)
+                    | 0 -> Domain.Photo.Album.User (List.hd users)
                     | 1 -> Household h
                     | 2 -> Event e
                     | _ -> Form f)
                   kinds
               in
-              let a = { a with audience = D.Photo.Album.audience groups } in
+              let a =
+                { a with audience = Domain.Photo.Album.audience groups }
+              in
               let* id = Repo.Albums.insert ~db a in
               let* got = Repo.Albums.get ~db id in
               let* edited =
                 Repo.Albums.update ~db
                   {
                     got with
-                    audience = D.Photo.Album.audience [];
+                    audience = Domain.Photo.Album.audience [];
                     access = Sharing;
                   }
               in
@@ -1158,7 +1188,7 @@ let suite =
                 && again
                    = {
                        got with
-                       audience = D.Photo.Album.audience [];
+                       audience = Domain.Photo.Album.audience [];
                        access = Sharing;
                      })));
       case "an event an album is for is kept until the album is not" (fun () ->
@@ -1167,7 +1197,7 @@ let suite =
               let a = one (Gen.album (G.return [])) in
               let* _ =
                 Repo.Albums.insert ~db
-                  { a with audience = D.Photo.Album.audience [ Event e ] }
+                  { a with audience = Domain.Photo.Album.audience [ Event e ] }
               in
               Repo.Events.delete ~db e)
           |> expect_error conflict);
@@ -1179,8 +1209,8 @@ let suite =
               let* album = Repo.Albums.insert ~db a in
               let at hour =
                 Result.to_option
-                  (D.Calendar.make_datetime ~year:2026 ~month:6 ~day:20 ~hour
-                     ~minute:0)
+                  (Domain.Calendar.make_datetime ~year:2026 ~month:6 ~day:20
+                     ~hour ~minute:0)
               in
               let* late =
                 Repo.Photo.insert ~db
@@ -1197,13 +1227,17 @@ let suite =
               let* () =
                 Repo.Album_photo.insert ~db album [ undated; late; early; late ]
               in
-              let* photos = Repo.Album_photo.of_albums ~db [ album ] in
+              let* stored = Repo.Albums.get ~db album in
+              let* photos = Repo.Album_photo.of_albums ~db [ stored ] in
               let* albums = Repo.Album_photo.of_photo ~db late in
               Lwt_result.return
                 (Check.all
                    [
                      Check.holds "not in the order taken"
-                       (List.map (fun (_, (p : _ D.Photo.t)) -> p.id) photos
+                       (List.concat_map
+                          (fun (_, photos) ->
+                            List.map (fun (p : _ Domain.Photo.t) -> p.id) photos)
+                          photos
                        = [ early; late; undated ]);
                      Check.holds "not in its album" (albums = [ album ]);
                    ])));
@@ -1218,7 +1252,7 @@ let suite =
               let* found = Repo.Photo.of_digest ~db p.digest in
               let* missing =
                 Repo.Photo.of_digest ~db
-                  (Option.get (D.Photo.digest (String.make 64 'f')))
+                  (Option.get (Domain.Photo.digest (String.make 64 'f')))
               in
               Lwt_result.return
                 (got = { p with id } && found = Some got && missing = None)));
@@ -1258,13 +1292,13 @@ let suite =
                 Port.each
                   (fun u ->
                     Lwt_result.map ignore
-                      (Repo.Households.join ~db (D.Household.join h u) []))
+                      (Repo.Households.join ~db (Domain.Household.join h u) []))
                   (List.tl users)
               in
               let* before = Repo.User.list ~db in
               let* () =
                 Port.each
-                  (fun (u : _ D.User.t) ->
+                  (fun (u : _ Domain.User.t) ->
                     Repo.User.update_sign_in ~db u.id Email)
                   before
               in
@@ -1276,7 +1310,7 @@ let suite =
               Lwt_result.return
                 (after
                 = List.map
-                    (fun (u : _ D.User.t) -> { u with sign_in = Link })
+                    (fun (u : _ Domain.User.t) -> { u with sign_in = Link })
                     before)));
       case "new users are not admins" (fun () ->
           outcome
@@ -1286,6 +1320,6 @@ let suite =
               Lwt_result.return
                 (Check.holds "nobody is an admin"
                    (List.for_all
-                      (fun (u : _ D.User.t) -> not u.admin)
+                      (fun (u : _ Domain.User.t) -> not u.admin)
                       (Proof.Lists.to_list h.users)))));
     ]

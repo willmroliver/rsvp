@@ -119,7 +119,7 @@ let mail (config : Config.t) req email codes =
   | _ :: _ ->
       Lwt.async (fun () ->
           match%lwt
-            deliver config
+            Mail.deliver config
               (Page.Mail.code (lang req) ~origin:config.origin email
                  (List.map
                     (fun ((u : _ Domain.User.t), code) ->
@@ -189,15 +189,18 @@ let identify (config : Config.t) inner req =
   match Platform.Auth.Session.read ~secure:(Config.secure config) req with
   | None -> inner req
   | Some (id, user) ->
+      let claimed =
+        let open Option.Syntax in
+        let* u, proof = user in
+        let+ p =
+          Result.to_option
+            (Option.fold ~none:(Ok Domain.Auth.Link)
+               ~some:Wire.Auth.proof.decode proof)
+        in
+        (Domain.User.Id u, p)
+      in
       let%lwt found =
-        sql req (fun ctx ->
-            Service.identify ctx (Domain.Auth.Id id)
-              (Option.bind user (fun (u, proof) ->
-                   Result.to_option
-                     (Result.map
-                        (fun p -> (Domain.User.Id u, p))
-                        (Option.fold ~none:(Ok Domain.Auth.Link)
-                           ~some:Wire.Auth.proof.decode proof)))))
+        sql req (fun ctx -> Service.identify ctx (Domain.Auth.Id id) claimed)
       in
       Result.iter
         (fun ((l : link), user) ->

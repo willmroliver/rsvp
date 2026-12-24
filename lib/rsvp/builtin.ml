@@ -87,7 +87,7 @@ module Mails = struct
        subject;
        content = Col (Lists.make (paragraph welcome) [ Invite; paragraph keep ]);
      }
-      : (Mail.draft, unit) Mail.t)
+      : Mail.((draft, unit) t))
 
   let replied =
     let+ subject = text (fun l -> l.mail.rsvp_subject)
@@ -97,7 +97,7 @@ module Mails = struct
        subject;
        content = Col (Lists.make (paragraph thanks) [ Replies; Invite ]);
      }
-      : (Mail.draft, unit) Mail.t)
+      : Mail.((draft, unit) t))
 end
 
 let content =

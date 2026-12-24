@@ -8,7 +8,7 @@ val file :
   zone ->
   origin:Uri.t ->
   now:float ->
-  Domain.Event.id Domain.Event.t list ->
+  Domain.Event.(id t) list ->
   string
 
 val google : Lang.t -> zone -> _ Domain.Event.t -> Uri.t

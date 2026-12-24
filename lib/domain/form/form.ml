@@ -13,7 +13,7 @@ type 'id t = {
   id : 'id;
   place : place;
   title : Text.t Localised.t;
-  questions : (Question.id, Choice.id) Question.t list;
+  questions : Question.((id, Choice.id) t) list;
 }
 
 type _ field = Title : Text.t field

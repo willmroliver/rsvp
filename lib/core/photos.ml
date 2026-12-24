@@ -4,11 +4,11 @@ open Lwt_result.Syntax
 module Album = Photo.Album
 
 type subject =
-  ( User.id User.t,
+  ( User.(id t),
     Household.t,
-    Event.id Event.t,
-    Album.id Album.t,
-    Form.id Form.t )
+    Event.(id t),
+    Album.(id t),
+    Form.(id t) )
   Photo.within
 
 let selection : subject -> Photo.selection = function
@@ -21,24 +21,24 @@ let selection : subject -> Photo.selection = function
 
 type overview = {
   selection : Photo.selection;
-  photos : Photo.id Photo.t Encoding.Listing.page;
-  uploads : (Household.t * (User.id User.t * int) list) list;
-  events : Event.id Event.t list;
-  albums : Album.id Album.t list;
-  forms : Form.id Form.t list;
+  photos : Photo.(id t) Encoding.Listing.page;
+  uploads : (Household.t * (User.(id t) * int) list) list;
+  events : Event.(id t) list;
+  albums : Album.(id t) list;
+  forms : Form.(id t) list;
 }
 
 type 'within view = {
   within : 'within;
-  photo : Photo.id Photo.t;
-  uploader : User.id User.t option;
-  before : Photo.id Photo.t option;
-  after : Photo.id Photo.t option;
+  photo : Photo.(id t);
+  uploader : User.(id t) option;
+  before : Photo.(id t) option;
+  after : Photo.(id t) option;
 }
 
 type filed = {
   subject : subject;
-  albums : Album.id Album.t list;
+  albums : Album.(id t) list;
   chosen : Album.id list;
 }
 
@@ -57,7 +57,7 @@ module Make
 struct
   open Context
 
-  let store ctx ~bucket ~file ((p : Photo.draft Photo.t), content) =
+  let store ctx ~bucket ~file ((p : Photo.(draft t)), content) =
     let* existing = S.Photos.of_digest ~db:ctx.db p.digest in
     match existing with
     | Some found -> Lwt_result.return found.id
@@ -115,8 +115,8 @@ struct
         let+ all = S.Photos.list ~db:ctx.db in
         List.filter_map (Photo.during e.schedule) all
     | Album a ->
-        let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a.id ] in
-        List.map snd photos
+        let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a ] in
+        List.concat_map snd photos
     | Answered f ->
         let* answers = S.Answers.list ~db:ctx.db f.questions in
         S.Photos.of_ids ~db:ctx.db (List.concat_map Form.Answer.photos answers)

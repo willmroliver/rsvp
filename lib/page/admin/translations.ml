@@ -1,23 +1,24 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
 let cell (ctx : Common.Context.t)
-    ({ id; text = t } : (D.Localised.id, D.Text.t) D.Localised.text) language =
+    ({ id; text = t } : Domain.((Localised.id, Text.t) Localised.text)) language
+    =
   let source, written = t.source in
   match List.assoc_opt language t.translations with
   | _ when language = source ->
       [
         Forms.link
           (Path.link Path.admin_translation id)
-          [ txt (D.Text.to_string written) ];
+          [ txt (Domain.Text.to_string written) ];
         txt " ";
         small [ txt ctx.lang.translations.source ];
       ]
-  | Some { D.Localised.text; stale = false } -> [ txt (D.Text.to_string text) ]
-  | Some { D.Localised.text; stale = true } ->
+  | Some { Domain.Localised.text; stale = false } ->
+      [ txt (Domain.Text.to_string text) ]
+  | Some { Domain.Localised.text; stale = true } ->
       [
-        txt (D.Text.to_string text);
+        txt (Domain.Text.to_string text);
         txt " ";
         small [ txt ctx.lang.translations.out_of_date ];
       ]
@@ -47,10 +48,10 @@ let view (v : Core.Admin.Translations.view) (ctx : Common.Context.t) =
           v.translated;
       ])
 
-type suggestions = Off | On of (Language.t * D.Text.t) list
+type suggestions = Off | On of (Language.t * Domain.Text.t) list
 
 let edit suggestions
-    ({ id; text = t } : (D.Localised.id, D.Text.t) D.Localised.text)
+    ({ id; text = t } : Domain.((Localised.id, Text.t) Localised.text))
     (ctx : Common.Context.t) =
   let source, written = t.source in
   let suggested = match suggestions with Off -> [] | On s -> s in
@@ -68,7 +69,7 @@ let edit suggestions
               ( language,
                 ctx.lang.translations.language_suggested ~language:name,
                 Some text )
-        | None, Some { D.Localised.text; stale = true } ->
+        | None, Some { Domain.Localised.text; stale = true } ->
             Some
               ( language,
                 ctx.lang.translations.language_out_of_date ~language:name,
@@ -83,7 +84,8 @@ let edit suggestions
          (fun (language, _, text) ->
            Option.map
              (fun text ->
-               (Wire.Localised.language.encode language, D.Text.to_string text))
+               ( Wire.Localised.language.encode language,
+                 Domain.Text.to_string text ))
              text)
          others)
   in
@@ -91,7 +93,7 @@ let edit suggestions
     ~crumbs:
       [ (ctx.lang.nav.translations, Path.link Path.admin_translations ()) ]
     ~actions:
-      (match (suggestions, D.Localised.status t) with
+      (match (suggestions, Domain.Localised.status t) with
       | On _, (Untranslated | Stale) ->
           [
             Forms.button_form ~csrf:ctx.csrf
@@ -114,13 +116,14 @@ let edit suggestions
             Forms.form ~csrf:ctx.csrf
               ~action:(Path.link Path.admin_translation id)
               ~submit:[ txt ctx.lang.words.save ]
-              (Details.view [ (Language.name source, D.Text.to_string written) ]
+              (Details.view
+                 [ (Language.name source, Domain.Text.to_string written) ]
               :: List.map
                    (fun (language, label, _) ->
                      Widget.render ~words:ctx.lang.words
                        ~name:(Wire.Localised.language.encode language)
                        ~label
-                       ~encode:(fun t -> [ D.Text.to_string t ])
+                       ~encode:(fun t -> [ Domain.Text.to_string t ])
                        (Input { kind = Text; placeholder = "" })
                        entry)
                    others);

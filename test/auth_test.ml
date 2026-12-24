@@ -1,14 +1,13 @@
 open Harness
 open Persistence.Sqlite3
 module G = QCheck2.Gen
-module D = Domain
 module Lists = Proof.Lists
 module Error = Port.Error
 open Lwt_result.Syntax
 module Users = Core.Admin.Users.Make (Migrate.Context) (Stores)
 
-let ids (h : D.Household.t) =
-  List.map (fun (u : _ D.User.t) -> u.id) (Lists.to_list h.users)
+let ids (h : Domain.Household.t) =
+  List.map (fun (u : _ Domain.User.t) -> u.id) (Lists.to_list h.users)
 
 let with_db f =
   Lwt_main.run
@@ -29,7 +28,7 @@ let household db n =
       (fun _ ->
         Lwt_result.map ignore
           (Repo.Households.join ~db
-             (D.Household.join h (G.generate1 Gen.user))
+             (Domain.Household.join h (G.generate1 Gen.user))
              []))
       (List.init (n - 1) Fun.id)
   in
@@ -40,30 +39,33 @@ let suite =
     [
       property "a link covers only users of its own household" Gen.household
         (fun h ->
-          Option.is_some (D.Auth.make h ~links:[] (ids h))
-          && Option.is_none (D.Auth.make h ~links:[] (D.User.Id 999 :: ids h))
-          && Option.is_none (D.Auth.make h ~links:[] []));
+          Option.is_some (Domain.Auth.make h ~links:[] (ids h))
+          && Option.is_none
+               (Domain.Auth.make h ~links:[] (Domain.User.Id 999 :: ids h))
+          && Option.is_none (Domain.Auth.make h ~links:[] []));
       property "a link has its people's language only when they all share it"
         Gen.household (fun h ->
-          match D.Auth.make h ~links:[] (ids h) with
+          match Domain.Auth.make h ~links:[] (ids h) with
           | None -> false
           | Some l -> (
               let spoken =
                 List.map
-                  (fun (u : _ D.User.t) -> u.language)
+                  (fun (u : _ Domain.User.t) -> u.language)
                   (Lists.to_list l.users)
               in
-              match D.Auth.language l with
+              match Domain.Auth.language l with
               | Some language -> List.for_all (( = ) language) spoken
               | None -> List.exists (( <> ) (List.hd spoken)) spoken));
       property "a token signs in as its link and nothing else"
         G.(int_range 1 100_000)
         (fun n ->
-          let id = D.Auth.Id n in
+          let id = Domain.Auth.Id n in
           let config = Config_test.config in
           let link = Handler.Common.auth_link in
           let token = Handler.Common.token config link id in
-          let other = Handler.Common.token config link (D.Auth.Id (n + 1)) in
+          let other =
+            Handler.Common.token config link (Domain.Auth.Id (n + 1))
+          in
           let forged =
             Wire.Auth.id_codec.encode id
             ^ "-"
@@ -78,7 +80,7 @@ let suite =
           let config = Config_test.config in
           let calendar = Handler.Common.calendar_user in
           let link = Handler.Common.auth_link in
-          let token = Handler.Common.token config calendar (D.User.Id n) in
+          let token = Handler.Common.token config calendar (Domain.User.Id n) in
           let segment =
             List.nth
               (String.split_on_char '/'
@@ -88,10 +90,10 @@ let suite =
           Option.bind
             (Path.parse Path.calendar (Fun.const segment))
             (Handler.Common.of_token config calendar)
-          = Some (D.User.Id n)
+          = Some (Domain.User.Id n)
           && Handler.Common.of_token config link token = None
           && Handler.Common.of_token config calendar
-               (Handler.Common.token config link (D.Auth.Id n))
+               (Handler.Common.token config link (Domain.Auth.Id n))
              = None);
       case "an admin can make and unmake others but not unmake themselves"
         (fun () ->
@@ -100,9 +102,9 @@ let suite =
               let ctx = Migrate.context db in
               let* h = household db 2 in
               let a = List.hd (ids h) and b = List.nth (ids h) 1 in
-              let admin u (h : D.Household.t) =
+              let admin u (h : Domain.Household.t) =
                 List.exists
-                  (fun (x : _ D.User.t) -> x.id = u && x.admin)
+                  (fun (x : _ Domain.User.t) -> x.id = u && x.admin)
                   (Lists.to_list h.users)
               in
               let* _ = Users.promote ctx b in
@@ -120,7 +122,9 @@ let suite =
       case "a user can be on only one link" (fun () ->
           with_db (fun db ->
               let* h = household db 2 in
-              let link users = Option.get (D.Auth.make h ~links:[] users) in
+              let link users =
+                Option.get (Domain.Auth.make h ~links:[] users)
+              in
               let* _ = Repo.Links.insert ~db (link (ids h)) in
               Repo.Links.insert ~db (link [ List.hd (ids h) ]))
           |> function
@@ -132,7 +136,7 @@ let suite =
               let* h = household db 2 in
               let* id =
                 Repo.Links.insert ~db
-                  (Option.get (D.Auth.make h ~links:[] (ids h)))
+                  (Option.get (Domain.Auth.make h ~links:[] (ids h)))
               in
               let* () = Repo.User.delete ~db (List.hd (ids h)) in
               let* l = Repo.Links.get ~db id in
@@ -140,7 +144,7 @@ let suite =
                 (Check.equal
                    ~expected:(List.tl (ids h))
                    (List.map
-                      (fun (u : _ D.User.t) -> u.id)
+                      (fun (u : _ Domain.User.t) -> u.id)
                       (Lists.to_list l.users)))));
       case "a link whose only person is removed no longer exists" (fun () ->
           with_db (fun db ->
@@ -148,7 +152,7 @@ let suite =
               let first = List.hd (ids h) in
               let* id =
                 Repo.Links.insert ~db
-                  (Option.get (D.Auth.make h ~links:[] [ first ]))
+                  (Option.get (Domain.Auth.make h ~links:[] [ first ]))
               in
               let* () = Repo.User.delete ~db first in
               Repo.Links.get ~db id)
@@ -178,16 +182,17 @@ let suite =
               let* events = Repo.Event_users.of_users ~db (ids h) in
               Lwt_result.return
                 (Check.equal
-                   ~expected:[ (a, Some D.Event.Accepted); (b, Some Declined) ]
+                   ~expected:
+                     [ (a, Some Domain.Event.Accepted); (b, Some Declined) ]
                    (List.map
-                      (fun (r : D.Event.user) -> (r.user.id, r.response))
+                      (fun (r : Domain.Event.user) -> (r.user.id, r.response))
                       events))));
       property ~count:20
         "an address finds each linked person with it, whatever its case"
         G.(pair Gen.email_string Gen.email_string)
         (fun (shared, other) ->
           QCheck2.assume (shared <> other);
-          let parse s = Result.get_ok (D.Contact.parse_email s) in
+          let parse s = Result.get_ok (Domain.Contact.parse_email s) in
           let found =
             with_db (fun db ->
                 let* h = household db 3 in
@@ -198,7 +203,7 @@ let suite =
                 in
                 let* () =
                   Port.each
-                    (fun ((u : _ D.User.t), e) ->
+                    (fun ((u : _ Domain.User.t), e) ->
                       Repo.User.update ~db { u with email = Some (parse e) })
                     [ (a, shared); (b, shared); (c, other) ]
                 in
@@ -208,16 +213,17 @@ let suite =
                     Caqti_request.Infix.(
                       (Caqti_type.int ->. Caqti_type.unit)
                         "UPDATE user SET email = upper(email) WHERE id = ?")
-                    (D.User.id_to_int c.id)
+                    (Domain.User.id_to_int c.id)
                   |> Lwt_result.map_error (fun e ->
                       Error.Backend (Caqti_error.show e))
                 in
                 let* l =
                   Repo.Links.insert ~db
-                    (Option.get (D.Auth.make h ~links:[] [ a.id; c.id ]))
+                    (Option.get (Domain.Auth.make h ~links:[] [ a.id; c.id ]))
                 in
                 let ids =
-                  List.map (fun ((u : _ D.User.t), (k : _ D.Auth.link)) ->
+                  List.map
+                    (fun ((u : _ Domain.User.t), (k : _ Domain.Auth.link)) ->
                       (u.id, k.id))
                 in
                 let* shared =
@@ -234,12 +240,13 @@ let suite =
       property "a user already on one link cannot join another" Gen.household
         (fun h ->
           let first = List.hd (ids h) in
-          let taken = Option.get (D.Auth.make h ~links:[] [ first ]) in
-          let saved = D.Auth.with_id (D.Auth.Id 1) taken in
-          Option.is_none (D.Auth.make h ~links:[ saved ] [ first ])
+          let taken = Option.get (Domain.Auth.make h ~links:[] [ first ]) in
+          let saved = Domain.Auth.with_id (Domain.Auth.Id 1) taken in
+          Option.is_none (Domain.Auth.make h ~links:[ saved ] [ first ])
           && (not
                 (List.exists
-                   (fun (u : _ D.User.t) -> u.id = first)
-                   (D.Auth.unlinked h [ saved ])))
-          && Option.is_some (D.Auth.rescope h ~links:[ saved ] saved [ first ]));
+                   (fun (u : _ Domain.User.t) -> u.id = first)
+                   (Domain.Auth.unlinked h [ saved ])))
+          && Option.is_some
+               (Domain.Auth.rescope h ~links:[ saved ] saved [ first ]));
     ]

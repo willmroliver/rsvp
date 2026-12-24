@@ -2,8 +2,6 @@ open Petrol
 open Petrol.Sqlite3
 open Sql
 open Table.Photo
-module D = Domain
-module W = Wire.Photo.Model
 module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
@@ -32,21 +30,24 @@ let decode (key, (name, (uploader, (kind, (w, (h, (at, (text, ())))))))) =
   let+ format = invalid "format" (Wire.Photo.format_codec.decode kind)
   and+ digest =
     invalid "digest"
-      (Option.to_result ~none:("not a digest: " ^ name) (D.Photo.digest name))
+      (Option.to_result ~none:("not a digest: " ^ name)
+         (Domain.Photo.digest name))
   and+ taken =
     invalid "taken"
       ((Encoding.Field.optional Wire.Calendar.codec).decode (opt at))
-  and+ caption = Wire.Photo.decode [ (W.name Caption, opt text) ] in
+  and+ caption =
+    Wire.Photo.decode [ (Wire.Photo.Model.name Caption, opt text) ]
+  in
   ({
-     id = D.Photo.Id key;
+     id = Domain.Photo.Id key;
      digest;
-     uploader = Option.map (fun u -> D.User.Id u) uploader;
+     uploader = Option.map (fun u -> Domain.User.Id u) uploader;
      format;
      dims = { width = w; height = h };
      taken;
      caption;
    }
-    : _ D.Photo.t)
+    : _ Domain.Photo.t)
 
 let joined () =
   let key, key_ref = Expr.as_ id ~name:"photo_pk" in
@@ -57,7 +58,7 @@ let joined () =
   let h, h_ref = Expr.as_ height ~name:"height" in
   let at, at_ref = Expr.as_ (Expr.nullable taken) ~name:"taken" in
   let text, text_ref =
-    Expr.as_ (Expr.nullable caption) ~name:(W.name Caption)
+    Expr.as_ (Expr.nullable caption) ~name:(Wire.Photo.Model.name Caption)
   in
   ( Query.select Expr.[ key; name; by; kind; w; h; at; text ] ~from:table,
     key_ref,
@@ -78,14 +79,16 @@ let outside ~db album =
               |> Query.where
                    Expr.(
                      Table.Album_photo.album_id
-                     = i (D.Photo.Album.id_to_int album)))))
+                     = i (Domain.Photo.Album.id_to_int album)))))
   |> collect db decode
-  |> Lwt_result.map D.Photo.chronological
+  |> Lwt_result.map Domain.Photo.chronological
 
 let get ~db p =
-  select () |> Query.where Expr.(id = i (D.Photo.id_to_int p)) |> find db decode
+  select ()
+  |> Query.where Expr.(id = i (Domain.Photo.id_to_int p))
+  |> find db decode
 
-let of_digest ~db (d : D.Photo.digest) =
+let of_digest ~db (d : Domain.Photo.digest) =
   select ()
   |> Query.where Expr.(digest = s (d :> string))
   |> collect db decode
@@ -93,38 +96,38 @@ let of_digest ~db (d : D.Photo.digest) =
 
 let of_uploader ~db u =
   select ()
-  |> Query.where Expr.(uploader_id = i (D.User.id_to_int u))
+  |> Query.where Expr.(uploader_id = i (Domain.User.id_to_int u))
   |> collect db decode
 
-let insert ~db (p : D.Photo.draft D.Photo.t) =
+let insert ~db (p : Domain.Photo.(draft t)) =
   Query.insert ~table
     ~values:
       [
         Expr.(digest := s (p.digest :> string));
         Option.fold ~none:(Expr.unset uploader_id)
-          ~some:(fun u -> Expr.(uploader_id := i (D.User.id_to_int u)))
+          ~some:(fun u -> Expr.(uploader_id := i (Domain.User.id_to_int u)))
           p.uploader;
         Expr.(format := s (Wire.Photo.format_codec.encode p.format));
         Expr.(width := i p.dims.width);
         Expr.(height := i p.dims.height);
         maybe taken (Option.map Wire.Calendar.codec.encode p.taken);
-        maybe caption (Option.map D.Text.to_string p.caption);
+        maybe caption (Option.map Domain.Text.to_string p.caption);
       ]
   |> Sql.insert db
-  |> Lwt_result.map (fun n -> D.Photo.Id n)
+  |> Lwt_result.map (fun n -> Domain.Photo.Id n)
 
-let update ~db (p : D.Photo.id D.Photo.t) =
+let update ~db (p : Domain.Photo.(id t)) =
   Query.update ~table
-    ~set:[ maybe caption (Option.map D.Text.to_string p.caption) ]
-  |> Query.where Expr.(id = i (D.Photo.id_to_int p.id))
+    ~set:[ maybe caption (Option.map Domain.Text.to_string p.caption) ]
+  |> Query.where Expr.(id = i (Domain.Photo.id_to_int p.id))
   |> exec db
 
 let delete ~db p =
   Query.delete ~from:table
-  |> Query.where Expr.(id = i (D.Photo.id_to_int p))
+  |> Query.where Expr.(id = i (Domain.Photo.id_to_int p))
   |> exec db
 
 let of_ids ~db ids =
   select ()
-  |> Query.where (one_of id (List.map D.Photo.id_to_int ids))
+  |> Query.where (one_of id (List.map Domain.Photo.id_to_int ids))
   |> collect db decode

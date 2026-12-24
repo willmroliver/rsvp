@@ -1,13 +1,11 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
-module W = Wire.Mail
 module Lists = Proof.Lists
 
 let style = Css.mails
 
 let hook (l : Lang.t) = function
-  | D.Mail.Invited -> l.mails.with_invitation_links
+  | Domain.Mail.Invited -> l.mails.with_invitation_links
   | Replied -> l.mails.as_rsvp_copies
 
 let list mails (ctx : Common.Context.t) =
@@ -24,12 +22,12 @@ let list mails (ctx : Common.Context.t) =
       p [ txt l.mails.intro ];
       Table.view ~empty:l.mails.no_emails_yet
         ~headers:[ l.mails.subject; l.mails.sent ]
-        ~row:(fun ((m : (_, _) D.Mail.t), hooks) ->
+        ~row:(fun ((m : (_, _) Domain.Mail.t), hooks) ->
           [
             [
               Forms.link
                 (Path.link Path.admin_mail m.id)
-                [ txt (D.Text.local l.language m.subject) ];
+                [ txt (Domain.Text.local l.language m.subject) ];
             ];
             [ txt (String.concat ", " (List.map (hook l) hooks)) ];
           ])
@@ -37,7 +35,7 @@ let list mails (ctx : Common.Context.t) =
     ]
 
 let titled (l : Lang.t) title =
-  Option.fold ~none:"" ~some:(D.Text.local l.language) title
+  Option.fold ~none:"" ~some:(Domain.Text.local l.language) title
 
 let photo (l : Lang.t) ~available id =
   Option.fold ~none:"" ~some:(Record.Photo.name l)
@@ -49,7 +47,7 @@ let thumbnail (ctx : Common.Context.t) ~available id =
     (Core.Mails.photo available id)
 
 let named (l : Lang.t) ~available = function
-  | D.Mail.Text _ -> l.mails.paragraph
+  | Domain.Mail.Text _ -> l.mails.paragraph
   | Header _ -> l.mails.heading
   | Divider -> l.mails.divider
   | Event id ->
@@ -57,14 +55,14 @@ let named (l : Lang.t) ~available = function
         ~title:
           (titled l
              (Option.map
-                (fun (e : _ D.Event.t) -> e.title)
+                (fun (e : _ Domain.Event.t) -> e.title)
                 (Core.Mails.event available id)))
   | Form id ->
       l.mails.form
         ~title:
           (titled l
              (Option.map
-                (fun (f : _ D.Form.t) -> f.title)
+                (fun (f : _ Domain.Form.t) -> f.title)
                 (Core.Mails.form available id)))
   | Photo (_, id) -> l.mails.photo ~name:(photo l ~available id)
   | Album id ->
@@ -72,7 +70,7 @@ let named (l : Lang.t) ~available = function
         ~title:
           (titled l
              (Option.map
-                (fun (a : _ D.Photo.Album.t) -> a.title)
+                (fun (a : _ Domain.Photo.Album.t) -> a.title)
                 (Core.Mails.album available id)))
   | Invite -> l.mails.their_invitation
   | Replies -> l.mails.their_replies
@@ -80,7 +78,7 @@ let named (l : Lang.t) ~available = function
   | Col _ -> l.mails.column
 
 let icon = function
-  | D.Mail.Text _ -> Icon.Text
+  | Domain.Mail.Text _ -> Icon.Text
   | Header _ -> FormatHeaderPound
   | Divider -> Minus
   | Event _ -> CalendarOutline
@@ -94,7 +92,7 @@ let icon = function
   | Col _ -> RectangleOutline
 
 let group (l : Lang.t) = function
-  | D.Mail.Text _ | Header _ | Divider -> l.mails.writing
+  | Domain.Mail.Text _ | Header _ | Divider -> l.mails.writing
   | Invite | Replies -> l.mails.for_the_guest
   | Row _ | Col _ -> l.mails.layout
   | Event _ -> l.nav.events
@@ -103,7 +101,8 @@ let group (l : Lang.t) = function
   | Album _ -> l.nav.albums
 
 let chooser (ctx : Common.Context.t) ~grouped path id =
-  Menu.view ~id:(W.named "choose" path)
+  Menu.view
+    ~id:(Wire.Mail.named "choose" path)
     [ Icon.view ImageOutline; txt ctx.lang.mails.choose_photo ]
     (List.map
        (fun (album, photos) ->
@@ -112,14 +111,16 @@ let chooser (ctx : Common.Context.t) ~grouped path id =
               [
                 txt
                   (Option.fold ~none:ctx.lang.albums.not_in_album
-                     ~some:(fun (a : _ D.Photo.Album.t) ->
-                       D.Text.local ctx.lang.language a.title)
+                     ~some:(fun (a : _ Domain.Photo.Album.t) ->
+                       Domain.Text.local ctx.lang.language a.title)
                      album);
               ])
            [
              Part.Photo.pick ~kind:`Radio
                ~chosen:[ Wire.Photo.id_codec.encode id ]
-               ctx ~name:(W.photo_name path) photos;
+               ctx
+               ~name:(Wire.Mail.photo_name path)
+               photos;
            ])
        grouped)
 
@@ -130,8 +131,8 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
   let action ?(tone = Forms.Class.quiet) change =
     [
       a_button_type `Submit;
-      a_name W.action;
-      a_text_value ((W.edit_codec ids).encode change);
+      a_name Wire.Mail.action;
+      a_text_value ((Wire.Mail.edit_codec ids).encode change);
       a_class [ tone ];
     ]
   in
@@ -157,7 +158,8 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
             @
             if siblings > 1 then
               [
-                Delete.confirm ~id:(W.named "part" path)
+                Delete.confirm
+                  ~id:(Wire.Mail.named "part" path)
                   (button ~tone:Forms.Class.danger (Remove path) TrashCanOutline
                      l.words.remove);
               ]
@@ -165,23 +167,25 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
         ]
   in
   let text widget label =
-    Widget.render ~words:l.words ~name:(W.text_name path) ~label
+    Widget.render ~words:l.words ~name:(Wire.Mail.text_name path) ~label
       ~encode:(fun s -> [ s ])
       widget entry
   in
   let note s = [ p [ small [ txt s ] ] ] in
   let body =
     match e with
-    | D.Mail.Text _ -> [ text (Area { placeholder = "" }) l.mails.paragraph ]
+    | Domain.Mail.Text _ ->
+        [ text (Area { placeholder = "" }) l.mails.paragraph ]
     | Header _ ->
         [
-          Widget.render ~words:l.words ~name:(W.level_name path)
+          Widget.render ~words:l.words
+            ~name:(Wire.Mail.level_name path)
             ~label:l.mails.size
-            ~encode:(fun level -> [ W.level_codec.encode level ])
+            ~encode:(fun level -> [ Wire.Mail.level_codec.encode level ])
             (Segments
                (List.map
-                  (fun level -> (level, W.level_codec.encode level))
-                  D.Mail.levels))
+                  (fun level -> (level, Wire.Mail.level_codec.encode level))
+                  Domain.Mail.levels))
             entry;
           text (Input { kind = Text; placeholder = "" }) l.mails.heading;
         ]
@@ -190,12 +194,13 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
     | Photo (_, id) ->
         thumbnail ctx ~available id
         @ [
-            Widget.render ~words:l.words ~name:(W.placement_name path)
+            Widget.render ~words:l.words
+              ~name:(Wire.Mail.placement_name path)
               ~label:l.mails.placement
-              ~encode:(fun p -> [ W.placement_codec.encode p ])
+              ~encode:(fun p -> [ Wire.Mail.placement_codec.encode p ])
               (Segments
                  [
-                   (D.Mail.Inline, l.mails.in_the_email);
+                   (Domain.Mail.Inline, l.mails.in_the_email);
                    (Attached, l.mails.attached);
                  ])
               entry;
@@ -212,7 +217,7 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
               (path @ [ i ]) child)
           (Lists.to_list children)
         @
-        let menu = W.named "add" path in
+        let menu = Wire.Mail.named "add" path in
         [
           Menu.view ~id:menu
             [ Icon.view Plus; txt l.mails.add_part ]
@@ -226,10 +231,10 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
                           (Add (path, blank))
                           (icon blank)
                           (match blank with
-                          | D.Mail.Photo _ -> l.photos.photo
+                          | Domain.Mail.Photo _ -> l.photos.photo
                           | blank -> named l ~available blank))
                       (Lists.to_list blanks)))
-               (Lists.group (group l) (W.blanks ids)));
+               (Lists.group (group l) (Wire.Mail.blanks ids)));
         ]
   in
   fieldset
@@ -243,7 +248,7 @@ let rec part (ctx : Common.Context.t) ~available ~grouped entry ~siblings path e
 
 let editor (ctx : Common.Context.t) ~action ~available ~grouped tree entry =
   let l = ctx.lang in
-  let content = W.Model.name D.Mail.Content in
+  let content = Wire.Mail.Model.name Domain.Mail.Content in
   Forms.form
     ~a:[ Css.cls style ]
     ~csrf:ctx.csrf ~action
@@ -262,7 +267,7 @@ let editor (ctx : Common.Context.t) ~action ~available ~grouped tree entry =
     @ Entry.problems l.words entry
     @ [
         Widget.render ~words:l.words
-          ~name:(W.Model.name D.Mail.Subject)
+          ~name:(Wire.Mail.Model.name Domain.Mail.Subject)
           ~label:l.mails.subject
           ~encode:(fun s -> [ s ])
           (Input { kind = Text; placeholder = "" })
@@ -321,7 +326,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
       v.hooks
   in
   Layout.admin
-    ~title:(D.Text.local l.language mail.subject)
+    ~title:(Domain.Text.local l.language mail.subject)
     ~crumbs:[ (l.nav.mails, Path.link Path.admin_mails ()) ]
     ~actions:
       (Forms.button_link
@@ -365,12 +370,15 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
                       | Some _ | None ->
                           Forms.button_form ~csrf:ctx.csrf
                             ~action:(Path.link Path.admin_mail_hook mail.id)
-                            ~fields:[ (W.hook, W.hook_codec.encode h) ]
+                            ~fields:
+                              [
+                                (Wire.Mail.hook, Wire.Mail.hook_codec.encode h);
+                              ]
                             ~a:[ a_class [ Forms.Class.quiet ] ]
                             [ Icon.(view Check); txt l.mails.use_this_one ]);
                     ];
                 ])
-            D.Mail.hooks);
+            Domain.Mail.hooks);
       Card.view
         (h2 [ txt l.mails.preview ]
         :: p [ txt l.mails.preview_explained ]
@@ -390,31 +398,31 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
            (fun (text, audience) ->
              ( text,
                Path.with_query
-                 (W.audience_query audience)
+                 (Wire.Mail.audience_query audience)
                  (Path.link Path.admin_mail_send v.mail.id),
                audience = v.audience ))
            choices);
     ]
   in
-  let guest (u : D.User.id D.User.t) =
+  let guest (u : Domain.User.(id t)) =
     let notes =
       (match u.email with Some _ -> [] | None -> [ l.mails.no_email_address ])
       @ (if
            List.exists
-             (fun link -> Option.is_some (D.Auth.user link u.id))
+             (fun link -> Option.is_some (Domain.Auth.user link u.id))
              v.links
          then []
          else [ l.mails.no_invitation_link ])
       @ if List.mem u.id v.received then [ l.mails.has_had_it ] else []
     in
-    (u.id, String.concat " · " (D.User.full_name u :: notes))
+    (u.id, String.concat " · " (Domain.User.full_name u :: notes))
   in
   let chosen = List.map Wire.User.id_codec.encode v.chosen in
   Layout.admin ~title:l.mails.send
     ~crumbs:
       [
         (l.nav.mails, Path.link Path.admin_mails ());
-        ( D.Text.local l.language v.mail.subject,
+        ( Domain.Text.local l.language v.mail.subject,
           Path.link Path.admin_mail v.mail.id );
       ]
     ctx
@@ -426,9 +434,9 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
             ~a:[ Css.cls Css.mails_audiences ]
             (audiences l.nav.guests [ (l.mails.everyone, Everyone) ]
             @ List.concat_map
-                (fun (e : _ D.Event.t) ->
+                (fun (e : _ Domain.Event.t) ->
                   audiences
-                    (D.Text.local l.language e.title)
+                    (Domain.Text.local l.language e.title)
                     [
                       (l.mails.invited, Invitees e.id);
                       (l.mails.accepted, Responded (e.id, Accepted));
@@ -437,9 +445,9 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
                     ])
                 v.events
             @ List.concat_map
-                (fun (f : _ D.Form.t) ->
+                (fun (f : _ Domain.Form.t) ->
                   audiences
-                    (D.Text.local l.language f.title)
+                    (Domain.Text.local l.language f.title)
                     [ (l.mails.not_yet_answered, Unanswered f.id) ])
                 v.forms);
         ];
@@ -453,15 +461,16 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
             ~actions:[ span ~a:[ a_user_data "chosen" l.mails.chosen ] [] ]
             (p [ txt l.mails.send_explained ]
             :: List.map
-                 (fun (h : D.Household.t) ->
-                   Choices.view ~look:Switches ~kind:`Checkbox ~name:W.guest
+                 (fun (h : Domain.Household.t) ->
+                   Choices.view ~look:Switches ~kind:`Checkbox
+                     ~name:Wire.Mail.guest
                      ~id:
                        ("household-"
-                       ^ string_of_int (D.Household.id_to_int h.id))
+                       ^ string_of_int (Domain.Household.id_to_int h.id))
                      ~legend:
                        (Option.fold
                           ~none:(Record.Household.names h.users)
-                          ~some:D.Text.to_string h.settings.name)
+                          ~some:Domain.Text.to_string h.settings.name)
                      ~chosen
                      (List.map
                         (fun u ->

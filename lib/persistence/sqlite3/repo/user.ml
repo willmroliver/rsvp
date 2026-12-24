@@ -2,50 +2,48 @@ open Petrol
 open Petrol.Sqlite3
 open Sql
 open Table.User
-module D = Domain
-module W = Wire.User.Model
 module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 
-let select () =
-  Query.select
-    Expr.
-      [
-        id;
-        admin;
-        first_name;
-        last_name;
-        nullable email;
-        nullable mobile;
-        language;
-        sign_in;
-      ]
-    ~from:table
+let columns =
+  Expr.
+    [
+      id;
+      admin;
+      first_name;
+      last_name;
+      nullable email;
+      nullable mobile;
+      language;
+      sign_in;
+    ]
+
+let select () = Query.select columns ~from:table
 
 let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
     =
   let open Encoding.Decode in
-  let+ (u : _ D.User.t) =
+  let+ (u : _ Domain.User.t) =
     Wire.User.decode
       [
-        (W.name FirstName, first);
-        (W.name LastName, last);
-        (W.name Email, opt mail);
-        (W.name Mobile, opt phone);
-        (W.name Language, tag);
+        (Wire.User.Model.name FirstName, first);
+        (Wire.User.Model.name LastName, last);
+        (Wire.User.Model.name Email, opt mail);
+        (Wire.User.Model.name Mobile, opt phone);
+        (Wire.User.Model.name Language, tag);
       ]
   and+ sign_in =
     Result.map_error
       (fun e -> Errors.one "sign_in" (Invalid e))
       (Wire.User.sign_in_codec.decode way)
   in
-  { u with id = D.User.Id key; admin = is_admin; sign_in }
+  { u with id = Domain.User.Id key; admin = is_admin; sign_in }
 
-let values (u : _ D.User.t) =
+let values (u : _ Domain.User.t) =
   [
-    Expr.(first_name := s (D.Text.to_string u.first_name));
-    Expr.(last_name := s (D.Text.to_string u.last_name));
+    Expr.(first_name := s (Domain.Text.to_string u.first_name));
+    Expr.(last_name := s (Domain.Text.to_string u.last_name));
     maybe email (Option.map Wire.Contact.email_codec.encode u.email);
     maybe mobile (Option.map Wire.Contact.mobile_codec.encode u.mobile);
     Expr.(language := s (Wire.Localised.language.encode u.language));
@@ -58,7 +56,7 @@ let joined () =
   let last, last_ref = Expr.as_ last_name ~name:"last_name" in
   let mail, mail_ref = Expr.as_ (Expr.nullable email) ~name:"email" in
   let phone, phone_ref = Expr.as_ (Expr.nullable mobile) ~name:"mobile" in
-  let tag, tag_ref = Expr.as_ language ~name:(W.name Language) in
+  let tag, tag_ref = Expr.as_ language ~name:(Wire.User.Model.name Language) in
   let way, way_ref = Expr.as_ sign_in ~name:"sign_in" in
   ( Query.select
       Expr.[ key; flag; first; last; mail; phone; tag; way ]
@@ -76,7 +74,7 @@ let joined () =
         way_ref;
       ] )
 
-let by_id u = Expr.(id = i (D.User.id_to_int u))
+let by_id u = Expr.(id = i (Domain.User.id_to_int u))
 let get ~db u = select () |> Query.where (by_id u) |> find db decode
 let list ~db = select () |> collect db decode
 
@@ -89,40 +87,27 @@ let within ~db ids =
   select () |> Query.where Expr.(in_ id ids) |> collect db decode
 
 let of_households ~db ids =
-  Query.select
-    Expr.
-      [
-        household_id;
-        id;
-        admin;
-        first_name;
-        last_name;
-        nullable email;
-        nullable mobile;
-        language;
-        sign_in;
-      ]
-    ~from:table
-  |> Query.where (one_of household_id (List.map D.Household.id_to_int ids))
+  Query.select Expr.(household_id :: columns) ~from:table
+  |> Query.where (one_of household_id (List.map Domain.Household.id_to_int ids))
   |> collect db (fun (h, row) ->
-      Result.map (fun u -> (D.Household.Id h, u)) (decode row))
+      Result.map (fun u -> (Domain.Household.Id h, u)) (decode row))
 
 let household ~db u =
   Query.select Expr.[ household_id ] ~from:table
   |> Query.where (by_id u)
-  |> find db (fun (h, ()) -> Ok (D.Household.Id h))
+  |> find db (fun (h, ()) -> Ok (Domain.Household.Id h))
 
-let insert ~db h (user : _ D.User.t) =
+let insert ~db h (user : _ Domain.User.t) =
   Query.insert ~table
     ~values:
-      (Expr.(household_id := i (D.Household.id_to_int h))
+      (Expr.(household_id := i (Domain.Household.id_to_int h))
       :: Expr.(admin := false_)
       :: Expr.(sign_in := s (Wire.User.sign_in_codec.encode user.sign_in))
       :: values user)
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> D.User.Id i)
+  |> Lwt_result.map (fun i -> Domain.User.Id i)
 
-let update ~db (u : D.User.id D.User.t) =
+let update ~db (u : Domain.User.(id t)) =
   Query.update ~table ~set:(values u) |> Query.where (by_id u.id) |> exec db
 
 let update_sign_in ~db u way =

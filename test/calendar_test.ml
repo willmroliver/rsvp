@@ -1,7 +1,6 @@
 open Harness
 open Domain.Calendar
 module G = QCheck2.Gen
-module W = Wire.Calendar
 
 let ints { date; time } =
   ( Year.to_int date.year,
@@ -53,7 +52,7 @@ let events =
          venue;
          description = Option.map Gen.english description;
        }
-        : Domain.Event.id Domain.Event.t))
+        : Domain.Event.(id t)))
 
 let print_events = Show.list (fun (e : _ Domain.Event.t) -> Show.event e)
 
@@ -186,14 +185,16 @@ let suite =
               Check.error (make_time ~hour:0 ~minute:60);
             ]);
       property "wire datetime round-trips" ~print:Show.datetime Gen.datetime
-        (fun dt -> W.codec.decode (W.codec.encode dt) = Ok dt);
+        (fun dt ->
+          Wire.Calendar.codec.decode (Wire.Calendar.codec.encode dt) = Ok dt);
       property "wire span round-trips" ~print:Show.span Gen.span (fun s ->
-          W.span_codec.decode (W.span_codec.encode s) = Ok s);
+          Wire.Calendar.span_codec.decode (Wire.Calendar.span_codec.encode s)
+          = Ok s);
       case "wire format is datetime-local and canonical" (fun () ->
           let canonical s =
             Result.fold ~error:(Fun.const false)
-              ~ok:(fun v -> W.codec.encode v = s)
-              (W.codec.decode s)
+              ~ok:(fun v -> Wire.Calendar.codec.encode v = s)
+              (Wire.Calendar.codec.decode s)
           in
           Check.all
             (List.map

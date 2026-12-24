@@ -1,5 +1,6 @@
 open Common
 module Service = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
+module Mails = Core.Mails.Make (Context) (Persistence.Sqlite3.Stores)
 
 let load link ctx = Service.get ctx link
 
@@ -43,8 +44,8 @@ let confirm (config : Config.t) (s : session) ~notice route req =
               (Core_error.to_string e);
             unsent ()
         | Ok (letter, r) -> (
-            let%lwt fetched = fetched config letter in
-            match%lwt send config req ~fetched letter r with
+            let%lwt fetched = Mail.fetched config letter in
+            match%lwt Mail.send config req ~fetched letter r with
             | Ok () -> Lwt.return_unit
             | Error _ -> unsent ()))
   in

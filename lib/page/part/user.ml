@@ -1,13 +1,12 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
-let anchor id = "user-" ^ string_of_int (D.User.id_to_int id)
+let anchor id = "user-" ^ string_of_int (Domain.User.id_to_int id)
 
-let card ?delete ?controls ?(fields = D.User.all) ~key ~focus ~action
-    (ctx : Common.Context.t) questions ((g : _ D.User.t), answers) =
+let card ?delete ?controls ?(fields = Domain.User.all) ~key ~focus ~action
+    (ctx : Common.Context.t) questions ((g : _ Domain.User.t), answers) =
   let id = anchor g.id in
-  let title = h3 [ txt (D.User.full_name g) ] in
+  let title = h3 [ txt (Domain.User.full_name g) ] in
   let shown =
     Details.view
       (Record.User.display ctx.lang g
@@ -31,7 +30,7 @@ let card ?delete ?controls ?(fields = D.User.all) ~key ~focus ~action
               Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf ~action ?delete
                 entry
                 (List.map
-                   (fun (D.User.Any f) ->
+                   (fun (Domain.User.Any f) ->
                      Record.User.input ctx.lang ~scope:id entry f)
                    fields
                 @ List.filter_map (Question.input ctx.lang entry g.id) questions

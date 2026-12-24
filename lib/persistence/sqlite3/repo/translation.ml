@@ -2,10 +2,7 @@ open Petrol
 open Petrol.Sqlite3
 open Sql
 open Table.Translation
-module D = Domain
 module Errors = Encoding.Error
-
-type db = Caqti_lwt.connection
 
 let decode (key, (tag, (written, (outdated, ())))) =
   let open Encoding.Decode in
@@ -14,24 +11,24 @@ let decode (key, (tag, (written, (outdated, ())))) =
   in
   let+ language = invalid "language" (Wire.Localised.language.decode tag)
   and+ text = invalid "value" (Wire.Text.codec.decode written) in
-  ( D.Localised.Id key,
-    (language, ({ text; stale = outdated } : _ D.Localised.translation)) )
+  ( Domain.Localised.Id key,
+    (language, ({ text; stale = outdated } : _ Domain.Localised.translation)) )
 
 let of_texts ~db ids =
   Query.select Expr.[ text_id; language; value; stale ] ~from:table
-  |> Query.where (one_of text_id (List.map D.Localised.id_to_int ids))
+  |> Query.where (one_of text_id (List.map Domain.Localised.id_to_int ids))
   |> collect db decode
 
-let rows (localised : D.Text.t D.Localised.t) =
+let rows (localised : Domain.Text.t Domain.Localised.t) =
   ( fst localised.source,
-    D.Localised.{ text = snd localised.source; stale = false } )
+    Domain.Localised.{ text = snd localised.source; stale = false } )
   :: localised.translations
 
-let values t (l, (found : _ D.Localised.translation)) =
+let values t (l, (found : _ Domain.Localised.translation)) =
   [
-    Expr.(text_id := i (D.Localised.id_to_int t));
+    Expr.(text_id := i (Domain.Localised.id_to_int t));
     Expr.(language := s (Wire.Localised.language.encode l));
-    Expr.(value := s (D.Text.to_string found.text));
+    Expr.(value := s (Domain.Text.to_string found.text));
     Expr.(stale := vl_stat ~ty:Type.bool found.stale);
   ]
 
@@ -42,14 +39,14 @@ let insert ~db t localised =
 
 let update ~db t localised =
   Port.each
-    (fun ((l, (found : _ D.Localised.translation)) as row) ->
+    (fun ((l, (found : _ Domain.Localised.translation)) as row) ->
       let* () =
         Query.update ~table ~set:(values t row)
         |> Query.where
              Expr.(
-               text_id = i (D.Localised.id_to_int t)
+               text_id = i (Domain.Localised.id_to_int t)
                && language = s (Wire.Localised.language.encode l)
-               && (value <> s (D.Text.to_string found.text)
+               && (value <> s (Domain.Text.to_string found.text)
                   || stale <> vl_stat ~ty:Type.bool found.stale))
         |> exec db
       in

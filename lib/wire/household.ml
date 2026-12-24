@@ -35,6 +35,4 @@ let decode = strict (Model.names @ Address.Model.names) parse
 let invited = "events"
 
 let decode_invited =
-  strict [ invited ] (fun fields ->
-      (many Event.id_codec).decode (Decode.values fields invited)
-      |> Result.map_error (fun m -> Error.one invited (Invalid m)))
+  strict [ invited ] (fun fields -> values Event.id_codec fields invited)

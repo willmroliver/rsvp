@@ -1,6 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 module Selection = Wire.Selection
 module Lists = Proof.Lists
 
@@ -8,11 +7,11 @@ let filtered e = Path.with_query (Selection.for_event e)
 
 let status (l : Lang.t) =
   Option.fold ~none:l.responses.awaiting ~some:(function
-    | D.Event.Accepted -> l.responses.coming
+    | Domain.Event.Accepted -> l.responses.coming
     | Declined -> l.responses.declined)
 
 let event (l : Lang.t) (s : Core.Admin.Responses.overview)
-    (rows : D.Event.user Lists.non_empty) =
+    (rows : Domain.Event.user Lists.non_empty) =
   let e = rows.head.event in
   let users = Lists.to_list rows in
   Card.view
@@ -23,7 +22,7 @@ let event (l : Lang.t) (s : Core.Admin.Responses.overview)
             [
               Forms.link
                 (filtered e.id (Path.link Path.admin_responses ()))
-                [ txt (D.Text.local l.language e.title) ];
+                [ txt (Domain.Text.local l.language e.title) ];
             ];
           Forms.button_link
             (Path.with_query
@@ -36,20 +35,20 @@ let event (l : Lang.t) (s : Core.Admin.Responses.overview)
       Details.view
         (List.map
            (fun (a, n) -> (status l a, string_of_int n))
-           (D.Event.tally users));
+           (Domain.Event.tally users));
       Table.view ~empty:l.responses.nobody_invited_yet
         ~headers:[ l.table.guest; l.responses.status ]
-        ~row:(fun ((h : D.Household.t), (r : D.Event.user)) ->
+        ~row:(fun ((h : Domain.Household.t), (r : Domain.Event.user)) ->
           [
             [
               Forms.link
                 (Path.link Path.admin_household h.id)
-                [ txt (D.User.full_name r.user) ];
+                [ txt (Domain.User.full_name r.user) ];
             ];
             [ txt (status l r.response) ];
           ])
-        (D.Household.within s.households
-           (fun (r : D.Event.user) -> r.user.id)
+        (Domain.Household.within s.households
+           (fun (r : Domain.Event.user) -> r.user.id)
            users);
     ]
 

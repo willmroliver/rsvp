@@ -1,14 +1,13 @@
 open Tyxml.Html
-module D = Domain
 module Lists = Proof.Lists
 
 type block =
   | Heading of string * string list
-  | Header of D.Mail.level * string
+  | Header of Domain.Mail.level * string
   | Paragraph of string list
   | Rows of (string * string) Lists.non_empty
   | Button of string * string
-  | Image of { src : string; alt : string; dims : D.Photo.dims }
+  | Image of { src : string; alt : string; dims : Domain.Photo.dims }
   | Divider
   | Columns of block list Lists.non_empty
 
@@ -56,7 +55,7 @@ module Font = struct
   let heading = display 26
 
   let header = function
-    | D.Mail.H1 -> display 32
+    | Domain.Mail.H1 -> display 32
     | H2 -> heading
     | H3 -> display 22
     | H4 -> display 19
@@ -124,7 +123,7 @@ let rec block = function
       let a = [ style (margin Space.[ lg; 0; sm ] :: Font.header level) ] in
       [
         (match level with
-        | D.Mail.H1 -> h1 ~a [ txt title ]
+        | Domain.Mail.H1 -> h1 ~a [ txt title ]
         | H2 -> h2 ~a [ txt title ]
         | H3 -> h3 ~a [ txt title ]
         | H4 -> h4 ~a [ txt title ]
@@ -405,7 +404,7 @@ let text (l : Lang.t) blocks =
     )
   ^ "\n"
 
-let shared (l : Lang.t) (link : _ D.Auth.link) =
+let shared (l : Lang.t) (link : _ Domain.Auth.link) =
   match link.users with
   | { tail = []; _ } -> []
   | users ->
@@ -414,36 +413,38 @@ let shared (l : Lang.t) (link : _ D.Auth.link) =
           [ l.mail.invitation_is_for ~names:(Record.Household.names users) ];
       ]
 
-let card (l : Lang.t) (e : _ D.Event.t) =
+let card (l : Lang.t) (e : _ Domain.Event.t) =
   Heading
-    ( D.Text.local l.language e.title,
+    ( Domain.Text.local l.language e.title,
       [
         Record.Event.schedule l e.schedule;
-        D.Text.to_string e.venue;
+        Domain.Text.to_string e.venue;
         Record.Address.lines e.address;
       ] )
 
-let event (l : Lang.t) answers (rows : D.Event.user Lists.non_empty) =
+let event (l : Lang.t) answers (rows : Domain.Event.user Lists.non_empty) =
   card l rows.head.event
   :: List.map
-       (fun (r : D.Event.user) ->
+       (fun (r : Domain.Event.user) ->
          Rows
            (Lists.make
-              (D.User.full_name r.user, Part.Response.label l r.response)
+              (Domain.User.full_name r.user, Part.Response.label l r.response)
               (Part.Question.display l
-                 (D.Form.questions (D.Event.forms [ r ]))
+                 (Domain.Form.questions (Domain.Event.forms [ r ]))
                  answers r.user.id)))
        (Lists.to_list rows)
 
-let cid (p : _ D.Photo.t) = "photo-" ^ string_of_int (D.Photo.id_to_int p.id)
-let size = D.Photo.Sm
-let attached = D.Photo.Lg
+let cid (p : _ Domain.Photo.t) =
+  "photo-" ^ string_of_int (Domain.Photo.id_to_int p.id)
 
-let photo_alt (l : Lang.t) (p : _ D.Photo.t) =
-  Option.fold ~none:l.photos.photo ~some:D.Text.to_string p.caption
+let size = Domain.Photo.Sm
+let attached = Domain.Photo.Lg
 
-let album (l : Lang.t) ~url (a : _ D.Photo.Album.t) =
-  let title = D.Text.local l.language a.title
+let photo_alt (l : Lang.t) (p : _ Domain.Photo.t) =
+  Option.fold ~none:l.photos.photo ~some:Domain.Text.to_string p.caption
+
+let album (l : Lang.t) ~url (a : _ Domain.Photo.Album.t) =
+  let title = Domain.Text.local l.language a.title
   and link = url (Some (Path.link Path.album_view a.id)) in
   match a.access with
   | Hidden -> []
@@ -452,14 +453,15 @@ let album (l : Lang.t) ~url (a : _ D.Photo.Album.t) =
 
 let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
   function
-  | D.Mail.Divider -> ([ Divider ], [])
-  | Text (t : (_, D.Text.t) D.Localised.text) ->
+  | Domain.Mail.Divider -> ([ Divider ], [])
+  | Text (t : Domain.((_, Text.t) Localised.text)) ->
       ( [
-          Paragraph (String.split_on_char '\n' (D.Text.local l.language t.text));
+          Paragraph
+            (String.split_on_char '\n' (Domain.Text.local l.language t.text));
         ],
         [] )
-  | Header (level, (t : (_, D.Text.t) D.Localised.text)) ->
-      ([ Header (level, D.Text.local l.language t.text) ], [])
+  | Header (level, (t : Domain.((_, Text.t) Localised.text))) ->
+      ([ Header (level, Domain.Text.local l.language t.text) ], [])
   | Event id -> (
       match Core.Mails.event available id with
       | Some e -> ([ card l e ], [ e ])
@@ -469,7 +471,7 @@ let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
       | Some f ->
           ( [
               Button
-                ( l.mail.fill_in ~title:(D.Text.local l.language f.title),
+                ( l.mail.fill_in ~title:(Domain.Text.local l.language f.title),
                   url (Some (Path.link Path.answers id)) );
             ],
             [] )
@@ -482,7 +484,7 @@ let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
                 {
                   src = image p;
                   alt = photo_alt l p;
-                  dims = D.Photo.fit size p.dims;
+                  dims = Domain.Photo.fit size p.dims;
                 };
             ],
             [] )
@@ -511,7 +513,7 @@ let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
     Paragraph [ l.sign_in.code_email_intro ]
     ::
     (match codes with
-    | [ (_, code) ] -> [ Header (D.Mail.H1, code) ]
+    | [ (_, code) ] -> [ Header (Domain.Mail.H1, code) ]
     | people ->
         Option.fold ~none:[]
           ~some:(fun rows -> [ Rows rows ])
@@ -520,37 +522,40 @@ let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
         Paragraph
           [
             l.sign_in.code_expires
-              ~minutes:(string_of_int (D.Code.lifetime / 60));
+              ~minutes:(string_of_int (Domain.Code.lifetime / 60));
           ];
       ]
   in
   {
-    to_ = D.Contact.email_to_string email;
+    to_ = Domain.Contact.email_to_string email;
     subject;
     html = html l ~origin ~subject ~preview:l.sign_in.code_email_intro blocks;
     text = text l blocks;
     attachments = [];
   }
 
-let attachment (l : Lang.t) (disposition, (p : _ D.Photo.t), content) =
+let attachment (l : Lang.t) (disposition, (p : _ Domain.Photo.t), content) =
   Platform.Mail.
     {
       name =
         (match disposition with
         | Inline id -> id ^ ".jpeg"
         | Attached ->
-            l.mail.photo_file ~number:(string_of_int (D.Photo.id_to_int p.id)));
+            l.mail.photo_file
+              ~number:(string_of_int (Domain.Photo.id_to_int p.id)));
       kind = Wire.Photo.kind Jpeg;
       content;
       disposition;
     }
 
 let compose (l : Lang.t) ~origin ~now ~url ~image ~available ~fetched
-    (r : Core.Mails.recipient) (m : (_, _) D.Mail.t) : Platform.Mail.t =
+    (r : Core.Mails.recipient) (m : (_, _) Domain.Mail.t) : Platform.Mail.t =
   let blocks, attached = content l ~url ~image ~available r m.content in
   let attachments, note =
     match
-      List.sort_uniq (fun (a : _ D.Event.t) b -> compare a.id b.id) attached
+      List.sort_uniq
+        (fun (a : _ Domain.Event.t) b -> compare a.id b.id)
+        attached
     with
     | [] -> ([], [])
     | events ->
@@ -565,20 +570,21 @@ let compose (l : Lang.t) ~origin ~now ~url ~image ~available ~fetched
           ],
           [ Paragraph [ l.mail.events_attached ] ] )
   in
-  let subject = D.Text.local l.language m.subject in
+  let subject = Domain.Text.local l.language m.subject in
   let preview =
-    match D.Mail.texts m.content with
-    | (t : (_, D.Text.t) D.Localised.text) :: _ ->
-        D.Text.local l.language t.text
+    match Domain.Mail.texts m.content with
+    | (t : Domain.((_, Text.t) Localised.text)) :: _ ->
+        Domain.Text.local l.language t.text
     | [] -> subject
   in
   let blocks =
-    Paragraph [ l.welcome.hello ~name:(D.Text.to_string r.user.first_name) ]
+    Paragraph
+      [ l.welcome.hello ~name:(Domain.Text.to_string r.user.first_name) ]
     :: blocks
     @ note
   in
   {
-    to_ = D.Contact.email_to_string r.email;
+    to_ = Domain.Contact.email_to_string r.email;
     subject;
     html = html l ~origin ~subject ~preview blocks;
     text = text l blocks;

@@ -1,6 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
 type key = Editing | Adding
 type focus = key Panel.focus
@@ -20,15 +19,15 @@ let list events (ctx : Common.Context.t) =
           [
             ctx.lang.events.event; ctx.lang.event.schedule; ctx.lang.event.venue;
           ]
-        ~row:(fun (e : D.Event.id D.Event.t) ->
+        ~row:(fun (e : Domain.Event.(id t)) ->
           [
             [
               Forms.link
                 (Path.link Path.admin_event e.id)
-                [ txt (D.Text.local ctx.lang.language e.title) ];
+                [ txt (Domain.Text.local ctx.lang.language e.title) ];
             ];
             [ txt (Record.Event.schedule ctx.lang e.schedule) ];
-            [ txt (D.Text.to_string e.venue) ];
+            [ txt (Domain.Text.to_string e.venue) ];
           ])
         events;
     ]
@@ -49,12 +48,12 @@ let create state (ctx : Common.Context.t) =
         ];
     ]
 
-let form (l : Lang.t) (f : _ D.Form.t) =
+let form (l : Lang.t) (f : _ Domain.Form.t) =
   Stack.view ~dir:Row ~spread:true
     [
       Forms.link
         (Path.link Path.admin_form f.id)
-        [ txt (D.Text.local l.language f.title) ];
+        [ txt (Domain.Text.local l.language f.title) ];
       small [ txt (Record.Form.questions l f.questions) ];
     ]
 
@@ -65,9 +64,9 @@ let add (ctx : Common.Context.t) event entry =
     (Record.Form.inputs ctx.lang ~scope:"add" entry)
     ~csrf:ctx.csrf
 
-let view focus (e : D.Event.id D.Event.t) (ctx : Common.Context.t) =
+let view focus (e : Domain.Event.(id t)) (ctx : Common.Context.t) =
   Layout.admin
-    ~title:(D.Text.local ctx.lang.language e.title)
+    ~title:(Domain.Text.local ctx.lang.language e.title)
     ~crumbs:[ (ctx.lang.nav.events, Path.link Path.admin_events ()) ]
     ~actions:
       [

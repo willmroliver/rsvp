@@ -1,10 +1,9 @@
 open Harness
 open Domain
 module G = QCheck2.Gen
-module W = Wire
 module Lists = Proof.Lists
 
-let form e questions : Form.id Form.t =
+let form e questions : Form.(id t) =
   {
     id = Form.Id (Event.id_to_int e);
     place = Alone;
@@ -15,7 +14,7 @@ let form e questions : Form.id Form.t =
 let answer (Form.Question.Question q) =
   let os =
     List.map
-      (fun (c : _ Form.Choice.t) -> W.Form.Question.choice_codec.encode c.id)
+      (fun (c : _ Form.Choice.t) -> Wire.Form.Question.choice_codec.encode c.id)
       (Form.Question.choices q.kind)
   in
   match q.kind with
@@ -70,18 +69,18 @@ let scenario =
                   (fun q ->
                     map
                       (List.map (fun v ->
-                           (W.Form.Answer.name u (Form.Question.id q), v)))
+                           (Wire.Form.Answer.name u (Form.Question.id q), v)))
                       (answer q))
                   (Form.questions e.forms))
            in
-           ( W.Event.response_name u e.id,
+           ( Wire.Event.response_name u e.id,
              if coming then "accepted" else "declined" )
            :: (if coming then List.concat answers else []))
          (List.map (fun (r : Event.user) -> (r.event, r.user.id)) events))
   in
   (h, events, List.concat entries)
 
-let decode (_, events, fields) = W.Event.responses events fields
+let decode (_, events, fields) = Wire.Event.responses events fields
 let print (_, _, fields) = Show.fields fields
 
 let accepted fields =
@@ -97,7 +96,8 @@ let grouping =
       (List.init 5 (fun i ->
            map
              (List.map (fun v ->
-                  (W.Form.Answer.name (User.Id (i + 1)) (Form.Question.Id 1), v)))
+                  ( Wire.Form.Answer.name (User.Id (i + 1)) (Form.Question.Id 1),
+                    v )))
              (answer q)))
   in
   (q, List.concat fields)
@@ -105,7 +105,7 @@ let grouping =
 let audience = List.init 5 (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))
 
 let decoded q fields =
-  List.init 5 (fun i -> W.Form.Answer.decode fields (User.Id (i + 1)) q)
+  List.init 5 (fun i -> Wire.Form.Answer.decode fields (User.Id (i + 1)) q)
   |> List.filter_map Result.to_option
 
 let suite =
@@ -118,7 +118,7 @@ let suite =
           | Error _ -> false);
       property "a reply's version ignores the order it was read in" ~print
         scenario (fun (_, events, _) ->
-          W.Event.version events [] = W.Event.version (List.rev events) []);
+          Wire.Event.version events [] = Wire.Event.version (List.rev events) []);
       property "changing a reply changes the version" ~print scenario
         (fun (_, events, _) ->
           let flip = function
@@ -127,8 +127,8 @@ let suite =
           in
           match events with
           | (r : Event.user) :: others ->
-              W.Event.version events []
-              <> W.Event.version
+              Wire.Event.version events []
+              <> Wire.Event.version
                    ({ r with response = flip r.response } :: others)
                    []
           | _ -> true);
@@ -137,10 +137,10 @@ let suite =
           match decode input with
           | Error _ -> false
           | Ok sub ->
-              let current = W.Event.version events [] in
+              let current = Wire.Event.version events [] in
               let post token =
-                W.Event.posted events ~current
-                  ((W.Event.version_name, token) :: fields)
+                Wire.Event.posted events ~current
+                  ((Wire.Event.version_name, token) :: fields)
               in
               post current = Ok (Some sub) && post (current ^ "x") = Ok None);
       property "answers come only from those coming" ~print scenario
@@ -171,13 +171,13 @@ let suite =
           with
           | Some (missing, _) ->
               Result.is_error
-                (W.Event.responses events (List.remove_assoc missing fields))
+                (Wire.Event.responses events (List.remove_assoc missing fields))
           | None -> false);
       property "replies for anyone not invited are refused" ~print scenario
         (fun (_, events, fields) ->
           Result.is_error
-            (W.Event.responses events
-               ((W.Event.response_name (User.Id 999) (Event.Id 1), "accepted")
+            (Wire.Event.responses events
+               ((Wire.Event.response_name (User.Id 999) (Event.Id 1), "accepted")
                :: fields)));
       case "a choice must be one of its options" (fun () ->
           let e = Event.Id 1 in
@@ -195,11 +195,11 @@ let suite =
           let fields answer =
             List.concat_map
               (fun (m : _ User.t) ->
-                ( W.Event.response_name m.id e,
+                ( Wire.Event.response_name m.id e,
                   if m.id = g.id then "accepted" else "declined" )
                 ::
                 (if m.id = g.id then
-                   [ (W.Form.Answer.name m.id (Form.Question.Id 1), answer) ]
+                   [ (Wire.Form.Answer.name m.id (Form.Question.Id 1), answer) ]
                  else []))
               (Lists.to_list h.users)
           in
@@ -215,8 +215,8 @@ let suite =
           in
           Check.all
             [
-              Check.ok (W.Event.responses events (fields "1"));
-              Check.error (W.Event.responses events (fields "2"));
+              Check.ok (Wire.Event.responses events (fields "1"));
+              Check.error (Wire.Event.responses events (fields "2"));
             ]);
       property "by_choice files every answer under exactly its choices"
         ~print:(fun (_, fields) -> Show.fields fields)
@@ -243,8 +243,10 @@ let suite =
                  Free)
           in
           let noise =
-            W.Form.Answer.decode
-              [ (W.Form.Answer.name (User.Id 1) (Form.Question.Id 2), "hello") ]
+            Wire.Form.Answer.decode
+              [
+                (Wire.Form.Answer.name (User.Id 1) (Form.Question.Id 2), "hello");
+              ]
               (User.Id 1) other
             |> Result.to_list
           in
@@ -298,7 +300,7 @@ let rows =
   in
   ( today.date,
     List.mapi
-      (fun i ((e : Event.draft Event.t), response) : Event.user ->
+      (fun i ((e : Event.(draft t)), response) : Event.user ->
         {
           user = List.hd audience;
           event = { e with id = Event.Id (i + 1) };

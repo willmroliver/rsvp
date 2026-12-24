@@ -1,5 +1,4 @@
 open Sql
-module D = Domain
 module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
@@ -11,8 +10,8 @@ let assemble ~db rows =
       Lwt.return
         (Option.to_result ~none:(Error.Backend "text without its source")
            (Option.map
-              (fun text -> ({ id; text } : (_, _) D.Localised.text))
-              (D.Localised.stored source (under id translations)))))
+              (fun text -> ({ id; text } : (_, _) Domain.Localised.text))
+              (Domain.Localised.stored source (under id translations)))))
     rows
 
 let of_ids ~db ids = Lwt_result.bind (Text.of_ids ~db ids) (assemble ~db)
@@ -29,20 +28,9 @@ let use ~db t =
     Port.all
       (fun (use, column, table) ->
         Query.select Expr.[ column ] ~from:table
-        |> Query.where Expr.(column = i (D.Localised.id_to_int t))
+        |> Query.where Expr.(column = i (Domain.Localised.id_to_int t))
         |> collect db (fun _ -> Ok use))
-      D.Localised.
-        [
-          (Event_title, Table.Event.title, Table.Event.table);
-          (Event_description, Table.Event.description, Table.Event.table);
-          (Form_title, Table.Form.title, Table.Form.table);
-          (Question_prompt, Table.Question.prompt, Table.Question.table);
-          (Choice_label, Table.Choice.label, Table.Choice.table);
-          (Mail_subject, Table.Mail.subject, Table.Mail.table);
-          (Mail_text, Table.Mail_text.text_id, Table.Mail_text.table);
-          (Album_title, Table.Album.title, Table.Album.table);
-          (Album_description, Table.Album.description, Table.Album.table);
-        ]
+      Text.references
   in
   Lwt.return
     (match List.concat found with
@@ -53,18 +41,26 @@ let find texts key =
   Option.to_result
     ~none:(Errors.one "text" Missing)
     (Option.map
-       (fun (t : (_, _) D.Localised.text) -> t.text)
+       (fun (t : (_, _) Domain.Localised.text) -> t.text)
        (List.find_opt
-          (fun (t : (_, _) D.Localised.text) -> t.id = D.Localised.Id key)
+          (fun (t : (_, _) Domain.Localised.text) ->
+            t.id = Domain.Localised.Id key)
           texts))
 
-let insert ~db (localised : D.Text.t D.Localised.t) =
+let insert ~db (localised : Domain.Text.t Domain.Localised.t) =
   let* t = Text.insert ~db (fst localised.source) in
   let* () = Translation.insert ~db t localised in
   Lwt_result.return t
 
-let update ~db ({ id; text } : (D.Localised.id, D.Text.t) D.Localised.text) =
+let update ~db ({ id; text } : Domain.((Localised.id, Text.t) Localised.text)) =
   let* () = Text.update ~db id (fst text.source) in
   Translation.update ~db id text
+
+let save ~db stored text =
+  match (stored, text) with
+  | Some id, Some text ->
+      Lwt_result.map (fun () -> Some id) (update ~db { id; text })
+  | None, Some text -> Lwt_result.map Option.some (insert ~db text)
+  | _, None -> Lwt_result.return None
 
 let delete_unused = Text.delete_unused

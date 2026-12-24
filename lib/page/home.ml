@@ -1,10 +1,9 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
-let reply (l : Lang.t) calendar (rows : D.Event.user list) =
+let reply (l : Lang.t) calendar (rows : Domain.Event.user list) =
   let prompt, action =
-    match D.Event.replied rows with
+    match Domain.Event.replied rows with
     | [] -> (l.home.let_us_know, l.home.rsvp)
     | _ :: _ -> (l.home.thanks_for_replying, l.home.change_your_rsvp)
   in
@@ -28,8 +27,8 @@ let reply (l : Lang.t) calendar (rows : D.Event.user list) =
 
 let style = Css.home
 
-let view calendar countdown (rows : D.Event.user list) (ctx : Common.Context.t)
-    =
+let view calendar countdown (rows : Domain.Event.user list)
+    (ctx : Common.Context.t) =
   Layout.page ~title:ctx.lang.home.getting_married
     ~intro:
       [
@@ -52,7 +51,7 @@ let view calendar countdown (rows : D.Event.user list) (ctx : Common.Context.t)
     | [] -> [ Card.view [ p [ txt ctx.lang.home.details_coming_soon ] ] ]
     | _ :: _ ->
         List.map
-          (fun (r : D.Event.user) ->
+          (fun (r : Domain.Event.user) ->
             Card.view (Part.Event.view ctx.lang ctx.maps r.event))
           rows
         @ [ reply ctx.lang calendar rows ]))

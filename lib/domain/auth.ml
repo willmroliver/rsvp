@@ -8,10 +8,10 @@ let id_to_int (Id id) = id
 type 'id link = {
   id : 'id;
   household : Household.id;
-  users : User.id User.t Lists.non_empty;
+  users : User.(id t) Lists.non_empty;
 }
 
-let ids l = List.map (fun (u : _ User.t) -> u.id) (Lists.to_list l.users)
+let ids l = List.map User.id (Lists.to_list l.users)
 
 let others ?except links =
   List.filter
@@ -26,14 +26,16 @@ let unlinked (h : Household.t) ?except links =
 
 let scope h ?except links users =
   let free = unlinked h ?except links in
-  List.fold_right
-    (fun id found ->
-      Option.bind found (fun found ->
-          Option.map
-            (fun u -> u :: found)
-            (List.find_opt (fun (u : _ User.t) -> u.id = id) free)))
-    users (Some [])
-  |> Fun.flip Option.bind Lists.of_list
+  let open Option.Syntax in
+  let* found =
+    List.fold_right
+      (fun id found ->
+        let* found = found in
+        let+ u = List.find_opt (fun (u : _ User.t) -> u.id = id) free in
+        u :: found)
+      users (Some [])
+  in
+  Lists.of_list found
 
 let make (h : Household.t) ~links users =
   Option.map

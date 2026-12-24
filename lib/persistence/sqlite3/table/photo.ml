@@ -1,7 +1,6 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-module W = Wire.Photo.Model
 
 let ( table,
       Expr.[ id; digest; uploader_id; format; width; height; taken; caption ] )
@@ -26,5 +25,5 @@ let ( table,
         field "width" ~constraints:[ not_null () ] ~ty:Type.int;
         field "height" ~constraints:[ not_null () ] ~ty:Type.int;
         field "taken" ~ty:Type.text;
-        field (W.name Caption) ~ty:Type.text;
+        field (Wire.Photo.Model.name Caption) ~ty:Type.text;
       ]

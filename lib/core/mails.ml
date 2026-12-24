@@ -1,16 +1,11 @@
 open Port
 open Domain
-module Lists = Proof.Lists
 open Lwt_result.Syntax
 
 type available =
-  ( Event.id Event.t,
-    Form.id Form.t,
-    Photo.id Photo.t,
-    Photo.Album.id Photo.Album.t )
-  Mail.available
+  (Event.(id t), Form.(id t), Photo.(id t), Photo.Album.(id t)) Mail.available
 
-type letter = { mail : (Mail.id, Localised.id) Mail.t; available : available }
+type letter = { mail : Mail.((id, Localised.id) t); available : available }
 
 let ids (a : available) : (_, _, _, _) Mail.available =
   {
@@ -33,11 +28,11 @@ let album (a : available) id =
   List.find_opt (fun (b : _ Photo.Album.t) -> b.id = id) a.albums
 
 type recipient = {
-  user : User.id User.t;
+  user : User.(id t);
   email : Contact.email;
-  link : Auth.id Auth.link;
+  link : Auth.(id link);
   replies : Responses.view;
-  joined : Event.id Event.t list;
+  joined : Event.(id t) list;
 }
 
 module Ids = Set.Make (struct
@@ -46,8 +41,7 @@ module Ids = Set.Make (struct
   let compare = compare
 end)
 
-type grouped =
-  (Photo.Album.id Photo.Album.t option * Photo.id Photo.t list) list
+type grouped = (Photo.Album.(id t) option * Photo.(id t) list) list
 
 type view = {
   letter : letter;
@@ -56,12 +50,12 @@ type view = {
 }
 
 type sending = {
-  mail : (Mail.id, Localised.id) Mail.t;
+  mail : Mail.((id, Localised.id) t);
   audience : Form.id Mail.audience;
-  events : Event.id Event.t list;
-  forms : Form.id Form.t list;
+  events : Event.(id t) list;
+  forms : Form.(id t) list;
   households : Household.t list;
-  links : Auth.id Auth.link list;
+  links : Auth.(id link) list;
   received : User.id list;
   chosen : User.id list;
 }
@@ -69,8 +63,8 @@ type sending = {
 type sent = {
   letter : letter;
   recipients : recipient list;
-  unaddressed : User.id User.t list;
-  unlinked : User.id User.t list;
+  unaddressed : User.(id t) list;
+  unlinked : User.(id t) list;
 }
 
 module Make
@@ -101,22 +95,18 @@ struct
     { Mail.events; forms; photos = Photo.chronological photos; albums }
 
   let grouped ctx (a : available) : grouped io =
-    let+ filed =
-      S.Album_photos.of_albums ~db:ctx.db
-        (List.map (fun (b : _ Photo.Album.t) -> b.id) a.albums)
-    in
+    let+ filed = S.Album_photos.of_albums ~db:ctx.db a.albums in
     List.filter_map
-      (fun (b : _ Photo.Album.t) ->
-        match
-          List.filter_map
-            (fun (k, p) -> if k = b.id then Some p else None)
-            filed
-        with
-        | [] -> None
-        | photos -> Some (Some b, photos))
-      a.albums
+      (fun (b, photos) ->
+        match photos with [] -> None | _ :: _ -> Some (Some b, photos))
+      filed
     @
-    let ids = Ids.of_list (List.map (fun (_, (p : _ Photo.t)) -> p.id) filed) in
+    let ids =
+      Ids.of_list
+        (List.concat_map
+           (fun (_, photos) -> List.map (fun (p : _ Photo.t) -> p.id) photos)
+           filed)
+    in
     match
       List.filter_map
         (fun (p : _ Photo.t) -> if Ids.mem p.id ids then None else Some p)
@@ -169,7 +159,7 @@ struct
     let+ grouped = grouped ctx available in
     { letter = { mail; available }; hooks; grouped }
 
-  let create ctx (m : (Mail.draft, Localised.id option) Mail.t) =
+  let create ctx (m : Mail.((draft, Localised.id option) t)) =
     S.Mails.insert ~db:ctx.db
       {
         m with
@@ -185,9 +175,6 @@ struct
 
   let delete ctx id = S.Mails.delete ~db:ctx.db id
   let hook ctx hook id = S.Hooks.update ~db:ctx.db hook id
-
-  let users households =
-    List.concat_map (fun (h : Household.t) -> Lists.to_list h.users) households
 
   let sending ctx id audience =
     let db = ctx.db in
@@ -219,7 +206,7 @@ struct
         received;
         chosen =
           Mail.chosen resolved ~received
-            (List.map (fun (u : _ User.t) -> u.id) (users households))
+            (List.map User.id (Household.users households))
             event_users;
       }
 
@@ -237,7 +224,7 @@ struct
           | None -> Either.Right u)
         (List.filter
            (fun (u : _ User.t) -> List.mem u.id chosen)
-           (users households))
+           (Household.users households))
     in
     let targets, unlinked =
       List.partition_map

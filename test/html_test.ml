@@ -95,7 +95,7 @@ let suite =
                  List.mem
                    (Uri.to_string
                       (Uri.make ?scheme:(Uri.scheme u) ?host:(Uri.host u) ()))
-                   Handler.Common.frames)
+                   Handler.Headers.frames)
                sources);
       case "of_target drops the query string" (fun () ->
           Check.equal ~pp:Show.string ~expected:"/admin/households"

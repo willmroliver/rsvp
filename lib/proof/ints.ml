@@ -9,6 +9,7 @@ module type S = sig
   val min : t
   val max : t
   val of_int : int -> t option
+  val clamp : int -> t
   val to_int : t -> int
 end
 
@@ -18,6 +19,7 @@ module Bounded (B : Bounds) () = struct
   let min = B.min
   let max = B.max
   let of_int v = if B.min <= v && v <= B.max then Some v else None
+  let clamp v = Int.max B.min (Int.min B.max v)
   let to_int v = v
 end
 

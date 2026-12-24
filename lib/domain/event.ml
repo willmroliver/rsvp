@@ -10,7 +10,7 @@ type 'id t = {
   venue : Text.t;
   address : Address.complete Address.t;
   description : Text.t Localised.t option;
-  forms : Form.id Form.t list;
+  forms : Form.(id t) list;
 }
 
 type _ field =
@@ -44,7 +44,7 @@ let update language old (e : draft t) =
   }
 
 type response = Accepted | Declined
-type user = { user : User.id User.t; event : id t; response : response option }
+type user = { user : User.(id t); event : id t; response : response option }
 
 let responses = [ Accepted; Declined ]
 

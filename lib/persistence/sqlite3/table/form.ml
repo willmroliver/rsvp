@@ -1,7 +1,6 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-module W = Wire.Form.Model
 
 let table, Expr.[ id; named; event_id; title ] =
   VersionedSchema.declare_table Version.schema ~name:"form"
@@ -14,7 +13,8 @@ let table, Expr.[ id; named; event_id; title ] =
         field "event_id"
           ~constraints:[ cascade Event.table Event.id ]
           ~ty:Type.int;
-        field (W.name Title)
+        field
+          (Wire.Form.Model.name Title)
           ~constraints:
             [
               not_null ();

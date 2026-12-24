@@ -1,6 +1,5 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
 let response = "response"
 
@@ -22,12 +21,12 @@ let form ~ceremony ~action ~challenge ~rp ~options ~prompt ~submit
         ();
     ]
 
-let create ~action ~challenge ~rp (user : _ D.User.t) =
+let create ~action ~challenge ~rp (user : _ Domain.User.t) =
   form ~ceremony:"create" ~action ~challenge ~rp
     ~options:
       [
         a_user_data "user" (Wire.User.id_codec.encode user.id);
-        a_user_data "name" (D.User.full_name user);
+        a_user_data "name" (Domain.User.full_name user);
       ]
 
 let get ~action ~challenge ~rp credentials =

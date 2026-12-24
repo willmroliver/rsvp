@@ -1,5 +1,4 @@
 open Sql
-module D = Domain
 
 type db = Caqti_lwt.connection
 
@@ -11,7 +10,7 @@ let revise ~db q ~dropping =
   transaction db (fun () ->
       let* () =
         Port.each
-          (fun (D.Form.Answer.Answer a) -> Answer.delete ~db a.user q)
+          (fun (Domain.Form.Answer.Answer a) -> Answer.delete ~db a.user q)
           dropping
       in
       Questions.update ~db q)

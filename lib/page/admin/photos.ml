@@ -1,12 +1,10 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
-module A = D.Photo.Album
 
 let href selection =
   Part.Photo.within selection (Path.link Path.admin_photos ())
 
-let photo selection (p : _ D.Photo.t) =
+let photo selection (p : _ Domain.Photo.t) =
   Part.Photo.within selection (Path.link Path.admin_photo p.id)
 
 let tab (o : Core.Photos.overview) text selection =
@@ -21,8 +19,8 @@ let filters (o : Core.Photos.overview) (l : Lang.t) =
           strong [ txt l.photos.taken_during ];
           Tabs.view ~label:l.photos.taken_during
             (List.map
-               (fun (e : _ D.Event.t) ->
-                 tab o (D.Text.local l.language e.title) (During e.id))
+               (fun (e : _ Domain.Event.t) ->
+                 tab o (Domain.Text.local l.language e.title) (During e.id))
                events);
         ])
   @ (match o.forms with
@@ -32,8 +30,8 @@ let filters (o : Core.Photos.overview) (l : Lang.t) =
           strong [ txt l.photos.from_forms ];
           Tabs.view ~label:l.photos.from_forms
             (List.map
-               (fun (f : _ D.Form.t) ->
-                 tab o (D.Text.local l.language f.title) (Answered f.id))
+               (fun (f : _ Domain.Form.t) ->
+                 tab o (Domain.Text.local l.language f.title) (Answered f.id))
                forms);
         ])
   @
@@ -44,8 +42,8 @@ let filters (o : Core.Photos.overview) (l : Lang.t) =
         strong [ txt l.photos.in_albums ];
         Tabs.view ~label:l.photos.in_albums
           (List.map
-             (fun (a : _ A.t) ->
-               tab o (D.Text.local l.language a.title) (Album a.id))
+             (fun (a : _ Domain.Photo.Album.t) ->
+               tab o (Domain.Text.local l.language a.title) (Album a.id))
              albums);
       ]
 
@@ -57,7 +55,7 @@ let guests (o : Core.Photos.overview) (l : Lang.t) =
         strong [ txt l.photos.by_guest ];
         Details.rich
           (List.map
-             (fun ((h : D.Household.t), counts) ->
+             (fun ((h : Domain.Household.t), counts) ->
                ( Record.Household.title h,
                  [
                    Forms.link (href (Household h.id))
@@ -69,13 +67,13 @@ let guests (o : Core.Photos.overview) (l : Lang.t) =
                      ];
                    ul
                      (List.map
-                        (fun ((u : _ D.User.t), n) ->
+                        (fun ((u : _ Domain.User.t), n) ->
                           li
                             [
                               Forms.link (href (Uploaded_by u.id))
                                 [
                                   txt
-                                    (D.User.full_name u ^ " · "
+                                    (Domain.User.full_name u ^ " · "
                                    ^ l.albums.photos ~count:n);
                                 ];
                             ])
@@ -99,8 +97,8 @@ let add (o : Core.Photos.overview) (ctx : Common.Context.t) =
                 ~encode:(fun a -> [ Wire.Photo.Album.id_codec.encode a ])
                 (Choice
                    (List.map
-                      (fun (a : _ A.t) ->
-                        (a.id, D.Text.local ctx.lang.language a.title))
+                      (fun (a : _ Domain.Photo.Album.t) ->
+                        (a.id, Domain.Text.local ctx.lang.language a.title))
                       albums))
                 Entry.blank;
             ]);
@@ -127,15 +125,15 @@ let crumbs (l : Lang.t) (subject : Core.Photos.subject) =
   let within name = [ photos; (name, href (Core.Photos.selection subject)) ] in
   match subject with
   | Everything -> [ photos ]
-  | Uploaded_by u -> within (D.User.full_name u)
+  | Uploaded_by u -> within (Domain.User.full_name u)
   | Household h -> within (Record.Household.title h)
-  | During e -> within (D.Text.local l.language e.title)
+  | During e -> within (Domain.Text.local l.language e.title)
   | Album a ->
       [
         (l.nav.albums, Path.link Path.admin_albums ());
-        (D.Text.local l.language a.title, Path.link Path.admin_album a.id);
+        (Domain.Text.local l.language a.title, Path.link Path.admin_album a.id);
       ]
-  | Answered f -> within (D.Text.local l.language f.title)
+  | Answered f -> within (Domain.Text.local l.language f.title)
 
 let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
   let filed = v.within in
@@ -157,8 +155,8 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
                   ~encode:(List.map Wire.Photo.Album.id_codec.encode)
                   (Checks
                      (List.map
-                        (fun (a : _ A.t) ->
-                          (a.id, D.Text.local ctx.lang.language a.title))
+                        (fun (a : _ Domain.Photo.Album.t) ->
+                          (a.id, Domain.Text.local ctx.lang.language a.title))
                         all))
                   (Entry.of_values
                      (List.map

@@ -17,7 +17,7 @@ struct
     let* links = S.Links.list ~db:ctx.db in
     Lwt_result.return
       (List.concat_map
-         (fun (l : Auth.id Auth.link) ->
+         (fun (l : Auth.(id link)) ->
            List.filter_map
              (fun (u : _ User.t) -> if u.admin then Some (u, l) else None)
              (Lists.to_list l.users))

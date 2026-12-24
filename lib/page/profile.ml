@@ -1,20 +1,19 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
-type key = Address | User of D.User.id
+type key = Address | User of Domain.User.id
 type focus = key Panel.focus
 
 let user focus (ctx : Common.Context.t) questions
-    (((g : D.User.id D.User.t), _) as person) =
+    (((g : Domain.User.(id t)), _) as person) =
   Part.User.card ctx questions person ~key:(User g.id) ~focus
     ~fields:
       (Option.fold ~none:[]
-         ~some:(fun (me : _ D.User.t) -> D.User.editable ~by:me.id g)
+         ~some:(fun (me : _ Domain.User.t) -> Domain.User.editable ~by:me.id g)
          ctx.user)
     ~action:(Path.link Path.profile_user g.id)
 
-let address focus (h : D.Household.t) (ctx : Common.Context.t) =
+let address focus (h : Domain.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
       Editable.view ~id:"address"

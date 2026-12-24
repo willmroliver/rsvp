@@ -1,47 +1,46 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
-let card ((u : D.User.id D.User.t), _) body =
-  Card.view (h3 [ txt (D.User.full_name u) ] :: body)
+let card ((u : Domain.User.(id t)), _) body =
+  Card.view (h3 [ txt (Domain.User.full_name u) ] :: body)
 
 let view ({ form = f; yours; others; locked; photos } : Core.Answers.view) entry
     (ctx : Common.Context.t) =
   let l = ctx.lang in
-  let inputs ((u : _ D.User.t), answers) =
+  let inputs ((u : _ Domain.User.t), answers) =
     List.filter_map
-      (fun (D.Form.Question.Question q as question) ->
+      (fun (Domain.Form.Question.Question q as question) ->
         match q.kind with
         | Photos ->
             let given =
-              Option.fold ~none:[] ~some:D.Form.Answer.photos
-                (D.Form.Answer.find u.id q.id answers)
+              Option.fold ~none:[] ~some:Domain.Form.Answer.photos
+                (Domain.Form.Answer.find u.id q.id answers)
             in
             Some
               (Part.Photo.answered ctx
-                 ~label:(D.Text.local l.language q.prompt)
+                 ~label:(Domain.Text.local l.language q.prompt)
                  ~name:(Wire.Form.Answer.name u.id q.id)
                  (List.filter
-                    (fun (p : _ D.Photo.t) -> List.mem p.id given)
+                    (fun (p : _ Domain.Photo.t) -> List.mem p.id given)
                     photos))
         | One _ | Many _ | Free -> Part.Question.input l entry u.id question)
       f.questions
   in
   let shown =
     List.map
-      (fun (((u : _ D.User.t), answers) as person) ->
+      (fun (((u : _ Domain.User.t), answers) as person) ->
         card person
           [ Details.view (Part.Question.display l f.questions answers u.id) ])
       locked
   in
-  let for_them (((u : _ D.User.t), answers) as person) =
-    let name = D.Text.to_string u.first_name in
+  let for_them (((u : _ Domain.User.t), answers) as person) =
+    let name = Domain.Text.to_string u.first_name in
     let wrong =
       List.exists
         (fun q ->
           Option.is_some
             (Entry.reason entry
-               (Wire.Form.Answer.name u.id (D.Form.Question.id q))))
+               (Wire.Form.Answer.name u.id (Domain.Form.Question.id q))))
         f.questions
     in
     card person
@@ -63,7 +62,7 @@ let view ({ form = f; yours; others; locked; photos } : Core.Answers.view) entry
       ]
   in
   Layout.page
-    ~title:(D.Text.local l.language f.title)
+    ~title:(Domain.Text.local l.language f.title)
     ctx
     (match (yours, others) with
     | None, [] -> shown

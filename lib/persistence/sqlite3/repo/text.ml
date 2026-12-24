@@ -2,31 +2,28 @@ open Petrol
 open Petrol.Sqlite3
 open Sql
 open Table.Text
-module D = Domain
 module Errors = Encoding.Error
-
-type db = Caqti_lwt.connection
 
 let select () = Query.select Expr.[ id; source ] ~from:table
 
 let decode (key, (tag, ())) =
   Wire.Localised.language.decode tag
-  |> Result.map (fun language -> (D.Localised.Id key, language))
+  |> Result.map (fun language -> (Domain.Localised.Id key, language))
   |> Result.map_error (fun m -> Errors.one "source" (Invalid m))
 
-let by_id t = Expr.(id = i (D.Localised.id_to_int t))
+let by_id t = Expr.(id = i (Domain.Localised.id_to_int t))
 let list ~db = select () |> collect db decode
 
 let of_ids ~db ids =
   select ()
-  |> Query.where (one_of id (List.map D.Localised.id_to_int ids))
+  |> Query.where (one_of id (List.map Domain.Localised.id_to_int ids))
   |> collect db decode
 
 let insert ~db language =
   Query.insert ~table
     ~values:Expr.[ source := s (Wire.Localised.language.encode language) ]
   |> Sql.insert db
-  |> Lwt_result.map (fun i -> D.Localised.Id i)
+  |> Lwt_result.map (fun i -> Domain.Localised.Id i)
 
 let update ~db t language =
   let tag = Wire.Localised.language.encode language in
@@ -34,30 +31,30 @@ let update ~db t language =
   |> Query.where Expr.(by_id t && source <> s tag)
   |> exec db
 
+let references =
+  Domain.Localised.
+    [
+      (Event_title, Table.Event.title, Table.Event.table);
+      (Event_description, Table.Event.description, Table.Event.table);
+      (Form_title, Table.Form.title, Table.Form.table);
+      (Question_prompt, Table.Question.prompt, Table.Question.table);
+      (Choice_label, Table.Choice.label, Table.Choice.table);
+      (Mail_subject, Table.Mail.subject, Table.Mail.table);
+      (Mail_text, Table.Mail_text.text_id, Table.Mail_text.table);
+      (Album_title, Table.Album.title, Table.Album.table);
+      (Album_description, Table.Album.description, Table.Album.table);
+    ]
+
 let delete_unused ~db =
-  let unused column table =
-    Expr.(not (in_ id (Query.select [ column ] ~from:table)))
-  in
   Query.delete ~from:table
   |> Query.where
-       Expr.(
-         unused Table.Event.title Table.Event.table
-         && (not
-               (in_ id
-                  (Query.select
-                     [ Table.Event.description ]
-                     ~from:Table.Event.table
-                  |> Query.where (is_not_null Table.Event.description))))
-         && unused Table.Form.title Table.Form.table
-         && unused Table.Question.prompt Table.Question.table
-         && unused Table.Choice.label Table.Choice.table
-         && unused Table.Mail.subject Table.Mail.table
-         && unused Table.Mail_text.text_id Table.Mail_text.table
-         && unused Table.Album.title Table.Album.table
-         && not
-              (in_ id
-                 (Query.select
-                    [ Table.Album.description ]
-                    ~from:Table.Album.table
-                 |> Query.where (is_not_null Table.Album.description))))
+       (List.fold_left
+          (fun unused (_, column, owner) ->
+            Expr.(
+              unused
+              && not
+                   (in_ id
+                      (Query.select [ column ] ~from:owner
+                      |> Query.where (is_not_null column)))))
+          Expr.true_ references)
   |> exec db

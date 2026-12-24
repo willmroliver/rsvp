@@ -1,4 +1,3 @@
-module D = Domain
 module Icalendar = Encoding.Icalendar
 
 type zone = { name : string; rules : string list }
@@ -29,35 +28,36 @@ let london =
 
 let media = "text/calendar"
 
-let local ({ date; time } : D.Calendar.datetime) =
+let local ({ date; time } : Domain.Calendar.datetime) =
   Printf.sprintf "%04d%02d%02dT%02d%02d00"
-    (D.Calendar.Year.to_int date.year)
-    (D.Calendar.Month.to_int date.month)
+    (Domain.Calendar.Year.to_int date.year)
+    (Domain.Calendar.Month.to_int date.month)
     (date.day :> int)
-    (D.Calendar.Hour.to_int time.hour)
-    (D.Calendar.Minute.to_int time.minute)
+    (Domain.Calendar.Hour.to_int time.hour)
+    (Domain.Calendar.Minute.to_int time.minute)
 
 let utc now =
   let t = Unix.gmtime now in
   Printf.sprintf "%04d%02d%02dT%02d%02d%02dZ" (t.tm_year + 1900) (t.tm_mon + 1)
     t.tm_mday t.tm_hour t.tm_min t.tm_sec
 
-let event (l : Lang.t) zone ~origin ~stamp (e : D.Event.id D.Event.t) =
+let event (l : Lang.t) zone ~origin ~stamp (e : Domain.Event.(id t)) =
   let at name dt = Printf.sprintf "%s;TZID=%s:%s" name zone.name (local dt) in
   block "VEVENT"
     ([
-       Printf.sprintf "UID:%d@%s" (D.Event.id_to_int e.id)
+       Printf.sprintf "UID:%d@%s"
+         (Domain.Event.id_to_int e.id)
          (Uri.host_with_default origin);
        "DTSTAMP:" ^ stamp;
        at "DTSTART" e.schedule.from;
        at "DTEND" e.schedule.until;
-       "SUMMARY:" ^ Icalendar.escape (D.Text.local l.language e.title);
+       "SUMMARY:" ^ Icalendar.escape (Domain.Text.local l.language e.title);
        "LOCATION:" ^ Icalendar.escape (Record.Event.location e);
        "URL:" ^ Uri.to_string origin;
      ]
     @ Option.fold ~none:[]
         ~some:(fun d ->
-          [ "DESCRIPTION:" ^ Icalendar.escape (D.Text.local l.language d) ])
+          [ "DESCRIPTION:" ^ Icalendar.escape (Domain.Text.local l.language d) ])
         e.description)
 
 let file l zone ~origin ~now events =
@@ -75,16 +75,16 @@ let file l zone ~origin ~now events =
     @ List.concat_map (event l zone ~origin ~stamp:(utc now)) events)
   |> Icalendar.fold
 
-let google (l : Lang.t) zone (e : _ D.Event.t) =
+let google (l : Lang.t) zone (e : _ Domain.Event.t) =
   Uri.with_query'
     (Uri.of_string "https://calendar.google.com/calendar/render")
     ([
        ("action", "TEMPLATE");
-       ("text", D.Text.local l.language e.title);
+       ("text", Domain.Text.local l.language e.title);
        ("dates", local e.schedule.from ^ "/" ^ local e.schedule.until);
        ("ctz", zone.name);
        ("location", Record.Event.location e);
      ]
     @ Option.fold ~none:[]
-        ~some:(fun d -> [ ("details", D.Text.local l.language d) ])
+        ~some:(fun d -> [ ("details", Domain.Text.local l.language d) ])
         e.description)

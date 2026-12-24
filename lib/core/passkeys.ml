@@ -15,7 +15,7 @@ struct
 
   let list ctx user = S.Passkeys.of_user ~db:ctx.db user
 
-  let create ctx verified (p : Passkey.draft Passkey.t) =
+  let create ctx verified (p : Passkey.(draft t)) =
     let* passkeys = S.Passkeys.of_user ~db:ctx.db p.user in
     match (passkeys, verified) with
     | [], _ | _, Some _ ->
@@ -26,7 +26,7 @@ struct
         Lwt_result.fail
           (Error.Conflict "verify with a passkey before adding another")
 
-  let update ctx (p : Passkey.id Passkey.t) =
+  let update ctx (p : Passkey.(id t)) =
     let* () = S.Passkeys.update ~db:ctx.db p in
     Lwt_result.return p.id
 

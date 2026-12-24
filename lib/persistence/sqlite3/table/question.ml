@@ -1,7 +1,6 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-module N = Wire.Form.Question.Name
 
 let table, Expr.[ id; form_id; position; named; prompt; kind ] =
   VersionedSchema.declare_table Version.schema ~name:"question"
@@ -15,12 +14,14 @@ let table, Expr.[ id; form_id; position; named; prompt; kind ] =
           ~ty:Type.int;
         field "position" ~constraints:[ not_null () ] ~ty:Type.int;
         field "builtin" ~ty:Type.text;
-        field N.prompt
+        field Wire.Form.Question.Name.prompt
           ~constraints:
             [
               not_null ();
               foreign_key ~table:Text.table ~columns:Expr.[ Text.id ] ();
             ]
           ~ty:Type.int;
-        field N.kind ~constraints:[ not_null () ] ~ty:Type.text;
+        field Wire.Form.Question.Name.kind
+          ~constraints:[ not_null () ]
+          ~ty:Type.text;
       ]

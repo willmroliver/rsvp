@@ -7,7 +7,7 @@ type stage =
   | Replied of { event_users : Event.user Lists.non_empty; step : step }
 
 and step =
-  | Event_forms of { forms : Form.id Form.t Lists.non_empty }
+  | Event_forms of { forms : Form.(id t) Lists.non_empty }
   | Profile of { answers : Form.Answer.t list }
   | Address of { answers : Form.Answer.t list; profile : Form.Answer.t list }
   | Confirm of {
@@ -16,7 +16,7 @@ and step =
       address : Address.complete Address.t option;
     }
 
-type t = { user : User.id User.t; stage : stage }
+type t = { user : User.(id t); stage : stage }
 
 let start (user : _ User.t) event_users =
   match Event.replied event_users with

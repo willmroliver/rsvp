@@ -4,8 +4,8 @@ open Lwt_result.Syntax
 
 type content = {
   title : Text.t Localised.t;
-  questions : (Form.Question.draft, Form.Choice.draft) Form.Question.t list;
-  mails : (Mail.hook * (Mail.draft, unit) Mail.t) list;
+  questions : Form.((Question.draft, Choice.draft) Question.t) list;
+  mails : (Mail.hook * Mail.((draft, unit) t)) list;
 }
 
 let profile = "profile"

@@ -10,7 +10,7 @@ let blank =
 let framed handler req =
   let%lwt res = handler req in
   let name, value =
-    security [ ("style-src", [ "'self'"; "'unsafe-inline'" ]) ]
+    Headers.security [ ("style-src", [ "'self'"; "'unsafe-inline'" ]) ]
   in
   Dream.set_header res name value;
   Lwt.return res
@@ -73,7 +73,8 @@ let page config req ((v : Core.Mails.view), recipient) =
   Page.Admin.Mails.view v
     ~preview:
       (Option.map
-         (compose config (lang req) v.letter ~image:(shown config) ~fetched:[])
+         (Mail.compose config (lang req) v.letter ~image:(Mail.shown config)
+            ~fetched:[])
          recipient)
 
 let show config =
@@ -141,9 +142,9 @@ let send config =
   @@ pipe Wire.Mail.guests (fun ctx chosen -> Service.send ctx id chosen)
   @@ fun (s : Core.Mails.sent) req ->
   Lwt.async (fun () ->
-      let%lwt fetched = Common.fetched config s.letter in
+      let%lwt fetched = Mail.fetched config s.letter in
       Lwt_list.iter_s
-        (fun r -> Lwt.map ignore (Common.send config req ~fetched s.letter r))
+        (fun r -> Lwt.map ignore (Mail.send config req ~fetched s.letter r))
         s.recipients);
   List.iter (Out.notice req)
     [

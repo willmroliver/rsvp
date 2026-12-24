@@ -1,17 +1,16 @@
 open Harness
 module G = QCheck2.Gen
-module P = Domain.Photo
 
 let dims =
   G.map
-    (fun (width, height) -> ({ width; height } : P.dims))
+    (fun (width, height) -> ({ width; height } : Domain.Photo.dims))
     G.(pair (int_range 1 12000) (int_range 1 12000))
 
-let size = G.oneof_list P.sizes
-let format = G.oneof_list P.formats
+let size = G.oneof_list Domain.Photo.sizes
+let format = G.oneof_list Domain.Photo.formats
 let digest = Gen.digest
 
-let headers : (P.format * string) list =
+let headers : (Domain.Photo.format * string) list =
   [
     (Jpeg, "\xFF\xD8\xFF\xE0");
     (Png, "\x89PNG\r\n\x1a\n");
@@ -28,15 +27,17 @@ let suite =
         "a size never enlarges, stays within its edge and keeps the ratio"
         G.(pair size dims)
         (fun (size, d) ->
-          let f = P.fit size d in
+          let f = Domain.Photo.fit size d in
           let long = max d.width d.height in
           f.width <= d.width && f.height <= d.height
           && Option.fold ~none:(f = d)
                ~some:(fun e -> max f.width f.height <= max e (min e long))
-               (P.edge size)
+               (Domain.Photo.edge size)
           && abs ((f.width * d.height) - (f.height * d.width)) <= long);
       property "sizes are ordered from smallest to largest" dims (fun d ->
-          let widths = List.map (fun s -> (P.fit s d).width) P.sizes in
+          let widths =
+            List.map (fun s -> (Domain.Photo.fit s d).width) Domain.Photo.sizes
+          in
           List.sort compare widths = widths);
       property "a file's name round-trips"
         G.(pair digest format)
@@ -57,20 +58,21 @@ let suite =
         (fun s ->
           match Wire.Photo.sniff s with
           | None -> true
-          | Some f -> List.mem f P.formats && String.length s >= 3);
+          | Some f -> List.mem f Domain.Photo.formats && String.length s >= 3);
       case "metadata gives the upright size and when it was taken" (fun () ->
           Check.all
             [
               Check.equal
                 ~expected:
                   (Ok
-                     ( ({ width = 3024; height = 4032 } : P.dims),
+                     ( ({ width = 3024; height = 4032 } : Domain.Photo.dims),
                        Result.to_option
                          (Domain.Calendar.make_datetime ~year:2026 ~month:6
                             ~day:20 ~hour:18 ~minute:32) ))
                 (Wire.Photo.exif "4032\t3024\t6\t-\t2026:06:20 18:32:11\t-\n");
               Check.equal
-                ~expected:(Ok (({ width = 800; height = 600 } : P.dims), None))
+                ~expected:
+                  (Ok (({ width = 800; height = 600 } : Domain.Photo.dims), None))
                 (Wire.Photo.exif "800\t600\t-\t-\t-\t-");
               Check.error (Wire.Photo.exif "-\t-\t-\t-\t-\t-");
               Check.error (Wire.Photo.exif "800\t600");
@@ -107,8 +109,6 @@ let suite =
                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
     ]
 
-module A = P.Album
-
 let person = G.list_size (G.int_range 0 6) Gen.group
 let album = Gen.album (G.list_size (G.int_range 0 4) Gen.group)
 
@@ -119,7 +119,7 @@ let albums =
         "an album reaches someone in its audience, or everyone, unless hidden"
         G.(pair person album)
         (fun (person, a) ->
-          let reached = A.reaches person a <> None in
+          let reached = Domain.Photo.Album.reaches person a <> None in
           match (a.access, a.audience) with
           | Hidden, _ -> not reached
           | _, Everyone -> reached
@@ -129,7 +129,8 @@ let albums =
                   (fun g -> List.mem g person)
                   (Proof.Lists.to_list gs));
       property "choosing nobody is everyone" album (fun a ->
-          A.audience (A.groups a.audience) = a.audience);
+          Domain.Photo.Album.audience (Domain.Photo.Album.groups a.audience)
+          = a.audience);
       property "photos are asked on a form of its own, and nowhere else"
         G.(
           pair
@@ -144,7 +145,7 @@ let albums =
               Domain.Form.accepts place question = None
           | _ -> Domain.Form.accepts place question = Some question);
       property "only a sharing album takes photos" album (fun a ->
-          A.sharing a <> None = (a.access = Sharing));
+          Domain.Photo.Album.sharing a <> None = (a.access = Sharing));
       property "a group round-trips" Gen.group (fun g ->
           Wire.Photo.Album.group_codec.decode
             (Wire.Photo.Album.group_codec.encode g)
@@ -153,14 +154,16 @@ let albums =
         G.(
           pair
             (pair Gen.text (option Gen.text))
-            (pair (oneof_list A.accesses) (list_size (int_range 0 4) Gen.group)))
+            (pair
+               (oneof_list Domain.Photo.Album.accesses)
+               (list_size (int_range 0 4) Gen.group)))
         (fun ((title, description), (access, groups)) ->
-          let a : A.draft A.t =
+          let a : Domain.Photo.Album.(draft t) =
             {
               id = ();
               title = Gen.english title;
               description = Option.map Gen.english description;
-              audience = A.audience groups;
+              audience = Domain.Photo.Album.audience groups;
               access;
             }
           in
@@ -173,12 +176,15 @@ let albums =
         G.(list_size (int_range 1 8) (Gen.photo None))
         (fun drafts ->
           let photos =
-            P.chronological
-              (List.mapi (fun i (p : _ P.t) -> { p with id = P.Id i }) drafts)
+            Domain.Photo.chronological
+              (List.mapi
+                 (fun i (p : _ Domain.Photo.t) ->
+                   { p with id = Domain.Photo.Id i })
+                 drafts)
           in
           let dated, undated =
             List.partition_map
-              (fun (p : _ P.t) ->
+              (fun (p : _ Domain.Photo.t) ->
                 Option.fold ~none:(Either.Right p)
                   ~some:(fun t -> Either.Left t)
                   p.taken)
@@ -189,11 +195,11 @@ let albums =
               fun a b -> match compare a b with LT -> -1 | Eq -> 0 | GT -> 1)
             dated
           = dated
-          && List.for_all (fun (p : _ P.t) -> p.taken = None) undated
+          && List.for_all (fun (p : _ Domain.Photo.t) -> p.taken = None) undated
           && List.length dated + List.length undated = List.length photos
           && List.for_all
-               (fun (i, (p : _ P.t)) ->
-                 P.around photos p.id
+               (fun (i, (p : _ Domain.Photo.t)) ->
+                 Domain.Photo.around photos p.id
                  = Some
                      ( (if i = 0 then None else List.nth_opt photos (i - 1)),
                        List.nth_opt photos (i + 1) ))
@@ -220,7 +226,8 @@ let at hour =
 let span from until =
   Domain.Calendar.make_span (Option.get (at from)) (Option.get (at until))
 
-let ids photos = List.sort compare (List.map (fun (p : _ P.t) -> p.id) photos)
+let ids photos =
+  List.sort compare (List.map (fun (p : _ Domain.Photo.t) -> p.id) photos)
 
 let service =
   Harness.suite "Core.Photos"
@@ -229,12 +236,14 @@ let service =
         G.(
           oneof
             [
-              return P.Everything;
-              map (fun n -> P.Uploaded_by (Domain.User.Id n)) Gen.id;
-              map (fun n -> P.Household (Domain.Household.Id n)) Gen.id;
-              map (fun n -> P.During (Domain.Event.Id n)) Gen.id;
-              map (fun n -> P.Album (A.Id n)) Gen.id;
-              map (fun n -> P.Answered (Domain.Form.Id n)) Gen.id;
+              return Domain.Photo.Everything;
+              map (fun n -> Domain.Photo.Uploaded_by (Domain.User.Id n)) Gen.id;
+              map
+                (fun n -> Domain.Photo.Household (Domain.Household.Id n))
+                Gen.id;
+              map (fun n -> Domain.Photo.During (Domain.Event.Id n)) Gen.id;
+              map (fun n -> Domain.Photo.Album (Domain.Photo.Album.Id n)) Gen.id;
+              map (fun n -> Domain.Photo.Answered (Domain.Form.Id n)) Gen.id;
             ])
         (fun s -> Wire.Photo.selection (Wire.Photo.selection_query s) = s);
       property "a photo is taken during a span exactly when it falls within it"
@@ -244,7 +253,7 @@ let service =
           let p =
             { (G.generate1 (Gen.photo None)) with taken = Option.bind taken at }
           in
-          P.during (span from until) p
+          Domain.Photo.during (span from until) p
           <> None
           = Option.fold ~none:false
               ~some:(fun t -> from <= t && t <= until)
@@ -331,7 +340,7 @@ let service =
                 Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
               in
               let* () = Albums.add ctx album [ p1; p3 ] in
-              let id = Option.map (fun (p : _ P.t) -> p.id) in
+              let id = Option.map (fun (p : _ Domain.Photo.t) -> p.id) in
               let* inside = Photos.get ctx (Album album) p3 in
               let* outside = Photos.get ctx (Album album) p2 in
               Lwt_result.return

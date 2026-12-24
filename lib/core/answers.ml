@@ -2,14 +2,14 @@ open Port
 open Domain
 open Lwt_result.Syntax
 
-type person = User.id User.t * Form.Answer.t list
+type person = User.(id t) * Form.Answer.t list
 
 type view = {
-  form : Form.id Form.t;
+  form : Form.(id t);
   yours : person option;
   others : person list;
   locked : person list;
-  photos : Photo.id Photo.t list;
+  photos : Photo.(id t) list;
 }
 
 module Make
@@ -36,10 +36,7 @@ struct
       | Event e -> S.Event_users.of_event ~db:ctx.db e
       | Builtin _ | Alone -> Lwt_result.return []
     in
-    ( form,
-      Event.asked form event_users
-        (fun (u : _ User.t) -> u.id)
-        (Proof.Lists.to_list link.users) )
+    (form, Event.asked form event_users User.id (Proof.Lists.to_list link.users))
 
   let split ~by people =
     List.partition_map
@@ -53,8 +50,7 @@ struct
     | [] -> Lwt_result.fail Error.Not_found
     | _ :: _ ->
         let* answers =
-          S.Answers.of_users ~db:ctx.db form.questions
-            (List.map (fun (u : _ User.t) -> u.id) people)
+          S.Answers.of_users ~db:ctx.db form.questions (List.map User.id people)
         in
         let paired =
           List.map (fun (u : _ User.t) -> (u, Form.Answer.of_user u.id answers))
@@ -113,7 +109,7 @@ struct
   let update ctx link ~by ~bucket ~file id answers uploads =
     let* form, people = asked ctx link id in
     let answerable, _ = split ~by people in
-    let mine = List.map (fun (u : _ User.t) -> u.id) answerable in
+    let mine = List.map User.id answerable in
     let theirs user v =
       match List.find_opt (( = ) user) mine with
       | Some _ -> Either.Left v

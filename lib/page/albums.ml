@@ -1,14 +1,13 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
-module A = D.Photo.Album
+module Album = Domain.Photo.Album
 
 let style = Css.albums
 
-let photo_link (a : _ A.t) (p : _ D.Photo.t) =
+let photo_link (a : _ Album.t) (p : _ Domain.Photo.t) =
   Part.Photo.within (Album a.id) (Path.link Path.photo_view p.id)
 
-let card (ctx : Common.Context.t) ((a : A.id A.t), photos) =
+let card (ctx : Common.Context.t) ((a : Album.(id t)), photos) =
   let link = Path.link Path.album_view a.id in
   Card.view
     [
@@ -29,11 +28,13 @@ let card (ctx : Common.Context.t) ((a : A.id A.t), photos) =
         @ [
             h2
               [
-                Forms.link link [ txt (D.Text.local ctx.lang.language a.title) ];
+                Forms.link link
+                  [ txt (Domain.Text.local ctx.lang.language a.title) ];
               ];
           ]
         @ Option.fold ~none:[]
-            ~some:(fun d -> [ p [ txt (D.Text.local ctx.lang.language d) ] ])
+            ~some:(fun d ->
+              [ p [ txt (Domain.Text.local ctx.lang.language d) ] ])
             a.description
         @ [ small [ txt (ctx.lang.albums.photos ~count:(List.length photos)) ] ]
         );
@@ -45,18 +46,18 @@ let list albums (ctx : Common.Context.t) =
     | [] -> [ Card.view [ p [ txt ctx.lang.albums.nothing_yet ] ] ]
     | albums -> List.map (card ctx) albums)
 
-let view ((a : A.id A.t), (photos : _ Encoding.Listing.page))
+let view ((a : Album.(id t)), (photos : _ Encoding.Listing.page))
     (ctx : Common.Context.t) =
   Layout.page
-    ~title:(D.Text.local ctx.lang.language a.title)
+    ~title:(Domain.Text.local ctx.lang.language a.title)
     ~crumbs:[ (ctx.lang.nav.photos, Path.link Path.albums ()) ]
     ~intro:
       (Option.fold ~none:[]
-         ~some:(fun d -> [ p [ txt (D.Text.local ctx.lang.language d) ] ])
+         ~some:(fun d -> [ p [ txt (Domain.Text.local ctx.lang.language d) ] ])
          a.description)
     ctx
     (Option.fold ~none:[]
-       ~some:(fun (a : _ A.t) ->
+       ~some:(fun (a : _ Album.t) ->
          [
            Card.view
              [
@@ -64,7 +65,7 @@ let view ((a : A.id A.t), (photos : _ Encoding.Listing.page))
                  (Path.link Path.album_photos a.id);
              ];
          ])
-       (A.sharing a)
+       (Album.sharing a)
     @ [
         Part.Photo.grid ctx ~link:(photo_link a) photos.items;
         Part.Photo.pages (Path.link Path.album_view a.id) ctx photos;

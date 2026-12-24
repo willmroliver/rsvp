@@ -43,9 +43,10 @@ let by_choice (Question.Question q as question) audience answers =
 let written question audience answers =
   List.filter_map
     (fun (u : _ User.t) ->
-      Option.bind
-        (find u.id (Question.id question) answers)
-        (fun a -> Option.map (fun t -> (u, t)) (wrote a)))
+      let open Option.Syntax in
+      let* a = find u.id (Question.id question) answers in
+      let+ t = wrote a in
+      (u, t))
     audience
 
 let carry (Answer a) (Question.Question q) =
@@ -60,10 +61,10 @@ let carry (Answer a) (Question.Question q) =
     | Photos, Photos -> Some v
     | _ -> Result.to_option (Question.accept into (Question.chosen from v))
   in
-  Option.bind (Question.kept q.kind) (fun kind ->
-      Option.map
-        (fun value -> Answer { user = a.user; question = q.id; kind; value })
-        (value a.kind a.value kind))
+  let open Option.Syntax in
+  let* kind = Question.kept q.kind in
+  let+ value = value a.kind a.value kind in
+  Answer { user = a.user; question = q.id; kind; value }
 
 let migrate answers question =
   List.partition_map

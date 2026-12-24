@@ -5,9 +5,9 @@ open Lwt_result.Syntax
 
 type view = {
   profile : Profile.view;
-  events : Event.id Event.t list;
+  events : Event.(id t) list;
   invited : Event.id list;
-  links : Auth.id Auth.link list;
+  links : Auth.(id link) list;
 }
 
 let invited (event_users : Event.user list) =
@@ -38,7 +38,7 @@ struct
     let db = ctx.db in
     let* household = S.Households.get ~db id in
     let users = Lists.to_list household.users in
-    let ids = List.map (fun (u : _ User.t) -> u.id) users in
+    let ids = List.map User.id users in
     let* questions = Lwt_result.map Form.questions (S.Forms.profile ~db) in
     let* answers = S.Answers.of_users ~db questions ids in
     let* events = S.Events.list ~db in

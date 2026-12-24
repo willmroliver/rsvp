@@ -5,7 +5,7 @@ module Lists = Proof.Lists
 type outcome = Sent | Outdated
 
 type view = {
-  users : User.id User.t Lists.non_empty;
+  users : User.(id t) Lists.non_empty;
   event_users : Event.user list;
   events : Event.user Lists.non_empty list;
   answers : Form.Answer.t list;
@@ -22,12 +22,9 @@ module Make
 struct
   open Context
 
-  let ids (link : _ Auth.link) =
-    List.map (fun (u : _ User.t) -> u.id) (Lists.to_list link.users)
-
   let get ctx (link : _ Auth.link) =
     let db = ctx.db in
-    let ids = ids link in
+    let ids = Auth.ids link in
     let* event_users = S.Event_users.of_users ~db ids in
     let* answers =
       S.Answers.of_users ~db
@@ -44,7 +41,7 @@ struct
       }
 
   let people ctx (link : _ Auth.link) =
-    let* event_users = S.Event_users.of_users ~db:ctx.db (ids link) in
+    let* event_users = S.Event_users.of_users ~db:ctx.db (Auth.ids link) in
     Lwt_result.return
       (Lists.map
          (fun (u : _ User.t) ->

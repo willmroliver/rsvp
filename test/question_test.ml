@@ -7,7 +7,7 @@ let text s = Option.get (Text.parse s)
 let builtins = Result.get_ok Rsvp.Builtin.Profile.questions
 let english = Language.En_gb
 
-let value : type a. (Form.Choice.id, a) Form.Question.kind -> a G.t =
+let value : type a. Form.((Choice.id, a) Question.kind) -> a G.t =
  fun kind ->
   let open G in
   let ids cs =
@@ -96,7 +96,7 @@ let form =
        title = Gen.english (text "Form");
        questions;
      }
-      : Form.id Form.t),
+      : Form.(id t)),
     Form.Question.Id pick,
     direction )
 

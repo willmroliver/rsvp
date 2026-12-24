@@ -1,5 +1,4 @@
 open Common
-module D = Domain
 
 module Stores = struct
   include Persistence.Sqlite3.Stores
@@ -10,7 +9,8 @@ let file = Wire.Photo.stored
 
 let parse uploader content =
   match
-    (Wire.Photo.sniff content, D.Photo.digest (Platform.Files.digest content))
+    ( Wire.Photo.sniff content,
+      Domain.Photo.digest (Platform.Files.digest content) )
   with
   | None, _ | _, None -> Lwt.return_error "not a photo"
   | Some format, Some digest -> (
@@ -31,7 +31,7 @@ let parse uploader content =
                        taken;
                        caption = None;
                      }
-                      : D.Photo.draft D.Photo.t),
+                      : Domain.Photo.(draft t)),
                     stripped ))
                 (Platform.Exiftool.strip ~groups:[ "gps"; "location" ] content))
       )
@@ -85,7 +85,8 @@ let uploads uploader pipeline =
       Lwt.return_ok (List.map snd parsed, refused))
     pipeline
 
-let uploaded destination (refused : string list) (ids : D.Photo.id list) req =
+let uploaded destination (refused : string list) (ids : Domain.Photo.id list)
+    req =
   let l = lang req in
   let said =
     String.concat " "
@@ -108,9 +109,9 @@ let urls (config : Config.t) p =
     (Page.Part.Photo.file p
     :: List.map
          (fun size ->
-           Platform.Cloudflare.Images.path Transformed (D.Photo.edge size)
+           Platform.Cloudflare.Images.path Transformed (Domain.Photo.edge size)
              (Page.Part.Photo.file p))
-         D.Photo.sizes)
+         Domain.Photo.sizes)
 
 let purge (config : Config.t) p =
   match config.cache with
@@ -118,7 +119,7 @@ let purge (config : Config.t) p =
       match%lwt Platform.Cloudflare.Cache.purge cache (urls config p) with
       | Ok () -> Lwt.return_unit
       | Error e ->
-          Dream.log "photo %d not purged: %s" (D.Photo.id_to_int p.id) e;
+          Dream.log "photo %d not purged: %s" (Domain.Photo.id_to_int p.id) e;
           Lwt.return_unit)
   | None -> Lwt.return_unit
 
@@ -131,7 +132,8 @@ let original (config : Config.t) req =
       with
       | Ok content ->
           Dream.respond
-            ~headers:[ ("Content-Type", Wire.Photo.kind format); immutable ]
+            ~headers:
+              [ ("Content-Type", Wire.Photo.kind format); Headers.immutable ]
             content
       | Error Not_found -> Dream.empty `Not_Found
       | Error e ->

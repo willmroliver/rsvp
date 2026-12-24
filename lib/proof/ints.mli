@@ -9,6 +9,7 @@ module type S = sig
   val min : t
   val max : t
   val of_int : int -> t option
+  val clamp : int -> t
   val to_int : t -> int
 end
 

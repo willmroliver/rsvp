@@ -3,25 +3,24 @@ open Domain
 open Lwt_result.Syntax
 module Album = Photo.Album
 
-type member =
-  (User.id User.t, Household.t, Event.id Event.t, Form.id Form.t) Album.member
+type member = (User.(id t), Household.t, Event.(id t), Form.(id t)) Album.member
 
 type choices = {
   households : Household.t list;
-  events : Event.id Event.t list;
-  forms : Form.id Form.t list;
+  events : Event.(id t) list;
+  forms : Form.(id t) list;
 }
 
 type listed = {
-  album : Album.id Album.t;
-  photos : Photo.id Photo.t list;
+  album : Album.(id t);
+  photos : Photo.(id t) list;
   audience : member list;
 }
 
 type edited = {
-  album : Album.id Album.t;
+  album : Album.(id t);
   audience : member list;
-  photos : Photo.id Photo.t Encoding.Listing.page;
+  photos : Photo.(id t) Encoding.Listing.page;
   choices : choices;
 }
 
@@ -68,19 +67,6 @@ struct
           (fun x -> Album.Form x)
           (List.find_opt (fun (x : _ Form.t) -> x.id = f) c.forms)
 
-  let with_photos ctx albums =
-    let+ photos =
-      S.Album_photos.of_albums ~db:ctx.db
-        (List.map (fun (a : _ Album.t) -> a.id) albums)
-    in
-    List.map
-      (fun (a : _ Album.t) ->
-        ( a,
-          List.filter_map
-            (fun (k, p) -> if k = a.id then Some p else None)
-            photos ))
-      albums
-
   let listed choices ((album : _ Album.t), photos) =
     {
       album;
@@ -91,14 +77,14 @@ struct
   let list ctx () =
     let* albums = S.Albums.list ~db:ctx.db in
     let* choices = choices ctx () in
-    let+ shown = with_photos ctx albums in
+    let+ shown = S.Album_photos.of_albums ~db:ctx.db albums in
     List.map (listed choices) shown
 
   let create ctx album = S.Albums.insert ~db:ctx.db album
 
-  let photos_of ctx (album : _ Album.t) =
-    let+ photos = S.Album_photos.of_albums ~db:ctx.db [ album.id ] in
-    List.map snd photos
+  let photos_of ctx album =
+    let+ photos = S.Album_photos.of_albums ~db:ctx.db [ album ] in
+    List.concat_map snd photos
 
   let get ctx id args =
     let* album = S.Albums.get ~db:ctx.db id in
@@ -152,7 +138,7 @@ struct
 
   let visible ctx person () =
     let* albums = reachable ctx person in
-    with_photos ctx albums
+    S.Album_photos.of_albums ~db:ctx.db albums
 
   let view ctx person id args =
     let* album = S.Albums.get ~db:ctx.db id in

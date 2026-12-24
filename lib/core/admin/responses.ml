@@ -11,14 +11,14 @@ type overview = {
 type answers = {
   households : Household.t list;
   answers : Form.Answer.t list;
-  event : Event.id Event.t option;
-  form : Form.id Form.t option;
-  forms : Form.id Form.t list;
-  audience : User.id User.t list;
-  photos : Photo.id Photo.t list;
+  event : Event.(id t) option;
+  form : Form.(id t) option;
+  forms : Form.(id t) list;
+  audience : User.(id t) list;
+  photos : Photo.(id t) list;
   question :
-    ((Form.Question.id, Form.Choice.id) Form.Question.t
-    * (Form.Choice.id Form.Choice.t * User.id User.t list) list)
+    (Form.((Question.id, Choice.id) Question.t)
+    * (Form.Choice.(id t) * User.(id t) list) list)
     option;
 }
 
@@ -74,10 +74,7 @@ struct
       | None -> Lwt_result.return (Household.users households)
     in
     let asked = Form.questions forms in
-    let* answers =
-      S.Answers.of_users ~db asked
-        (List.map (fun (u : _ User.t) -> u.id) audience)
-    in
+    let* answers = S.Answers.of_users ~db asked (List.map User.id audience) in
     let question =
       Option.map
         (fun q -> (q, Form.Answer.by_choice q audience answers))

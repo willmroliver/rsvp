@@ -18,9 +18,8 @@ let decode =
       Ok
         (List.filter_map
            (fun l ->
-             Option.map
-               (fun text -> (l, text))
-               (Option.bind
-                  (List.assoc_opt (language.encode l) fields)
-                  Domain.Text.parse))
+             let open Option.Syntax in
+             let* given = List.assoc_opt (language.encode l) fields in
+             let+ text = Domain.Text.parse given in
+             (l, text))
            Language.all))

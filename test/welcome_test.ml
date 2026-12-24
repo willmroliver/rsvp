@@ -4,7 +4,7 @@ open Domain
 module Wire_name = Wire.Welcome
 module G = QCheck2.Gen
 
-let form id questions : Form.id Form.t =
+let form id questions : Form.(id t) =
   {
     id = Form.Id id;
     place = Alone;
@@ -37,7 +37,7 @@ let person =
     response )
 
 let blank user (Form.Question.Question q) =
-  let value : type a. (Form.Choice.id, a) Form.Question.kind -> a = function
+  let value : type a. Form.((Choice.id, a) Question.kind) -> a = function
     | One cs -> cs.head.id
     | Many _ -> []
     | Free -> None

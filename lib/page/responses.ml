@@ -1,11 +1,11 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 module Lists = Proof.Lists
 
 let style = Css.responses
 
-let user l (v : Core.Responses.view) state (e : _ D.Event.t) (g : _ D.User.t) =
+let user l (v : Core.Responses.view) state (e : _ Domain.Event.t)
+    (g : _ Domain.User.t) =
   div
     ~a:[ a_user_data "user" "" ]
     [
@@ -13,7 +13,7 @@ let user l (v : Core.Responses.view) state (e : _ D.Event.t) (g : _ D.User.t) =
         ~label:
           (match v.users with
           | { tail = []; _ } -> l.rsvp.will_you_be_joining
-          | _ -> D.User.full_name g)
+          | _ -> Domain.User.full_name g)
         state g.id e;
       div
         ~a:[ a_user_data "questions" "" ]
@@ -21,11 +21,11 @@ let user l (v : Core.Responses.view) state (e : _ D.Event.t) (g : _ D.User.t) =
     ]
 
 let event l maps (v : Core.Responses.view) state
-    (rows : D.Event.user Lists.non_empty) =
+    (rows : Domain.Event.user Lists.non_empty) =
   section
     ([ header (Part.Event.view l maps rows.head.event) ]
     @ List.map
-        (fun (r : D.Event.user) -> user l v state r.event r.user)
+        (fun (r : Domain.Event.user) -> user l v state r.event r.user)
         (Lists.to_list rows))
 
 let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
@@ -35,7 +35,7 @@ let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
         (match v.events with
         | [] -> [ p [ txt ctx.lang.rsvp.finishing_touches ] ]
         | events ->
-            (match D.Event.replied v.event_users with
+            (match Domain.Event.replied v.event_users with
               | [] -> []
               | _ :: _ -> [ p [ small [ txt ctx.lang.rsvp.already_replied ] ] ])
             @ [

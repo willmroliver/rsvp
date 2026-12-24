@@ -1,11 +1,10 @@
 open Platform.Ui
-module H = Domain.Household
-open H
+open Domain.Household
 
 include Spec.Make (struct
   type 'k t = settings
-  type 'a field = 'a H.field
-  type any = H.any = Any : _ field -> any
+  type 'a field = 'a Domain.Household.field
+  type any = Domain.Household.any = Any : _ field -> any
 
   let all = all
   let get = get

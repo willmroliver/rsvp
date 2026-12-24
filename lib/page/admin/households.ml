@@ -1,13 +1,12 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
 type key =
   | Settings
-  | User of D.User.id
+  | User of Domain.User.id
   | Joining
   | New_link
-  | Link of D.Auth.id
+  | Link of Domain.Auth.id
 
 type focus = key Panel.focus
 
@@ -23,7 +22,7 @@ let list page (ctx : Common.Context.t) =
     [
       Table.view ~empty:ctx.lang.households.no_guests_yet
         ~headers:[ ctx.lang.households.household; ctx.lang.nav.guests ]
-        ~row:(fun (h : D.Household.t) ->
+        ~row:(fun (h : Domain.Household.t) ->
           [
             [
               Forms.link
@@ -51,7 +50,7 @@ let create state (ctx : Common.Context.t) =
         ];
     ]
 
-let household focus (h : D.Household.t) (ctx : Common.Context.t) =
+let household focus (h : Domain.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
       Editable.view ~id:"household"
@@ -98,8 +97,8 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
                  ~legend:ctx.lang.households.invited_to
                  ~chosen:(List.map value v.invited)
                  (List.map
-                    (fun (e : _ D.Event.t) ->
-                      (value e.id, D.Text.local ctx.lang.language e.title))
+                    (fun (e : _ Domain.Event.t) ->
+                      (value e.id, Domain.Text.local ctx.lang.language e.title))
                     events));
             ]);
     ]
@@ -111,13 +110,13 @@ let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
       ~encode:(List.map Wire.User.id_codec.encode)
       (Checks
          (List.map
-            (fun (u : _ D.User.t) -> (u.id, D.User.full_name u))
-            (D.Auth.unlinked h ?except links)))
+            (fun (u : _ Domain.User.t) -> (u.id, Domain.User.full_name u))
+            (Domain.Auth.unlinked h ?except links)))
       entry;
   ]
 
 let link sign_in focus (ctx : Common.Context.t) h links
-    (l : D.Auth.id D.Auth.link) =
+    (l : Domain.Auth.(id link)) =
   let id = "link-" ^ Wire.Auth.id_codec.encode l.id in
   let url = sign_in l.id in
   Editable.view ~id
@@ -145,14 +144,14 @@ let link sign_in focus (ctx : Common.Context.t) h links
 let links sign_in focus (v : Core.Admin.Households.view)
     (ctx : Common.Context.t) =
   let h = v.profile.household in
-  let free = D.Auth.unlinked h v.links in
+  let free = Domain.Auth.unlinked h v.links in
   let entry =
     Option.value
       (Panel.editing New_link focus)
       ~default:
         (Entry.of_values
            (List.map
-              (fun (u : _ D.User.t) ->
+              (fun (u : _ Domain.User.t) ->
                 (Wire.Auth.users, Wire.User.id_codec.encode u.id))
               free))
   in
@@ -183,7 +182,7 @@ let links sign_in focus (v : Core.Admin.Households.view)
       ])
 
 let user focus (ctx : Common.Context.t) questions
-    (((g : D.User.id D.User.t), _) as person) =
+    (((g : Domain.User.(id t)), _) as person) =
   let switch path icon label =
     [
       Forms.button_form ~csrf:ctx.csrf ~action:(Path.link path g.id)
@@ -212,7 +211,7 @@ let user focus (ctx : Common.Context.t) questions
          (Path.link Path.admin_user_delete g.id))
     ~action:(Path.link Path.admin_user g.id)
 
-let joining focus (h : D.Household.t) (ctx : Common.Context.t) =
+let joining focus (h : Domain.Household.t) (ctx : Common.Context.t) =
   Card.view
     [
       h3 [ txt ctx.lang.households.add_to_household ];

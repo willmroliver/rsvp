@@ -1,20 +1,20 @@
 open Tyxml.Html
 open Platform.Ui
-module D = Domain
 
-let view focus (s : D.Photo.Album.id D.Photo.Album.t option Core.Photos.view)
+let view focus (s : Domain.Photo.Album.(id t) option Core.Photos.view)
     (ctx : Common.Context.t) =
   let p = s.photo in
   let yours =
-    Option.bind ctx.user (fun (u : _ D.User.t) -> D.Photo.uploaded_by u.id p)
+    Option.bind ctx.user (fun (u : _ Domain.User.t) ->
+        Domain.Photo.uploaded_by u.id p)
   in
   Layout.page ~title:(Part.Photo.alt ctx p)
     ~crumbs:
       ((ctx.lang.nav.photos, Path.link Path.albums ())
       :: Option.fold ~none:[]
-           ~some:(fun (a : _ D.Photo.Album.t) ->
+           ~some:(fun (a : _ Domain.Photo.Album.t) ->
              [
-               ( D.Text.local ctx.lang.language a.title,
+               ( Domain.Text.local ctx.lang.language a.title,
                  Path.link Path.album_view a.id );
              ])
            s.within)
@@ -35,7 +35,7 @@ let view focus (s : D.Photo.Album.id D.Photo.Album.t option Core.Photos.view)
          ];
      ]
     @ Option.fold ~none:[]
-        ~some:(fun (p : _ D.Photo.t) ->
+        ~some:(fun (p : _ Domain.Photo.t) ->
           [
             Card.view
               [

@@ -18,6 +18,8 @@ type 'id t = {
   sign_in : sign_in;
 }
 
+let id (u : _ t) = u.id
+
 type _ field =
   | FirstName : Text.t field
   | LastName : Text.t field
