@@ -50,6 +50,19 @@ let get ~db a = select () |> Query.where (by_id a) |> find db Result.ok
 let list ~db =
   select () |> Query.order_by id ~direction:`ASC |> collect db Result.ok
 
+let holding ~db p =
+  select ()
+  |> Query.where
+       Expr.(
+         in_ id
+           (Query.select
+              [ Table.Album_photo.album_id ]
+              ~from:Table.Album_photo.table
+           |> Query.where
+                (Table.Album_photo.photo_id = i (Domain.Photo.Id.to_int p))))
+  |> Query.order_by id ~direction:`ASC
+  |> collect db Result.ok
+
 let insert ~db a texts =
   Query.insert ~table ~values:(values a texts)
   |> Sql.insert db

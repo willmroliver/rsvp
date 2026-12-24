@@ -85,8 +85,7 @@ module Album : sig
     forms:Form_id.t list ->
     group list
 
-  val reaches : group list -> 'id t -> bool
-  val sharing : 'id t -> bool
+  val reach : group list -> 'id t -> access
 end
 
 type ('user, 'household, 'event, 'album, 'form) within =

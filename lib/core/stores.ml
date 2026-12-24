@@ -196,6 +196,13 @@ module type Albums = sig
   type db
 
   val list : db:db -> Photo.Album.(id t) list io
+
+  val of_person :
+    db:db ->
+    ?photo:Photo.id ->
+    Photo.Album.group list ->
+    Photo.Album.(id t) list io
+
   val get : db:db -> Photo.Album.id -> Photo.Album.(id t) io
   val insert : db:db -> Photo.Album.(draft t) -> Photo.Album.id io
   val update : db:db -> Photo.Album.(id t) -> unit io

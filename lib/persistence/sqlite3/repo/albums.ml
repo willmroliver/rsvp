@@ -68,6 +68,19 @@ let assemble ~db rows =
 
 let list ~db = Lwt_result.bind (Album.list ~db) (assemble ~db)
 
+let of_person ~db ?photo person =
+  let+ albums =
+    match photo with
+    | None -> list ~db
+    | Some p -> Lwt_result.bind (Album.holding ~db p) (assemble ~db)
+  in
+  List.filter
+    (fun a ->
+      match Domain.Photo.Album.reach person a with
+      | Hidden -> false
+      | Viewing | Sharing -> true)
+    albums
+
 let get ~db a =
   let* row = Album.get ~db a in
   let* albums = assemble ~db [ row ] in

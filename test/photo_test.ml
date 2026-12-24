@@ -116,18 +116,22 @@ let albums =
   Harness.suite "Photo.Album"
     [
       property
-        "an album reaches someone in its audience, or everyone, unless hidden"
+        "an album reaches its audience, or everyone, with its own access, and \
+         is hidden from anyone else"
         G.(pair person album)
         (fun (person, a) ->
-          let reached = Domain.Photo.Album.reaches person a in
-          match (a.access, a.audience) with
-          | Hidden, _ -> not reached
-          | _, Everyone -> reached
-          | _, Only gs ->
-              reached
-              = List.exists
+          let reach = Domain.Photo.Album.reach person a in
+          match a.audience with
+          | Everyone -> reach = a.access
+          | Only gs ->
+              reach
+              =
+              if
+                List.exists
                   (fun g -> List.mem g person)
-                  (Proof.Lists.to_list gs));
+                  (Proof.Lists.to_list gs)
+              then a.access
+              else Hidden);
       property "choosing nobody is everyone" album (fun a ->
           Domain.Photo.Album.audience (Domain.Photo.Album.groups a.audience)
           = a.audience);
@@ -146,8 +150,6 @@ let albums =
           | Photos, (Builtin _ | Event _) ->
               Domain.Form.accepts place question = Photos_alone
           | _ -> Domain.Form.accepts place question = Accepted);
-      property "only a sharing album takes photos" album (fun a ->
-          Domain.Photo.Album.sharing a = (a.access = Sharing));
       property "a group round-trips" Gen.group (fun g ->
           Wire.Photo.Album.group_codec.decode
             (Wire.Photo.Album.group_codec.encode g)

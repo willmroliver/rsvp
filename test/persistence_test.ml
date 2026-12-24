@@ -1190,6 +1190,62 @@ let suite =
                        audience = Domain.Photo.Album.audience [];
                        access = Sharing;
                      })));
+      property ~count:20
+        "a person's albums are the ones that reach them, holding a photo when \
+         asked"
+        G.(
+          pair
+            (list_size (int_range 1 4)
+               (pair
+                  (Gen.album (return []))
+                  (list_size (int_range 0 2) (int_range 0 3))))
+            (list_size (int_range 0 4) (int_range 0 3)))
+        (fun (albums, kinds) ->
+          holds
+          @@ with_db (fun db ->
+              let* h = found db (one Gen.profile) in
+              let* users = members db h in
+              let* e = event db in
+              let* f = form db e in
+              let group = function
+                | 0 -> Domain.Photo.Album.User (List.hd users)
+                | 1 -> Household h
+                | 2 -> Event e
+                | _ -> Form f
+              in
+              let* ids =
+                Port.all
+                  (fun ((a : _ Domain.Photo.Album.t), audience) ->
+                    Repo.Albums.insert ~db
+                      {
+                        a with
+                        audience =
+                          Domain.Photo.Album.audience (List.map group audience);
+                      })
+                  albums
+              in
+              let* p = Repo.Photo.insert ~db (one (Gen.photo None)) in
+              let* () =
+                Port.each
+                  (fun id -> Repo.Album_photo.insert ~db id [ p ])
+                  (List.filteri (fun i _ -> i mod 2 = 0) ids)
+              in
+              let person = List.map group kinds in
+              let reaches a =
+                match Domain.Photo.Album.reach person a with
+                | Hidden -> false
+                | Viewing | Sharing -> true
+              in
+              let* all = Repo.Albums.list ~db in
+              let* holding = Repo.Album_photo.of_photo ~db p in
+              let* mine = Repo.Albums.of_person ~db person in
+              let+ with_photo = Repo.Albums.of_person ~db ~photo:p person in
+              mine = List.filter reaches all
+              && with_photo
+                 = List.filter
+                     (fun (a : _ Domain.Photo.Album.t) ->
+                       reaches a && List.mem a.id holding)
+                     all));
       case "an event an album is for is kept until the album is not" (fun () ->
           with_db (fun db ->
               let* e = event db in

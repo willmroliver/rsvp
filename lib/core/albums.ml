@@ -134,39 +134,30 @@ struct
              | _ :: _ -> Some f.id)
            forms)
 
-  let reachable ctx person =
-    let+ albums = S.Albums.list ~db:ctx.db in
-    List.filter (Album.reaches person) albums
-
   let visible ctx person () =
-    let* albums = reachable ctx person in
+    let* albums = S.Albums.of_person ~db:ctx.db person in
     S.Album_photos.of_albums ~db:ctx.db albums
 
   let view ctx person id args =
     let* album = S.Albums.get ~db:ctx.db id in
-    if Album.reaches person album then
-      let+ photos = photos_of ctx album in
-      (album, Encoding.Listing.of_list args photos)
-    else Lwt_result.fail Error.Not_found
+    match Album.reach person album with
+    | Viewing | Sharing ->
+        let+ photos = photos_of ctx album in
+        (album, Encoding.Listing.of_list args photos)
+    | Hidden -> Lwt_result.fail Error.Not_found
 
   let share ctx ~bucket ~file person id uploads =
     let* album = S.Albums.get ~db:ctx.db id in
-    if Album.reaches person album && Album.sharing album then
-      let* ids = Photos.create ctx ~bucket ~file uploads in
-      let+ () = S.Album_photos.insert ~db:ctx.db album.id ids in
-      ids
-    else Lwt_result.fail Error.Not_found
+    match Album.reach person album with
+    | Sharing ->
+        let* ids = Photos.create ctx ~bucket ~file uploads in
+        let+ () = S.Album_photos.insert ~db:ctx.db album.id ids in
+        ids
+    | Hidden | Viewing -> Lwt_result.fail Error.Not_found
 
   let photo ctx person ~user ~album id =
     let* p = S.Photos.get ~db:ctx.db id in
-    let* containing = S.Album_photos.of_photo ~db:ctx.db id in
-    let* reachable = reachable ctx person in
-    let among =
-      List.filter_map
-        (fun (a : _ Album.t) ->
-          if List.mem a.id containing then Some a else None)
-        reachable
-    in
+    let* among = S.Albums.of_person ~db:ctx.db ~photo:id person in
     let chosen =
       match List.find_opt (fun (a : _ Album.t) -> Some a.id = album) among with
       | Some a -> Some a

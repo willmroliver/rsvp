@@ -151,15 +151,13 @@ module Album = struct
     User user :: Household household
     :: (List.map (fun e -> Event e) events @ List.map (fun f -> Form f) forms)
 
-  let reaches person a =
-    match (a.access, a.audience) with
-    | Hidden, _ -> false
-    | (Viewing | Sharing), Everyone -> true
-    | (Viewing | Sharing), Only gs ->
-        List.exists (fun g -> List.mem g person) (Proof.Lists.to_list gs)
-
-  let sharing a =
-    match a.access with Sharing -> true | Hidden | Viewing -> false
+  let reach person a =
+    match a.audience with
+    | Everyone -> a.access
+    | Only gs ->
+        if List.exists (fun g -> List.mem g person) (Proof.Lists.to_list gs)
+        then a.access
+        else Hidden
 end
 
 type ('user, 'household, 'event, 'album, 'form) within =
