@@ -33,8 +33,8 @@ let shared db =
   let other = Result.get_ok (Domain.Contact.parse_email "them@example.com") in
   let* () =
     Port.each
-      (fun ((u : _ Domain.User.t), e) ->
-        Repo.User.update ~db { u with email = Some e })
+      (fun ((u : Domain.User.t), e) ->
+        Repo.User.update ~db u.id { u.profile with email = Some e })
       [ (a, email); (b, email); (c, other) ]
   in
   let+ _ =
@@ -54,9 +54,9 @@ let suite =
   suite "Sign-in"
     [
       property "a link admits only those who sign in by link"
-        G.(triple Gen.user (oneof_list Domain.User.sign_ins) proof)
-        (fun (u, sign_in, p) ->
-          let u = { u with sign_in } in
+        G.(triple Gen.profile (oneof_list Domain.User.sign_ins) proof)
+        (fun (profile, sign_in, p) ->
+          let u = { (Gen.with_id 1 profile) with sign_in } in
           match (Domain.Auth.admit p u, p, sign_in) with
           | None, Link, (Email | Passkey) -> true
           | Some admitted, _, _ -> admitted = u && (p <> Link || sign_in = Link)
@@ -64,25 +64,50 @@ let suite =
       property
         "anyone may change a link member's details, but only the member \
          themselves a protected one's, and never their email"
-        G.(triple Gen.user Gen.user (oneof_list Domain.User.sign_ins))
+        G.(triple Gen.profile Gen.profile (oneof_list Domain.User.sign_ins))
         (fun (current, draft, sign_in) ->
           let current = { (Gen.with_id 1 current) with sign_in } in
-          let draft = { draft with id = () } in
-          let self = Domain.User.revise ~by:(Domain.User.Id 1) current draft
-          and other = Domain.User.revise ~by:(Domain.User.Id 2) current draft in
-          let as_drafted email =
-            Some
-              {
-                draft with
-                id = current.id;
-                admin = current.admin;
-                sign_in;
-                email;
-              }
+          let changes =
+            List.map
+              (fun (Domain.User.Any f) ->
+                Domain.User.Change (f, Domain.User.get draft f))
+              Domain.User.all
+          in
+          let self = Domain.User.revise ~by:(Domain.User.Id 1) current changes
+          and other =
+            Domain.User.revise ~by:(Domain.User.Id 2) current changes
           in
           match sign_in with
-          | Link -> self = as_drafted draft.email && other = self
-          | Email | Passkey -> self = as_drafted current.email && other = None);
+          | Link -> self = Some draft && other = self
+          | Email | Passkey ->
+              self = Some { draft with email = current.profile.email }
+              && other = None);
+      property
+        "a member saves their own details from the fields they're shown, \
+         keeping the email they sign in with"
+        G.(pair Gen.profile Gen.profile)
+        (fun (stored, posted) ->
+          List.for_all
+            (fun (sign_in : Domain.User.sign_in) ->
+              let u = { (Gen.with_id 1 stored) with sign_in } in
+              let editable = Domain.User.editable ~by:u.id u in
+              let shown = Wire.User.names editable in
+              let form =
+                List.filter
+                  (fun (k, _) -> List.mem k shown)
+                  (Wire.User.encode posted)
+              in
+              let email =
+                match sign_in with
+                | Link -> posted.email
+                | Email | Passkey -> stored.email
+              in
+              match Wire.Form.Answer.changes editable u.id [] form with
+              | Ok (changes, []) ->
+                  Domain.User.revise ~by:u.id u changes
+                  = Some { posted with email }
+              | Ok _ | Error _ -> false)
+            Domain.User.sign_ins);
       property "a session's proof reads back as written" proof (fun p ->
           Wire.Auth.proof.decode (Wire.Auth.proof.encode p) = Ok p);
       case "an older session's key reads as a passkey" (fun () ->
@@ -140,9 +165,7 @@ let suite =
                    [
                      Check.equal ~expected:[ a.id; b.id ]
                        (List.sort compare
-                          (List.map
-                             (fun ((u : _ Domain.User.t), _) -> u.id)
-                             sent));
+                          (List.map (fun ((u : Domain.User.t), _) -> u.id) sent));
                      Check.holds "a wrong code is refused" wrong;
                      Check.equal ~expected:b.id person.id;
                      Check.holds "a used code is refused" again;
@@ -216,7 +239,7 @@ let suite =
                      Check.holds "a code was sent" (Option.is_some sent);
                      Check.holds "a wrong code is refused" wrong;
                      Check.holds "the address is theirs"
-                       (reloaded.email = Some fresh_address);
+                       (reloaded.profile.email = Some fresh_address);
                      Check.holds "they sign in by email"
                        (reloaded.sign_in = Email);
                      Check.holds "as returned" (confirmed = reloaded);

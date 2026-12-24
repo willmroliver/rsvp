@@ -29,7 +29,7 @@ let line_1 = Address.Model.name Line1
 let post_code = Address.Model.name PostCode
 let email = User.Model.name Email
 let first_name = User.Model.name FirstName
-let user_fields = User.encode (QCheck2.Gen.generate1 Gen.user)
+let user_fields = User.encode (QCheck2.Gen.generate1 Gen.profile)
 
 let suite =
   suite "Wire"
@@ -52,7 +52,7 @@ let suite =
       property "optional text treats blank as absent" ~print:Show.string
         G.(map (fun n -> String.make n ' ') (int_range 0 5))
         (fun s -> (Encoding.Field.optional Text.codec).decode s = Ok None);
-      property "guest round-trips" ~print:Show.user Gen.user
+      property "guest round-trips" ~print:Show.user Gen.profile
         (decodes User.decode User.encode);
       property "household settings round-trip with their address"
         ~print:Show.settings Gen.settings

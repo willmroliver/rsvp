@@ -4,12 +4,12 @@ open Platform.Ui
 let anchor id = "user-" ^ string_of_int (Domain.User.id_to_int id)
 
 let card ?delete ?controls ?(fields = Domain.User.all) ~key ~focus ~action
-    (ctx : Common.Context.t) questions ((g : _ Domain.User.t), answers) =
+    (ctx : Common.Context.t) questions ((g : Domain.User.t), answers) =
   let id = anchor g.id in
   let title = h3 [ txt (Domain.User.full_name g) ] in
   let shown =
     Details.view
-      (Record.User.display ctx.lang g
+      (Record.User.display ctx.lang g.profile
       @ ( ctx.lang.user.signs_in_with,
           match g.sign_in with
           | Link -> ctx.lang.user.by_link
@@ -24,7 +24,9 @@ let card ?delete ?controls ?(fields = Domain.User.all) ~key ~focus ~action
       | [] -> Editable.locked ~title ?controls shown
       | _ :: _ ->
           Editable.view ~id ?controls ~title ~editing:(Panel.editing key focus)
-            ~values:(Wire.User.Model.encode g @ Wire.Form.Answer.encode answers)
+            ~values:
+              (Wire.User.Model.encode g.profile
+              @ Wire.Form.Answer.encode answers)
             shown
             (fun entry ->
               Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf ~action ?delete

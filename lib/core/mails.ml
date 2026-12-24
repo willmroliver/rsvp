@@ -28,7 +28,7 @@ let album (a : available) id =
   List.find_opt (fun (b : _ Photo.Album.t) -> b.id = id) a.albums
 
 type recipient = {
-  user : User.(id t);
+  user : User.t;
   email : Contact.email;
   link : Auth.(id link);
   replies : Responses.view;
@@ -63,8 +63,8 @@ type sending = {
 type sent = {
   letter : letter;
   recipients : recipient list;
-  unaddressed : User.(id t) list;
-  unlinked : User.(id t) list;
+  unaddressed : User.t list;
+  unlinked : User.t list;
 }
 
 module Make
@@ -132,7 +132,7 @@ struct
         Lwt_result.map (fun letter -> (hook, letter)) (of_hook ctx hook))
       Mail.hooks
 
-  let recipient ctx ((user : _ User.t), email, link) =
+  let recipient ctx ((user : User.t), email, link) =
     let* replies = Responses.get ctx link in
     let* rows = Responses.of_user ctx user.id in
     Lwt_result.return
@@ -218,17 +218,17 @@ struct
     let* links = S.Links.list ~db in
     let addressed, unaddressed =
       List.partition_map
-        (fun (u : _ User.t) ->
-          match u.email with
+        (fun (u : User.t) ->
+          match u.profile.email with
           | Some e -> Either.Left (u, e)
           | None -> Either.Right u)
         (List.filter
-           (fun (u : _ User.t) -> List.mem u.id chosen)
+           (fun (u : User.t) -> List.mem u.id chosen)
            (Household.users households))
     in
     let targets, unlinked =
       List.partition_map
-        (fun ((u : _ User.t), e) ->
+        (fun ((u : User.t), e) ->
           match
             List.find_map
               (fun l -> Option.map (fun _ -> l) (Auth.user l u.id))

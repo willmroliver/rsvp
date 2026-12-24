@@ -7,7 +7,7 @@ open Lwt_result.Syntax
 module Users = Core.Admin.Users.Make (Migrate.Context) (Stores)
 
 let ids (h : Domain.Household.t) =
-  List.map (fun (u : _ Domain.User.t) -> u.id) (Lists.to_list h.users)
+  List.map (fun (u : Domain.User.t) -> u.id) (Lists.to_list h.users)
 
 let with_db f =
   Lwt_main.run
@@ -21,14 +21,14 @@ let with_db f =
 let outcome = function Ok o -> o | Error e -> Fail (Error.to_string e)
 
 let household db n =
-  let* id = Repo.Households.create ~db (G.generate1 Gen.user) in
+  let* id = Repo.Households.create ~db (G.generate1 Gen.profile) in
   let* h = Repo.Households.get ~db id in
   let* () =
     Port.each
       (fun _ ->
         Lwt_result.map ignore
           (Repo.Households.join ~db
-             (Domain.Household.join h (G.generate1 Gen.user))
+             (Domain.Household.join h (G.generate1 Gen.profile))
              []))
       (List.init (n - 1) Fun.id)
   in
@@ -50,7 +50,7 @@ let suite =
           | Some l -> (
               let spoken =
                 List.map
-                  (fun (u : _ Domain.User.t) -> u.language)
+                  (fun (u : Domain.User.t) -> u.profile.language)
                   (Lists.to_list l.users)
               in
               match Domain.Auth.language l with
@@ -104,7 +104,7 @@ let suite =
               let a = List.hd (ids h) and b = List.nth (ids h) 1 in
               let admin u (h : Domain.Household.t) =
                 List.exists
-                  (fun (x : _ Domain.User.t) -> x.id = u && x.admin)
+                  (fun (x : Domain.User.t) -> x.id = u && x.admin)
                   (Lists.to_list h.users)
               in
               let* _ = Users.promote ctx b in
@@ -144,7 +144,7 @@ let suite =
                 (Check.equal
                    ~expected:(List.tl (ids h))
                    (List.map
-                      (fun (u : _ Domain.User.t) -> u.id)
+                      (fun (u : Domain.User.t) -> u.id)
                       (Lists.to_list l.users)))));
       case "a link whose only person is removed no longer exists" (fun () ->
           with_db (fun db ->
@@ -203,8 +203,9 @@ let suite =
                 in
                 let* () =
                   Port.each
-                    (fun ((u : _ Domain.User.t), e) ->
-                      Repo.User.update ~db { u with email = Some (parse e) })
+                    (fun ((u : Domain.User.t), e) ->
+                      Repo.User.update ~db u.id
+                        { u.profile with email = Some (parse e) })
                     [ (a, shared); (b, shared); (c, other) ]
                 in
                 let module C = (val db : Caqti_lwt.CONNECTION) in
@@ -223,7 +224,7 @@ let suite =
                 in
                 let ids =
                   List.map
-                    (fun ((u : _ Domain.User.t), (k : _ Domain.Auth.link)) ->
+                    (fun ((u : Domain.User.t), (k : _ Domain.Auth.link)) ->
                       (u.id, k.id))
                 in
                 let* shared =
@@ -245,7 +246,7 @@ let suite =
           Option.is_none (Domain.Auth.make h ~links:[ saved ] [ first ])
           && (not
                 (List.exists
-                   (fun (u : _ Domain.User.t) -> u.id = first)
+                   (fun (u : Domain.User.t) -> u.id = first)
                    (Domain.Auth.unlinked h [ saved ])))
           && Option.is_some
                (Domain.Auth.rescope h ~links:[ saved ] saved [ first ]));

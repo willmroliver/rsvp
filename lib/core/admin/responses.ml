@@ -14,11 +14,11 @@ type answers = {
   event : Event.(id t) option;
   form : Form.(id t) option;
   forms : Form.(id t) list;
-  audience : User.(id t) list;
+  audience : User.t list;
   photos : Photo.(id t) list;
   question :
     (Form.((Question.id, Choice.id) Question.t)
-    * (Form.Choice.(id t) * User.(id t) list) list)
+    * (Form.Choice.(id t) * User.t list) list)
     option;
 }
 

@@ -6,7 +6,7 @@ let view focus (s : Domain.Photo.Album.(id t) option Core.Photos.view)
   let p = s.photo in
   let yours =
     Option.exists
-      (fun (u : _ Domain.User.t) -> Domain.Photo.uploaded_by u.id p)
+      (fun (u : Domain.User.t) -> Domain.Photo.uploaded_by u.id p)
       ctx.user
   in
   Layout.page ~title:(Part.Photo.alt ctx p)

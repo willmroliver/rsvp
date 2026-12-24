@@ -579,7 +579,9 @@ let compose (l : Lang.t) ~origin ~now ~url ~image ~available ~fetched
   in
   let blocks =
     Paragraph
-      [ l.welcome.hello ~name:(Domain.Text.to_string r.user.first_name) ]
+      [
+        l.welcome.hello ~name:(Domain.Text.to_string r.user.profile.first_name);
+      ]
     :: blocks
     @ note
   in

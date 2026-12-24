@@ -14,17 +14,22 @@ let show =
 let update =
   In.session @@ fun { link; user = me; _ } ->
   In.param Path.profile_user @@ fun id ->
-  In.form @@ In.load Service.questions
-  @@ fun questions ->
-  pipe
-    ~invalid:
-      (Invalid.load (load link) (fun h s ->
-           Page.Profile.view (Open (User id, s)) h))
-    (Wire.Form.Answer.profile id questions)
-    (fun ctx user -> Service.update ctx link ~by:me.id id user)
-  @@ Out.to_path
-       ~notice:(fun l -> l.notice.saved)
-       (Path.with_fragment (Page.Part.User.anchor id) page)
+  match Domain.Auth.user link id with
+  | None -> not_found
+  | Some current ->
+      In.form @@ In.load Service.questions
+      @@ fun questions ->
+      pipe
+        ~invalid:
+          (Invalid.load (load link) (fun h s ->
+               Page.Profile.view (Open (User id, s)) h))
+        (Wire.Form.Answer.changes
+           (Domain.User.editable ~by:me.id current)
+           id questions)
+        (fun ctx edit -> Service.update ctx link ~by:me.id id edit)
+      @@ Out.to_path
+           ~notice:(fun l -> l.notice.saved)
+           (Path.with_fragment (Page.Part.User.anchor id) page)
 
 let readdress =
   In.session @@ fun { link; _ } ->

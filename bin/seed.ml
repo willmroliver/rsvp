@@ -75,7 +75,7 @@ let keyed kind keys =
         (List.find_opt (fun k -> c.key = Some k) keys))
     (Domain.Form.Question.choices kind)
 
-let preferences questions (g : _ Domain.User.t) m =
+let preferences questions (g : Domain.User.t) m =
   let fields =
     List.concat_map
       (fun (Domain.Form.Question.Question q) ->
@@ -267,14 +267,14 @@ let seed db =
           let* h = Repo.Households.get ~db id in
           let* () =
             each
-              (fun ((g : _ Domain.User.t), m) ->
+              (fun ((g : Domain.User.t), m) ->
                 let* answers = parse (preferences profile g) m in
                 Repo.Answers.save_profile ~db g.id answers)
               (List.combine (Proof.Lists.to_list h.users) p.people)
           in
           let users =
             List.map
-              (fun (u : _ Domain.User.t) -> u.id)
+              (fun (u : Domain.User.t) -> u.id)
               (Proof.Lists.to_list h.users)
           in
           let* () =
@@ -292,7 +292,7 @@ let seed db =
     let* couple = Repo.Households.get ~db (Domain.Household.Id 1) in
     let* () =
       each
-        (fun (u : _ Domain.User.t) -> Repo.User.promote ~db u.id)
+        (fun (u : Domain.User.t) -> Repo.User.promote ~db u.id)
         (Proof.Lists.to_list couple.users)
     in
     let* households = Repo.Households.list ~db in
@@ -300,7 +300,7 @@ let seed db =
       (fun (h : Domain.Household.t) ->
         let users =
           List.map
-            (fun (u : _ Domain.User.t) -> u.id)
+            (fun (u : Domain.User.t) -> u.id)
             (Proof.Lists.to_list h.users)
         in
         let* link = lift (Domain.Auth.make h ~links:[] users) in

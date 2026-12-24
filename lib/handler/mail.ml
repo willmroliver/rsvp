@@ -63,7 +63,9 @@ let send (config : Config.t) req ~fetched (letter : Core.Mails.letter)
   let mail = Domain.Mail.id_to_int letter.mail.id in
   let user = Domain.User.id_to_int r.user.id in
   let m =
-    compose config (Lang.get r.user.language) letter
+    compose config
+      (Lang.get r.user.profile.language)
+      letter
       ~image:(fun p -> "cid:" ^ Page.Mail.cid p)
       ~fetched r
   in

@@ -16,9 +16,9 @@ and step =
       address : Address.complete option;
     }
 
-type t = { user : User.(id t); stage : stage }
+type t = { user : User.t; stage : stage }
 
-let start (user : _ User.t) event_users =
+let start (user : User.t) event_users =
   match Event.replied event_users with
   | [] ->
       Option.map

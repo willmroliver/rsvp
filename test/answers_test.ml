@@ -42,7 +42,7 @@ let couple db =
   Lwt_result.return (Migrate.context db, link, a, b)
 
 let ids people =
-  List.sort compare (List.map (fun ((u : _ Domain.User.t), _) -> u.id) people)
+  List.sort compare (List.map (fun ((u : Domain.User.t), _) -> u.id) people)
 
 let answer (form : _ Domain.Form.t) user value =
   match form.questions with

@@ -67,7 +67,7 @@ let guests (o : Core.Photos.overview) (l : Lang.t) =
                      ];
                    ul
                      (List.map
-                        (fun ((u : _ Domain.User.t), n) ->
+                        (fun ((u : Domain.User.t), n) ->
                           li
                             [
                               Forms.link (href (Uploaded_by u.id))

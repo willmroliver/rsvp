@@ -70,23 +70,13 @@ let mobile =
 
 let id = int_range 1 1_000_000
 
-let user =
+let profile =
   let+ first_name = text
   and+ last_name = text
   and+ email = option email
   and+ mobile = option mobile
   and+ language = language in
-  ({
-     id = ();
-     first_name;
-     last_name;
-     email;
-     mobile;
-     language;
-     admin = false;
-     sign_in = Link;
-   }
-    : User.(draft t))
+  ({ first_name; last_name; email; mobile; language } : User.profile)
 
 let partial =
   let+ line_1 = option text
@@ -149,10 +139,12 @@ let questions id choice =
 
 let question id = questions id (fun n -> Form.Choice.Id (n + 1))
 let draft_question = questions () (fun _ -> ())
-let with_id i (g : _ User.t) = { g with id = User.Id i }
+
+let with_id i profile : User.t =
+  { id = User.Id i; profile; admin = false; sign_in = Link }
 
 let household =
-  let+ s = settings and+ users = list_size (int_range 1 4) user in
+  let+ s = settings and+ users = list_size (int_range 1 4) profile in
   Option.get
     (Household.make (Household.Id 1) s
        (List.mapi (fun i g -> with_id (i + 1) g) users))

@@ -1,13 +1,13 @@
 open Tyxml.Html
 open Platform.Ui
 
-let card ((u : Domain.User.(id t)), _) body =
+let card ((u : Domain.User.t), _) body =
   Card.view (h3 [ txt (Domain.User.full_name u) ] :: body)
 
 let view ({ form = f; yours; others; locked; photos } : Core.Answers.view) entry
     (ctx : Common.Context.t) =
   let l = ctx.lang in
-  let inputs ((u : _ Domain.User.t), answers) =
+  let inputs ((u : Domain.User.t), answers) =
     List.filter_map
       (fun (Domain.Form.Question.Question q as question) ->
         match q.kind with
@@ -28,13 +28,13 @@ let view ({ form = f; yours; others; locked; photos } : Core.Answers.view) entry
   in
   let shown =
     List.map
-      (fun (((u : _ Domain.User.t), answers) as person) ->
+      (fun (((u : Domain.User.t), answers) as person) ->
         card person
           [ Details.view (Part.Question.display l f.questions answers u.id) ])
       locked
   in
-  let for_them (((u : _ Domain.User.t), answers) as person) =
-    let name = Domain.Text.to_string u.first_name in
+  let for_them (((u : Domain.User.t), answers) as person) =
+    let name = Domain.Text.to_string u.profile.first_name in
     let wrong =
       List.exists
         (fun q ->

@@ -8,7 +8,7 @@ type revision =
       form : Form.id;
       language : Language.t;
       question : Form.((Question.id, Choice.id option) Question.t);
-      lost : (User.(id t) * Form.Answer.t) list;
+      lost : (User.t * Form.Answer.t) list;
     }
 
 module Make
@@ -56,7 +56,7 @@ struct
                question = revised;
                lost =
                  List.filter_map
-                   (fun (u : _ User.t) ->
+                   (fun (u : User.t) ->
                      Option.map
                        (fun a -> (u, a))
                        (List.find_opt (fun a -> Form.Answer.user a = u.id) lost))

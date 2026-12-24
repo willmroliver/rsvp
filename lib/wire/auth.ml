@@ -58,7 +58,7 @@ let entered =
 
 let encode (l : _ link) =
   List.map
-    (fun (u : _ Domain.User.t) -> (users, User.id_codec.encode u.id))
+    (fun (u : Domain.User.t) -> (users, User.id_codec.encode u.id))
     (Proof.Lists.to_list l.users)
 
 let decode = strict [ users ] (fun fields -> values User.id_codec fields users)

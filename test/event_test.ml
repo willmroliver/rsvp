@@ -27,7 +27,7 @@ let answer (Form.Question.Question q) =
   | Photos -> G.pure []
 
 let ids (h : Household.t) =
-  List.map (fun (u : _ User.t) -> u.id) (Lists.to_list h.users)
+  List.map (fun (u : User.t) -> u.id) (Lists.to_list h.users)
 
 let invite h events =
   List.concat_map
@@ -102,7 +102,8 @@ let grouping =
   in
   (q, List.concat fields)
 
-let audience = List.init 5 (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))
+let audience =
+  List.init 5 (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.profile))
 
 let decoded q fields =
   List.init 5 (fun i -> Wire.Form.Answer.decode fields (User.Id (i + 1)) q)
@@ -182,7 +183,7 @@ let suite =
       case "a choice must be one of its options" (fun () ->
           let e = Event.Id 1 in
           let h = G.generate1 Gen.household in
-          let g = (List.hd (Lists.to_list h.users) : _ User.t) in
+          let g = (List.hd (Lists.to_list h.users) : User.t) in
           let q =
             Form.Question.with_id (Form.Question.Id 1)
               (Form.Question.make
@@ -194,7 +195,7 @@ let suite =
           in
           let fields answer =
             List.concat_map
-              (fun (m : _ User.t) ->
+              (fun (m : User.t) ->
                 ( Wire.Event.response_name m.id e,
                   if m.id = g.id then "accepted" else "declined" )
                 ::
@@ -228,7 +229,7 @@ let suite =
             (fun ((c : _ Form.Choice.t), users) ->
               List.for_all
                 (fun (Form.Answer.Answer a as answer) ->
-                  List.exists (fun (u : _ User.t) -> u.id = a.user) users
+                  List.exists (fun (u : User.t) -> u.id = a.user) users
                   = List.mem c.id (Form.Answer.chosen answer))
                 answers)
             groups

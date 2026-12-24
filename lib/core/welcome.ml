@@ -21,7 +21,7 @@ module Make
 struct
   open Context
 
-  let get ctx (link : _ Auth.link) (user : _ User.t) =
+  let get ctx (link : _ Auth.link) (user : User.t) =
     let db = ctx.db in
     let* event_users = S.Event_users.of_users ~db [ user.id ] in
     let* profile = Lwt_result.map Form.questions (S.Forms.profile ~db) in

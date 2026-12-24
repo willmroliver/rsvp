@@ -4,12 +4,7 @@ open Lwt_result.Syntax
 module Album = Photo.Album
 
 type subject =
-  ( User.(id t),
-    Household.t,
-    Event.(id t),
-    Album.(id t),
-    Form.(id t) )
-  Photo.within
+  (User.t, Household.t, Event.(id t), Album.(id t), Form.(id t)) Photo.within
 
 let selection : subject -> Photo.selection = function
   | Everything -> Everything
@@ -22,7 +17,7 @@ let selection : subject -> Photo.selection = function
 type overview = {
   selection : Photo.selection;
   photos : Photo.(id t) Encoding.Listing.page;
-  uploads : (Household.t * (User.(id t) * int) list) list;
+  uploads : (Household.t * (User.t * int) list) list;
   events : Event.(id t) list;
   albums : Album.(id t) list;
   forms : Form.(id t) list;
@@ -31,7 +26,7 @@ type overview = {
 type 'within view = {
   within : 'within;
   photo : Photo.(id t);
-  uploader : User.(id t) option;
+  uploader : User.t option;
   before : Photo.(id t) option;
   after : Photo.(id t) option;
 }
@@ -78,7 +73,7 @@ struct
   let by users photos =
     List.filter
       (fun p ->
-        List.exists (fun (u : _ User.t) -> Photo.uploaded_by u.id p) users)
+        List.exists (fun (u : User.t) -> Photo.uploaded_by u.id p) users)
       photos
 
   let found make r =
@@ -144,7 +139,7 @@ struct
           (fun (h : Household.t) ->
             match
               List.filter_map
-                (fun (u : _ User.t) ->
+                (fun (u : User.t) ->
                   match List.length (by [ u ] all) with
                   | 0 -> None
                   | n -> Some (u, n))

@@ -26,7 +26,7 @@ let to_question q answers =
 let by_choice (Question.Question q as question) audience answers =
   let chosen_by =
     List.filter_map
-      (fun (u : _ User.t) ->
+      (fun (u : User.t) ->
         Option.map
           (fun a -> (u, chosen a))
           (find u.id (Question.id question) answers))
@@ -42,7 +42,7 @@ let by_choice (Question.Question q as question) audience answers =
 
 let written question audience answers =
   List.filter_map
-    (fun (u : _ User.t) ->
+    (fun (u : User.t) ->
       let open Option.Syntax in
       let* a = find u.id (Question.id question) answers in
       let+ t = wrote a in

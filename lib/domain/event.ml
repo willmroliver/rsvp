@@ -44,7 +44,7 @@ let update language old (e : draft t) =
   }
 
 type response = Accepted | Declined
-type user = { user : User.(id t); event : id t; response : response option }
+type user = { user : User.t; event : id t; response : response option }
 
 let responses = [ Accepted; Declined ]
 

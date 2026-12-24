@@ -5,7 +5,7 @@ module Lists = Proof.Lists
 let style = Css.responses
 
 let user l (v : Core.Responses.view) state (e : _ Domain.Event.t)
-    (g : _ Domain.User.t) =
+    (g : Domain.User.t) =
   div
     ~a:[ a_user_data "user" "" ]
     [

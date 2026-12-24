@@ -4,7 +4,7 @@ type t = {
   theme : Theme.t;
   stylesheet : Path.t;
   notices : string list;
-  user : Domain.User.(id t) option;
+  user : Domain.User.t option;
   lang : Lang.t;
   maps : string option;
   images : Platform.Cloudflare.Images.delivery;

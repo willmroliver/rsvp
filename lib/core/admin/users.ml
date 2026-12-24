@@ -26,9 +26,9 @@ struct
     S.Households.join ~db:ctx.db (Household.join h user)
       (Households.invited event_users)
 
-  let update ctx id ((user : User.(draft t)), answers) =
+  let update ctx id (profile, answers) =
     let* h = S.Households.of_user ~db:ctx.db id in
-    let* () = S.Users.update ~db:ctx.db { user with id } in
+    let* () = S.Users.update ~db:ctx.db id profile in
     let* () = S.Answers.save_profile ~db:ctx.db id answers in
     Lwt_result.return h.id
 

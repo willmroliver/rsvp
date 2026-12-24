@@ -5,7 +5,7 @@ module Lists = Proof.Lists
 type outcome = Sent | Outdated
 
 type view = {
-  users : User.(id t) Lists.non_empty;
+  users : User.t Lists.non_empty;
   event_users : Event.user list;
   events : Event.user Lists.non_empty list;
   answers : Form.Answer.t list;
@@ -44,7 +44,7 @@ struct
     let* event_users = S.Event_users.of_users ~db:ctx.db (Auth.ids link) in
     Lwt_result.return
       (Lists.map
-         (fun (u : _ User.t) ->
+         (fun (u : User.t) ->
            ( u,
              Event.replied
                (List.filter

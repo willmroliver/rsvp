@@ -12,7 +12,14 @@ let sign_in_codec =
 
 module Model =
   Make
-    (Domain.User)
+    (struct
+      type 'k t = profile
+      type 'a field = 'a Domain.User.field
+      type any = Domain.User.any = Any : _ field -> any
+
+      let all = all
+      let get = get
+    end)
     (struct
       let name : type a. a field -> string = function
         | FirstName -> "first_name"
@@ -39,16 +46,14 @@ let parse fields =
   and+ email = Model.field fields Email
   and+ mobile = Model.field fields Mobile
   and+ language = Model.field fields Language in
-  ({
-     id = ();
-     first_name;
-     last_name;
-     email;
-     mobile;
-     language;
-     admin = false;
-     sign_in = Link;
-   }
-    : draft t)
+  { first_name; last_name; email; mobile; language }
 
 let decode = strict Model.names parse
+let names = List.map (fun (Any f) -> Model.name f)
+
+let changes editable fields =
+  Decode.all
+    (List.map
+       (fun (Any f) ->
+         Result.map (fun v -> Change (f, v)) (Model.field fields f))
+       editable)

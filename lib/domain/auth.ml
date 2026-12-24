@@ -8,7 +8,7 @@ let id_to_int (Id id) = id
 type 'id link = {
   id : 'id;
   household : Household.id;
-  users : User.(id t) Lists.non_empty;
+  users : User.t Lists.non_empty;
 }
 
 let ids l = List.map User.id (Lists.to_list l.users)
@@ -21,7 +21,7 @@ let others ?except links =
 let unlinked (h : Household.t) ?except links =
   let taken = List.concat_map ids (others ?except links) in
   List.filter
-    (fun (u : _ User.t) -> not (List.mem u.id taken))
+    (fun (u : User.t) -> not (List.mem u.id taken))
     (Lists.to_list h.users)
 
 let scope h ?except links users =
@@ -31,7 +31,7 @@ let scope h ?except links users =
     List.fold_right
       (fun id found ->
         let* found = found in
-        let+ u = List.find_opt (fun (u : _ User.t) -> u.id = id) free in
+        let+ u = List.find_opt (fun (u : User.t) -> u.id = id) free in
         u :: found)
       users (Some [])
   in
@@ -46,19 +46,21 @@ let rescope h ~links l users =
   Option.map (fun users -> { l with users }) (scope h ~except:l links users)
 
 let user l id =
-  List.find_opt (fun (u : _ User.t) -> u.id = id) (Lists.to_list l.users)
+  List.find_opt (fun (u : User.t) -> u.id = id) (Lists.to_list l.users)
 
 let language l =
   match
     List.sort_uniq compare
-      (List.map (fun (u : _ User.t) -> u.language) (Lists.to_list l.users))
+      (List.map
+         (fun (u : User.t) -> u.profile.language)
+         (Lists.to_list l.users))
   with
   | [ language ] -> Some language
   | _ -> None
 
 type proof = Link | Email | Passkey of Passkey.id
 
-let admit proof (u : _ User.t) =
+let admit proof (u : User.t) =
   match (proof, u.sign_in) with
   | Link, (Email | Passkey) -> None
   | Link, Link | (Email | Passkey _), _ -> Some u

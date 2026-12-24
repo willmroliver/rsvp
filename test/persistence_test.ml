@@ -152,7 +152,7 @@ let lift = function
   | Some v -> Lwt_result.return v
   | None -> Lwt_result.fail (Error.Conflict "invariant")
 
-let data (g : _ Domain.User.t) = { g with id = () }
+let data (u : Domain.User.t) = u.profile
 let event db = Repo.Events.insert ~db (one Gen.event)
 let text s = Option.get (Domain.Text.parse s)
 let prompt s = Gen.english (text s)
@@ -200,7 +200,7 @@ let decoded = function
 let members db p =
   let* h = Repo.Households.get ~db p in
   Lwt_result.return
-    (List.map (fun (u : _ Domain.User.t) -> u.id) (Proof.Lists.to_list h.users))
+    (List.map (fun (u : Domain.User.t) -> u.id) (Proof.Lists.to_list h.users))
 
 let invite db p events =
   let* users = members db p in
@@ -251,7 +251,7 @@ let suite =
   suite "Persistence.Sqlite3"
     [
       property ~count "a founded household holds its founder" ~print:Show.user
-        Gen.user (fun g ->
+        Gen.profile (fun g ->
           holds
           @@ with_db (fun db ->
               let* p = found db g in
@@ -263,7 +263,7 @@ let suite =
         ~print:Show.settings Gen.settings (fun s ->
           holds
           @@ with_db (fun db ->
-              let* id = found db (one Gen.user) in
+              let* id = found db (one Gen.profile) in
               let* h = Repo.Households.get ~db id in
               let* () =
                 Repo.Households.update ~db (Domain.Household.update h s)
@@ -272,11 +272,11 @@ let suite =
               Lwt_result.return (got.settings = s)));
       property ~count "everyone who joins a household is in it"
         ~print:Show.(list user)
-        G.(list_size (int_range 0 13) Gen.user)
+        G.(list_size (int_range 0 13) Gen.profile)
         (fun joining ->
           holds
           @@ with_db (fun db ->
-              let* id = found db (one Gen.user) in
+              let* id = found db (one Gen.profile) in
               let* h = Repo.Households.get ~db id in
               let* () =
                 Port.each
@@ -290,16 +290,14 @@ let suite =
                 (List.map data (List.tl (Proof.Lists.to_list h.users)) = joining)));
       property ~count "guest update round-trips"
         ~print:Show.(pair user user)
-        G.(pair Gen.user Gen.user)
+        G.(pair Gen.profile Gen.profile)
         (fun (a, b) ->
           holds
           @@ with_db (fun db ->
               let* p = found db a in
               let* h = Repo.Households.get ~db p in
-              let g : _ Domain.User.t =
-                Proof.Lists.to_list h.users |> List.hd
-              in
-              let* () = Repo.User.update ~db { b with id = g.id } in
+              let g : Domain.User.t = Proof.Lists.to_list h.users |> List.hd in
+              let* () = Repo.User.update ~db g.id b in
               let* got = Repo.User.get ~db g.id in
               Lwt_result.return (data got = b)));
       property ~count "localised text round-trips" Gen.localised (fun t ->
@@ -652,7 +650,7 @@ let suite =
       case "a mail sent to a guest twice is had by them once" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* users = members db p in
               let* u = lift (List.nth_opt users 0) in
               let* m = Repo.Mails.insert ~db (mail (leaf "Hello")) in
@@ -663,7 +661,7 @@ let suite =
       case "invitations round-trip" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* a = event db in
               let* b = event db in
               let* () = invite db p [ b; a ] in
@@ -686,10 +684,10 @@ let suite =
                 Core.Admin.Users.Make (Migrate.Context) (Stores)
               in
               let ctx = Migrate.context db in
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* e = event db in
               let* () = Invitations.update ctx p [ e ] in
-              let* joined = Users.create ctx p (data (one Gen.user)) in
+              let* joined = Users.create ctx p (one Gen.profile) in
               let* events = Repo.Event_users.of_users ~db [ joined ] in
               Lwt_result.return
                 (Check.equal ~expected:[ e ]
@@ -697,7 +695,7 @@ let suite =
       case "a submission is read back, and replaced on resubmission" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* e = event db in
               let* () = invite db p [ e ] in
               let* f = form db e in
@@ -737,10 +735,10 @@ let suite =
       case "pages report the total, not the page size" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* _ = found db (one Gen.user) in
-              let* _ = found db (one Gen.user) in
-              let* _ = found db (one Gen.user) in
-              let* _ = found db (one Gen.user) in
+              let* _ = found db (one Gen.profile) in
+              let* _ = found db (one Gen.profile) in
+              let* _ = found db (one Gen.profile) in
+              let* _ = found db (one Gen.profile) in
               let lim = Option.get @@ Encoding.Listing.Limit.of_int 3 in
               let* page =
                 Repo.Households.page ~db { Encoding.Listing.default with lim }
@@ -754,13 +752,13 @@ let suite =
                    ])));
       case "an invitation needs an existing event" (fun () ->
           with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               invite db p [ Domain.Event.Id 99 ])
           |> expect_error (function Error.Conflict _ -> true | _ -> false));
       case "deleting a household deletes its guests" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* () = Repo.Households.delete ~db p in
               let* users = Repo.User.list ~db in
               Lwt_result.return
@@ -786,7 +784,7 @@ let suite =
       case "profile answers survive an rsvp" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* e = event db in
               let* () = invite db p [ e ] in
               let* users = members db p in
@@ -807,11 +805,9 @@ let suite =
         (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* h = Repo.Households.get ~db p in
-              let g : _ Domain.User.t =
-                Proof.Lists.to_list h.users |> List.hd
-              in
+              let g : Domain.User.t = Proof.Lists.to_list h.users |> List.hd in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
               let* () = Repo.Answers.save_profile ~db g.id [ a ] in
@@ -830,11 +826,9 @@ let suite =
                    ])));
       case "a built-in change that would drop answers is refused" (fun () ->
           with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* h = Repo.Households.get ~db p in
-              let g : _ Domain.User.t =
-                Proof.Lists.to_list h.users |> List.hd
-              in
+              let g : Domain.User.t = Proof.Lists.to_list h.users |> List.hd in
               let* old = builtin db "main" (One (options [ "Fish"; "Beef" ])) in
               let* a = answer g.id old [ "Fish" ] in
               let* () = Repo.Answers.save_profile ~db g.id [ a ] in
@@ -851,9 +845,9 @@ let suite =
               let* id = Repo.Questions.insert ~db f draft in
               let* q = Repo.Questions.get ~db id in
               let user choice =
-                let* p = found db (one Gen.user) in
+                let* p = found db (one Gen.profile) in
                 let* h = Repo.Households.get ~db p in
-                let g : _ Domain.User.t =
+                let g : Domain.User.t =
                   Proof.Lists.to_list h.users |> List.hd
                 in
                 let* a = answer g.id q [ choice ] in
@@ -889,7 +883,7 @@ let suite =
       case "deleting a form takes its questions and answers with it" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* e = event db in
               let* () = invite db p [ e ] in
               let* f = form db e in
@@ -925,7 +919,7 @@ let suite =
       case "un-inviting a household clears its replies to that event" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* a = event db in
               let* b = event db in
               let* () = invite db p [ a; b ] in
@@ -991,15 +985,11 @@ let suite =
       case "editing a user's details keeps them an admin" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* h = Repo.Households.get ~db p in
-              let u : _ Domain.User.t =
-                Proof.Lists.to_list h.users |> List.hd
-              in
+              let u : Domain.User.t = Proof.Lists.to_list h.users |> List.hd in
               let* () = Repo.User.promote ~db u.id in
-              let* () =
-                Repo.User.update ~db { (one Gen.user) with id = u.id }
-              in
+              let* () = Repo.User.update ~db u.id (one Gen.profile) in
               let* got = Repo.User.get ~db u.id in
               let* h = Repo.Households.of_user ~db u.id in
               Lwt_result.return
@@ -1010,7 +1000,7 @@ let suite =
                    ])));
       property ~count:10 "a 1.0.1 database keeps its users, now in English"
         ~print:Show.(list user)
-        G.(list_size (int_range 1 4) Gen.user)
+        G.(list_size (int_range 1 4) Gen.profile)
         (fun users ->
           holds
           @@ with_file (fun connect ->
@@ -1033,7 +1023,7 @@ let suite =
               Lwt_result.return
                 (List.map data got
                  = List.map
-                     (fun (u : _ Domain.User.t) ->
+                     (fun (u : Domain.User.profile) ->
                        { u with language = Language.En_gb })
                      users
                 && at = current)));
@@ -1049,7 +1039,7 @@ let suite =
               let* () =
                 Port.each
                   (fun s ->
-                    let* id = found db (one Gen.user) in
+                    let* id = found db (one Gen.profile) in
                     let* h = Repo.Households.get ~db id in
                     Repo.Households.update ~db (Domain.Household.update h s))
                   settings
@@ -1081,7 +1071,7 @@ let suite =
         (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* h = found db (one Gen.user) in
+              let* h = found db (one Gen.profile) in
               let* users = members db h in
               let u = List.hd users in
               let* f =
@@ -1155,7 +1145,7 @@ let suite =
         (fun (a, kinds) ->
           holds
           @@ with_db (fun db ->
-              let* h = found db (one Gen.user) in
+              let* h = found db (one Gen.profile) in
               let* users = members db h in
               let* e = event db in
               let* f = form db e in
@@ -1265,7 +1255,7 @@ let suite =
       case "a photo outlives its uploader, as uploaded by nobody" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* h = found db (one Gen.user) in
+              let* h = found db (one Gen.profile) in
               let* users = members db h in
               let u = List.hd users in
               let* id = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
@@ -1281,7 +1271,7 @@ let suite =
                    ])));
       property ~count:10 "a 1.0.5 database's users all sign in by link"
         ~print:Show.(list user)
-        G.(list_size (int_range 1 4) Gen.user)
+        G.(list_size (int_range 1 4) Gen.profile)
         (fun users ->
           holds
           @@ with_file (fun connect ->
@@ -1298,7 +1288,7 @@ let suite =
               let* before = Repo.User.list ~db in
               let* () =
                 Port.each
-                  (fun (u : _ Domain.User.t) ->
+                  (fun (u : Domain.User.t) ->
                     Repo.User.update_sign_in ~db u.id Email)
                   before
               in
@@ -1310,16 +1300,16 @@ let suite =
               Lwt_result.return
                 (after
                 = List.map
-                    (fun (u : _ Domain.User.t) -> { u with sign_in = Link })
+                    (fun (u : Domain.User.t) -> { u with sign_in = Link })
                     before)));
       case "new users are not admins" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* p = found db (one Gen.user) in
+              let* p = found db (one Gen.profile) in
               let* h = Repo.Households.get ~db p in
               Lwt_result.return
                 (Check.holds "nobody is an admin"
                    (List.for_all
-                      (fun (u : _ Domain.User.t) -> not u.admin)
+                      (fun (u : Domain.User.t) -> not u.admin)
                       (Proof.Lists.to_list h.users)))));
     ]

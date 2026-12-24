@@ -3,7 +3,7 @@ open Domain
 open Lwt_result.Syntax
 module Album = Photo.Album
 
-type member = (User.(id t), Household.t, Event.(id t), Form.(id t)) Album.member
+type member = (User.t, Household.t, Event.(id t), Form.(id t)) Album.member
 
 type choices = {
   households : Household.t list;
@@ -52,7 +52,7 @@ struct
         Option.map
           (fun x -> Album.User x)
           (List.find_opt
-             (fun (x : _ User.t) -> x.id = u)
+             (fun (x : User.t) -> x.id = u)
              (Household.users c.households))
     | Household h ->
         Option.map

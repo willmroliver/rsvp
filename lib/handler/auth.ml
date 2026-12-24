@@ -9,7 +9,7 @@ let write config ?user response req (l : link) =
   Platform.Auth.Session.write ~secure:(Config.secure config)
     ?user:
       (Option.map
-         (fun ((u : _ Domain.User.t), proof) ->
+         (fun ((u : Domain.User.t), proof) ->
            (Domain.User.id_to_int u.id, Wire.Auth.proof.encode proof))
          user)
     response req
@@ -26,7 +26,7 @@ let arrive config user path (l : link) req =
   let%lwt () =
     match
       ( Option.fold ~none:(Domain.Auth.language l)
-          ~some:(fun ((u : _ Domain.User.t), _) -> Some u.language)
+          ~some:(fun ((u : Domain.User.t), _) -> Some u.profile.language)
           user,
         Dream.session_field req Page.Layout.language )
     with
@@ -95,7 +95,7 @@ let choose config =
   @@ pipe Wire.Auth.person (fun _ user ->
       Lwt.return
         (Domain.Auth.user l user |> Option.to_result ~none:Core_error.Not_found))
-  @@ fun (user : _ Domain.User.t) ->
+  @@ fun (user : Domain.User.t) ->
   match Domain.Auth.admit Link user with
   | Some u -> enter config ~user:(u, Link) l
   | None -> protected
@@ -122,8 +122,8 @@ let mail (config : Config.t) req email codes =
             Mail.deliver config
               (Page.Mail.code (lang req) ~origin:config.origin email
                  (List.map
-                    (fun ((u : _ Domain.User.t), code) ->
-                      (Domain.Text.to_string u.first_name, code))
+                    (fun ((u : Domain.User.t), code) ->
+                      (Domain.Text.to_string u.profile.first_name, code))
                     codes))
           with
           | Ok () -> Lwt.return_unit
@@ -131,7 +131,7 @@ let mail (config : Config.t) req email codes =
               Dream.log "sign-in codes for users %s not sent: %s"
                 (String.concat ", "
                    (List.map
-                      (fun ((u : _ Domain.User.t), _) ->
+                      (fun ((u : Domain.User.t), _) ->
                         string_of_int (Domain.User.id_to_int u.id))
                       codes))
                 reason;

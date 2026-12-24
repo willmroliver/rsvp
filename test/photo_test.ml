@@ -268,7 +268,9 @@ let service =
                 | [ a; b ] -> (a.id, b.id)
                 | _ -> failwith "expected two users"
               in
-              let* other = Persistence_test.found db (G.generate1 Gen.user) in
+              let* other =
+                Persistence_test.found db (G.generate1 Gen.profile)
+              in
               let* others = Persistence_test.members db other in
               let photo uploader hour =
                 Repo.Photo.insert ~db
@@ -314,7 +316,7 @@ let service =
                           (fun ((h : Domain.Household.t), counts) ->
                             ( h.id,
                               List.map
-                                (fun ((u : _ Domain.User.t), n) -> (u.id, n))
+                                (fun ((u : Domain.User.t), n) -> (u.id, n))
                                 counts ))
                           everything.uploads
                        = [

@@ -404,9 +404,11 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
            choices);
     ]
   in
-  let guest (u : Domain.User.(id t)) =
+  let guest (u : Domain.User.t) =
     let notes =
-      (match u.email with Some _ -> [] | None -> [ l.mails.no_email_address ])
+      (match u.profile.email with
+        | Some _ -> []
+        | None -> [ l.mails.no_email_address ])
       @ (if
            List.exists
              (fun link -> Option.is_some (Domain.Auth.user link u.id))

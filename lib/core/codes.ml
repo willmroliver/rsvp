@@ -12,7 +12,7 @@ module Make
 struct
   open Context
 
-  let issue ctx ~now ~fresh codes (u : _ User.t) =
+  let issue ctx ~now ~fresh codes (u : User.t) =
     let code, digest = fresh u.id in
     match Code.make ~now ~user:u.id ~digest codes with
     | Some c ->
@@ -35,7 +35,7 @@ struct
     let* people = S.Links.of_email ~db:ctx.db email in
     let+ codes =
       S.Codes.of_users ~db:ctx.db
-        (List.map (fun ((u : _ User.t), _) -> u.id) people)
+        (List.map (fun ((u : User.t), _) -> u.id) people)
     in
     (people, codes)
 
@@ -44,7 +44,7 @@ struct
     let+ sent = all (fun (u, _) -> issue ctx ~now ~fresh codes u) people in
     List.filter_map Fun.id sent
 
-  let create_for ctx ~now ~fresh (u : _ User.t) =
+  let create_for ctx ~now ~fresh (u : User.t) =
     let* codes = S.Codes.of_users ~db:ctx.db [ u.id ] in
     issue ctx ~now ~fresh codes u
 
@@ -54,10 +54,8 @@ struct
     match checked with
     | None -> Lwt_result.return None
     | Some c -> (
-        match
-          List.find_opt (fun ((u : _ User.t), _) -> u.id = c.user) people
-        with
-        | Some (((u : _ User.t), _) as person) ->
+        match List.find_opt (fun ((u : User.t), _) -> u.id = c.user) people with
+        | Some (((u : User.t), _) as person) ->
             let+ () =
               match u.sign_in with
               | Link -> S.Users.update_sign_in ~db:ctx.db u.id Email
@@ -66,14 +64,14 @@ struct
             Some person
         | None -> Lwt_result.fail Error.Not_found)
 
-  let confirm ctx ~now ~matches (u : _ User.t) email =
+  let confirm ctx ~now ~matches (u : User.t) email =
     let* codes = S.Codes.of_users ~db:ctx.db [ u.id ] in
     let* checked = check ctx ~now ~matches codes in
     match checked with
     | None -> Lwt_result.return None
     | Some _ ->
-        let confirmed = { u with email = Some email; sign_in = Email } in
-        let* () = S.Users.update ~db:ctx.db confirmed in
+        let profile = { u.profile with email = Some email } in
+        let* () = S.Users.update ~db:ctx.db u.id profile in
         let+ () = S.Users.update_sign_in ~db:ctx.db u.id Email in
-        Some confirmed
+        Some { u with profile; sign_in = Email }
 end

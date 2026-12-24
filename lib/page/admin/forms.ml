@@ -198,8 +198,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
           ]);
     ]
 
-let lossy form language
-    (lost : (Domain.User.(id t) * Domain.Form.Answer.t) list)
+let lossy form language (lost : (Domain.User.t * Domain.Form.Answer.t) list)
     (Domain.Form.Question.Question q as question) (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.forms.confirm_change
     ~crumbs:[ (ctx.lang.nav.forms, Path.link Path.admin_forms ()) ]
@@ -214,7 +213,7 @@ let lossy form language
           Table.view ~empty:""
             ~headers:
               [ ctx.lang.table.guest; ctx.lang.forms.answer_being_dropped ]
-            ~row:(fun ((g : _ Domain.User.t), Domain.Form.Answer.Answer a) ->
+            ~row:(fun ((g : Domain.User.t), Domain.Form.Answer.Answer a) ->
               [
                 [ txt (Domain.User.full_name g) ];
                 [ txt (Part.Question.show ctx.lang a.kind a.value) ];

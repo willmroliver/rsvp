@@ -52,11 +52,16 @@ let form users questions =
       Decode.all
         (List.concat_map (fun u -> List.map (decode fields u) questions) users))
 
-let profile id questions =
+let answered (fields_of_user, user) id questions =
   Field.strict
-    (User.Model.names @ names id questions)
+    (fields_of_user @ names id questions)
     (fun fields ->
       let open Decode in
-      let+ user = User.parse fields
+      let+ user = user fields
       and+ answers = all (List.map (decode fields id) questions) in
       (user, answers))
+
+let profile id = answered (User.Model.names, User.parse) id
+
+let changes editable id =
+  answered (User.names editable, User.changes editable) id

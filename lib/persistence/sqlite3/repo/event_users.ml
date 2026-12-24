@@ -34,7 +34,7 @@ let replace ~db users events =
            (fun (u, e) ->
              not
                (List.exists
-                  (fun (event, (user : _ Domain.User.t), _) ->
+                  (fun (event, (user : Domain.User.t), _) ->
                     user.id = u && event = e)
                   current))
            (List.concat_map (fun e -> List.map (fun u -> (u, e)) users) events)))

@@ -4,7 +4,8 @@ module Address_wire = Wire.Address
 open Domain
 module G = QCheck2.Gen
 
-let users n = List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.user))
+let users n =
+  List.init n (fun i -> Gen.with_id (i + 1) (G.generate1 Gen.profile))
 
 let make n =
   Household.make (Household.Id 1) (G.generate1 Gen.settings) (users n)
@@ -19,7 +20,7 @@ let suite =
       property "its guests are recognised, others are not" Gen.household
         (fun h ->
           List.for_all
-            (fun (g : _ User.t) -> Option.is_some (Household.user h g.id))
+            (fun (g : User.t) -> Option.is_some (Household.user h g.id))
             (Lists.to_list h.users)
           && Option.is_none (Household.user h (User.Id 999)));
       property "completeness names exactly the missing required lines"
@@ -56,7 +57,7 @@ let suite =
         G.(int_range 1 6)
         (fun n ->
           let h = Option.get (make n) in
-          let first = (List.hd (Lists.to_list h.users) : _ User.t).id in
+          let first = (List.hd (Lists.to_list h.users) : User.t).id in
           match Household.remove h first with
           | Some Emptied -> n = 1
           | Some (Remains rest) ->

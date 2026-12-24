@@ -25,7 +25,7 @@ let of_email ~db e =
   let* links = Lwt_result.bind (Link.within ~db ids) (assemble ~db) in
   Lwt_result.return
     (List.filter_map
-       (fun (u : _ Domain.User.t) ->
+       (fun (u : Domain.User.t) ->
          List.find_map
            (fun l -> Option.map (fun u -> (u, l)) (Domain.Auth.user l u.id))
            links)

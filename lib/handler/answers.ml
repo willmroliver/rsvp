@@ -32,7 +32,7 @@ let update (config : Config.t) =
   pipe
     ~invalid:(Invalid.page (Page.Answers.view v))
     (Wire.Form.Answer.form
-       (List.map (fun ((u : _ Domain.User.t), _) -> u.id) (answering v))
+       (List.map (fun ((u : Domain.User.t), _) -> u.id) (answering v))
        v.form.questions)
     (fun ctx answers ->
       Service.update ctx link ~by:me.id ~bucket:config.files ~file:Uploads.file

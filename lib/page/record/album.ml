@@ -79,7 +79,7 @@ let groups (l : Lang.t) (c : Core.Albums.choices) =
     ( l.albums.guests,
       of_kind
         (fun u -> Album.User u)
-        (fun (u : _ Domain.User.t) -> Album.User u.id)
+        (fun (u : Domain.User.t) -> Album.User u.id)
         (Domain.Household.users c.households) );
   ]
 

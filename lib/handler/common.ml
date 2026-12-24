@@ -23,8 +23,7 @@ type link = Domain.Auth.(id link)
 
 let link : link Dream.field = Dream.new_field ~name:"link" ()
 
-type session =
-  (link, Domain.User.(id t), Domain.Auth.proof) Platform.Auth.Session.t
+type session = (link, Domain.User.t, Domain.Auth.proof) Platform.Auth.Session.t
 
 let session : session Dream.field = Dream.new_field ~name:"session" ()
 let maps : string Dream.field = Dream.new_field ~name:"maps" ()

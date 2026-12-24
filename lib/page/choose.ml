@@ -1,7 +1,7 @@
 open Tyxml.Html
 open Platform.Ui
 
-let person mode (ctx : Common.Context.t) ((u : _ Domain.User.t), replied) =
+let person mode (ctx : Common.Context.t) ((u : Domain.User.t), replied) =
   Forms.button_form ~csrf:ctx.csrf
     ~action:
       (match (mode : Welcome.mode) with

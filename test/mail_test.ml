@@ -53,7 +53,7 @@ let link (h : Domain.Household.t) =
     (Option.get
        (Domain.Auth.make h ~links:[]
           (List.map
-             (fun (u : _ Domain.User.t) -> u.id)
+             (fun (u : Domain.User.t) -> u.id)
              (Proof.Lists.to_list h.users))))
 
 let origin = Uri.of_string "https://wedding.example"
@@ -87,7 +87,7 @@ let suite =
         G.(pair Gen.household Gen.email)
         (fun (h, email) ->
           let user = h.users.head in
-          let l = Lang.get user.language in
+          let l = Lang.get user.profile.language in
           let m = compose ~l (recipient h email) invited in
           m.subject = l.mail.invitation_subject
           && contains m.text url && contains m.html url
@@ -302,9 +302,9 @@ let suite =
         "an audience picks the guests it names, leaving out those who've had \
          the mail" (fun () ->
           let e = { (G.generate1 Gen.event) with id = Domain.Event.Id 1 } in
-          let user i = Gen.with_id i (G.generate1 Gen.user) in
+          let user i = Gen.with_id i (G.generate1 Gen.profile) in
           let a, b, c = (user 1, user 2, user 3) in
-          let row (u : _ Domain.User.t) response : Domain.Event.user =
+          let row (u : Domain.User.t) response : Domain.Event.user =
             { user = u; event = e; response }
           in
           let f : _ Domain.Form.t =

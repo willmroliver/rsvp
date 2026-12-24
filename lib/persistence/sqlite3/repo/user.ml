@@ -24,7 +24,7 @@ let select () = Query.select columns ~from:table
 let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
     =
   let open Encoding.Decode in
-  let+ (u : _ Domain.User.t) =
+  let+ profile =
     Wire.User.decode
       [
         (Wire.User.Model.name FirstName, first);
@@ -38,15 +38,16 @@ let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
       (fun e -> Errors.one "sign_in" (Invalid e))
       (Wire.User.sign_in_codec.decode way)
   in
-  { u with id = Domain.User.Id key; admin = is_admin; sign_in }
+  ({ id = Domain.User.Id key; profile; admin = is_admin; sign_in }
+    : Domain.User.t)
 
-let values (u : _ Domain.User.t) =
+let values (p : Domain.User.profile) =
   [
-    Expr.(first_name := s (Domain.Text.to_string u.first_name));
-    Expr.(last_name := s (Domain.Text.to_string u.last_name));
-    maybe email (Option.map Wire.Contact.email_codec.encode u.email);
-    maybe mobile (Option.map Wire.Contact.mobile_codec.encode u.mobile);
-    Expr.(language := s (Wire.Localised.language.encode u.language));
+    Expr.(first_name := s (Domain.Text.to_string p.first_name));
+    Expr.(last_name := s (Domain.Text.to_string p.last_name));
+    maybe email (Option.map Wire.Contact.email_codec.encode p.email);
+    maybe mobile (Option.map Wire.Contact.mobile_codec.encode p.mobile);
+    Expr.(language := s (Wire.Localised.language.encode p.language));
   ]
 
 let joined () =
@@ -97,18 +98,18 @@ let household ~db u =
   |> Query.where (by_id u)
   |> find db (fun (h, ()) -> Ok (Domain.Household.Id h))
 
-let insert ~db h (user : _ Domain.User.t) =
+let insert ~db h profile =
   Query.insert ~table
     ~values:
       (Expr.(household_id := i (Domain.Household.id_to_int h))
       :: Expr.(admin := false_)
-      :: Expr.(sign_in := s (Wire.User.sign_in_codec.encode user.sign_in))
-      :: values user)
+      :: Expr.(sign_in := s (Wire.User.sign_in_codec.encode Link))
+      :: values profile)
   |> Sql.insert db
   |> Lwt_result.map (fun i -> Domain.User.Id i)
 
-let update ~db (u : Domain.User.(id t)) =
-  Query.update ~table ~set:(values u) |> Query.where (by_id u.id) |> exec db
+let update ~db u profile =
+  Query.update ~table ~set:(values profile) |> Query.where (by_id u) |> exec db
 
 let update_sign_in ~db u way =
   Query.update ~table

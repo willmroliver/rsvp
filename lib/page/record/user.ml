@@ -1,7 +1,13 @@
 open Platform.Ui
 
 include Spec.Make (struct
-  include Domain.User
+  type 'k t = Domain.User.profile
+  type 'a field = 'a Domain.User.field
+  type any = Domain.User.any = Any : _ field -> any
+
+  let all = Domain.User.all
+  let get = Domain.User.get
+
   include Wire.User.Model
 
   type lang = Lang.t

@@ -10,7 +10,7 @@ module type Households = sig
   val list : db:db -> Household.t list io
   val get : db:db -> Household.id -> Household.t io
   val of_user : db:db -> User.id -> Household.t io
-  val create : db:db -> User.(draft t) -> Household.id io
+  val create : db:db -> User.profile -> Household.id io
   val join : db:db -> Household.joining -> Event.id list -> User.id io
   val update : db:db -> Household.t -> unit io
   val delete : db:db -> Household.id -> unit io
@@ -20,11 +20,8 @@ module type Links = sig
   type db
 
   val get : db:db -> Auth.id -> Auth.(id link) io
-
-  val of_email :
-    db:db -> Contact.email -> (User.(id t) * Auth.(id link)) list io
-
-  val of_user : db:db -> User.id -> (User.(id t) * Auth.(id link)) io
+  val of_email : db:db -> Contact.email -> (User.t * Auth.(id link)) list io
+  val of_user : db:db -> User.id -> (User.t * Auth.(id link)) io
   val list : db:db -> Auth.(id link) list io
   val of_household : db:db -> Household.id -> Auth.(id link) list io
   val insert : db:db -> Auth.(draft link) -> Auth.id io
@@ -35,7 +32,7 @@ end
 module type Users = sig
   type db
 
-  val update : db:db -> User.(id t) -> unit io
+  val update : db:db -> User.id -> User.profile -> unit io
   val update_sign_in : db:db -> User.id -> User.sign_in -> unit io
   val promote : db:db -> User.id -> unit io
   val demote : db:db -> User.id -> unit io

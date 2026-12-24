@@ -1,7 +1,7 @@
 open Tyxml.Html
 open Platform.Ui
 
-let view ~rp ~challenge (user : Domain.User.(id t)) credentials
+let view ~rp ~challenge (user : Domain.User.t) credentials
     (ctx : Common.Context.t) =
   Layout.admin ~title:ctx.lang.passkey.title ctx
     [

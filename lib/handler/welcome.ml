@@ -17,7 +17,7 @@ let address (s : session) =
     (Option.fold ~none:[]
        ~some:(fun e ->
          [ (Wire.Auth.address, Wire.Contact.email_codec.encode e) ])
-       s.user.email)
+       s.user.profile.email)
 
 let journey (s : session) arrival =
   In.unit

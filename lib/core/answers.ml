@@ -2,7 +2,7 @@ open Port
 open Domain
 open Lwt_result.Syntax
 
-type person = User.(id t) * Form.Answer.t list
+type person = User.t * Form.Answer.t list
 
 type view = {
   form : Form.(id t);
@@ -40,7 +40,7 @@ struct
 
   let split ~by people =
     List.partition_map
-      (fun (u : _ User.t) ->
+      (fun (u : User.t) ->
         match User.editable ~by u with [] -> Either.Right u | _ :: _ -> Left u)
       people
 
@@ -53,7 +53,7 @@ struct
           S.Answers.of_users ~db:ctx.db form.questions (List.map User.id people)
         in
         let paired =
-          List.map (fun (u : _ User.t) -> (u, Form.Answer.of_user u.id answers))
+          List.map (fun (u : User.t) -> (u, Form.Answer.of_user u.id answers))
         in
         let* photos =
           S.Photos.of_ids ~db:ctx.db
@@ -62,7 +62,7 @@ struct
         let answerable, locked = split ~by people in
         let yours, others =
           List.partition_map
-            (fun (u : _ User.t) ->
+            (fun (u : User.t) ->
               match u.id with id when id = by -> Either.Left u | _ -> Right u)
             answerable
         in

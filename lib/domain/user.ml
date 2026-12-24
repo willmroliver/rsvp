@@ -1,5 +1,4 @@
 type id = Id of int
-type draft = unit
 
 let id_to_int (Id id) = id
 
@@ -7,18 +6,17 @@ type sign_in = Link | Email | Passkey
 
 let sign_ins = [ Link; Email; Passkey ]
 
-type 'id t = {
-  id : 'id;
+type profile = {
   first_name : Text.t;
   last_name : Text.t;
   email : Contact.email option;
   mobile : Contact.mobile option;
   language : Language.t;
-  admin : bool;
-  sign_in : sign_in;
 }
 
-let id (u : _ t) = u.id
+type t = { id : id; profile : profile; admin : bool; sign_in : sign_in }
+
+let id (u : t) = u.id
 
 type _ field =
   | FirstName : Text.t field
@@ -31,13 +29,24 @@ type any = Any : _ field -> any
 
 let all = [ Any FirstName; Any LastName; Any Email; Any Mobile; Any Language ]
 
-let get : type a. _ t -> a field -> a =
- fun user -> function
-  | FirstName -> user.first_name
-  | LastName -> user.last_name
-  | Email -> user.email
-  | Mobile -> user.mobile
-  | Language -> user.language
+type change = Change : 'a field * 'a -> change
+
+let get : type a. profile -> a field -> a =
+ fun p -> function
+  | FirstName -> p.first_name
+  | LastName -> p.last_name
+  | Email -> p.email
+  | Mobile -> p.mobile
+  | Language -> p.language
+
+let set : type a. profile -> a field -> a -> profile =
+ fun p f v ->
+  match f with
+  | FirstName -> { p with first_name = v }
+  | LastName -> { p with last_name = v }
+  | Email -> { p with email = v }
+  | Mobile -> { p with mobile = v }
+  | Language -> { p with language = v }
 
 let editable ~by u =
   match u.sign_in with
@@ -46,18 +55,15 @@ let editable ~by u =
       List.filter (fun f -> f <> Any Email) all
   | Email | Passkey -> []
 
-let revise ~by current (draft : draft t) =
-  match editable ~by current with
+let revise ~by u changes =
+  match editable ~by u with
   | [] -> None
   | fields ->
       Some
-        {
-          draft with
-          id = current.id;
-          admin = current.admin;
-          sign_in = current.sign_in;
-          email =
-            (if List.mem (Any Email) fields then draft.email else current.email);
-        }
+        (List.fold_left
+           (fun p (Change (f, v)) ->
+             if List.mem (Any f) fields then set p f v else p)
+           u.profile changes)
 
-let full_name g = Text.to_string g.first_name ^ " " ^ Text.to_string g.last_name
+let full_name u =
+  Text.to_string u.profile.first_name ^ " " ^ Text.to_string u.profile.last_name

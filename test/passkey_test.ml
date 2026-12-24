@@ -110,7 +110,7 @@ let admin ?passkeys proof =
   let h = G.generate1 Gen.household in
   let users =
     List.map
-      (fun (u : _ Domain.User.t) -> { u with admin = true })
+      (fun (u : Domain.User.t) -> { u with admin = true })
       (Proof.Lists.to_list h.users)
   in
   let l = Option.get (Domain.Auth.stored (Domain.Auth.Id 1) h.id users) in
@@ -239,8 +239,8 @@ let suite =
               in
               let* _ = Passkeys.create ctx None passkey in
               let* saved = Repo.User.get ~db a in
-              let* ( ((owner : _ Domain.User.t), (link : _ Domain.Auth.link)),
-                     keys ) =
+              let* ((owner : Domain.User.t), (link : _ Domain.Auth.link)), keys
+                  =
                 Passkeys.owned ctx a
               in
               let* _ = Passkeys.delete ctx ~by:b a in

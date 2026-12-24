@@ -10,7 +10,7 @@ let replies =
   let+ attendings =
     flatten_list
       (List.map
-         (fun (u : _ User.t) ->
+         (fun (u : User.t) ->
            map
              (fun response ->
                ({ user = u; event = { event with id = Event.Id 1 }; response }
@@ -20,7 +20,7 @@ let replies =
   in
   (h, attendings)
 
-let ids users = List.map (fun (u : _ User.t) -> u.id) users
+let ids users = List.map (fun (u : User.t) -> u.id) users
 
 let suite =
   suite "Domain lookups"
@@ -40,7 +40,7 @@ let suite =
         replies (fun (h, _) ->
           let users = Household.users [ h ] in
           let placed =
-            Household.within [ h ] (fun (u : _ User.t) -> u.id) users
+            Household.within [ h ] (fun (u : User.t) -> u.id) users
           in
           List.map snd placed = users
           && List.for_all (fun ((x : Household.t), _) -> x.id = h.id) placed
@@ -48,7 +48,7 @@ let suite =
       property "an answer is found by its person and question, and only those"
         replies (fun (h, _) ->
           let q n = Form.Question.Id n in
-          let answer (u : _ User.t) n =
+          let answer (u : User.t) n =
             Form.Answer.Answer
               {
                 user = u.id;
@@ -62,7 +62,7 @@ let suite =
             List.concat_map (fun u -> [ answer u 1; answer u 2 ]) users
           in
           List.for_all
-            (fun (u : _ User.t) ->
+            (fun (u : User.t) ->
               List.for_all
                 (fun n ->
                   Option.map

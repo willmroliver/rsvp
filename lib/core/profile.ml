@@ -5,7 +5,7 @@ open Lwt_result.Syntax
 type view = {
   household : Household.t;
   questions : Form.((Question.id, Choice.id) Question.t) list;
-  users : (User.(id t) * Form.Answer.t list) list;
+  users : (User.t * Form.Answer.t list) list;
 }
 
 let view household questions users answers =
@@ -13,9 +13,7 @@ let view household questions users answers =
     household;
     questions;
     users =
-      List.map
-        (fun (u : _ User.t) -> (u, Form.Answer.of_user u.id answers))
-        users;
+      List.map (fun (u : User.t) -> (u, Form.Answer.of_user u.id answers)) users;
   }
 
 module Make
@@ -40,21 +38,20 @@ struct
     in
     Lwt_result.return (view household questions users answers)
 
-  let update ctx (link : _ Auth.link) ~by id ((user : User.(draft t)), answers)
-      =
+  let update ctx (link : _ Auth.link) ~by id (changes, answers) =
     match Auth.user link id with
     | Some current -> (
-        match User.revise ~by current user with
-        | Some revised ->
-            let* () = S.Users.update ~db:ctx.db revised in
-            S.Answers.save_profile ~db:ctx.db revised.id answers
+        match User.revise ~by current changes with
+        | Some profile ->
+            let* () = S.Users.update ~db:ctx.db current.id profile in
+            S.Answers.save_profile ~db:ctx.db current.id answers
         | None ->
             Lwt_result.fail
               (Error.Conflict "only they can change their own details"))
     | None -> Lwt_result.fail Error.Not_found
 
-  let update_language ctx (user : User.(id t)) language =
-    S.Users.update ~db:ctx.db { user with language }
+  let update_language ctx (user : User.t) language =
+    S.Users.update ~db:ctx.db user.id { user.profile with language }
 
   let update_address ctx (link : _ Auth.link) address =
     let* h = S.Households.get ~db:ctx.db link.household in

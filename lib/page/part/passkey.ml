@@ -21,7 +21,7 @@ let form ~ceremony ~action ~challenge ~rp ~options ~prompt ~submit
         ();
     ]
 
-let create ~action ~challenge ~rp (user : _ Domain.User.t) =
+let create ~action ~challenge ~rp (user : Domain.User.t) =
   form ~ceremony:"create" ~action ~challenge ~rp
     ~options:
       [

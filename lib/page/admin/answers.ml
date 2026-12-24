@@ -94,7 +94,7 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
           ctx.lang.households.household;
           ctx.lang.answers.answer;
         ]
-      ~row:(fun ((h : Domain.Household.t), (u : _ Domain.User.t)) ->
+      ~row:(fun ((h : Domain.Household.t), (u : Domain.User.t)) ->
         [
           [ txt (Domain.User.full_name u) ];
           [

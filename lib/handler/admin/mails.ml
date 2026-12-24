@@ -61,7 +61,7 @@ let load (s : session) id ctx =
   let open Lwt_result.Syntax in
   let* v = Service.get ctx id in
   let+ recipient =
-    match s.user.email with
+    match s.user.profile.email with
     | None -> Lwt_result.return None
     | Some email ->
         Lwt_result.map Option.some

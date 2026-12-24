@@ -110,7 +110,7 @@ let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
       ~encode:(List.map Wire.User.id_codec.encode)
       (Checks
          (List.map
-            (fun (u : _ Domain.User.t) -> (u.id, Domain.User.full_name u))
+            (fun (u : Domain.User.t) -> (u.id, Domain.User.full_name u))
             (Domain.Auth.unlinked h ?except links)))
       entry;
   ]
@@ -151,7 +151,7 @@ let links sign_in focus (v : Core.Admin.Households.view)
       ~default:
         (Entry.of_values
            (List.map
-              (fun (u : _ Domain.User.t) ->
+              (fun (u : Domain.User.t) ->
                 (Wire.Auth.users, Wire.User.id_codec.encode u.id))
               free))
   in
@@ -182,7 +182,7 @@ let links sign_in focus (v : Core.Admin.Households.view)
       ])
 
 let user focus (ctx : Common.Context.t) questions
-    (((g : Domain.User.(id t)), _) as person) =
+    (((g : Domain.User.t), _) as person) =
   let switch path icon label =
     [
       Forms.button_form ~csrf:ctx.csrf ~action:(Path.link path g.id)

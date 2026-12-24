@@ -75,7 +75,8 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : Domain.Welcome.t)
       let title, intro, actions =
         match Lists.previous focus with
         | None ->
-            ( l.welcome.hello ~name:(Domain.Text.to_string t.user.first_name),
+            ( l.welcome.hello
+                ~name:(Domain.Text.to_string t.user.profile.first_name),
               [ p [ txt l.site.glad_youre_here ] ],
               [ next l ] )
         | Some _ -> (l.welcome.and_then, [], [ next l; back l ])

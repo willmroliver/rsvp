@@ -28,7 +28,7 @@ let confirm (config : Config.t) (s : session) ~notice route req =
     Lwt.return_unit
   in
   let%lwt () =
-    match s.user.email with
+    match s.user.profile.email with
     | None -> Lwt.return_unit
     | Some email -> (
         match%lwt

@@ -41,8 +41,8 @@ let email config =
          let* v = Households.Service.get ctx id in
          let addressed, unaddressed =
            List.partition_map
-             (fun ((u : _ Domain.User.t), l) ->
-               match u.email with
+             (fun ((u : Domain.User.t), l) ->
+               match u.profile.email with
                | Some e -> Either.Left (u, e, l)
                | None -> Either.Right u)
              (List.concat_map

@@ -21,7 +21,7 @@ let admit ctx = function
       Lwt_result.map ignore (Admins.admit ctx user)
 
 let show config =
-  List.iter (fun ((u : _ Domain.User.t), (l : _ Domain.Auth.link)) ->
+  List.iter (fun ((u : Domain.User.t), (l : _ Domain.Auth.link)) ->
       print_endline
         (Domain.User.full_name u ^ ": " ^ Handler.Common.sign_in config l.id))
 

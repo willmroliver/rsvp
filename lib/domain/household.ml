@@ -12,7 +12,7 @@ let all = [ Any Name ]
 let get : type a. settings -> a field -> a = fun s -> function Name -> s.name
 let default = { name = None; address = None }
 
-type t = { id : id; settings : settings; users : User.(id t) Lists.non_empty }
+type t = { id : id; settings : settings; users : User.t Lists.non_empty }
 
 let make id settings users =
   Option.map (fun users -> { id; settings; users }) (Lists.of_list users)
@@ -20,11 +20,11 @@ let make id settings users =
 let update h settings = { h with settings }
 
 let user h id =
-  List.find_opt (fun (g : _ User.t) -> g.id = id) (Lists.to_list h.users)
+  List.find_opt (fun (g : User.t) -> g.id = id) (Lists.to_list h.users)
 
-type joining = { household : id; user : User.(draft t) }
+type joining = { household : id; profile : User.profile }
 
-let join h user = { household = h.id; user }
+let join h profile = { household = h.id; profile }
 
 type removal = Emptied | Remains of t
 
@@ -32,7 +32,7 @@ let remove h id =
   Option.map
     (fun _ ->
       let rest =
-        List.filter (fun (u : _ User.t) -> u.id <> id) (Lists.to_list h.users)
+        List.filter (fun (u : User.t) -> u.id <> id) (Lists.to_list h.users)
       in
       Option.fold ~none:Emptied
         ~some:(fun users -> Remains { h with users })

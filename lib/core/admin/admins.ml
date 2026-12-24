@@ -19,14 +19,14 @@ struct
       (List.concat_map
          (fun (l : Auth.(id link)) ->
            List.filter_map
-             (fun (u : _ User.t) -> if u.admin then Some (u, l) else None)
+             (fun (u : User.t) -> if u.admin then Some (u, l) else None)
              (Lists.to_list l.users))
          links)
 
   let admit ctx user =
     let* households = S.Households.list ~db:ctx.db in
     match
-      List.filter (fun (u : _ User.t) -> u.admin) (Household.users households)
+      List.filter (fun (u : User.t) -> u.admin) (Household.users households)
     with
     | _ :: _ -> Lwt_result.fail (Error.Conflict "an admin already exists")
     | [] -> (

@@ -25,7 +25,7 @@ let invitation i =
 
 let person =
   let open G in
-  let* user = Gen.user in
+  let* user = Gen.profile in
   let* count = int_range 1 3 in
   let* events = flatten_list (List.init count (fun i -> invitation (i + 1))) in
   let+ response = oneof_list Event.responses in

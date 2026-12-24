@@ -33,7 +33,7 @@ let create ~db founder =
 
 let join ~db (j : Domain.Household.joining) events =
   transaction db (fun () ->
-      let* u = User.insert ~db j.household j.user in
+      let* u = User.insert ~db j.household j.profile in
       let* () = Port.each (fun e -> Event_user.insert ~db u e) events in
       Lwt_result.return u)
 
