@@ -306,54 +306,6 @@ let suite =
                     { t with id = Some t.id })
                   old.content;
             });
-      case
-        "an audience picks the guests it names, leaving out those who've had \
-         the mail" (fun () ->
-          let e =
-            { (G.generate1 Gen.event) with id = Domain.Event.Id.of_int 1 }
-          in
-          let user i = Gen.with_id i (G.generate1 Gen.profile) in
-          let a, b, c = (user 1, user 2, user 3) in
-          let row (u : Domain.User.t) response : Domain.Event.user =
-            { user = u; event = e; response }
-          in
-          let f : _ Domain.Form.t =
-            {
-              id = Domain.Form.Id.of_int 1;
-              place = Event e.id;
-              title = Gen.english (Option.get (Domain.Text.parse "Songs"));
-              questions = [];
-            }
-          in
-          let alone = { f with id = Domain.Form.Id.of_int 2; place = Alone } in
-          let answers =
-            [
-              Domain.Form.Answer.Answer
-                {
-                  user = c.id;
-                  question = Domain.Form.Question.Id.of_int 1;
-                  kind = Free;
-                  value = None;
-                };
-            ]
-          in
-          let chosen audience received =
-            Domain.Mail.chosen audience ~received [ a.id; b.id; c.id ]
-              [ row a (Some Accepted); row b (Some Declined); row c None ]
-          in
-          Check.all
-            [
-              Check.equal ~expected:[ a.id; c.id ] (chosen Everyone [ b.id ]);
-              Check.equal ~expected:[ a.id; b.id ]
-                (chosen (Invitees e.id) [ c.id ]);
-              Check.equal ~expected:[ a.id ]
-                (chosen (Responded (e.id, Accepted)) []);
-              Check.equal ~expected:[ c.id ] (chosen (Unreplied e.id) []);
-              Check.equal ~expected:[ a.id ]
-                (chosen (Unanswered (f, answers)) []);
-              Check.equal ~expected:[ a.id; b.id ]
-                (chosen (Unanswered (alone, answers)) []);
-            ]);
       property "a sender round-trips through its Name <address> form"
         G.(pair Gen.text_string Gen.email_string)
         (fun (name, address) ->

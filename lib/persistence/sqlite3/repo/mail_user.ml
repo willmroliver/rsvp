@@ -21,8 +21,11 @@ let insert ~db m u =
         ]
   |> exec db
 
-let of_mail ~db m =
+let received m =
   Query.select Expr.[ user_id ] ~from:table
   |> Query.where Expr.(mail_id = i (Domain.Mail.Id.to_int m))
+
+let of_mail ~db m =
+  received m
   |> collect db (fun (u, ()) -> Ok (Domain.User.Id.of_int u))
   |> Lwt_result.map (List.sort_uniq compare)

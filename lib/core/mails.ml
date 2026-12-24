@@ -45,7 +45,7 @@ type view = {
 
 type sending = {
   mail : Mail.((id, Localised.id) t);
-  audience : Form.id Mail.audience;
+  audience : Mail.audience;
   events : Event.(id t) list;
   forms : Form.(id t) list;
   households : Household.t list;
@@ -165,33 +165,9 @@ struct
     let* { Mail.events; forms; _ } = available ctx in
     let* households = S.Households.list ~db in
     let* links = S.Links.list ~db in
-    let* event_users = S.Event_users.list ~db in
     let* received = S.Mail_users.of_mail ~db id in
-    let* resolved =
-      match audience with
-      | Mail.Unanswered f ->
-          let* (form : _ Form.t) = S.Forms.get ~db f in
-          let+ answers = S.Answers.list ~db form.questions in
-          Mail.Unanswered (form, answers)
-      | Everyone -> Lwt_result.return Mail.Everyone
-      | Invitees e -> Lwt_result.return (Mail.Invitees e)
-      | Responded (e, r) -> Lwt_result.return (Mail.Responded (e, r))
-      | Unreplied e -> Lwt_result.return (Mail.Unreplied e)
-    in
-    Lwt_result.return
-      {
-        mail;
-        audience;
-        events;
-        forms;
-        households;
-        links;
-        received;
-        chosen =
-          Mail.chosen resolved ~received
-            (List.map User.id (Household.users households))
-            event_users;
-      }
+    let+ chosen = S.Mail_users.unsent ~db id audience in
+    { mail; audience; events; forms; households; links; received; chosen }
 
   let send ctx ~by:(_ : User.admin) id chosen =
     let db = ctx.db in

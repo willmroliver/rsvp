@@ -658,6 +658,94 @@ let suite =
               let* () = Repo.Mail_user.insert ~db m u in
               let* had = Repo.Mail_user.of_mail ~db m in
               Lwt_result.return (Check.equal ~expected:[ u ] had)));
+      case
+        "an audience is the guests it names, leaving out those who've had the \
+         mail" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* p = found db (one Gen.profile) in
+              let* h = Repo.Households.get ~db p in
+              let* () =
+                Port.each
+                  (fun u ->
+                    Lwt_result.map ignore
+                      (Repo.Households.join ~db (Domain.Household.join h u) []))
+                  [ one Gen.profile; one Gen.profile ]
+              in
+              let* users = members db p in
+              let* a, b, c =
+                lift
+                  (match users with [ a; b; c ] -> Some (a, b, c) | _ -> None)
+              in
+              let* e = event db in
+              let* () = invite db p [ e ] in
+              let* invited = Repo.Event_users.of_event ~db e in
+              let* () =
+                Repo.Event_users.update ~db
+                  (List.map
+                     (fun (r : Domain.Event.user) ->
+                       {
+                         r with
+                         response =
+                           List.assoc_opt r.user.id
+                             [ (a, Domain.Event.Accepted); (b, Declined) ];
+                       })
+                     invited)
+                  []
+              in
+              let* f = form db e in
+              let* alone =
+                Repo.Forms.insert ~db
+                  {
+                    id = ();
+                    place = Alone;
+                    title = prompt "Songs";
+                    questions = [];
+                  }
+              in
+              let* q =
+                Repo.Questions.insert ~db alone
+                  (Domain.Form.Question.make (prompt "Which?") Free)
+              in
+              let* () =
+                Repo.Answers.save ~db [ c ] alone
+                  [
+                    Domain.Form.Answer.Answer
+                      {
+                        user = c;
+                        question = q;
+                        kind = Free;
+                        value = Some (text "Ours");
+                      };
+                  ]
+              in
+              let* m = Repo.Mails.insert ~db (mail (leaf "Hello")) in
+              let* had_by_b = Repo.Mails.insert ~db (mail (leaf "Again")) in
+              let* had_by_c = Repo.Mails.insert ~db (mail (leaf "Still")) in
+              let* () = Repo.Mail_user.insert ~db had_by_b b in
+              let* () = Repo.Mail_user.insert ~db had_by_c c in
+              let unsent m audience =
+                Lwt_result.map (List.sort compare)
+                  (Repo.Mail_users.unsent ~db m audience)
+              in
+              let* everyone = unsent had_by_b Everyone in
+              let* invitees = unsent had_by_c (Invitees e) in
+              let* accepted = unsent m (Responded (e, Accepted)) in
+              let* unreplied = unsent m (Unreplied e) in
+              let* asked = unsent m (Unanswered f) in
+              let* everyone_asked = unsent m (Unanswered alone) in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:(List.sort compare [ a; c ]) everyone;
+                     Check.equal ~expected:(List.sort compare [ a; b ]) invitees;
+                     Check.equal ~expected:[ a ] accepted;
+                     Check.equal ~expected:[ c ] unreplied;
+                     Check.equal ~expected:[ a ] asked;
+                     Check.equal
+                       ~expected:(List.sort compare [ a; b ])
+                       everyone_asked;
+                   ])));
       case "invitations round-trip" (fun () ->
           outcome
           @@ with_db (fun db ->

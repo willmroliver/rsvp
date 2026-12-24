@@ -178,6 +178,7 @@ module type Mail_users = sig
 
   val insert : db:db -> Mail.id -> User.id -> unit io
   val of_mail : db:db -> Mail.id -> User.id list io
+  val unsent : db:db -> Mail.id -> Mail.audience -> User.id list io
 end
 
 module type Photos = sig
