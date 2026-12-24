@@ -29,6 +29,14 @@ let of_name v =
       (d, f)
   | _ -> None
 
+let file_codec =
+  Codec.
+    {
+      encode = name;
+      decode =
+        (fun v -> Option.to_result ~none:("not a photo: " ^ v) (of_name v));
+    }
+
 let file (p : _ t) = (p.digest, p.format)
 let key file = "originals/" ^ name file
 let stored ((_, format) as file) = (key file, kind format)

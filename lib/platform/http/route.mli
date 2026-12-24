@@ -11,8 +11,7 @@ type _ route =
   | Param : {
       before : string list;
       after : string list;
-      print : 'a -> string;
-      read : string -> 'a option;
+      codec : ('a, string, string) Encoding.Codec.t;
     }
       -> 'a route
 
@@ -25,9 +24,8 @@ val within : t -> t -> bool
 val sprite : string route
 val static : string -> string route
 
-val id_param :
-  to_int:('a -> int) ->
-  of_int:(int -> 'a) ->
+val param :
+  ('a, string, string) Encoding.Codec.t ->
   string list ->
   string list ->
   'a route

@@ -3,6 +3,8 @@ open Field
 open GADT
 open Domain.Mail
 
+let id_codec = Codec.map Id.to_int Id.of_int int_codec
+
 let hook_codec =
   Codec.enum ~all:hooks (function Invited -> "invited" | Replied -> "replied")
 

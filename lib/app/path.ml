@@ -1,35 +1,16 @@
 include Platform.Http.Route
 
 let static = static Static.digest
-
-let household =
-  id_param ~to_int:Domain.Household.Id.to_int ~of_int:Domain.Household.Id.of_int
-
-let user = id_param ~to_int:Domain.User.Id.to_int ~of_int:Domain.User.Id.of_int
-
-let event =
-  id_param ~to_int:Domain.Event.Id.to_int ~of_int:Domain.Event.Id.of_int
-
-let question =
-  id_param ~to_int:Domain.Form.Question.Id.to_int
-    ~of_int:Domain.Form.Question.Id.of_int
-
-let form = id_param ~to_int:Domain.Form.Id.to_int ~of_int:Domain.Form.Id.of_int
-
-let text =
-  id_param ~to_int:Domain.Localised.Id.to_int ~of_int:Domain.Localised.Id.of_int
-
-let auth_link =
-  id_param ~to_int:Domain.Auth.Id.to_int ~of_int:Domain.Auth.Id.of_int
-
-let photo =
-  id_param ~to_int:Domain.Photo.Id.to_int ~of_int:Domain.Photo.Id.of_int
-
-let album =
-  id_param ~to_int:Domain.Photo.Album.Id.to_int
-    ~of_int:Domain.Photo.Album.Id.of_int
-
-let mail = id_param ~to_int:Domain.Mail.Id.to_int ~of_int:Domain.Mail.Id.of_int
+let household = param Wire.Household.id_codec
+let user = param Wire.User.id_codec
+let event = param Wire.Event.id_codec
+let question = param Wire.Form.Question.id_codec
+let form = param Wire.Form.id_codec
+let text = param Wire.Localised.id_codec
+let auth_link = param Wire.Auth.id_codec
+let photo = param Wire.Photo.id_codec
+let album = param Wire.Photo.Album.id_codec
+let mail = param Wire.Mail.id_codec
 let home = Static []
 let responses = Static [ "rsvp" ]
 let welcome = Static [ "welcome" ]
@@ -47,24 +28,17 @@ let passkey_save = Static [ "passkey"; "save" ]
 let passkey_sign_in = Static [ "passkey"; "sign-in" ]
 
 let auth =
-  Param { before = [ "auth" ]; after = []; print = Fun.id; read = Option.some }
+  Param { before = [ "auth" ]; after = []; codec = Encoding.Codec.identity }
 
 let auth_email = Static [ "auth"; "email" ]
 let auth_code = Static [ "auth"; "code" ]
 let welcome_contact = Static [ "welcome"; "contact" ]
 
 let stylesheet =
-  Param
-    { before = [ "assets" ]; after = []; print = Fun.id; read = Option.some }
+  Param { before = [ "assets" ]; after = []; codec = Encoding.Codec.identity }
 
 let original =
-  Param
-    {
-      before = [ "originals" ];
-      after = [];
-      print = Wire.Photo.name;
-      read = Wire.Photo.of_name;
-    }
+  Param { before = [ "originals" ]; after = []; codec = Wire.Photo.file_codec }
 
 let health = Static [ "health" ]
 let favicon = Static [ "favicon.ico" ]
@@ -76,8 +50,14 @@ let calendar =
     {
       before = [ "calendar" ];
       after = [];
-      print = (fun token -> token ^ suffix);
-      read = Filename.chop_suffix_opt ~suffix;
+      codec =
+        {
+          encode = (fun token -> token ^ suffix);
+          decode =
+            (fun s ->
+              Option.to_result ~none:("not a calendar: " ^ s)
+                (Filename.chop_suffix_opt ~suffix s));
+        };
     }
 
 let event_calendar = event [ "events" ] [ "calendar.ics" ]
