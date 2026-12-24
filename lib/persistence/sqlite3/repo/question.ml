@@ -72,7 +72,7 @@ let update ~db q asked =
 
 let reorder ~db questions =
   transaction db (fun () ->
-      each
+      Port.each
         (fun (n, q) ->
           Query.update ~table ~set:Expr.[ position := i n ]
           |> Query.where (by_id (D.Form.Question.id q))

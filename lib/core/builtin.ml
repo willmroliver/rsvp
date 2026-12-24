@@ -51,12 +51,6 @@ struct
                      first"
                     name (List.length lost))))
 
-  let rec each f = function
-    | [] -> Lwt_result.return ()
-    | x :: xs ->
-        let* () = f x in
-        each f xs
-
   let mail ctx (hook, draft) =
     let* id = S.Mails.insert ~db:ctx.db draft in
     S.Hooks.insert ~db:ctx.db hook id

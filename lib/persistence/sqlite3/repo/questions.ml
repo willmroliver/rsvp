@@ -49,7 +49,7 @@ let insert ~db form (D.Form.Question.Question d as q) =
       let* prompt = Texts.insert ~db d.prompt in
       let* id = Question.insert ~db form q prompt (List.length siblings) in
       let* () =
-        each (insert_choice ~db id)
+        Port.each (insert_choice ~db id)
           (List.mapi (fun n c -> (n, c)) (D.Form.Question.choices d.kind))
       in
       Lwt_result.return id)
@@ -81,13 +81,13 @@ let update ~db (D.Form.Question.Question q as question) =
       ~except:(List.map (fun (_, (c : _ D.Form.Choice.t), _) -> c.id) kept)
   in
   let* () =
-    each
+    Port.each
       (fun (n, (c : _ D.Form.Choice.t), label) ->
         let* () = Texts.update ~db { id = label; text = c.label } in
         Choice.update ~db n c)
       kept
   in
-  let* () = each (insert_choice ~db q.id) added in
+  let* () = Port.each (insert_choice ~db q.id) added in
   Texts.delete_unused ~db
 
 let reorder = Question.reorder

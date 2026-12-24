@@ -20,7 +20,7 @@ let rec traverse f = function
 
 and children f (l : _ Lists.non_empty) =
   let* head = traverse f l.head in
-  let* tail = map (traverse f) l.tail in
+  let* tail = Port.all (traverse f) l.tail in
   Lwt_result.return (Lists.make head tail)
 
 let assemble ~db rows =
@@ -33,7 +33,7 @@ let assemble ~db rows =
   let found t =
     Lwt.return (corrupt (Texts.find texts (D.Localised.id_to_int t)))
   in
-  map
+  Port.all
     (fun (id, heading, body) ->
       let* subject = found heading in
       let* content =

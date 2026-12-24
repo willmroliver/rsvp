@@ -29,7 +29,7 @@ let replace ~db users events =
         Answer.delete_within ~db users
           (Question.ids_of_forms (Form.ids_of_other_events events))
       in
-      each
+      Port.each
         (fun (u, e) -> Event_user.insert ~db u e)
         (List.filter
            (fun (u, e) ->
@@ -43,7 +43,7 @@ let replace ~db users events =
 let update ~db users answers =
   transaction db (fun () ->
       let* () =
-        each
+        Port.each
           (fun ((r : D.Event.user), response) ->
             let* () = Event_user.update ~db r response in
             Answer.delete_within ~db [ r.user.id ]

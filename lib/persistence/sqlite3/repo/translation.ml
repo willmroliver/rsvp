@@ -36,12 +36,12 @@ let values t (l, (found : _ D.Localised.translation)) =
   ]
 
 let insert ~db t localised =
-  each
+  Port.each
     (fun row -> Query.insert ~table ~values:(values t row) |> exec db)
     (rows localised)
 
 let update ~db t localised =
-  each
+  Port.each
     (fun ((l, (found : _ D.Localised.translation)) as row) ->
       let* () =
         Query.update ~table ~set:(values t row)

@@ -27,8 +27,7 @@ struct
         c
     | None ->
         let* () =
-          Lwt_result.map ignore
-            (all (fun c -> S.Codes.update ~db:ctx.db (Code.tried c)) live)
+          each (fun c -> S.Codes.update ~db:ctx.db (Code.tried c)) live
         in
         Lwt_result.fail Error.Not_found
 

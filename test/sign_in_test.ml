@@ -33,7 +33,7 @@ let shared db =
   let email = Result.get_ok (D.Contact.parse_email "us@example.com") in
   let other = Result.get_ok (D.Contact.parse_email "them@example.com") in
   let* () =
-    Sql.each
+    Port.each
       (fun ((u : _ D.User.t), e) ->
         Repo.User.update ~db { u with email = Some e })
       [ (a, email); (b, email); (c, other) ]
@@ -153,7 +153,7 @@ let suite =
               let* ctx, a, _, email = shared db in
               let* _ = Codes.create ctx ~now ~fresh email in
               let* () =
-                Sql.each
+                Port.each
                   (fun _ ->
                     Lwt.map
                       (fun _ -> Ok ())

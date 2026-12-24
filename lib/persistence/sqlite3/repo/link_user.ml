@@ -25,7 +25,7 @@ let replace ~db l users =
   let* () =
     Query.delete ~from:table |> Query.where (of_links [ l ]) |> exec db
   in
-  each
+  Port.each
     (fun u ->
       Query.insert ~table
         ~values:

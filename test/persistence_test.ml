@@ -70,7 +70,7 @@ let downgrades =
 
 let downgrade db version =
   let module C = (val db : Caqti_lwt.CONNECTION) in
-  Sql.each
+  Port.each
     (fun sql ->
       C.exec (Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit) sql) ()
       |> Lwt_result.map_error (fun e -> Error.Backend (Caqti_error.show e)))
@@ -277,7 +277,7 @@ let suite =
               let* id = found db (one Gen.user) in
               let* h = Repo.Households.get ~db id in
               let* () =
-                Sql.each
+                Port.each
                   (fun u ->
                     Lwt_result.map ignore
                       (Repo.Households.join ~db (D.Household.join h u) []))
@@ -324,7 +324,7 @@ let suite =
               let* _ = Repo.Mails.insert ~db (mail (leaf "Hello all")) in
               let* texts = Repo.Texts.list ~db in
               let* uses =
-                Sql.map
+                Port.all
                   (fun (t : (_, _) D.Localised.text) ->
                     Lwt_result.map
                       (fun use -> (D.Text.local Language.En_gb t.text, use))
@@ -611,7 +611,9 @@ let suite =
           outcome
           @@ with_db (fun db ->
               let* hooks = Repo.Hook.list ~db in
-              let* mails = Sql.map (fun (_, m) -> Repo.Mails.get ~db m) hooks in
+              let* mails =
+                Port.all (fun (_, m) -> Repo.Mails.get ~db m) hooks
+              in
               Lwt_result.return
                 (Check.all
                    [
@@ -989,7 +991,7 @@ let suite =
               let* p = found db (List.hd users) in
               let* h = Repo.Households.get ~db p in
               let* () =
-                Sql.each
+                Port.each
                   (fun u ->
                     Lwt_result.map ignore
                       (Repo.Households.join ~db (D.Household.join h u) []))
@@ -1018,7 +1020,7 @@ let suite =
           @@ with_file (fun connect ->
               let* db = connect () in
               let* () =
-                Sql.each
+                Port.each
                   (fun s ->
                     let* id = found db (one Gen.user) in
                     let* h = Repo.Households.get ~db id in
@@ -1253,7 +1255,7 @@ let suite =
               let* p = found db (List.hd users) in
               let* h = Repo.Households.get ~db p in
               let* () =
-                Sql.each
+                Port.each
                   (fun u ->
                     Lwt_result.map ignore
                       (Repo.Households.join ~db (D.Household.join h u) []))
@@ -1261,7 +1263,7 @@ let suite =
               in
               let* before = Repo.User.list ~db in
               let* () =
-                Sql.each
+                Port.each
                   (fun (u : _ D.User.t) ->
                     Repo.User.update_sign_in ~db u.id Email)
                   before

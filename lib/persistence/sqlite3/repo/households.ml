@@ -5,7 +5,7 @@ type db = Caqti_lwt.connection
 
 let assemble ~db rows =
   let* users = User.of_households ~db (List.map fst rows) in
-  map
+  Port.all
     (fun (h, settings) ->
       Lwt.return
         (Option.to_result ~none:(Error.Backend "household without users")
@@ -35,7 +35,7 @@ let create ~db founder =
 let join ~db (j : D.Household.joining) events =
   transaction db (fun () ->
       let* u = User.insert ~db j.household j.user in
-      let* () = each (fun e -> Event_user.insert ~db u e) events in
+      let* () = Port.each (fun e -> Event_user.insert ~db u e) events in
       Lwt_result.return u)
 
 let update ~db (h : D.Household.t) = Household.update ~db h.id h.settings

@@ -25,7 +25,7 @@ let household db n =
   let* id = Repo.Households.create ~db (G.generate1 Gen.user) in
   let* h = Repo.Households.get ~db id in
   let* () =
-    Persistence.Sqlite3.Sql.each
+    Port.each
       (fun _ ->
         Lwt_result.map ignore
           (Repo.Households.join ~db
@@ -197,7 +197,7 @@ let suite =
                   | _ -> failwith "expected three users"
                 in
                 let* () =
-                  Sql.each
+                  Port.each
                     (fun ((u : _ D.User.t), e) ->
                       Repo.User.update ~db { u with email = Some (parse e) })
                     [ (a, shared); (b, shared); (c, other) ]

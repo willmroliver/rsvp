@@ -12,7 +12,7 @@ let replace ~db m forms =
     |> Query.where Expr.(mail_id = i (D.Mail.id_to_int m))
     |> exec db
   in
-  each
+  Port.each
     (fun form ->
       Query.insert ~table
         ~values:

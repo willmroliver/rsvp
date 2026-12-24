@@ -10,7 +10,7 @@ let of_question = Answer.of_question
 let revise ~db q ~dropping =
   transaction db (fun () ->
       let* () =
-        each
+        Port.each
           (fun (D.Form.Answer.Answer a) -> Answer.delete ~db a.user q)
           dropping
       in

@@ -74,9 +74,9 @@ let of_question ~db q = read ~db [ q ] ~question:q ()
 
 let insert ~db answers =
   let* () =
-    each
+    Port.each
       (fun (D.Form.Answer.Answer a as answer) ->
-        each
+        Port.each
           (fun given ->
             Query.insert ~table
               ~values:
@@ -93,9 +93,9 @@ let insert ~db answers =
               (Option.to_list (D.Form.Answer.wrote answer))))
       answers
   in
-  each
+  Port.each
     (fun (D.Form.Answer.Answer a as answer) ->
-      each
+      Port.each
         (fun p ->
           Query.insert ~table:Photos.table
             ~values:

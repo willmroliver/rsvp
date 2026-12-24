@@ -49,7 +49,7 @@ let links =
 
 let groups ~db albums =
   Lwt_result.map List.concat
-    (map
+    (Port.all
        (fun l ->
          Query.select Expr.[ l.album; l.other ] ~from:l.table
          |> Query.where (one_of l.album albums)
@@ -73,14 +73,14 @@ let get ~db a =
 
 let audience ~db a (audience : A.audience) =
   let groups = A.groups audience in
-  each
+  Port.each
     (fun l ->
       let* () =
         Query.delete ~from:l.table
         |> Query.where Expr.(l.album = i (A.id_to_int a))
         |> exec db
       in
-      each
+      Port.each
         (fun n ->
           Query.insert ~table:l.table
             ~values:Expr.[ l.album := i (A.id_to_int a); l.other := i n ]

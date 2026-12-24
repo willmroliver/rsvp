@@ -85,19 +85,6 @@ let transaction (db : Caqti_lwt.connection) f =
     | `Core e -> e
     | #Caqti_error.transact as e -> of_caqti e)
 
-let rec map f = function
-  | [] -> Lwt_result.return []
-  | x :: xs ->
-      let* y = f x in
-      let* ys = map f xs in
-      Lwt_result.return (y :: ys)
-
-let rec each f = function
-  | [] -> Lwt_result.return ()
-  | x :: xs ->
-      let* () = f x in
-      each f xs
-
 let opt = Option.value ~default:""
 
 let maybe column value =

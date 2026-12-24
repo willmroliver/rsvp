@@ -14,6 +14,10 @@ let rec all f = function
   | x :: xs ->
       Lwt_result.bind (f x) (fun y -> Lwt_result.map (List.cons y) (all f xs))
 
+let rec each f = function
+  | [] -> Lwt_result.return ()
+  | x :: xs -> Lwt_result.bind (f x) (fun () -> each f xs)
+
 module type Context = sig
   type db
   type t = { db : db }

@@ -33,7 +33,7 @@ let of_photo ~db p =
     (pairs ~db Expr.(photo_id = i (D.Photo.id_to_int p)))
 
 let insert ~db a photos =
-  each
+  Port.each
     (fun p ->
       Query.insert ~table
         ~values:
@@ -51,7 +51,7 @@ let replace ~db p albums =
     |> Query.where Expr.(photo_id = i (D.Photo.id_to_int p))
     |> exec db
   in
-  each
+  Port.each
     (fun a ->
       Query.insert ~table
         ~values:

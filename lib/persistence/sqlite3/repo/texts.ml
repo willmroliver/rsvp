@@ -6,7 +6,7 @@ type db = Caqti_lwt.connection
 
 let assemble ~db rows =
   let* translations = Translation.of_texts ~db (List.map fst rows) in
-  map
+  Port.all
     (fun (id, source) ->
       Lwt.return
         (Option.to_result ~none:(Error.Backend "text without its source")
@@ -26,7 +26,7 @@ let use ~db t =
   let open Petrol in
   let open Petrol.Sqlite3 in
   let* found =
-    map
+    Port.all
       (fun (use, column, table) ->
         Query.select Expr.[ column ] ~from:table
         |> Query.where Expr.(column = i (D.Localised.id_to_int t))
