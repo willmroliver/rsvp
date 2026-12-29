@@ -155,22 +155,6 @@ let remember req =
 
 let admin_id : Domain.User.admin Dream.field = Dream.new_field ~name:"admin" ()
 
-let admin ?(passkeys : Webauthn.t option) inner req =
-  match (Dream.field req session, Dream.field req link) with
-  | Some s, _ -> (
-      match (Domain.User.admin s.user, s.proof, passkeys) with
-      | Some _, (Link | Email), Some _ -> respond req Unverified
-      | Some a, _, _ ->
-          Dream.set_field req admin_id a;
-          inner req
-      | None, _, _ -> respond req Forbidden)
-  | None, Some _ ->
-      let%lwt () = remember req in
-      respond req Unidentified
-  | None, None ->
-      let%lwt () = remember req in
-      respond req Signed_out
-
 module In = struct
   let source get (pipeline : _ pipeline) req =
     match%lwt get req with Ok i -> pipeline i req | Error e -> respond req e
@@ -240,6 +224,15 @@ module In = struct
     | Ok v -> continue v input req
     | Error e -> respond req (Failed e)
 end
+
+let admin ?(passkeys : Webauthn.t option) inner =
+  In.session @@ fun s req ->
+  match (Domain.User.admin s.user, s.proof, passkeys) with
+  | Some _, (Link | Email), Some _ -> respond req Unverified
+  | Some a, _, _ ->
+      Dream.set_field req admin_id a;
+      inner req
+  | None, _, _ -> respond req Forbidden
 
 let paged q = Encoding.Listing.read ~lim:Page.Part.Photo.size q
 
