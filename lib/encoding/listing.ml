@@ -12,18 +12,6 @@ type args = { off : Offset.t; lim : Limit.t }
 type 'a page = { args : args; total : int; items : 'a list }
 
 let default = { off = Offset.min; lim = Limit.clamp 25 }
-
-let of_list args items =
-  let first = Offset.to_int args.off in
-  {
-    args;
-    total = List.length items;
-    items =
-      List.filteri
-        (fun n _ -> n >= first && n < first + Limit.to_int args.lim)
-        items;
-  }
-
 let from = "from"
 let size = "size"
 

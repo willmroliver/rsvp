@@ -246,3 +246,15 @@ let album keys =
     (pair
        (pair localised (option localised))
        (pair (oneof_list Photo.Album.accesses) keys))
+
+let page (args : Encoding.Listing.args) items : _ Encoding.Listing.page =
+  let first = Encoding.Listing.Offset.to_int args.off in
+  {
+    args;
+    total = List.length items;
+    items =
+      List.filteri
+        (fun n _ ->
+          n >= first && n < first + Encoding.Listing.Limit.to_int args.lim)
+        items;
+  }

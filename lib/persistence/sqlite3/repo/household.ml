@@ -45,7 +45,7 @@ let values (settings : Domain.Household.settings) =
 let by_id h = Expr.(id = i (Domain.Household.Id.to_int h))
 let get ~db h = select () |> Query.where (by_id h) |> find db decode
 let list ~db = select () |> collect db decode
-let page ~db args = Sql.page db table (select ()) decode args
+let page ~db args = Sql.page db table ~where:Expr.true_ (select ()) decode args
 
 let insert ~db settings =
   Query.insert ~table ~values:(values settings)

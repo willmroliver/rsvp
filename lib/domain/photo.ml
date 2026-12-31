@@ -50,17 +50,6 @@ type any = Any : _ field -> any
 
 let all = [ Any Caption ]
 let get : type a. _ t -> a field -> a = fun p -> function Caption -> p.caption
-
-let during (span : Calendar.span) p =
-  match p.taken with
-  | Some taken -> (
-      match
-        (Calendar.compare span.from taken, Calendar.compare taken span.until)
-      with
-      | (LT | Eq), (LT | Eq) -> true
-      | _ -> false)
-  | None -> false
-
 let uploaded_by user p = p.uploader = Some user
 
 let taken_order a b =
@@ -75,15 +64,6 @@ let taken_order a b =
   | None, None -> compare a.id b.id
 
 let chronological photos = List.sort taken_order photos
-
-let around photos id =
-  let rec go before = function
-    | p :: rest when p.id = id ->
-        Some (before, match rest with next :: _ -> Some next | [] -> None)
-    | p :: rest -> go (Some p) rest
-    | [] -> None
-  in
-  go None photos
 
 module Album = struct
   module Id = Proof.Ints.Id ()

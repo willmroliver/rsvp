@@ -83,25 +83,16 @@ struct
 
   let create ctx ~by:(_ : User.admin) album = S.Albums.insert ~db:ctx.db album
 
-  let photos_of ctx album =
-    let+ photos = S.Album_photos.of_albums ~db:ctx.db [ album ] in
-    List.concat_map snd photos
-
   let get ctx ~(by : User.admin) id args =
     let* album = S.Albums.get ~db:ctx.db id in
     let* choices = choices ctx ~by () in
-    let+ photos = photos_of ctx album in
-    {
-      album;
-      audience = members choices album;
-      photos = Encoding.Listing.of_list args photos;
-      choices;
-    }
+    let+ photos = S.Photos.page ~db:ctx.db (Photo.Album album) args in
+    { album; audience = members choices album; photos; choices }
 
   let others ctx ~by:(_ : User.admin) id args =
     let* album = S.Albums.get ~db:ctx.db id in
-    let+ others = S.Photos.outside ~db:ctx.db id in
-    (album, Encoding.Listing.of_list args others)
+    let+ others = S.Photos.outside ~db:ctx.db id args in
+    (album, others)
 
   let update ctx ~by:(_ : User.admin) language id album =
     let* old = S.Albums.get ~db:ctx.db id in
@@ -114,7 +105,7 @@ struct
 
   let add_selection ctx ~(by : User.admin) id selection =
     let* subject = Photos.resolve ctx selection in
-    let* photos = Photos.photos ctx subject in
+    let* photos = S.Photos.within ~db:ctx.db subject in
     add ctx ~by id (List.map (fun (p : _ Photo.t) -> p.id) photos)
 
   let upload ctx ~(by : User.admin) ~bucket ~file id uploads =
@@ -143,8 +134,8 @@ struct
     let* album = S.Albums.get ~db:ctx.db id in
     match Album.reach person album with
     | Viewing | Sharing ->
-        let+ photos = photos_of ctx album in
-        (album, Encoding.Listing.of_list args photos)
+        let+ photos = S.Photos.page ~db:ctx.db (Photo.Album album) args in
+        (album, photos)
     | Hidden -> Lwt_result.fail Error.Not_found
 
   let share ctx ~bucket ~file person id uploads =
@@ -167,7 +158,9 @@ struct
     match (chosen, Photo.uploaded_by user p) with
     | None, false -> Lwt_result.fail Error.Not_found
     | Some a, _ ->
-        let* photos = photos_of ctx a in
-        Photos.view ctx (Some a) photos p
-    | None, true -> Photos.view ctx None [] p
+        let* neighbours = S.Photos.around ~db:ctx.db (Photo.Album a) p.id in
+        Photos.view ctx (Some a)
+          (Option.value ~default:(None, None) neighbours)
+          p
+    | None, true -> Photos.view ctx None (None, None) p
 end

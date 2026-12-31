@@ -179,9 +179,7 @@ let albums =
           Wire.Photo.Album.decode Language.En_gb
             (Wire.Photo.Album.encode Language.En_gb a)
           = Ok a);
-      property
-        "photos are in the order taken, the undated last, each between the \
-         photos beside it"
+      property "photos are in the order taken, the undated last"
         G.(list_size (int_range 1 8) (Gen.photo None))
         (fun drafts ->
           let photos =
@@ -205,14 +203,7 @@ let albums =
             dated
           = dated
           && List.for_all (fun (p : _ Domain.Photo.t) -> p.taken = None) undated
-          && List.length dated + List.length undated = List.length photos
-          && List.for_all
-               (fun (i, (p : _ Domain.Photo.t)) ->
-                 Domain.Photo.around photos p.id
-                 = Some
-                     ( (if i = 0 then None else List.nth_opt photos (i - 1)),
-                       List.nth_opt photos (i + 1) ))
-               (List.mapi (fun i p -> (i, p)) photos));
+          && List.length dated + List.length undated = List.length photos);
     ]
 
 module Photos =
@@ -263,17 +254,97 @@ let service =
                 Gen.id;
             ])
         (fun s -> Wire.Photo.selection (Wire.Photo.selection_query s) = s);
-      property "a photo is taken during a span exactly when it falls within it"
-        G.(triple (int_range 0 23) (int_range 0 23) (option (int_range 0 23)))
-        (fun (a, b, taken) ->
+      property ~count:20
+        "the store pages a selection in the order taken, the undated last, \
+         each photo between the photos beside it"
+        G.(
+          triple
+            (list_size (int_range 1 10) (pair (option (int_range 10 13)) bool))
+            (pair (int_range 10 13) (int_range 10 13))
+            (pair (int_range 0 10) (int_range 1 4)))
+        (fun (photos, (a, b), (off, lim)) ->
           let from, until = (min a b, max a b) in
-          let p =
-            { (G.generate1 (Gen.photo None)) with taken = Option.bind taken at }
-          in
-          Domain.Photo.during (span from until) p
-          = Option.fold ~none:false
-              ~some:(fun t -> from <= t && t <= until)
-              taken);
+          Persistence_test.holds
+          @@ Persistence_test.with_db (fun db ->
+              let* placed =
+                Port.all
+                  (fun ((hour, _) as facts) ->
+                    let draft =
+                      {
+                        (G.generate1 (Gen.photo None)) with
+                        taken = Option.bind hour at;
+                      }
+                    in
+                    let+ id = Repo.Photo.insert ~db draft in
+                    ({ draft with id }, facts))
+                  photos
+              in
+              let all = List.map fst placed in
+              let* id =
+                Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
+              in
+              let* () =
+                Repo.Album_photo.insert ~db id
+                  (List.filter_map
+                     (fun ((p : _ Domain.Photo.t), (_, filed)) ->
+                       if filed then Some p.id else None)
+                     placed)
+              in
+              let* album = Repo.Albums.get ~db id in
+              let event =
+                { (G.generate1 Gen.event) with schedule = span from until }
+              in
+              let args : Encoding.Listing.args =
+                {
+                  off = Option.get (Encoding.Listing.Offset.of_int off);
+                  lim = Encoding.Listing.Limit.clamp lim;
+                }
+              in
+              let taken keep =
+                List.map fst
+                  (List.sort
+                     (fun ((p : _ Domain.Photo.t), (x, _))
+                          ((q : _ Domain.Photo.t), (y, _)) ->
+                       compare
+                         (Option.is_none x, x, p.id)
+                         (Option.is_none y, y, q.id))
+                     (List.filter (fun (_, facts) -> keep facts) placed))
+              in
+              let agrees subject keep =
+                let expected = taken keep in
+                let place =
+                  List.mapi (fun i (p : _ Domain.Photo.t) -> (p.id, i)) expected
+                in
+                let* within = Repo.Photo.within ~db subject in
+                let* page = Repo.Photo.page ~db subject args in
+                let+ around =
+                  Port.all
+                    (fun (p : _ Domain.Photo.t) ->
+                      Repo.Photo.around ~db subject p.id)
+                    all
+                in
+                within = expected
+                && page = Gen.page args expected
+                && around
+                   = List.map
+                       (fun (p : _ Domain.Photo.t) ->
+                         Option.map
+                           (fun i ->
+                             ( (if i = 0 then None
+                                else List.nth_opt expected (i - 1)),
+                               List.nth_opt expected (i + 1) ))
+                           (List.assoc_opt p.id place))
+                       all
+              in
+              let* everything = agrees Everything (fun _ -> true) in
+              let* during =
+                agrees (During event) (fun (hour, _) ->
+                    Option.fold ~none:false
+                      ~some:(fun h -> from <= h && h <= until)
+                      hour)
+              in
+              let+ albumed = agrees (Album album) snd in
+              everything && during && albumed));
       case "admins see photos by guest, by household, by event and by album"
         (fun () ->
           Persistence_test.outcome

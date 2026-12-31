@@ -17,24 +17,11 @@ struct
   open Context
 
   let list ctx ~by:(_ : User.admin) args =
-    Lwt_result.map
-      (fun texts ->
-        let untranslated, stale, translated =
-          List.fold_right
-            (fun (t : (_, _) Localised.text) (untranslated, stale, translated)
-               ->
-              match Localised.status t.text with
-              | Untranslated -> (t :: untranslated, stale, translated)
-              | Stale -> (untranslated, t :: stale, translated)
-              | Translated -> (untranslated, stale, t :: translated))
-            texts ([], [], [])
-        in
-        {
-          untranslated;
-          stale;
-          translated = Encoding.Listing.of_list args translated;
-        })
-      (S.Texts.list ~db:ctx.db)
+    let db = ctx.db in
+    let* untranslated = S.Texts.of_status ~db Untranslated in
+    let* stale = S.Texts.of_status ~db Stale in
+    let+ translated = S.Texts.page ~db Translated args in
+    { untranslated; stale; translated }
 
   let get ctx ~by:(_ : User.admin) id = S.Texts.get ~db:ctx.db id
   let use ctx ~by:(_ : User.admin) id = S.Texts.use ~db:ctx.db id

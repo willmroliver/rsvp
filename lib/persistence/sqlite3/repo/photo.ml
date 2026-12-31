@@ -65,23 +65,97 @@ let joined () =
     Expr.[ key_ref; name_ref; by_ref; kind_ref; w_ref; h_ref; at_ref; text_ref ]
   )
 
-let list ~db = select () |> collect db decode
+let taken_order = Expr.[ is_null taken; taken; id ]
 
-let outside ~db album =
+let shown :
+    ( Domain.User.t,
+      Domain.Household.t,
+      _ Domain.Event.t,
+      _ Domain.Photo.Album.t,
+      _ Domain.Form.t )
+    Domain.Photo.within ->
+    bool Expr.t = function
+  | Everything -> Expr.true_
+  | Uploaded_by u -> Expr.(uploader_id = i (Domain.User.Id.to_int u.id))
+  | Household h ->
+      one_of uploader_id
+        (List.map
+           (fun (u : Domain.User.t) -> Domain.User.Id.to_int u.id)
+           (Proof.Lists.to_list h.users))
+  | During e ->
+      Expr.(
+        taken >= s (Wire.Calendar.codec.encode e.schedule.from)
+        && taken <= s (Wire.Calendar.codec.encode e.schedule.until))
+  | Album a ->
+      Expr.in_ id
+        (Query.select
+           [ Table.Album_photo.photo_id ]
+           ~from:Table.Album_photo.table
+        |> Query.where
+             Expr.(
+               Table.Album_photo.album_id
+               = i (Domain.Photo.Album.Id.to_int a.id)))
+  | Answered f ->
+      Expr.in_ id
+        (Query.select
+           [ Table.Answer_photo.photo_id ]
+           ~from:Table.Answer_photo.table
+        |> Query.where
+             (Expr.in_ Table.Answer_photo.question_id
+                (Question.ids_of_form f.id)))
+
+let within ~db subject =
   select ()
-  |> Query.where
-       Expr.(
-         not
-           (in_ id
-              (Query.select
-                 [ Table.Album_photo.photo_id ]
-                 ~from:Table.Album_photo.table
-              |> Query.where
-                   Expr.(
-                     Table.Album_photo.album_id
-                     = i (Domain.Photo.Album.Id.to_int album)))))
+  |> Query.where (shown subject)
+  |> Query.order_by_ taken_order
   |> collect db decode
-  |> Lwt_result.map Domain.Photo.chronological
+
+let page ~db subject args =
+  Sql.page db table ~where:(shown subject)
+    (select () |> Query.order_by_ taken_order)
+    decode args
+
+let around ~db subject p =
+  let nearest direction w =
+    select ()
+    |> Query.where Expr.(shown subject && w)
+    |> Query.order_by_ ~direction taken_order
+    |> Query.limit (Expr.i 1)
+    |> collect db decode
+    |> Lwt_result.map (function p :: _ -> Some p | [] -> None)
+  in
+  let* here = nearest `ASC Expr.(id = i (Domain.Photo.Id.to_int p)) in
+  match here with
+  | None -> Lwt_result.return None
+  | Some (c : _ Domain.Photo.t) ->
+      let k = Expr.i (Domain.Photo.Id.to_int c.id) in
+      let before, after =
+        match c.taken with
+        | Some t ->
+            let t = Expr.s (Wire.Calendar.codec.encode t) in
+            Expr.
+              ( is_not_null taken && (taken < t || (taken = t && id < k)),
+                is_null taken || taken > t || (taken = t && id > k) )
+        | None -> Expr.(is_not_null taken || id < k, is_null taken && id > k)
+      in
+      let* b = nearest `DESC before in
+      let+ a = nearest `ASC after in
+      Some (b, a)
+
+let outside ~db a args =
+  Sql.page db table
+    ~where:
+      (Expr.not
+         (Expr.in_ id
+            (Query.select
+               [ Table.Album_photo.photo_id ]
+               ~from:Table.Album_photo.table
+            |> Query.where
+                 Expr.(
+                   Table.Album_photo.album_id
+                   = i (Domain.Photo.Album.Id.to_int a)))))
+    (select () |> Query.order_by_ taken_order)
+    decode args
 
 let get ~db p =
   select ()
@@ -93,14 +167,6 @@ let of_digest ~db (d : Domain.Photo.digest) =
   |> Query.where Expr.(digest = s (d :> string))
   |> collect db decode
   |> Lwt_result.map (function p :: _ -> Some p | [] -> None)
-
-let of_uploaders ~db users =
-  select ()
-  |> Query.where (one_of uploader_id (List.map Domain.User.Id.to_int users))
-  |> collect db decode
-
-let during ~db span =
-  Lwt_result.map (List.filter (Domain.Photo.during span)) (list ~db)
 
 let unfiled ~db =
   select ()

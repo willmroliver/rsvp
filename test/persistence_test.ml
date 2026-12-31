@@ -1248,6 +1248,40 @@ let suite =
           |> expect_error conflict);
       case "a 1.0.8 database gains albums, in the schema of a new one"
         (fun () -> gains "1.0.8");
+      property ~count:20
+        "the store picks texts by how far they are translated, as the domain \
+         does, and pages them"
+        G.(
+          pair
+            (list_size (int_range 0 8) Gen.localised)
+            (pair (int_range 0 8) (int_range 1 4)))
+        (fun (texts, (off, lim)) ->
+          holds
+          @@ with_db (fun db ->
+              let* _ = Port.all (fun t -> Repo.Texts.insert ~db t) texts in
+              let* all = Repo.Texts.list ~db in
+              let args : Encoding.Listing.args =
+                {
+                  off = Option.get (Encoding.Listing.Offset.of_int off);
+                  lim = Encoding.Listing.Limit.clamp lim;
+                }
+              in
+              let expected status =
+                List.filter
+                  (fun (t : (_, _) Domain.Localised.text) ->
+                    Domain.Localised.status t.text = status)
+                  all
+              in
+              let* chosen =
+                Port.all
+                  (fun status ->
+                    let+ texts = Repo.Texts.of_status ~db status in
+                    texts = expected status)
+                  Domain.Localised.[ Untranslated; Stale; Translated ]
+              in
+              let+ page = Repo.Texts.page ~db Translated args in
+              List.for_all Fun.id chosen
+              && page = Gen.page args (expected Translated)));
       property ~count:20 "an album round-trips with whoever it is for"
         G.(
           pair
@@ -1419,14 +1453,14 @@ let suite =
               let* users = members db h in
               let u = List.hd users in
               let* id = Repo.Photo.insert ~db (one (Gen.photo (Some u))) in
-              let* mine = Repo.Photo.of_uploaders ~db [ u ] in
+              let* before = Repo.Photo.get ~db id in
               let* () = Repo.User.delete ~db u in
               let* p = Repo.Photo.get ~db id in
               Lwt_result.return
                 (Check.all
                    [
-                     Check.equal ~pp:string_of_int ~expected:1
-                       (List.length mine);
+                     Check.holds "was uploaded by them"
+                       (before.uploader = Some u);
                      Check.holds "still has an uploader" (p.uploader = None);
                    ])));
       property ~count:10 "a 1.0.5 database's users all sign in by link"

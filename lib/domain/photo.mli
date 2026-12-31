@@ -32,10 +32,8 @@ type any = Any : _ field -> any
 
 val all : any list
 val get : 'id t -> 'a field -> 'a
-val during : Calendar.span -> 'id t -> bool
 val uploaded_by : User.id -> 'id t -> bool
 val chronological : 'id t list -> 'id t list
-val around : 'id t list -> 'id -> ('id t option * 'id t option) option
 
 module Album : sig
   module Id : Proof.Ints.Id

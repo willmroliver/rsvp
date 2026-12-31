@@ -180,7 +180,7 @@ let pages =
           let choices : Core.Albums.choices =
             { households = []; events = []; forms = [] }
           in
-          let paged = Encoding.Listing.of_list Encoding.Listing.default shown in
+          let paged = Gen.page Encoding.Listing.default shown in
           let overview : Core.Photos.overview =
             {
               selection = Album a.id;
@@ -230,7 +230,7 @@ let pages =
                  {
                    selection = Album a.id;
                    photos =
-                     Encoding.Listing.of_list
+                     Gen.page
                        (Encoding.Listing.read ~lim:Page.Part.Photo.size []
                        |> Result.get_ok)
                        shown;

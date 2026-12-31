@@ -96,25 +96,8 @@ struct
     | Album a -> found (fun a -> Photo.Album a) (S.Albums.get ~db a)
     | Answered f -> found (fun f -> Photo.Answered f) (S.Forms.get ~db f)
 
-  let photos ctx : subject -> _ = function
-    | Everything -> S.Photos.list ~db:ctx.db
-    | Uploaded_by u -> S.Photos.of_uploaders ~db:ctx.db [ u.id ]
-    | Household h ->
-        S.Photos.of_uploaders ~db:ctx.db
-          (List.map User.id (Proof.Lists.to_list h.users))
-    | During e -> S.Photos.during ~db:ctx.db e.schedule
-    | Album a ->
-        let+ photos = S.Album_photos.of_albums ~db:ctx.db [ a ] in
-        List.concat_map snd photos
-    | Answered f ->
-        let* answers = S.Answers.list ~db:ctx.db f.questions in
-        S.Photos.of_ids ~db:ctx.db (List.concat_map Form.Answer.photos answers)
-
-  let view ctx within photos (photo : _ Photo.t) =
+  let view ctx within (before, after) (photo : _ Photo.t) =
     let+ uploader = uploader ctx photo in
-    let before, after =
-      Option.value ~default:(None, None) (Photo.around photos photo.id)
-    in
     { within; photo; uploader; before; after }
 
   let overview ctx ~by:(_ : User.admin) selection args =
@@ -123,30 +106,23 @@ struct
     let* albums = S.Albums.list ~db:ctx.db in
     let* forms = S.Forms.with_photos ~db:ctx.db in
     let* subject = resolve ctx selection in
-    let+ shown = photos ctx subject in
-    {
-      selection;
-      photos = Encoding.Listing.of_list args (Photo.chronological shown);
-      uploads;
-      events;
-      albums;
-      forms;
-    }
+    let+ photos = S.Photos.page ~db:ctx.db subject args in
+    { selection; photos; uploads; events; albums; forms }
 
   let get ctx ~by:(_ : User.admin) selection id =
     let* photo = S.Photos.get ~db:ctx.db id in
     let* subject = resolve ctx selection in
-    let* within = photos ctx subject in
-    let* subject, shown =
-      match Photo.around within id with
-      | Some _ -> Lwt_result.return (subject, within)
+    let* found = S.Photos.around ~db:ctx.db subject id in
+    let* subject, neighbours =
+      match found with
+      | Some neighbours -> Lwt_result.return (subject, neighbours)
       | None ->
-          let+ all = S.Photos.list ~db:ctx.db in
-          (Photo.Everything, all)
+          let+ all = S.Photos.around ~db:ctx.db Photo.Everything id in
+          (Photo.Everything, Option.value ~default:(None, None) all)
     in
     let* albums = S.Albums.list ~db:ctx.db in
     let* chosen = S.Album_photos.of_photo ~db:ctx.db id in
-    view ctx { subject; albums; chosen } (Photo.chronological shown) photo
+    view ctx { subject; albums; chosen } neighbours photo
 
   let update_albums ctx ~by:(_ : User.admin) id albums =
     S.Album_photos.replace ~db:ctx.db id albums

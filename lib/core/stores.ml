@@ -153,7 +153,15 @@ end
 module type Texts = sig
   type db
 
-  val list : db:db -> Localised.((id, Text.t) text) list io
+  val of_status :
+    db:db -> Localised.status -> Localised.((id, Text.t) text) list io
+
+  val page :
+    db:db ->
+    Localised.status ->
+    Encoding.Listing.args ->
+    Localised.((id, Text.t) text) Encoding.Listing.page io
+
   val get : db:db -> Localised.id -> Localised.((id, Text.t) text) io
   val use : db:db -> Localised.id -> Localised.use io
   val update : db:db -> Localised.((id, Text.t) text) -> unit io
@@ -189,17 +197,52 @@ end
 module type Photos = sig
   type db
 
-  val list : db:db -> Photo.(id t) list io
   val get : db:db -> Photo.id -> Photo.(id t) io
   val of_digest : db:db -> Photo.digest -> Photo.(id t) option io
-  val of_uploaders : db:db -> User.id list -> Photo.(id t) list io
-  val during : db:db -> Calendar.span -> Photo.(id t) list io
+
+  val within :
+    db:db ->
+    ( User.t,
+      Household.t,
+      Event.(id t),
+      Photo.Album.(id t),
+      Form.(id t) )
+    Photo.within ->
+    Photo.(id t) list io
+
+  val page :
+    db:db ->
+    ( User.t,
+      Household.t,
+      Event.(id t),
+      Photo.Album.(id t),
+      Form.(id t) )
+    Photo.within ->
+    Encoding.Listing.args ->
+    Photo.(id t) Encoding.Listing.page io
+
+  val around :
+    db:db ->
+    ( User.t,
+      Household.t,
+      Event.(id t),
+      Photo.Album.(id t),
+      Form.(id t) )
+    Photo.within ->
+    Photo.id ->
+    (Photo.(id t) option * Photo.(id t) option) option io
+
   val unfiled : db:db -> Photo.(id t) list io
 
   val uploads :
     db:db -> (Household.t * (User.t * int) Proof.Lists.non_empty) list io
 
-  val outside : db:db -> Photo.Album.id -> Photo.(id t) list io
+  val outside :
+    db:db ->
+    Photo.Album.id ->
+    Encoding.Listing.args ->
+    Photo.(id t) Encoding.Listing.page io
+
   val of_ids : db:db -> Photo.id list -> Photo.(id t) list io
   val insert : db:db -> Photo.(draft t) -> Photo.id io
   val update : db:db -> Photo.(id t) -> unit io

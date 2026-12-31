@@ -71,16 +71,16 @@ let replace db table (column, owner) (other, ids) =
       |> exec db)
     (List.sort_uniq Int.compare ids)
 
-let count db table =
+let count db table where =
   Query.select Expr.[ count_star ] ~from:table
-  |> Request.make_one |> Petrol.find db
+  |> Query.where where |> Request.make_one |> Petrol.find db
   |> Lwt_result.map_error of_caqti
   |> Lwt_result.map (fun (n, ()) -> n)
 
-let page db table select decode (args : Encoding.Listing.args) =
-  let* total = count db table in
+let page db table ~where select decode (args : Encoding.Listing.args) =
+  let* total = count db table where in
   let* items =
-    select
+    select |> Query.where where
     |> Query.offset (Expr.i @@ Encoding.Listing.Offset.to_int args.off)
     |> Query.limit (Expr.i @@ Encoding.Listing.Limit.to_int args.lim)
     |> collect db decode
