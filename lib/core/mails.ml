@@ -49,7 +49,7 @@ type sending = {
   events : Event.(id t) list;
   forms : Form.(id t) list;
   households : Household.t list;
-  links : Auth.(id link) list;
+  unlinked : User.id list;
   received : User.id list;
   chosen : User.id list;
 }
@@ -164,35 +164,28 @@ struct
     let* mail = S.Mails.get ~db id in
     let* { Mail.events; forms; _ } = available ctx in
     let* households = S.Households.list ~db in
-    let* links = S.Links.list ~db in
+    let* unlinked = S.Links.unlinked ~db in
     let* received = S.Mail_users.of_mail ~db id in
     let+ chosen = S.Mail_users.unsent ~db id audience in
-    { mail; audience; events; forms; households; links; received; chosen }
+    { mail; audience; events; forms; households; unlinked; received; chosen }
 
   let send ctx ~by:(_ : User.admin) id chosen =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
     let* available = available ctx in
-    let* households = S.Households.list ~db in
-    let* links = S.Links.list ~db in
+    let* people = S.Links.of_users ~db chosen in
     let addressed, unaddressed =
       List.partition_map
-        (fun (u : User.t) ->
+        (fun ((u : User.t), link) ->
           match u.profile.email with
-          | Some e -> Either.Left (u, e)
+          | Some e -> Either.Left (u, e, link)
           | None -> Either.Right u)
-        (List.filter
-           (fun (u : User.t) -> List.mem u.id chosen)
-           (Household.users households))
+        people
     in
     let targets, unlinked =
       List.partition_map
-        (fun ((u : User.t), e) ->
-          match
-            List.find_map
-              (fun l -> Option.map (fun _ -> l) (Auth.user l u.id))
-              links
-          with
+        (fun (u, e, link) ->
+          match link with
           | Some l -> Either.Left (u, e, l)
           | None -> Either.Right u)
         addressed

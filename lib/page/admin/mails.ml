@@ -410,12 +410,7 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
       (match u.profile.email with
         | Some _ -> []
         | None -> [ l.mails.no_email_address ])
-      @ (if
-           List.exists
-             (fun link -> Option.is_some (Domain.Auth.user link u.id))
-             v.links
-         then []
-         else [ l.mails.no_invitation_link ])
+      @ (if List.mem u.id v.unlinked then [ l.mails.no_invitation_link ] else [])
       @ if List.mem u.id v.received then [ l.mails.has_had_it ] else []
     in
     (u.id, String.concat " · " (Domain.User.full_name u :: notes))

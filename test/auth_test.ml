@@ -135,6 +135,34 @@ let suite =
           |> function
           | Ok _ -> Fail "the second link was accepted"
           | Error _ -> Pass);
+      case "each user comes with the link they're on, if any" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* h = household db 3 in
+              let on, off =
+                (List.filteri (fun i _ -> i < 2) (ids h), List.nth (ids h) 2)
+              in
+              let* id =
+                Repo.Links.insert ~db
+                  (Option.get (Domain.Auth.make h ~links:[] on))
+              in
+              let* people = Repo.Links.of_users ~db (ids h) in
+              let* unlinked = Repo.Links.unlinked ~db in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal
+                       ~expected:
+                         (List.map (fun u -> (u, Some id)) on @ [ (off, None) ])
+                       (List.map
+                          (fun ((u : Domain.User.t), (l : _ option)) ->
+                            ( u.id,
+                              Option.map
+                                (fun (l : _ Domain.Auth.link) -> l.id)
+                                l ))
+                          people);
+                     Check.equal ~expected:[ off ] unlinked;
+                   ])));
       case "removing a user takes them off their link" (fun () ->
           outcome
           @@ with_db (fun db ->

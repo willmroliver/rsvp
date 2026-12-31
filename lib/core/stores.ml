@@ -22,6 +22,11 @@ module type Links = sig
   val get : db:db -> Auth.id -> Auth.(id link) io
   val of_email : db:db -> Contact.email -> (User.t * Auth.(id link)) list io
   val of_user : db:db -> User.id -> (User.t * Auth.(id link)) io
+
+  val of_users :
+    db:db -> User.id list -> (User.t * Auth.(id link) option) list io
+
+  val unlinked : db:db -> User.id list io
   val list : db:db -> Auth.(id link) list io
   val of_household : db:db -> Household.id -> Auth.(id link) list io
   val insert : db:db -> Auth.(draft link) -> Auth.id io

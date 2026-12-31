@@ -92,6 +92,11 @@ let of_email ~db e =
 let within ~db ids =
   select () |> Query.where Expr.(in_ id ids) |> collect db decode
 
+let of_ids ~db ids =
+  select ()
+  |> Query.where (one_of id (List.map Domain.User.Id.to_int ids))
+  |> collect db decode
+
 let of_households ~db ids =
   Query.select Expr.(household_id :: columns) ~from:table
   |> Query.where (one_of household_id (List.map Domain.Household.Id.to_int ids))
