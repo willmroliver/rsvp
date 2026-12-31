@@ -47,16 +47,13 @@ module Album : sig
   val accesses : access list
 
   type ('user, 'household, 'event, 'form) member =
-    | User of 'user
+    | Guest of 'user
     | Household of 'household
-    | Event of 'event
-    | Form of 'form
+    | Invitees of 'event
+    | Asked of 'form
 
-  type group = (User.id, Household.id, Event_id.t, Form_id.t) member
-  type audience = private Everyone | Only of group Proof.Lists.non_empty
-
-  val audience : group list -> audience
-  val groups : audience -> group list
+  type key = (User.id, Household.id, Event_id.t, Form_id.t) member
+  type audience = key User.group
 
   type 'id t = {
     id : 'id;
@@ -70,7 +67,7 @@ module Album : sig
     | Title : Text.t field
     | Description : Text.t option field
     | Access : access field
-    | Audience : group list field
+    | Audience : audience field
 
   type any = Any : _ field -> any
 
@@ -83,9 +80,9 @@ module Album : sig
     household:Household.id ->
     events:Event_id.t list ->
     forms:Form_id.t list ->
-    group list
+    key list
 
-  val reach : group list -> 'id t -> access
+  val reach : key list -> 'id t -> access
 end
 
 type ('user, 'household, 'event, 'album, 'form) within =

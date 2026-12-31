@@ -109,8 +109,8 @@ let suite =
                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
     ]
 
-let person = G.list_size (G.int_range 0 6) Gen.group
-let album = Gen.album (G.list_size (G.int_range 0 4) Gen.group)
+let person = G.list_size (G.int_range 0 6) Gen.key
+let album = Gen.album (G.list_size (G.int_range 0 4) Gen.key)
 
 let albums =
   Harness.suite "Photo.Album"
@@ -123,18 +123,23 @@ let albums =
           let reach = Domain.Photo.Album.reach person a in
           match a.audience with
           | Everyone -> reach = a.access
-          | Only gs ->
+          | Only keys ->
               reach
               =
               if
                 List.exists
-                  (fun g -> List.mem g person)
-                  (Proof.Lists.to_list gs)
+                  (fun k -> List.mem k person)
+                  (Proof.Lists.to_list keys)
               then a.access
               else Hidden);
-      property "choosing nobody is everyone" album (fun a ->
-          Domain.Photo.Album.audience (Domain.Photo.Album.groups a.audience)
-          = a.audience);
+      property "an audience round-trips through its keys, none being everyone"
+        album (fun a ->
+          let keys = Wire.User.group Encoding.Codec.identity in
+          keys.decode (keys.encode a.audience) = Ok a.audience
+          && keys.decode [] = Ok Domain.User.everyone);
+      property "a group holds each of its keys once, in no particular order"
+        G.(list_size (int_range 1 4) Gen.key)
+        (fun keys -> Gen.group keys = Gen.group (List.rev keys @ keys));
       property "photos are asked on a form of its own, and nowhere else"
         G.(
           pair
@@ -150,24 +155,24 @@ let albums =
           | Photos, (Builtin _ | Event _) ->
               Domain.Form.accepts place question = Photos_alone
           | _ -> Domain.Form.accepts place question = Accepted);
-      property "a group round-trips" Gen.group (fun g ->
-          Wire.Photo.Album.group_codec.decode
-            (Wire.Photo.Album.group_codec.encode g)
-          = Ok g);
+      property "an album's key round-trips" Gen.key (fun k ->
+          Wire.Photo.Album.key_codec.decode
+            (Wire.Photo.Album.key_codec.encode k)
+          = Ok k);
       property "an album round-trips through its form"
         G.(
           pair
             (pair Gen.text (option Gen.text))
             (pair
                (oneof_list Domain.Photo.Album.accesses)
-               (list_size (int_range 0 4) Gen.group)))
-        (fun ((title, description), (access, groups)) ->
+               (list_size (int_range 0 4) Gen.key)))
+        (fun ((title, description), (access, keys)) ->
           let a : Domain.Photo.Album.(draft t) =
             {
               id = ();
               title = Gen.english title;
               description = Option.map Gen.english description;
-              audience = Domain.Photo.Album.audience groups;
+              audience = Gen.group keys;
               access;
             }
           in

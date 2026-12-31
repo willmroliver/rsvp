@@ -194,12 +194,13 @@ let edit change e =
   | Up path -> parent path (fun i -> swap i (i - 1))
   | Down path -> parent path (fun i -> swap i (i + 1))
 
-type audience =
-  | Everyone
+type key =
   | Invitees of Event.id
   | Responded of Event.id * Event.response
   | Unreplied of Event.id
   | Unanswered of Form.id
+
+type audience = key User.group
 
 let albums e =
   List.filter_map

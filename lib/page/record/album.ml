@@ -27,7 +27,7 @@ include Spec.Make (struct
     | Title -> Input { kind = Text; placeholder = "" }
     | Description -> Area { placeholder = "" }
     | Access -> Choice (List.map (fun a -> (a, access l a)) accesses)
-    | Audience -> Checks []
+    | Audience -> Choice []
 
   let show : type a. Lang.t -> a field -> a -> string =
    fun l -> function
@@ -38,20 +38,21 @@ include Spec.Make (struct
 end)
 
 let named language : Core.Albums.member -> string = function
-  | User u -> Domain.User.full_name u
+  | Guest u -> Domain.User.full_name u
   | Household h -> Household.title h
-  | Event e -> Domain.Text.local language e.title
-  | Form f -> Domain.Text.local language f.title
+  | Invitees e -> Domain.Text.local language e.title
+  | Asked f -> Domain.Text.local language f.title
 
-let audience (l : Lang.t) : Core.Albums.member list -> string = function
-  | [] -> l.albums.everyone
-  | members -> String.concat ", " (List.map (named l.language) members)
+let audience (l : Lang.t) (album : _ Album.t) members =
+  match album.audience with
+  | Everyone -> l.albums.everyone
+  | Only _ -> String.concat ", " (List.map (named l.language) members)
 
 let display (l : Lang.t) album members =
   List.map2
     (fun (Album.Any f) (label, shown) ->
       match f with
-      | Audience -> (label, audience l members)
+      | Audience -> (label, audience l album members)
       | Title | Description | Access -> (label, shown))
     Album.all
     (display l (l.language, album))
@@ -63,13 +64,13 @@ let groups (l : Lang.t) (c : Core.Albums.choices) =
   [
     ( l.albums.invited_to,
       of_kind
-        (fun e -> Album.Event e)
-        (fun (e : _ Domain.Event.t) -> Album.Event e.id)
+        (fun e -> Album.Invitees e)
+        (fun (e : _ Domain.Event.t) -> Album.Invitees e.id)
         c.events );
     ( l.albums.asked,
       of_kind
-        (fun f -> Album.Form f)
-        (fun (f : _ Domain.Form.t) -> Album.Form f.id)
+        (fun f -> Album.Asked f)
+        (fun (f : _ Domain.Form.t) -> Album.Asked f.id)
         c.forms );
     ( l.albums.households,
       of_kind
@@ -78,8 +79,8 @@ let groups (l : Lang.t) (c : Core.Albums.choices) =
         c.households );
     ( l.albums.guests,
       of_kind
-        (fun u -> Album.User u)
-        (fun (u : Domain.User.t) -> Album.User u.id)
+        (fun u -> Album.Guest u)
+        (fun (u : Domain.User.t) -> Album.Guest u.id)
         (Domain.Household.users c.households) );
   ]
 
@@ -102,10 +103,8 @@ let inputs (l : Lang.t) ?scope choices entry =
                               Widget.render ~words:l.words ?scope
                                 ~name:(Wire.Photo.Album.Model.name Audience)
                                 ~label:legend
-                                ~encode:(fun v ->
-                                  List.map snd
-                                    (Wire.Photo.Album.Model.encode_field
-                                       Audience v))
+                                ~encode:
+                                  (List.map Wire.Photo.Album.key_codec.encode)
                                 (Checks options) entry;
                             ]))
                  (groups l choices))

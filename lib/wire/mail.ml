@@ -287,51 +287,31 @@ let editing language (m : (_, Domain.Localised.id) t) =
 let audience_name = "audience"
 let guest = "guest"
 
-let audience_codec =
-  Codec.
-    {
-      encode =
-        (function
-        | Everyone -> ("everyone", None, None)
-        | Invitees e -> ("invited", Some e, None)
-        | Responded (e, response) ->
-            (Event.response_codec.encode response, Some e, None)
-        | Unreplied e -> ("unreplied", Some e, None)
-        | Unanswered f -> ("unanswered", None, Some f));
-      decode =
-        (function
-        | "everyone", None, None -> Ok Everyone
-        | "invited", Some e, None -> Ok (Invitees e)
-        | "unreplied", Some e, None -> Ok (Unreplied e)
-        | "unanswered", None, Some f -> Ok (Unanswered f)
-        | kind, Some e, None ->
-            Result.map
-              (fun response -> Responded (e, response))
-              (Event.response_codec.decode kind)
-        | kind, _, _ -> Error ("not an audience: " ^ kind));
-    }
+let key_codec =
+  Codec.tagged
+    (function
+      | Invitees e -> ("invited", Domain.Event.Id.to_int e)
+      | Responded (e, response) ->
+          (Event.response_codec.encode response, Domain.Event.Id.to_int e)
+      | Unreplied e -> ("unreplied", Domain.Event.Id.to_int e)
+      | Unanswered f -> ("unanswered", Domain.Form.Id.to_int f))
+    (("invited", fun n -> Invitees (Domain.Event.Id.of_int n))
+    :: ("unreplied", fun n -> Unreplied (Domain.Event.Id.of_int n))
+    :: ("unanswered", fun n -> Unanswered (Domain.Form.Id.of_int n))
+    :: List.map
+         (fun response ->
+           ( Event.response_codec.encode response,
+             fun n -> Responded (Domain.Event.Id.of_int n, response) ))
+         Domain.Event.responses)
+
+let audience_codec = User.group (many key_codec)
 
 let audience fields =
-  let open Decode in
-  Result.join
-    (let+ kind = one ~missing:"everyone" Codec.identity fields audience_name
-     and+ event =
-       one ~missing:"" Selection.event_codec fields Selection.Name.event
-     and+ form =
-       one ~missing:"" Selection.form_codec fields Selection.Name.form
-     in
-     Result.map_error
-       (fun e -> Error.one audience_name (Invalid e))
-       (audience_codec.decode (kind, event, form)))
+  Result.map_error
+    (fun e -> Error.one audience_name (Invalid e))
+    (audience_codec.decode (Decode.values fields audience_name))
 
 let audience_query a =
-  let kind, event, form = audience_codec.encode a in
-  (audience_name, kind)
-  :: Option.to_list
-       (Option.map
-          (fun e -> (Selection.Name.event, Event.id_codec.encode e))
-          event)
-  @ Option.to_list
-      (Option.map (fun f -> (Selection.Name.form, Form.id_codec.encode f)) form)
+  List.map (fun v -> (audience_name, v)) (audience_codec.encode a)
 
 let guests fields = values User.id_codec fields guest

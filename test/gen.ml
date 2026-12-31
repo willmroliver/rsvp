@@ -226,26 +226,23 @@ let photo uploader =
           (pair (int_range 1 9000) (int_range 1 9000)))
        (pair (option datetime) (option text)))
 
-let group =
+let key =
   oneof
     [
-      map (fun n -> Photo.Album.User (User.Id.of_int n)) id;
+      map (fun n -> Photo.Album.Guest (User.Id.of_int n)) id;
       map (fun n -> Photo.Album.Household (Household.Id.of_int n)) id;
-      map (fun n -> Photo.Album.Event (Event.Id.of_int n)) id;
-      map (fun n -> Photo.Album.Form (Form.Id.of_int n)) id;
+      map (fun n -> Photo.Album.Invitees (Event.Id.of_int n)) id;
+      map (fun n -> Photo.Album.Asked (Form.Id.of_int n)) id;
     ]
 
-let album groups =
+let group keys =
+  Option.fold ~none:User.everyone ~some:User.only (Lists.of_list keys)
+
+let album keys =
   map
     (fun ((title, description), (access, chosen)) ->
-      ({
-         id = ();
-         title;
-         description;
-         audience = Photo.Album.audience chosen;
-         access;
-       }
+      ({ id = (); title; description; audience = group chosen; access }
         : Photo.Album.(draft t)))
     (pair
        (pair localised (option localised))
-       (pair (oneof_list Photo.Album.accesses) groups))
+       (pair (oneof_list Photo.Album.accesses) keys))

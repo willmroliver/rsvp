@@ -47,10 +47,10 @@ struct
     let+ forms = S.Forms.list ~db:ctx.db in
     { households; events; forms }
 
-  let member (c : choices) : Album.group -> member option = function
-    | User u ->
+  let member (c : choices) : Album.key -> member option = function
+    | Guest u ->
         Option.map
-          (fun x -> Album.User x)
+          (fun x -> Album.Guest x)
           (List.find_opt
              (fun (x : User.t) -> x.id = u)
              (Household.users c.households))
@@ -58,21 +58,22 @@ struct
         Option.map
           (fun x -> Album.Household x)
           (List.find_opt (fun (x : Household.t) -> x.id = h) c.households)
-    | Event e ->
+    | Invitees e ->
         Option.map
-          (fun x -> Album.Event x)
+          (fun x -> Album.Invitees x)
           (List.find_opt (fun (x : _ Event.t) -> x.id = e) c.events)
-    | Form f ->
+    | Asked f ->
         Option.map
-          (fun x -> Album.Form x)
+          (fun x -> Album.Asked x)
           (List.find_opt (fun (x : _ Form.t) -> x.id = f) c.forms)
 
-  let listed choices ((album : _ Album.t), photos) =
-    {
-      album;
-      photos;
-      audience = List.filter_map (member choices) (Album.groups album.audience);
-    }
+  let members choices (album : _ Album.t) =
+    match album.audience with
+    | Everyone -> []
+    | Only keys -> List.filter_map (member choices) (Proof.Lists.to_list keys)
+
+  let listed choices (album, photos) =
+    { album; photos; audience = members choices album }
 
   let list ctx ~(by : User.admin) () =
     let* albums = S.Albums.list ~db:ctx.db in
@@ -92,7 +93,7 @@ struct
     let+ photos = photos_of ctx album in
     {
       album;
-      audience = (listed choices (album, photos)).audience;
+      audience = members choices album;
       photos = Encoding.Listing.of_list args photos;
       choices;
     }

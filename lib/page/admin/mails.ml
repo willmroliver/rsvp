@@ -390,6 +390,7 @@ let view (v : Core.Mails.view) ~preview tree entry (ctx : Common.Context.t) =
 
 let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
   let l = ctx.lang in
+  let one (text, key) = (text, Domain.User.only (Lists.singleton key)) in
   let audiences title choices =
     [
       strong [ txt title ];
@@ -434,23 +435,26 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
           h2 [ txt l.mails.choose ];
           div
             ~a:[ Css.cls Css.mails_audiences ]
-            (audiences l.nav.guests [ (l.mails.everyone, Everyone) ]
+            (audiences l.nav.guests [ (l.mails.everyone, Domain.User.everyone) ]
             @ List.concat_map
                 (fun (e : _ Domain.Event.t) ->
                   audiences
                     (Domain.Text.local l.language e.title)
-                    [
-                      (l.mails.invited, Invitees e.id);
-                      (l.mails.accepted, Responded (e.id, Accepted));
-                      (l.mails.declined, Responded (e.id, Declined));
-                      (l.mails.yet_to_reply, Unreplied e.id);
-                    ])
+                    (List.map one
+                       [
+                         (l.mails.invited, Domain.Mail.Invitees e.id);
+                         (l.mails.accepted, Responded (e.id, Accepted));
+                         (l.mails.declined, Responded (e.id, Declined));
+                         (l.mails.yet_to_reply, Unreplied e.id);
+                       ]))
                 v.events
             @ List.concat_map
                 (fun (f : _ Domain.Form.t) ->
                   audiences
                     (Domain.Text.local l.language f.title)
-                    [ (l.mails.not_yet_answered, Unanswered f.id) ])
+                    [
+                      one (l.mails.not_yet_answered, Domain.Mail.Unanswered f.id);
+                    ])
                 v.forms);
         ];
       Card.view

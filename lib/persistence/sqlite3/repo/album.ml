@@ -12,7 +12,7 @@ let texts (heading, (details, _)) =
 
 let key (_, (_, (k, _))) = Domain.Photo.Album.Id.of_int k
 
-let decode texts groups (heading, (details, (k, (way, ())))) =
+let decode texts keys (heading, (details, (k, (way, ())))) =
   let open Encoding.Decode in
   let+ title = Texts.find texts heading
   and+ description =
@@ -23,16 +23,11 @@ let decode texts groups (heading, (details, (k, (way, ())))) =
     Wire.Photo.Album.Model.field
       [ (Wire.Photo.Album.Model.name Access, way) ]
       Access
+  and+ audience =
+    (Wire.User.group Encoding.Codec.identity).decode
+      (under (Domain.Photo.Album.Id.of_int k) keys)
   in
-  ({
-     id = Domain.Photo.Album.Id.of_int k;
-     title;
-     description;
-     audience =
-       Domain.Photo.Album.audience
-         (under (Domain.Photo.Album.Id.of_int k) groups);
-     access;
-   }
+  ({ id = Domain.Photo.Album.Id.of_int k; title; description; audience; access }
     : _ Domain.Photo.Album.t)
 
 let values (a : _ Domain.Photo.Album.t) (heading, details) =

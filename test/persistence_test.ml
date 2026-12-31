@@ -728,12 +728,25 @@ let suite =
                 Lwt_result.map (List.sort compare)
                   (Repo.Mail_users.unsent ~db m audience)
               in
-              let* everyone = unsent had_by_b Everyone in
-              let* invitees = unsent had_by_c (Invitees e) in
-              let* accepted = unsent m (Responded (e, Accepted)) in
-              let* unreplied = unsent m (Unreplied e) in
-              let* asked = unsent m (Unanswered f) in
-              let* everyone_asked = unsent m (Unanswered alone) in
+              let* everyone = unsent had_by_b Domain.User.everyone in
+              let* invitees =
+                unsent had_by_c (Gen.group [ Domain.Mail.Invitees e ])
+              in
+              let* accepted =
+                unsent m (Gen.group [ Domain.Mail.Responded (e, Accepted) ])
+              in
+              let* unreplied =
+                unsent m (Gen.group [ Domain.Mail.Unreplied e ])
+              in
+              let* asked = unsent m (Gen.group [ Domain.Mail.Unanswered f ]) in
+              let* everyone_asked =
+                unsent m (Gen.group [ Domain.Mail.Unanswered alone ])
+              in
+              let* either =
+                unsent m
+                  (Gen.group
+                     [ Domain.Mail.Responded (e, Accepted); Unreplied e ])
+              in
               Lwt_result.return
                 (Check.all
                    [
@@ -745,6 +758,7 @@ let suite =
                      Check.equal
                        ~expected:(List.sort compare [ a; b ])
                        everyone_asked;
+                     Check.equal ~expected:(List.sort compare [ a; c ]) either;
                    ])));
       case "invitations round-trip" (fun () ->
           outcome
@@ -1246,27 +1260,21 @@ let suite =
               let* users = members db h in
               let* e = event db in
               let* f = form db e in
-              let groups =
+              let keys =
                 List.map
                   (function
-                    | 0 -> Domain.Photo.Album.User (List.hd users)
+                    | 0 -> Domain.Photo.Album.Guest (List.hd users)
                     | 1 -> Household h
-                    | 2 -> Event e
-                    | _ -> Form f)
+                    | 2 -> Invitees e
+                    | _ -> Asked f)
                   kinds
               in
-              let a =
-                { a with audience = Domain.Photo.Album.audience groups }
-              in
+              let a = { a with audience = Gen.group keys } in
               let* id = Repo.Albums.insert ~db a in
               let* got = Repo.Albums.get ~db id in
               let* edited =
                 Repo.Albums.update ~db
-                  {
-                    got with
-                    audience = Domain.Photo.Album.audience [];
-                    access = Sharing;
-                  }
+                  { got with audience = Domain.User.everyone; access = Sharing }
               in
               let* again = Repo.Albums.get ~db id in
               Lwt_result.return
@@ -1275,7 +1283,7 @@ let suite =
                 && again
                    = {
                        got with
-                       audience = Domain.Photo.Album.audience [];
+                       audience = Domain.User.everyone;
                        access = Sharing;
                      })));
       property ~count:20
@@ -1295,21 +1303,17 @@ let suite =
               let* users = members db h in
               let* e = event db in
               let* f = form db e in
-              let group = function
-                | 0 -> Domain.Photo.Album.User (List.hd users)
+              let key = function
+                | 0 -> Domain.Photo.Album.Guest (List.hd users)
                 | 1 -> Household h
-                | 2 -> Event e
-                | _ -> Form f
+                | 2 -> Invitees e
+                | _ -> Asked f
               in
               let* ids =
                 Port.all
                   (fun ((a : _ Domain.Photo.Album.t), audience) ->
                     Repo.Albums.insert ~db
-                      {
-                        a with
-                        audience =
-                          Domain.Photo.Album.audience (List.map group audience);
-                      })
+                      { a with audience = Gen.group (List.map key audience) })
                   albums
               in
               let* p = Repo.Photo.insert ~db (one (Gen.photo None)) in
@@ -1318,7 +1322,7 @@ let suite =
                   (fun id -> Repo.Album_photo.insert ~db id [ p ])
                   (List.filteri (fun i _ -> i mod 2 = 0) ids)
               in
-              let person = List.map group kinds in
+              let person = List.map key kinds in
               let reaches a =
                 match Domain.Photo.Album.reach person a with
                 | Hidden -> false
@@ -1340,7 +1344,10 @@ let suite =
               let a = one (Gen.album (G.return [])) in
               let* _ =
                 Repo.Albums.insert ~db
-                  { a with audience = Domain.Photo.Album.audience [ Event e ] }
+                  {
+                    a with
+                    audience = Gen.group [ Domain.Photo.Album.Invitees e ];
+                  }
               in
               Repo.Events.delete ~db e)
           |> expect_error conflict);

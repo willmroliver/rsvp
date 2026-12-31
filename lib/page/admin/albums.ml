@@ -28,7 +28,7 @@ let list albums (ctx : Common.Context.t) =
                 [ txt (Domain.Text.local ctx.lang.language a.title) ];
             ];
             [ txt (Record.Album.access ctx.lang a.access) ];
-            [ txt (Record.Album.audience ctx.lang audience) ];
+            [ txt (Record.Album.audience ctx.lang a audience) ];
             [ txt (ctx.lang.albums.photos ~count:(List.length photos)) ];
           ])
         albums;

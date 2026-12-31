@@ -6,6 +6,12 @@ open Field.GADT
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
 let tag = "user"
 
+let group keys =
+  Codec.map
+    (function Everyone -> [] | Only ks -> Proof.Lists.to_list ks)
+    (fun ks -> Option.fold ~none:everyone ~some:only (Proof.Lists.of_list ks))
+    keys
+
 let sign_in_codec =
   Codec.enum ~all:sign_ins (fun (s : sign_in) ->
       match s with Link -> "link" | Email -> "email" | Passkey -> "passkey")

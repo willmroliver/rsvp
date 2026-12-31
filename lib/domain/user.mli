@@ -22,6 +22,11 @@ type admin = private id
 
 val admin : t -> admin option
 
+type 'key group = private Everyone | Only of 'key Proof.Lists.non_empty
+
+val everyone : 'key group
+val only : 'key Proof.Lists.non_empty -> 'key group
+
 type _ field =
   | FirstName : Text.t field
   | LastName : Text.t field

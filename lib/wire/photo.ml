@@ -150,18 +150,18 @@ module Album = struct
 
   let tag = "album"
 
-  let group_codec =
+  let key_codec =
     Codec.tagged
       (function
-        | User u -> (User.tag, Domain.User.Id.to_int u)
+        | Guest u -> (User.tag, Domain.User.Id.to_int u)
         | Household h -> (Household.tag, Domain.Household.Id.to_int h)
-        | Event e -> (Event.tag, Domain.Event.Id.to_int e)
-        | Form f -> (Form.tag, Domain.Form.Id.to_int f))
+        | Invitees e -> (Event.tag, Domain.Event.Id.to_int e)
+        | Asked f -> (Form.tag, Domain.Form.Id.to_int f))
       [
-        (User.tag, fun n -> User (Domain.User.Id.of_int n));
+        (User.tag, fun n -> Guest (Domain.User.Id.of_int n));
         (Household.tag, fun n -> Household (Domain.Household.Id.of_int n));
-        (Event.tag, fun n -> Event (Domain.Event.Id.of_int n));
-        (Form.tag, fun n -> Form (Domain.Form.Id.of_int n));
+        (Event.tag, fun n -> Invitees (Domain.Event.Id.of_int n));
+        (Form.tag, fun n -> Asked (Domain.Form.Id.of_int n));
       ]
 
   module Model =
@@ -182,7 +182,7 @@ module Album = struct
           | Title -> One Text.codec
           | Description -> One (optional Text.codec)
           | Access -> One access_codec
-          | Audience -> Many (many group_codec)
+          | Audience -> Many (User.group (many key_codec))
       end)
 
   let encode language a = Model.encode (language, a)
@@ -192,12 +192,12 @@ module Album = struct
     let+ title = Model.field fields Title
     and+ description = Model.field fields Description
     and+ access = Model.field fields Access
-    and+ groups = Model.field fields Audience in
+    and+ audience = Model.field fields Audience in
     ({
        id = ();
        title = Domain.Localised.make language title;
        description = Option.map (Domain.Localised.make language) description;
-       audience = audience groups;
+       audience;
        access;
      }
       : draft t)

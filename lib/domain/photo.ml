@@ -95,20 +95,13 @@ module Album = struct
   let accesses = [ Hidden; Viewing; Sharing ]
 
   type ('user, 'household, 'event, 'form) member =
-    | User of 'user
+    | Guest of 'user
     | Household of 'household
-    | Event of 'event
-    | Form of 'form
+    | Invitees of 'event
+    | Asked of 'form
 
-  type group = (User.id, Household.id, Event_id.t, Form_id.t) member
-  type audience = Everyone | Only of group Proof.Lists.non_empty
-
-  let audience groups =
-    match Proof.Lists.of_list (List.sort_uniq compare groups) with
-    | Some gs -> Only gs
-    | None -> Everyone
-
-  let groups = function Everyone -> [] | Only gs -> Proof.Lists.to_list gs
+  type key = (User.id, Household.id, Event_id.t, Form_id.t) member
+  type audience = key User.group
 
   type 'id t = {
     id : 'id;
@@ -122,7 +115,7 @@ module Album = struct
     | Title : Text.t field
     | Description : Text.t option field
     | Access : access field
-    | Audience : group list field
+    | Audience : audience field
 
   type any = Any : _ field -> any
 
@@ -133,7 +126,7 @@ module Album = struct
     | Title -> Localised.get language a.title
     | Description -> Option.map (Localised.get language) a.description
     | Access -> a.access
-    | Audience -> groups a.audience
+    | Audience -> a.audience
 
   let update language old (a : draft t) =
     let edit text = Localised.update language (Localised.get language text) in
@@ -148,14 +141,15 @@ module Album = struct
     }
 
   let person ~user ~household ~events ~forms =
-    User user :: Household household
-    :: (List.map (fun e -> Event e) events @ List.map (fun f -> Form f) forms)
+    Guest user :: Household household
+    :: (List.map (fun e -> Invitees e) events
+       @ List.map (fun f -> Asked f) forms)
 
   let reach person a =
     match a.audience with
     | Everyone -> a.access
-    | Only gs ->
-        if List.exists (fun g -> List.mem g person) (Proof.Lists.to_list gs)
+    | Only keys ->
+        if List.exists (fun k -> List.mem k person) (Proof.Lists.to_list keys)
         then a.access
         else Hidden
 end

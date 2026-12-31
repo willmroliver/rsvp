@@ -22,6 +22,15 @@ type admin = id
 
 let admin u = match u.role with Admin -> Some u.id | Guest -> None
 
+type 'key group = Everyone | Only of 'key Proof.Lists.non_empty
+
+let everyone = Everyone
+
+let only keys =
+  match List.sort_uniq compare (Proof.Lists.to_list keys) with
+  | k :: rest -> Only (Proof.Lists.make k rest)
+  | [] -> Only keys
+
 type _ field =
   | FirstName : Text.t field
   | LastName : Text.t field

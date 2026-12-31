@@ -209,7 +209,7 @@ module type Albums = sig
   val of_person :
     db:db ->
     ?photo:Photo.id ->
-    Photo.Album.group list ->
+    Photo.Album.key list ->
     Photo.Album.(id t) list io
 
   val get : db:db -> Photo.Album.id -> Photo.Album.(id t) io
