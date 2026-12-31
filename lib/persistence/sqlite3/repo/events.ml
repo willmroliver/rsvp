@@ -2,13 +2,6 @@ open Sql
 
 type db = Caqti_lwt.connection
 
-let chronological =
-  List.sort (fun (a : _ Domain.Event.t) (b : _ Domain.Event.t) ->
-      match Domain.Calendar.compare a.schedule.from b.schedule.from with
-      | LT -> -1
-      | Eq -> 0
-      | GT -> 1)
-
 let fill forms (e : Domain.Event.(id t)) = { e with forms = under e.id forms }
 
 let assemble ~db rows =
@@ -21,9 +14,8 @@ let assemble ~db rows =
     (fun forms -> List.map (fill forms) events)
     (Forms.of_events ~db (List.map (fun (e : _ Domain.Event.t) -> e.id) events))
 
-let list ~db =
-  Lwt_result.bind (Event.list ~db) (assemble ~db)
-  |> Lwt_result.map chronological
+let list ~db = Lwt_result.bind (Event.list ~db) (assemble ~db)
+let of_ids ~db ids = Lwt_result.bind (Event.of_ids ~db ids) (assemble ~db)
 
 let get ~db e =
   let* row = Event.get ~db e in

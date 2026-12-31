@@ -7,13 +7,14 @@ let style = Css.albums
 let photo_link (a : _ Album.t) (p : _ Domain.Photo.t) =
   Part.Photo.within (Album a.id) (Path.link Path.photo_view p.id)
 
-let card (ctx : Common.Context.t) ((a : Album.(id t)), photos) =
+let card (ctx : Common.Context.t)
+    ((a : Album.(id t)), (photos : _ Encoding.Listing.page)) =
   let link = Path.link Path.album_view a.id in
   Card.view
     [
       div
         ~a:[ Css.cls style ]
-        ((match photos with
+        ((match photos.items with
            | cover :: _ ->
                [
                  Forms.link
@@ -36,8 +37,7 @@ let card (ctx : Common.Context.t) ((a : Album.(id t)), photos) =
             ~some:(fun d ->
               [ p [ txt (Domain.Text.local ctx.lang.language d) ] ])
             a.description
-        @ [ small [ txt (ctx.lang.albums.photos ~count:(List.length photos)) ] ]
-        );
+        @ [ small [ txt (ctx.lang.albums.photos ~count:photos.total) ] ]);
     ]
 
 let list albums (ctx : Common.Context.t) =

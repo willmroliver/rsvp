@@ -68,19 +68,27 @@ let assemble ~db rows =
     (corrupt (Encoding.Decode.all (List.map (Album.decode texts keys) rows)))
 
 let list ~db = Lwt_result.bind (Album.list ~db) (assemble ~db)
+let of_ids ~db ids = Lwt_result.bind (Album.of_ids ~db ids) (assemble ~db)
+
+let reaches person =
+  let linked l = Query.select Expr.[ l.album ] ~from:l.table in
+  let any matches =
+    List.fold_left (fun e l -> Expr.(e || matches l)) Expr.false_ links
+  in
+  Expr.(
+    Table.Album.access
+    <> s (Wire.Photo.Album.access_codec.encode Domain.Photo.Album.Hidden)
+    && ((not (any (fun l -> in_ Table.Album.id (linked l))))
+       || any (fun l ->
+           in_ Table.Album.id
+             (linked l
+             |> Query.where (one_of l.other (List.filter_map l.id person))))))
 
 let of_person ~db ?photo person =
-  let+ albums =
-    match photo with
-    | None -> list ~db
-    | Some p -> Lwt_result.bind (Album.holding ~db p) (assemble ~db)
-  in
-  List.filter
-    (fun a ->
-      match Domain.Photo.Album.reach person a with
-      | Hidden -> false
-      | Viewing | Sharing -> true)
-    albums
+  let held = Option.fold ~none:Expr.true_ ~some:Album.holding photo in
+  Lwt_result.bind
+    (Album.reaching ~db Expr.(reaches person && held))
+    (assemble ~db)
 
 let get ~db a =
   let* row = Album.get ~db a in

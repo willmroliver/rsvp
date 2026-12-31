@@ -5,12 +5,7 @@ open Table.Answer
 module Errors = Encoding.Error
 module Photos = Table.Answer_photo
 
-let read ~db questions ?users ?question () =
-  let asked (_, (q, _)) =
-    List.exists
-      (fun x -> Domain.Form.Question.Id.to_int (Domain.Form.Question.id x) = q)
-      questions
-  in
+let read ~db questions ?users () =
   let within users_column question_column query =
     query
     |> Query.where
@@ -19,13 +14,11 @@ let read ~db questions ?users ?question () =
              ~some:(fun us ->
                one_of users_column (List.map Domain.User.Id.to_int us))
              users
-           && Option.fold ~none:true_
-                ~some:(fun q ->
-                  question_column
-                  = i
-                      (Domain.Form.Question.Id.to_int
-                         (Domain.Form.Question.id q)))
-                question)
+           && one_of question_column
+                (List.map
+                   (fun q ->
+                     Domain.Form.Question.Id.to_int (Domain.Form.Question.id q))
+                   questions))
   in
   let decode (rows : _ Proof.Lists.non_empty) =
     let u, (q, _) = rows.head in
@@ -65,15 +58,14 @@ let read ~db questions ?users ?question () =
        (List.map decode
           (Proof.Lists.group
              (fun (u, (q, _)) -> (u, q))
-             (List.filter asked
-                (List.sort
-                   (fun (a, (b, _)) (c, (d, _)) -> compare (a, b) (c, d))
-                   (given @ photos)))))
+             (List.sort
+                (fun (a, (b, _)) (c, (d, _)) -> compare (a, b) (c, d))
+                (given @ photos))))
     |> corrupt)
 
 let list ~db questions = read ~db questions ()
 let of_users ~db questions users = read ~db questions ~users ()
-let of_question ~db q = read ~db [ q ] ~question:q ()
+let of_question ~db q = read ~db [ q ] ()
 
 let insert ~db answers =
   let* () =

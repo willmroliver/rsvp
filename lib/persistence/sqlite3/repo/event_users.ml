@@ -3,7 +3,10 @@ open Sql
 type db = Caqti_lwt.connection
 
 let with_events ~db rows =
-  let* events = Events.list ~db in
+  let* events =
+    Events.of_ids ~db
+      (List.sort_uniq compare (List.map (fun (e, _, _) -> e) rows))
+  in
   Lwt_result.return
     (List.filter_map
        (fun (event, user, response) ->

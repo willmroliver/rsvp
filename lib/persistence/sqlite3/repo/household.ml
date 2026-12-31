@@ -45,6 +45,16 @@ let values (settings : Domain.Household.settings) =
 let by_id h = Expr.(id = i (Domain.Household.Id.to_int h))
 let get ~db h = select () |> Query.where (by_id h) |> find db decode
 let list ~db = select () |> collect db decode
+
+let of_users ~db users =
+  select ()
+  |> Query.where
+       (Expr.in_ id
+          (Query.select [ Table.User.household_id ] ~from:Table.User.table
+          |> Query.where
+               (one_of Table.User.id (List.map Domain.User.Id.to_int users))))
+  |> collect db decode
+
 let page ~db args = Sql.page db table ~where:Expr.true_ (select ()) decode args
 
 let insert ~db settings =

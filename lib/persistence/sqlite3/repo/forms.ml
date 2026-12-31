@@ -25,6 +25,8 @@ let get ~db f =
   Lwt.return (Option.to_result ~none:Error.Not_found (List.nth_opt forms 0))
 
 let list ~db = Lwt_result.bind (Form.list ~db) (assemble ~db)
+let of_ids ~db ids = Lwt_result.bind (Form.of_ids ~db ids) (assemble ~db)
+let asking = Form.asking
 let with_photos ~db = Lwt_result.bind (Form.with_photos ~db) (assemble ~db)
 let profile ~db = Lwt_result.bind (Form.profile ~db) (assemble ~db)
 

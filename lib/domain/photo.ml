@@ -52,19 +52,6 @@ let all = [ Any Caption ]
 let get : type a. _ t -> a field -> a = fun p -> function Caption -> p.caption
 let uploaded_by user p = p.uploader = Some user
 
-let taken_order a b =
-  match (a.taken, b.taken) with
-  | Some x, Some y -> (
-      match Calendar.compare x y with
-      | LT -> -1
-      | GT -> 1
-      | Eq -> compare a.id b.id)
-  | Some _, None -> -1
-  | None, Some _ -> 1
-  | None, None -> compare a.id b.id
-
-let chronological photos = List.sort taken_order photos
-
 module Album = struct
   module Id = Proof.Ints.Id ()
 

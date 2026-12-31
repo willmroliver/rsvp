@@ -96,18 +96,6 @@ struct
           }
     | One _ | Many _ | Free -> Form.Answer.Answer a
 
-  let unused ctx photos =
-    let+ placed =
-      all
-        (fun p ->
-          let+ albums = S.Album_photos.of_photo ~db:ctx.db p in
-          (p, albums))
-        photos
-    in
-    List.filter_map
-      (fun (p, albums) -> match albums with [] -> Some p | _ :: _ -> None)
-      placed
-
   let update ctx ~bucket ~file v answers uploads =
     let previous = List.concat_map snd (answering v) in
     let* added =
@@ -125,14 +113,10 @@ struct
         v.form.id answers
     in
     let* removed =
-      unused ctx
+      S.Photos.unfiled_of_ids ~db:ctx.db
         (List.filter
            (fun p -> not (List.mem p after))
            (List.concat_map Form.Answer.photos previous))
     in
-    all
-      (fun id ->
-        let* p = S.Photos.get ~db:ctx.db id in
-        Photos.remove ctx ~bucket ~file p)
-      removed
+    all (Photos.remove ctx ~bucket ~file) removed
 end

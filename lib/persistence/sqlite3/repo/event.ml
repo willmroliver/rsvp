@@ -82,7 +82,14 @@ let values (e : _ Domain.Event.t) (heading, details) =
 
 let by_id e = Expr.(id = i (Domain.Event.Id.to_int e))
 let get ~db e = select () |> Query.where (by_id e) |> find db Result.ok
-let list ~db = select () |> collect db Result.ok
+
+let list ~db =
+  select () |> Query.order_by_ Expr.[ starts; id ] |> collect db Result.ok
+
+let of_ids ~db ids =
+  select ()
+  |> Query.where (one_of id (List.map Domain.Event.Id.to_int ids))
+  |> collect db Result.ok
 
 let insert ~db e texts =
   Query.insert ~table ~values:(values e texts)

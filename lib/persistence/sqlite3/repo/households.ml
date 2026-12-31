@@ -20,6 +20,9 @@ let get ~db h =
 let of_user ~db u = Lwt_result.bind (User.household ~db u) (get ~db)
 let list ~db = Lwt_result.bind (Household.list ~db) (assemble ~db)
 
+let of_users ~db users =
+  Lwt_result.bind (Household.of_users ~db users) (assemble ~db)
+
 let page ~db args =
   let* page = Household.page ~db args in
   let* items = assemble ~db page.items in

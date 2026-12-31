@@ -13,9 +13,12 @@ type choices = {
 
 type listed = {
   album : Album.(id t);
-  photos : Photo.(id t) list;
+  photos : Photo.(id t) Encoding.Listing.page;
   audience : member list;
 }
+
+let cover : Encoding.Listing.args =
+  { off = Encoding.Listing.Offset.min; lim = Encoding.Listing.Limit.min }
 
 type edited = {
   album : Album.(id t);
@@ -78,7 +81,7 @@ struct
   let list ctx ~(by : User.admin) () =
     let* albums = S.Albums.list ~db:ctx.db in
     let* choices = choices ctx ~by () in
-    let+ shown = S.Album_photos.of_albums ~db:ctx.db albums in
+    let+ shown = S.Album_photos.page ~db:ctx.db albums cover in
     List.map (listed choices) shown
 
   let create ctx ~by:(_ : User.admin) album = S.Albums.insert ~db:ctx.db album
@@ -115,20 +118,14 @@ struct
 
   let person ctx (link : _ Auth.link) user =
     let* event_users = S.Event_users.of_users ~db:ctx.db [ user ] in
-    let+ forms = S.Forms.list ~db:ctx.db in
+    let+ forms = S.Forms.asking ~db:ctx.db user in
     Album.person ~user ~household:link.household
       ~events:(List.map (fun (r : Event.user) -> r.event.id) event_users)
-      ~forms:
-        (List.filter_map
-           (fun (f : _ Form.t) ->
-             match Event.asked f event_users Fun.id [ user ] with
-             | [] -> None
-             | _ :: _ -> Some f.id)
-           forms)
+      ~forms
 
   let visible ctx person () =
     let* albums = S.Albums.of_person ~db:ctx.db person in
-    S.Album_photos.of_albums ~db:ctx.db albums
+    S.Album_photos.page ~db:ctx.db albums cover
 
   let view ctx person id args =
     let* album = S.Albums.get ~db:ctx.db id in

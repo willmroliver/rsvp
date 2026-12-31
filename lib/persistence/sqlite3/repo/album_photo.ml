@@ -5,25 +5,53 @@ open Table.Album_photo
 
 type db = Caqti_lwt.connection
 
+let ids albums =
+  List.map
+    (fun (a : _ Domain.Photo.Album.t) -> Domain.Photo.Album.Id.to_int a.id)
+    albums
+
+let filed ~db albums shown =
+  let album, key = Expr.as_ Table.Album.id ~name:"album_pk" in
+  Query.select Expr.(key :: Photo.columns) ~from:Table.Photo.table
+  |> Query.join
+       (Query.select Expr.[ album ] ~from:Table.Album.table
+       |> Query.where (one_of Table.Album.id (ids albums)))
+       ~on:(shown key)
+  |> Query.order_by_ Photo.taken_order
+  |> collect db (fun (a, row) ->
+      Result.map
+        (fun p -> (Domain.Photo.Album.Id.of_int a, p))
+        (Photo.decode row))
+
 let of_albums ~db albums =
-  let photos, key, photo = Photo.joined () in
+  let+ rows = filed ~db albums Photo.in_album in
+  List.map (fun (a : _ Domain.Photo.Album.t) -> (a, under a.id rows)) albums
+
+let page ~db albums (args : Encoding.Listing.args) =
+  let* counts =
+    Query.select Expr.[ album_id; count_star ] ~from:table
+    |> Query.where (one_of album_id (ids albums))
+    |> Query.group_by Expr.[ album_id ]
+    |> collect db (fun (a, (n, ())) -> Ok (Domain.Photo.Album.Id.of_int a, n))
+  in
   let+ rows =
-    Query.select Expr.(album_id :: photo) ~from:table
-    |> Query.join photos ~on:Expr.(photo_id = key)
-    |> Query.where
-         (one_of album_id
-            (List.map
-               (fun (a : _ Domain.Photo.Album.t) ->
-                 Domain.Photo.Album.Id.to_int a.id)
-               albums))
-    |> collect db (fun (a, row) ->
-        Result.map
-          (fun p -> (Domain.Photo.Album.Id.of_int a, p))
-          (Photo.decode row))
+    filed ~db albums (fun album ->
+        Expr.in_ Table.Photo.id
+          (Query.select Expr.[ Table.Photo.id ] ~from:Table.Photo.table
+          |> Query.where (Photo.in_album album)
+          |> Query.order_by_ Photo.taken_order
+          |> Query.offset (Expr.i (Encoding.Listing.Offset.to_int args.off))
+          |> Query.limit (Expr.i (Encoding.Listing.Limit.to_int args.lim))))
   in
   List.map
     (fun (a : _ Domain.Photo.Album.t) ->
-      (a, Domain.Photo.chronological (under a.id rows)))
+      ( a,
+        ({
+           args;
+           total = Option.value ~default:0 (List.assoc_opt a.id counts);
+           items = under a.id rows;
+         }
+          : _ Encoding.Listing.page) ))
     albums
 
 let of_photo ~db p =

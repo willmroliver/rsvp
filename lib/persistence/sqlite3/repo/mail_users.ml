@@ -39,10 +39,12 @@ let unsent ~db m (audience : Domain.Mail.audience) =
           |> Query.where
                (Expr.in_ Table.Answer.question_id (Question.ids_of_form form))
         in
-        let* form = Forms.get ~db form in
-        let* unanswered = among Expr.(not (in_ Table.User.id answered)) in
-        let+ event_users = Event_users.of_users ~db unanswered in
-        Domain.Event.asked form event_users Fun.id unanswered
+        among
+          Expr.(
+            (not (in_ Table.User.id answered))
+            && in_
+                 (i (Domain.Form.Id.to_int form))
+                 (Form.ids_asking Table.User.id))
   in
   match audience with
   | Everyone -> among Expr.true_

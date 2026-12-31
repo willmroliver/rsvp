@@ -49,7 +49,9 @@ struct
     let* answers = S.Answers.of_question ~db:ctx.db old in
     match Form.Answer.revise answers revised ~confirmed with
     | Lossy lost ->
-        let* households = S.Households.list ~db:ctx.db in
+        let* households =
+          S.Households.of_users ~db:ctx.db (List.map Form.Answer.user lost)
+        in
         Lwt_result.return
           (Lossy
              {

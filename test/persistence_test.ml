@@ -288,6 +288,47 @@ let suite =
               let* h = Repo.Households.get ~db id in
               Lwt_result.return
                 (List.map data (List.tl (Proof.Lists.to_list h.users)) = joining)));
+      property ~count "the households of some guests are those holding them"
+        G.(
+          pair
+            (list_size (int_range 1 4) (int_range 1 3))
+            (list_size (int_range 0 6) bool))
+        (fun (sizes, picks) ->
+          holds
+          @@ with_db (fun db ->
+              let* () =
+                Port.each
+                  (fun size ->
+                    let* id = found db (one Gen.profile) in
+                    let* h = Repo.Households.get ~db id in
+                    Port.each
+                      (fun u ->
+                        Lwt_result.map ignore
+                          (Repo.Households.join ~db
+                             (Domain.Household.join h u)
+                             []))
+                      (List.init (size - 1) (fun _ -> one Gen.profile)))
+                  sizes
+              in
+              let* all = Repo.Households.list ~db in
+              let users = Domain.Household.users all in
+              let chosen =
+                List.filteri
+                  (fun n _ ->
+                    Option.value ~default:false (List.nth_opt picks n))
+                  users
+              in
+              let+ got =
+                Repo.Households.of_users ~db (List.map Domain.User.id chosen)
+              in
+              got
+              = List.filter
+                  (fun (h : Domain.Household.t) ->
+                    List.exists
+                      (fun (u : Domain.User.t) ->
+                        Option.is_some (Domain.Household.user h u.id))
+                      chosen)
+                  all));
       property ~count "guest update round-trips"
         ~print:Show.(pair user user)
         G.(pair Gen.profile Gen.profile)
@@ -615,6 +656,49 @@ let suite =
                      expect_error conflict refused;
                      outcome (Result.map (fun () -> Pass) deleted);
                    ])));
+      case
+        "a letter holds the events, forms, photos and albums its mail shows, \
+         and no others" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let module Mails = Core.Mails.Make (Migrate.Context) (Stores) in
+              let* e = event db in
+              let* _ = event db in
+              let* f = form db e in
+              let* _ = form db e in
+              let* p = Repo.Photo.insert ~db (one (Gen.photo None)) in
+              let* _ = Repo.Photo.insert ~db (one (Gen.photo None)) in
+              let* a = Repo.Albums.insert ~db (one (Gen.album (G.return []))) in
+              let* _ = Repo.Albums.insert ~db (one (Gen.album (G.return []))) in
+              let* m =
+                Repo.Mails.insert ~db
+                  (mail
+                     (Domain.Mail.Col
+                        (Option.get
+                           (Proof.Lists.of_list
+                              [
+                                Domain.Mail.Event e;
+                                Form f;
+                                Photo (Inline, p);
+                                Album a;
+                              ]))))
+              in
+              let* () = Repo.Hook.update ~db Invited m in
+              let* letter = Mails.of_hook (Migrate.context db) Invited in
+              let* event = Repo.Events.get ~db e in
+              let* form = Repo.Forms.get ~db f in
+              let* photo = Repo.Photo.get ~db p in
+              let* album = Repo.Albums.get ~db a in
+              Lwt_result.return
+                (Check.equal
+                   ~expected:
+                     {
+                       Domain.Mail.events = [ event ];
+                       forms = [ form ];
+                       photos = [ photo ];
+                       albums = [ album ];
+                     }
+                   letter.available)));
       case "a new database gives each hook a built-in mail" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -1109,6 +1193,34 @@ let suite =
                      Check.holds "still an admin" (got.role = Admin);
                      Check.equal ~expected:p h.id;
                    ])));
+      property ~count "the admins are the guests promoted and not demoted"
+        G.(list_size (int_range 1 5) (int_range 0 2))
+        (fun roles ->
+          holds
+          @@ with_db (fun db ->
+              let* users =
+                Port.all
+                  (fun role ->
+                    let* p = found db (one Gen.profile) in
+                    let* h = Repo.Households.get ~db p in
+                    let u = h.users.head in
+                    let* () =
+                      match role with
+                      | 0 -> Lwt_result.return ()
+                      | 1 -> Repo.User.promote ~db u.id
+                      | _ ->
+                          let* () = Repo.User.promote ~db u.id in
+                          Repo.User.demote ~db u.id
+                    in
+                    Repo.User.get ~db u.id)
+                  roles
+              in
+              let+ admins = Repo.User.admins ~db in
+              admins
+              = List.filter
+                  (fun (u : Domain.User.t) ->
+                    Option.is_some (Domain.User.admin u))
+                  users));
       property ~count:10 "a 1.0.1 database keeps its users, now in English"
         ~print:Show.(list user)
         G.(list_size (int_range 1 4) Gen.profile)
@@ -1372,6 +1484,83 @@ let suite =
                      (fun (a : _ Domain.Photo.Album.t) ->
                        reaches a && List.mem a.id holding)
                      all));
+      property ~count:20
+        "the forms asking someone are the ones Event.asked says"
+        G.(
+          pair
+            (list_size (int_range 0 3)
+               (option (oneof_list Domain.Event.responses)))
+            (list_size (int_range 1 4) (int_range 0 2)))
+        (fun (responses, places) ->
+          holds
+          @@ with_db (fun db ->
+              let* p = found db (one Gen.profile) in
+              let* h = Repo.Households.get ~db p in
+              let* () =
+                Port.each
+                  (fun _ ->
+                    Lwt_result.map ignore
+                      (Repo.Households.join ~db
+                         (Domain.Household.join h (one Gen.profile))
+                         []))
+                  responses
+              in
+              let* users = members db p in
+              let* e = event db in
+              let* other = event db in
+              let* () = invite db p [ e; other ] in
+              let* invited = Repo.Event_users.of_event ~db e in
+              let* () =
+                Repo.Event_users.update ~db
+                  (List.map
+                     (fun (r : Domain.Event.user) ->
+                       {
+                         r with
+                         response =
+                           Option.join
+                             (List.assoc_opt r.user.id
+                                (List.combine (List.tl users) responses));
+                       })
+                     invited)
+                  []
+              in
+              let* _ =
+                Port.all
+                  (fun place ->
+                    Repo.Forms.insert ~db
+                      {
+                        id = ();
+                        place =
+                          (match place with
+                          | 0 -> Event e
+                          | 1 -> Event other
+                          | _ -> Alone);
+                        title = prompt "Dinner";
+                        questions = [];
+                      })
+                  places
+              in
+              let* forms = Repo.Forms.list ~db in
+              let* event_users = Repo.Event_users.of_users ~db users in
+              let+ asking =
+                Port.all
+                  (fun u ->
+                    Lwt_result.map (List.sort compare) (Repo.Forms.asking ~db u))
+                  users
+              in
+              asking
+              = List.map
+                  (fun u ->
+                    List.sort compare
+                      (List.filter_map
+                         (fun (f : _ Domain.Form.t) ->
+                           match
+                             Domain.Event.asked f event_users Fun.id [ u ]
+                           with
+                           | [] -> None
+                           | _ :: _ -> Some f.id)
+                         forms))
+                  users));
       case "an event an album is for is kept until the album is not" (fun () ->
           with_db (fun db ->
               let* e = event db in

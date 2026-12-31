@@ -41,7 +41,10 @@ struct
       | Some id -> S.Event_users.of_event ~db:ctx.db id
       | None -> S.Event_users.list ~db:ctx.db
     in
-    let* households = S.Households.list ~db:ctx.db in
+    let* households =
+      S.Households.of_users ~db:ctx.db
+        (List.map (fun (r : Event.user) -> r.user.id) event_users)
+    in
     Lwt_result.return
       {
         events = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
@@ -65,13 +68,20 @@ struct
 
   let answers ctx ~by:(_ : User.admin) selected question =
     let db = ctx.db in
-    let* households = S.Households.list ~db in
     let* event, form, forms = scope ctx selected in
-    let* audience =
+    let* audience, households =
       match event with
       | Some e ->
-          Lwt_result.map Event.accepted (S.Event_users.of_event ~db e.id)
-      | None -> Lwt_result.return (Household.users households)
+          let* accepted =
+            Lwt_result.map Event.accepted (S.Event_users.of_event ~db e.id)
+          in
+          let+ households =
+            S.Households.of_users ~db (List.map User.id accepted)
+          in
+          (accepted, households)
+      | None ->
+          let+ households = S.Households.list ~db in
+          (Household.users households, households)
     in
     let asked = Form.questions forms in
     let* answers = S.Answers.of_users ~db asked (List.map User.id audience) in
@@ -94,14 +104,5 @@ struct
            question)
     in
     Lwt_result.return
-      {
-        households;
-        answers;
-        event;
-        form;
-        forms;
-        audience;
-        question;
-        photos = Photo.chronological photos;
-      }
+      { households; answers; event; form; forms; audience; question; photos }
 end

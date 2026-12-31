@@ -8,6 +8,7 @@ module type Households = sig
     db:db -> Encoding.Listing.args -> Household.t Encoding.Listing.page io
 
   val list : db:db -> Household.t list io
+  val of_users : db:db -> User.id list -> Household.t list io
   val get : db:db -> Household.id -> Household.t io
   val of_user : db:db -> User.id -> Household.t io
   val create : db:db -> User.profile -> Household.id io
@@ -27,7 +28,6 @@ module type Links = sig
     db:db -> User.id list -> (User.t * Auth.(id link) option) list io
 
   val unlinked : db:db -> User.id list io
-  val list : db:db -> Auth.(id link) list io
   val of_household : db:db -> Household.id -> Auth.(id link) list io
   val insert : db:db -> Auth.(draft link) -> Auth.id io
   val update : db:db -> Auth.(id link) -> unit io
@@ -37,6 +37,7 @@ end
 module type Users = sig
   type db
 
+  val admins : db:db -> User.t list io
   val update : db:db -> User.id -> User.profile -> unit io
   val update_sign_in : db:db -> User.id -> User.sign_in -> unit io
   val promote : db:db -> User.id -> unit io
@@ -68,6 +69,7 @@ module type Events = sig
   type db
 
   val list : db:db -> Event.(id t) list io
+  val of_ids : db:db -> Event.id list -> Event.(id t) list io
   val get : db:db -> Event.id -> Event.(id t) io
   val insert : db:db -> Event.(draft t) -> Event.id io
   val update : db:db -> Event.(id t) -> unit io
@@ -89,6 +91,8 @@ module type Forms = sig
 
   val get : db:db -> Form.id -> Form.(id t) io
   val list : db:db -> Form.(id t) list io
+  val of_ids : db:db -> Form.id list -> Form.(id t) list io
+  val asking : db:db -> User.id -> Form.id list io
   val with_photos : db:db -> Form.(id t) list io
   val profile : db:db -> Form.(id t) list io
   val builtin : db:db -> string -> Form.(id t) option io
@@ -233,6 +237,7 @@ module type Photos = sig
     (Photo.(id t) option * Photo.(id t) option) option io
 
   val unfiled : db:db -> Photo.(id t) list io
+  val unfiled_of_ids : db:db -> Photo.id list -> Photo.(id t) list io
 
   val uploads :
     db:db -> (Household.t * (User.t * int) Proof.Lists.non_empty) list io
@@ -253,6 +258,7 @@ module type Albums = sig
   type db
 
   val list : db:db -> Photo.Album.(id t) list io
+  val of_ids : db:db -> Photo.Album.id list -> Photo.Album.(id t) list io
 
   val of_person :
     db:db ->
@@ -273,6 +279,12 @@ module type Album_photos = sig
     db:db ->
     Photo.Album.(id t) list ->
     (Photo.Album.(id t) * Photo.(id t) list) list io
+
+  val page :
+    db:db ->
+    Photo.Album.(id t) list ->
+    Encoding.Listing.args ->
+    (Photo.Album.(id t) * Photo.(id t) Encoding.Listing.page) list io
 
   val of_photo : db:db -> Photo.id -> Photo.Album.id list io
   val insert : db:db -> Photo.Album.id -> Photo.id list -> unit io

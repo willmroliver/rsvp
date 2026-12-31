@@ -86,7 +86,7 @@ struct
     let* forms = S.Forms.list ~db:ctx.db in
     let* photos = S.Photos.within ~db:ctx.db Photo.Everything in
     let+ albums = S.Albums.list ~db:ctx.db in
-    { Mail.events; forms; photos = Photo.chronological photos; albums }
+    { Mail.events; forms; photos; albums }
 
   let grouped ctx (a : available) : grouped io =
     let* filed = S.Album_photos.of_albums ~db:ctx.db a.albums in
@@ -102,17 +102,16 @@ struct
     let+ grouped = grouped ctx available in
     (available, grouped)
 
+  let letter ctx (mail : Mail.((id, Localised.id) t)) =
+    let* events = S.Events.of_ids ~db:ctx.db (Mail.events mail.content) in
+    let* forms = S.Forms.of_ids ~db:ctx.db (Mail.forms mail.content) in
+    let* photos = S.Photos.of_ids ~db:ctx.db (Mail.photos mail.content) in
+    let+ albums = S.Albums.of_ids ~db:ctx.db (Mail.albums mail.content) in
+    { mail; available = { Mail.events; forms; photos; albums } }
+
   let of_hook ctx hook =
     let* id = S.Hooks.get ~db:ctx.db hook in
-    let* mail = S.Mails.get ~db:ctx.db id in
-    let+ available = available ctx in
-    { mail; available }
-
-  let hooked ctx =
-    all
-      (fun hook ->
-        Lwt_result.map (fun letter -> (hook, letter)) (of_hook ctx hook))
-      Mail.hooks
+    Lwt_result.bind (S.Mails.get ~db:ctx.db id) (letter ctx)
 
   let recipient ctx ((user : User.t), email, link) =
     let* replies = Responses.get ctx link in
@@ -162,7 +161,8 @@ struct
   let sending ctx ~by:(_ : User.admin) id audience =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
-    let* { Mail.events; forms; _ } = available ctx in
+    let* events = S.Events.list ~db in
+    let* forms = S.Forms.list ~db in
     let* households = S.Households.list ~db in
     let* unlinked = S.Links.unlinked ~db in
     let* received = S.Mail_users.of_mail ~db id in
@@ -171,8 +171,7 @@ struct
 
   let send ctx ~by:(_ : User.admin) id chosen =
     let db = ctx.db in
-    let* mail = S.Mails.get ~db id in
-    let* available = available ctx in
+    let* letter = Lwt_result.bind (S.Mails.get ~db id) (letter ctx) in
     let* people = S.Links.of_users ~db chosen in
     let addressed, unaddressed =
       List.partition_map
@@ -191,8 +190,7 @@ struct
         addressed
     in
     let* recipients = recipients ctx targets in
-    Lwt_result.return
-      { letter = { mail; available }; recipients; unaddressed; unlinked }
+    Lwt_result.return { letter; recipients; unaddressed; unlinked }
 
   let record ctx (letter : letter) (r : recipient) =
     S.Mail_users.insert ~db:ctx.db letter.mail.id r.user.id

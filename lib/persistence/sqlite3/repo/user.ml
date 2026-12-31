@@ -83,6 +83,7 @@ let joined () =
 let by_id u = Expr.(id = i (Domain.User.Id.to_int u))
 let get ~db u = select () |> Query.where (by_id u) |> find db decode
 let list ~db = select () |> collect db decode
+let admins ~db = select () |> Query.where admin |> collect db decode
 
 let of_email ~db e =
   select ()

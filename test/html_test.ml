@@ -174,13 +174,13 @@ let pages =
               after = List.nth_opt shown 1;
             }
           in
+          let paged = Gen.page Encoding.Listing.default shown in
           let listed : Core.Albums.listed =
-            { album = a; photos = shown; audience = [] }
+            { album = a; photos = paged; audience = [] }
           in
           let choices : Core.Albums.choices =
             { households = []; events = []; forms = [] }
           in
-          let paged = Gen.page Encoding.Listing.default shown in
           let overview : Core.Photos.overview =
             {
               selection = Album a.id;
@@ -197,7 +197,7 @@ let pages =
                 (fun tag -> classes tag <= 1)
                 (tags (page html context)))
             [
-              Page.Albums.list [ (a, shown) ];
+              Page.Albums.list [ (a, paged) ];
               Page.Albums.view (a, paged);
               Page.Admin.Albums.choose (a, paged);
               Page.Photos.view Viewing (view (Some a));

@@ -179,31 +179,6 @@ let albums =
           Wire.Photo.Album.decode Language.En_gb
             (Wire.Photo.Album.encode Language.En_gb a)
           = Ok a);
-      property "photos are in the order taken, the undated last"
-        G.(list_size (int_range 1 8) (Gen.photo None))
-        (fun drafts ->
-          let photos =
-            Domain.Photo.chronological
-              (List.mapi
-                 (fun i (p : _ Domain.Photo.t) ->
-                   { p with id = Domain.Photo.Id.of_int i })
-                 drafts)
-          in
-          let dated, undated =
-            List.partition_map
-              (fun (p : _ Domain.Photo.t) ->
-                Option.fold ~none:(Either.Right p)
-                  ~some:(fun t -> Either.Left t)
-                  p.taken)
-              photos
-          in
-          List.sort
-            Domain.Calendar.(
-              fun a b -> match compare a b with LT -> -1 | Eq -> 0 | GT -> 1)
-            dated
-          = dated
-          && List.for_all (fun (p : _ Domain.Photo.t) -> p.taken = None) undated
-          && List.length dated + List.length undated = List.length photos);
     ]
 
 module Photos =
@@ -255,11 +230,12 @@ let service =
             ])
         (fun s -> Wire.Photo.selection (Wire.Photo.selection_query s) = s);
       property ~count:20
-        "the store pages a selection in the order taken, the undated last, \
-         each photo between the photos beside it"
+        "the store pages a selection and each album in the order taken, the \
+         undated last, each photo between the photos beside it"
         G.(
           triple
-            (list_size (int_range 1 10) (pair (option (int_range 10 13)) bool))
+            (list_size (int_range 1 10)
+               (pair (option (int_range 10 13)) (pair bool bool)))
             (pair (int_range 10 13) (int_range 10 13))
             (pair (int_range 0 10) (int_range 1 4)))
         (fun (photos, (a, b), (off, lim)) ->
@@ -280,17 +256,21 @@ let service =
                   photos
               in
               let all = List.map fst placed in
-              let* id =
-                Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
+              let album filed =
+                let* id =
+                  Repo.Albums.insert ~db (G.generate1 (Gen.album (G.return [])))
+                in
+                let* () =
+                  Repo.Album_photo.insert ~db id
+                    (List.filter_map
+                       (fun ((p : _ Domain.Photo.t), (_, places)) ->
+                         if filed places then Some p.id else None)
+                       placed)
+                in
+                Repo.Albums.get ~db id
               in
-              let* () =
-                Repo.Album_photo.insert ~db id
-                  (List.filter_map
-                     (fun ((p : _ Domain.Photo.t), (_, filed)) ->
-                       if filed then Some p.id else None)
-                     placed)
-              in
-              let* album = Repo.Albums.get ~db id in
+              let* first = album fst in
+              let* second = album snd in
               let event =
                 { (G.generate1 Gen.event) with schedule = span from until }
               in
@@ -343,8 +323,20 @@ let service =
                       ~some:(fun h -> from <= h && h <= until)
                       hour)
               in
-              let+ albumed = agrees (Album album) snd in
-              everything && during && albumed));
+              let* albumed =
+                agrees (Album first) (fun (_, places) -> fst places)
+              in
+              let filed = taken (fun (_, places) -> fst places)
+              and refiled = taken (fun (_, places) -> snd places) in
+              let* listed = Repo.Album_photo.of_albums ~db [ first; second ] in
+              let+ paged = Repo.Album_photo.page ~db [ first; second ] args in
+              everything && during && albumed
+              && listed = [ (first, filed); (second, refiled) ]
+              && paged
+                 = [
+                     (first, Gen.page args filed);
+                     (second, Gen.page args refiled);
+                   ]));
       case "admins see photos by guest, by household, by event and by album"
         (fun () ->
           Persistence_test.outcome

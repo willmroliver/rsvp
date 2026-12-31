@@ -1,6 +1,5 @@
 open Port
 open Domain
-module Lists = Proof.Lists
 open Lwt_result.Syntax
 
 module Make
@@ -14,19 +13,13 @@ struct
   open Context
 
   let links ctx =
-    let* links = S.Links.list ~db:ctx.db in
-    Lwt_result.return
-      (List.concat_map
-         (fun (l : Auth.(id link)) ->
-           List.filter_map
-             (fun (u : User.t) ->
-               match u.role with Admin -> Some (u, l) | Guest -> None)
-             (Lists.to_list l.users))
-         links)
+    let* admins = S.Users.admins ~db:ctx.db in
+    let+ linked = S.Links.of_users ~db:ctx.db (List.map User.id admins) in
+    List.filter_map (fun (u, l) -> Option.map (fun l -> (u, l)) l) linked
 
   let admit ctx user =
-    let* households = S.Households.list ~db:ctx.db in
-    match List.filter_map User.admin (Household.users households) with
+    let* admins = S.Users.admins ~db:ctx.db in
+    match admins with
     | _ :: _ -> Lwt_result.fail (Error.Conflict "an admin already exists")
     | [] -> (
         let* id = S.Households.create ~db:ctx.db user in

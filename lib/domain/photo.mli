@@ -33,7 +33,6 @@ type any = Any : _ field -> any
 val all : any list
 val get : 'id t -> 'a field -> 'a
 val uploaded_by : User.id -> 'id t -> bool
-val chronological : 'id t list -> 'id t list
 
 module Album : sig
   module Id : Proof.Ints.Id

@@ -26,6 +26,11 @@ let event_in events = one_of event_id (List.map Domain.Event.Id.to_int events)
 let get ~db form = select () |> Query.where (by_id form) |> find db Result.ok
 let list ~db = select () |> collect db Result.ok
 
+let of_ids ~db ids =
+  select ()
+  |> Query.where (one_of id (List.map Domain.Form.Id.to_int ids))
+  |> collect db Result.ok
+
 let with_photos ~db =
   select ()
   |> Query.where
@@ -52,6 +57,24 @@ let ids_of_events events =
 let ids_of_other_events events =
   Query.select Expr.[ id ] ~from:table
   |> Query.where Expr.(is_not_null event_id && not (event_in events))
+
+let ids_asking user =
+  Query.select Expr.[ id ] ~from:table
+  |> Query.where
+       Expr.(
+         is_null event_id
+         || in_ event_id
+              (Query.select
+                 [ Table.Event_user.event_id ]
+                 ~from:Table.Event_user.table
+              |> Query.where
+                   (Table.Event_user.user_id = user
+                   && Table.Event_user.response
+                      = s (Wire.Event.response_codec.encode Accepted))))
+
+let asking ~db u =
+  ids_asking (Expr.i (Domain.User.Id.to_int u))
+  |> collect db (fun (f, ()) -> Ok (Domain.Form.Id.of_int f))
 
 let ids_of_profile () =
   Query.select Expr.[ id ] ~from:table |> Query.where (Expr.is_not_null named)

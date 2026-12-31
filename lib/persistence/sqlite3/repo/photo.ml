@@ -6,21 +6,21 @@ module Errors = Encoding.Error
 
 type db = Caqti_lwt.connection
 
+let columns =
+  Expr.
+    [
+      id;
+      digest;
+      nullable uploader_id;
+      format;
+      width;
+      height;
+      nullable taken;
+      nullable caption;
+    ]
+
 let select () =
-  Query.select
-    Expr.
-      [
-        id;
-        digest;
-        nullable uploader_id;
-        format;
-        width;
-        height;
-        nullable taken;
-        nullable caption;
-      ]
-    ~from:table
-  |> Query.order_by id ~direction:`ASC
+  Query.select columns ~from:table |> Query.order_by id ~direction:`ASC
 
 let decode (key, (name, (uploader, (kind, (w, (h, (at, (text, ())))))))) =
   let open Encoding.Decode in
@@ -49,23 +49,14 @@ let decode (key, (name, (uploader, (kind, (w, (h, (at, (text, ())))))))) =
    }
     : _ Domain.Photo.t)
 
-let joined () =
-  let key, key_ref = Expr.as_ id ~name:"photo_pk" in
-  let name, name_ref = Expr.as_ digest ~name:"digest" in
-  let by, by_ref = Expr.as_ (Expr.nullable uploader_id) ~name:"uploader_id" in
-  let kind, kind_ref = Expr.as_ format ~name:"format" in
-  let w, w_ref = Expr.as_ width ~name:"width" in
-  let h, h_ref = Expr.as_ height ~name:"height" in
-  let at, at_ref = Expr.as_ (Expr.nullable taken) ~name:"taken" in
-  let text, text_ref =
-    Expr.as_ (Expr.nullable caption) ~name:(Wire.Photo.Model.name Caption)
-  in
-  ( Query.select Expr.[ key; name; by; kind; w; h; at; text ] ~from:table,
-    key_ref,
-    Expr.[ key_ref; name_ref; by_ref; kind_ref; w_ref; h_ref; at_ref; text_ref ]
-  )
-
 let taken_order = Expr.[ is_null taken; taken; id ]
+
+let in_album album =
+  Expr.in_ id
+    (Query.select [ Table.Album_photo.photo_id ] ~from:Table.Album_photo.table
+    |> Query.where Expr.(Table.Album_photo.album_id = album))
+
+let album a = Expr.i (Domain.Photo.Album.Id.to_int a)
 
 let shown :
     ( Domain.User.t,
@@ -86,15 +77,7 @@ let shown :
       Expr.(
         taken >= s (Wire.Calendar.codec.encode e.schedule.from)
         && taken <= s (Wire.Calendar.codec.encode e.schedule.until))
-  | Album a ->
-      Expr.in_ id
-        (Query.select
-           [ Table.Album_photo.photo_id ]
-           ~from:Table.Album_photo.table
-        |> Query.where
-             Expr.(
-               Table.Album_photo.album_id
-               = i (Domain.Photo.Album.Id.to_int a.id)))
+  | Album a -> in_album (album a.id)
   | Answered f ->
       Expr.in_ id
         (Query.select
@@ -144,16 +127,7 @@ let around ~db subject p =
 
 let outside ~db a args =
   Sql.page db table
-    ~where:
-      (Expr.not
-         (Expr.in_ id
-            (Query.select
-               [ Table.Album_photo.photo_id ]
-               ~from:Table.Album_photo.table
-            |> Query.where
-                 Expr.(
-                   Table.Album_photo.album_id
-                   = i (Domain.Photo.Album.Id.to_int a)))))
+    ~where:(Expr.not (in_album (album a)))
     (select () |> Query.order_by_ taken_order)
     decode args
 
@@ -168,17 +142,21 @@ let of_digest ~db (d : Domain.Photo.digest) =
   |> collect db decode
   |> Lwt_result.map (function p :: _ -> Some p | [] -> None)
 
+let filed =
+  Expr.in_ id
+    (Query.select [ Table.Album_photo.photo_id ] ~from:Table.Album_photo.table)
+
 let unfiled ~db =
   select ()
-  |> Query.where
-       Expr.(
-         not
-           (in_ id
-              (Query.select
-                 [ Table.Album_photo.photo_id ]
-                 ~from:Table.Album_photo.table)))
+  |> Query.where (Expr.not filed)
+  |> Query.order_by_ taken_order
   |> collect db decode
-  |> Lwt_result.map Domain.Photo.chronological
+
+let unfiled_of_ids ~db ids =
+  select ()
+  |> Query.where
+       Expr.((not filed) && one_of id (List.map Domain.Photo.Id.to_int ids))
+  |> collect db decode
 
 let uploads ~db =
   let* counts =
@@ -187,7 +165,7 @@ let uploads ~db =
     |> Query.group_by Expr.[ uploader_id ]
     |> collect db (fun (u, (n, ())) -> Ok (Domain.User.Id.of_int u, n))
   in
-  let+ households = Households.list ~db in
+  let+ households = Households.of_users ~db (List.map fst counts) in
   List.filter_map
     (fun (h : Domain.Household.t) ->
       Option.map
@@ -230,4 +208,5 @@ let delete ~db p =
 let of_ids ~db ids =
   select ()
   |> Query.where (one_of id (List.map Domain.Photo.Id.to_int ids))
+  |> Query.order_by_ taken_order
   |> collect db decode
