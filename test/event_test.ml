@@ -292,11 +292,11 @@ let suite =
                   (fun n -> Option.get (Proof.Ints.Positive.of_int n))
                   (int_range 1 20))))
         (fun (scope, question, option) ->
-          let t : Wire.Selection.t = { scope; question; option } in
-          Wire.Selection.decode (Wire.Selection.encode t) = Ok (Some t));
+          let t : Wire.Filter.t = { scope; question; option } in
+          Wire.Filter.decode (Wire.Filter.encode t) = Ok (Some t));
       case "an exploration takes one event or form, or selects nothing"
         (fun () ->
-          let module X = Wire.Selection in
+          let module X = Wire.Filter in
           Check.all
             [
               Check.equal ~expected:(Ok None) (X.decode []);

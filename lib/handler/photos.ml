@@ -12,7 +12,7 @@ let show =
   @@ pipe Result.ok (fun ctx query ->
       load ctx s
         ~album:
-          (match Wire.Photo.selection query with
+          (match Wire.Photo.read_filter query with
           | Album a -> Some a
           | Everything | Uploaded_by _ | Household _ | During _ | Answered _
           | Users _ ->

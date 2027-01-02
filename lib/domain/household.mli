@@ -29,10 +29,11 @@ val join : t -> User.profile -> joining
 val pair : t list -> ('a -> User.id) -> 'a list -> (t * 'a) list
 val members : t -> User.id list -> User.t User.group option
 
-type selection =
-  | Everyone
-  | Tagged of Tag.id
-  | Invited of Event_id.t
-  | Uninvited of Event_id.t
+type filter = {
+  tagged : Tag.id list;
+  invited : Event_id.t list;
+  uninvited : Event_id.t list;
+}
 
+val everyone : filter
 val users : t list -> User.t list

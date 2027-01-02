@@ -1,14 +1,14 @@
 open Tyxml.Html
 open Platform.Ui
 
-let list_link selection =
-  Part.Photo.with_selection selection (Path.link Path.admin_photos ())
+let list_link filter =
+  Part.Photo.with_filter filter (Path.link Path.admin_photos ())
 
-let photo selection (p : _ Domain.Photo.t) =
-  Part.Photo.with_selection selection (Path.link Path.admin_photo p.id)
+let photo filter (p : _ Domain.Photo.t) =
+  Part.Photo.with_filter filter (Path.link Path.admin_photo p.id)
 
-let tab (o : Core.Photos.overview) text selection =
-  (text, list_link selection, selection = o.selection)
+let tab (o : Core.Photos.overview) text filter =
+  (text, list_link filter, filter = o.filter)
 
 let filters (o : Core.Photos.overview) (l : Lang.t) =
   [ Tabs.view ~label:l.photos.all [ tab o l.photos.all Everything ] ]
@@ -93,7 +93,7 @@ let add (o : Core.Photos.overview) (ctx : Common.Context.t) =
         Forms.form ~csrf:ctx.csrf
           ~action:(Path.link Path.admin_photos_added ())
           ~submit:[ txt ctx.lang.photos.add ]
-          (List.map Forms.hidden (Wire.Photo.selection_query o.selection)
+          (List.map Forms.hidden (Wire.Photo.filter_query o.filter)
           @ [
               Widget.render ~words:ctx.lang.words
                 ~name:Wire.Photo.Album.selected
@@ -116,36 +116,33 @@ let list (o : Core.Photos.overview) (ctx : Common.Context.t) =
       Card.view
         ((match o.photos.items with
          | [] -> p [ txt ctx.lang.photos.no_photos_yet ]
-         | photos -> Part.Photo.grid ctx ~link:(photo o.selection) photos)
+         | photos -> Part.Photo.grid ctx ~link:(photo o.filter) photos)
         :: Part.Photo.pages
              (Path.link Path.admin_photos ())
-             ~keep:(Wire.Photo.selection_query o.selection)
+             ~keep:(Wire.Photo.filter_query o.filter)
              ctx o.photos
         :: add o ctx);
     ]
 
-let crumbs (l : Lang.t) (subject : Core.Photos.subject) =
+let crumbs (l : Lang.t) filter about =
   let photos = (l.nav.photos, Path.link Path.admin_photos ()) in
-  let trail name =
-    [ photos; (name, list_link (Core.Photos.selection subject)) ]
-  in
-  match subject with
-  | Everything -> [ photos ]
-  | Uploaded_by u -> trail (Domain.User.full_name u)
-  | Household h -> trail (Record.Household.title h)
-  | During e -> trail (Domain.Text.local l.language e.title)
-  | Album a ->
+  let trail name = [ photos; (name, list_link filter) ] in
+  match (about : Core.Photos.about option) with
+  | None -> [ photos ]
+  | Some (User u) -> trail (Domain.User.full_name u)
+  | Some (Household h) -> trail (Record.Household.title h)
+  | Some (Event e) -> trail (Domain.Text.local l.language e.title)
+  | Some (Form f) -> trail (Domain.Text.local l.language f.title)
+  | Some (Album a) ->
       [
         (l.nav.albums, Path.link Path.admin_albums ());
         (Domain.Text.local l.language a.title, Path.link Path.admin_album a.id);
       ]
-  | Answered f -> trail (Domain.Text.local l.language f.title)
-  | Users u -> trail (Domain.User.full_name u)
 
-let users ?(entry = Entry.blank) (ctx : Common.Context.t) selection
+let users ?(entry = Entry.blank) (ctx : Common.Context.t) filter
     (p : _ Domain.Photo.t) (listing : Core.Admin.Photo_users.listing) =
   let l = ctx.lang in
-  let context = Wire.Photo.selection_query selection in
+  let context = Wire.Photo.filter_query filter in
   let here = Path.link Path.admin_photo p.id in
   let action route =
     Path.with_query
@@ -228,8 +225,7 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
           [
             Forms.form ~csrf:ctx.csrf
               ~action:
-                (Part.Photo.with_selection
-                   (Core.Photos.selection filed.subject)
+                (Part.Photo.with_filter filed.filter
                    (Path.link Path.admin_photo_albums v.photo.id))
               ~submit:[ txt ctx.lang.words.save ]
               [
@@ -253,9 +249,9 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
 
 let view ?entry focus ((v : Core.Photos.filed Core.Photos.view), listing)
     (ctx : Common.Context.t) =
-  let p = v.photo and selection = Core.Photos.selection v.from.subject in
+  let p = v.photo and filter = v.from.filter in
   Layout.admin ~title:(Part.Photo.alt ctx p)
-    ~crumbs:(crumbs ctx.lang v.from.subject)
+    ~crumbs:(crumbs ctx.lang filter v.from.about)
     ~actions:
       [
         Part.Photo.downloads ctx p;
@@ -266,7 +262,7 @@ let view ?entry focus ((v : Core.Photos.filed Core.Photos.view), listing)
     ctx
     ([
        Part.Photo.view ctx p;
-       Part.Photo.steps ctx ~link:(photo selection) v.before v.after;
+       Part.Photo.steps ctx ~link:(photo filter) v.before v.after;
        Card.view
          [
            Editable.view ~id:"photo" ~editing:(Panel.editing () focus)
@@ -277,11 +273,11 @@ let view ?entry focus ((v : Core.Photos.filed Core.Photos.view), listing)
              (fun entry ->
                Editor.view ~words:ctx.lang.words ~csrf:ctx.csrf
                  ~action:
-                   (Part.Photo.with_selection selection
+                   (Part.Photo.with_filter filter
                       (Path.link Path.admin_photo p.id))
                  entry
                  (Record.Photo.inputs ctx.lang ~scope:"photo" entry));
          ];
      ]
     @ albums ctx v
-    @ [ users ?entry ctx selection p listing ])
+    @ [ users ?entry ctx filter p listing ])

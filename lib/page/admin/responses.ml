@@ -1,9 +1,9 @@
 open Tyxml.Html
 open Platform.Ui
-module Selection = Wire.Selection
+module Filter = Wire.Filter
 module Lists = Proof.Lists
 
-let filtered e = Path.with_query (Selection.for_event e)
+let filtered e = Path.with_query (Filter.for_event e)
 
 let status (l : Lang.t) =
   Option.fold ~none:l.responses.awaiting ~some:(function
@@ -26,7 +26,7 @@ let event (l : Lang.t) (v : Core.Admin.Responses.overview)
             ];
           Forms.button_link
             (Path.with_query
-               (Selection.encode
+               (Filter.encode
                   { scope = Event e.id; question = None; option = None })
                (Path.link Path.admin_answers ()))
             [ txt l.forms.answers; Icon.(view ArrowRight) ];

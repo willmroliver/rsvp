@@ -55,11 +55,13 @@ let members h ids =
   | _ :: _, [] -> Some User.everyone
   | g :: rest, _ :: _ -> Some (User.only (Lists.make g rest))
 
-type selection =
-  | Everyone
-  | Tagged of Tag.id
-  | Invited of Event_id.t
-  | Uninvited of Event_id.t
+type filter = {
+  tagged : Tag.id list;
+  invited : Event_id.t list;
+  uninvited : Event_id.t list;
+}
+
+let everyone = { tagged = []; invited = []; uninvited = [] }
 
 let users households =
   List.concat_map (fun h -> Lists.to_list h.users) households

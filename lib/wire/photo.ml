@@ -207,28 +207,26 @@ end
 
 let users = "users"
 
-let selection_query = function
+let filter_query = function
   | Everything -> []
   | Uploaded_by u ->
-      [ (Listing.selection, Codec.tag User.prefix (Domain.User.Id.to_int u)) ]
+      [ (Listing.filter, Codec.tag User.prefix (Domain.User.Id.to_int u)) ]
   | Household h ->
       [
-        ( Listing.selection,
+        ( Listing.filter,
           Codec.tag Household.prefix (Domain.Household.Id.to_int h) );
       ]
   | During e ->
-      [ (Listing.selection, Codec.tag Event.prefix (Domain.Event.Id.to_int e)) ]
+      [ (Listing.filter, Codec.tag Event.prefix (Domain.Event.Id.to_int e)) ]
   | Album a ->
       [
-        ( Listing.selection,
-          Codec.tag Album.prefix (Domain.Photo.Album.Id.to_int a) );
+        (Listing.filter, Codec.tag Album.prefix (Domain.Photo.Album.Id.to_int a));
       ]
   | Answered f ->
-      [ (Listing.selection, Codec.tag Form.prefix (Domain.Form.Id.to_int f)) ]
-  | Users u ->
-      [ (Listing.selection, Codec.tag users (Domain.User.Id.to_int u)) ]
+      [ (Listing.filter, Codec.tag Form.prefix (Domain.Form.Id.to_int f)) ]
+  | Users u -> [ (Listing.filter, Codec.tag users (Domain.User.Id.to_int u)) ]
 
-let selection q =
+let read_filter q =
   Option.fold ~none:Everything
     ~some:(fun v ->
       Result.value ~default:Everything
@@ -243,7 +241,7 @@ let selection q =
              (users, fun n -> Users (Domain.User.Id.of_int n));
            ]
            v))
-    (List.assoc_opt Listing.selection q)
+    (List.assoc_opt Listing.filter q)
 
 type search = { term : Domain.Text.t option; args : Listing.args }
 

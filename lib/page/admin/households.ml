@@ -110,18 +110,27 @@ let invitation entry (l : Lang.t) events =
            (Widget.message l.words (Checks []))
            (Entry.reason entry Wire.Household.selected)))
 
-let list_link selection =
+let list_link filter =
   Path.with_query
-    (Wire.Household.selection_query selection)
+    (Wire.Household.filter_query filter)
     (Path.link Path.admin_households ())
 
 let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
-  let tab text selection =
-    (text, list_link selection, selection = v.selection)
+  let toggle text values set value =
+    let others = List.filter (( <> ) value) values in
+    ( text,
+      list_link
+        (set (if List.mem value values then others else others @ [ value ])),
+      List.mem value values )
   in
+  let current = v.filter in
   [
     Tabs.view ~label:l.households.everyone
-      [ tab l.households.everyone Everyone ];
+      [
+        ( l.households.everyone,
+          list_link Domain.Household.everyone,
+          current = Domain.Household.everyone );
+      ];
   ]
   @ (match v.tags with
     | [] -> []
@@ -131,7 +140,11 @@ let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
           Tabs.view ~label:l.households.tagged
             (List.map
                (fun (t : _ Domain.Tag.t) ->
-                 tab (Domain.Text.to_string t.name) (Tagged t.id))
+                 toggle
+                   (Domain.Text.to_string t.name)
+                   current.tagged
+                   (fun tagged -> { current with tagged })
+                   t.id)
                tags);
         ])
   @ List.concat_map
@@ -141,8 +154,12 @@ let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
           strong [ txt title ];
           Tabs.view ~label:title
             [
-              tab l.households.invited (Invited e.id);
-              tab l.households.not_invited (Uninvited e.id);
+              toggle l.households.invited current.invited
+                (fun invited -> { current with invited })
+                e.id;
+              toggle l.households.not_invited current.uninvited
+                (fun uninvited -> { current with uninvited })
+                e.id;
             ];
         ])
       v.events
@@ -151,7 +168,7 @@ let tag (l : Lang.t) ((t : _ Domain.Tag.t), group) =
   let name = Domain.Text.to_string t.name in
   Forms.link
     ~a:[ Css.cls Css.households_tag ]
-    (list_link (Tagged t.id))
+    (list_link { Domain.Household.everyone with tagged = [ t.id ] })
     [
       txt
         (match group with
@@ -218,7 +235,7 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
             [
               Forms.link
                 (Path.with_query
-                   (Wire.Household.selection_query v.selection)
+                   (Wire.Household.filter_query v.filter)
                    (Path.link Path.admin_household h.id))
                 [ txt (Record.Household.title h) ];
             ];
@@ -260,7 +277,7 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
                   (Wire.Household.encode_query
                      {
                        args = page.args;
-                       selection = v.selection;
+                       filter = v.filter;
                        selected = [];
                        event = None;
                        tag = None;
@@ -277,7 +294,7 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
                   table (Some checkbox);
                 ]));
         Pager.view ~words:l.words
-          ~keep:(Wire.Household.selection_query v.selection)
+          ~keep:(Wire.Household.filter_query v.filter)
           (Path.link Path.admin_households ())
           page;
       ])
@@ -532,11 +549,11 @@ let tags (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
                (Proof.Lists.to_list v.profile.household.users)));
     ]
 
-let view sign_in ?(selection = Domain.Household.Everyone) focus
+let view sign_in ?(filter = Domain.Household.everyone) focus
     (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
   let h = v.profile.household in
   Layout.admin ~title:(Record.Household.title h)
-    ~crumbs:[ (ctx.lang.nav.guests, list_link selection) ]
+    ~crumbs:[ (ctx.lang.nav.guests, list_link filter) ]
     ctx
     ([
        household focus h ctx;

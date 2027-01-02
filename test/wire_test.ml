@@ -35,14 +35,9 @@ let query =
   let open G in
   let+ off = int_range 0 50
   and+ lim = int_range 1 100
-  and+ selection =
-    oneof
-      [
-        pure Domain.Household.Everyone;
-        map (fun n -> Domain.Household.Tagged (Domain.Tag.Id.of_int n)) Gen.id;
-        map (fun e -> Domain.Household.Invited e) Gen.event_id;
-        map (fun e -> Domain.Household.Uninvited e) Gen.event_id;
-      ]
+  and+ tagged = list_size (int_range 0 2) (map Domain.Tag.Id.of_int Gen.id)
+  and+ invited = list_size (int_range 0 2) Gen.event_id
+  and+ uninvited = list_size (int_range 0 2) Gen.event_id
   and+ selected =
     list_size (int_range 0 4) (map Domain.Household.Id.of_int Gen.id)
   and+ event = option Gen.event_id
@@ -53,7 +48,7 @@ let query =
          off = Encoding.Listing.Offset.clamp off;
          lim = Encoding.Listing.Limit.clamp lim;
        };
-     selection;
+     filter = { tagged; invited; uninvited };
      selected;
      event;
      tag;

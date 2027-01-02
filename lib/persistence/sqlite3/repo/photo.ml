@@ -62,51 +62,48 @@ let in_album album =
 
 let album a = Expr.i (Domain.Photo.Album.Id.to_int a)
 
-let shown :
-    ( Domain.User.t,
-      Domain.Household.t,
-      _ Domain.Event.t,
-      _ Domain.Photo.Album.t,
-      _ Domain.Form.t )
-    Domain.Photo.filter ->
-    bool Expr.t = function
+let shown : Domain.Photo.filter -> bool Expr.t = function
   | Everything -> Expr.true_
-  | Uploaded_by u -> Expr.(T.uploader_id = i (Domain.User.Id.to_int u.id))
+  | Uploaded_by u -> Expr.(T.uploader_id = i (Domain.User.Id.to_int u))
   | Household h ->
-      one_of T.uploader_id
-        (List.map
-           (fun (u : Domain.User.t) -> Domain.User.Id.to_int u.id)
-           (Proof.Lists.to_list h.users))
+      Expr.in_ T.uploader_id
+        (Query.select [ Table.User.id ] ~from:Table.User.table
+        |> Query.where
+             Expr.(Table.User.household_id = i (Domain.Household.Id.to_int h)))
   | During e ->
-      Expr.(
-        T.taken >= s (Wire.Calendar.codec.encode e.schedule.from)
-        && T.taken <= s (Wire.Calendar.codec.encode e.schedule.until))
-  | Album a -> in_album (album a.id)
+      Expr.exists
+        (Query.select [ Table.Event.id ] ~from:Table.Event.table
+        |> Query.where
+             Expr.(
+               Table.Event.id = i (Domain.Event.Id.to_int e)
+               && T.taken >= Table.Event.starts
+               && T.taken <= Table.Event.ends))
+  | Album a -> in_album (album a)
   | Answered f ->
       Expr.in_ T.id
         (Query.select
            [ Table.Answer_photo.photo_id ]
            ~from:Table.Answer_photo.table
         |> Query.where
-             (Expr.in_ Table.Answer_photo.question_id
-                (Question.ids_of_form f.id)))
-  | Users u -> Expr.in_ T.id (Photo_user.showing u.id)
+             (Expr.in_ Table.Answer_photo.question_id (Question.ids_of_form f))
+        )
+  | Users u -> Expr.in_ T.id (Photo_user.showing u)
 
-let all ~db subject =
+let all ~db filter =
   select ()
-  |> Query.where (shown subject)
+  |> Query.where (shown filter)
   |> Query.order_by_ taken_order
   |> collect db decode
 
-let list ~db subject args =
-  Sql.page db T.table ~where:(shown subject)
+let list ~db filter args =
+  Sql.page db T.table ~where:(shown filter)
     (select () |> Query.order_by_ taken_order)
     decode args
 
-let around ~db subject p =
+let around ~db filter p =
   let nearest direction w =
     select ()
-    |> Query.where Expr.(shown subject && w)
+    |> Query.where Expr.(shown filter && w)
     |> Query.order_by_ ~direction taken_order
     |> Query.limit (Expr.i 1)
     |> collect db decode

@@ -82,14 +82,13 @@ module Album : sig
   val reach : key list -> 'id t -> access
 end
 
-type ('user, 'household, 'event, 'album, 'form) filter =
+type filter =
   | Everything
-  | Uploaded_by of 'user
-  | Household of 'household
-  | During of 'event
-  | Album of 'album
-  | Answered of 'form
-  | Users of 'user
+  | Uploaded_by of User.id
+  | Household of Household.id
+  | During of Event_id.t
+  | Album of Album.id
+  | Answered of Form_id.t
+  | Users of User.id
 
-type selection = (User.id, Household.id, Event_id.t, Album.id, Form_id.t) filter
 type user = Tagged of User.t | Untagged of User.t

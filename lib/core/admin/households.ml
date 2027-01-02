@@ -18,7 +18,7 @@ type item = {
 }
 
 type listing = {
-  selection : Household.selection;
+  filter : Household.filter;
   tags : Tag.(id t) list;
   events : Event.(id t) list;
   households : item Encoding.Listing.page;
@@ -53,27 +53,11 @@ module Make
 struct
   open Context
 
-  let list ctx ~access:(_ : User.admin) selection args =
+  let list ctx ~access:(_ : User.admin) filter args =
     let db = ctx.db in
     let* tags = S.Tags.list ~db in
     let* events = S.Events.list ~db in
-    let event e = List.find_opt (fun (x : _ Event.t) -> x.id = e) events in
-    let selection =
-      Option.value ~default:Household.Everyone
-        (match (selection : Household.selection) with
-        | Everyone -> Some Household.Everyone
-        | Tagged t ->
-            Option.map
-              (fun (x : _ Tag.t) -> Household.Tagged x.id)
-              (List.find_opt (fun (x : _ Tag.t) -> x.id = t) tags)
-        | Invited e ->
-            Option.map (fun (x : _ Event.t) -> Household.Invited x.id) (event e)
-        | Uninvited e ->
-            Option.map
-              (fun (x : _ Event.t) -> Household.Uninvited x.id)
-              (event e))
-    in
-    let* page = S.Households.list ~db selection args in
+    let* page = S.Households.list ~db filter args in
     let ids = List.map User.id (Household.users page.items) in
     let* tagged = S.User_tags.of_users ~db ids in
     let+ event_users = S.Event_users.of_users ~db ids in
@@ -91,16 +75,16 @@ struct
       }
     in
     {
-      selection;
+      filter;
       tags;
       events;
       households = { page with items = List.map item page.items };
     }
 
-  let select ctx ~access selection args = function
+  let select ctx ~access filter args = function
     | `None -> Lwt_result.return []
     | `All ->
-        let+ v = list ctx ~access selection args in
+        let+ v = list ctx ~access filter args in
         List.map (fun (i : item) -> i.household.id) v.households.items
 
   let create ctx ~access:(_ : User.admin) user =

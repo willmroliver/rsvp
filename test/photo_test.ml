@@ -207,7 +207,7 @@ let ids photos =
 let service =
   Harness.suite "Core.Photos"
     [
-      property "a selection round-trips through its query"
+      property "a filter round-trips through its query"
         G.(
           oneof
             [
@@ -228,9 +228,9 @@ let service =
                 (fun n -> Domain.Photo.Answered (Domain.Form.Id.of_int n))
                 Gen.id;
             ])
-        (fun s -> Wire.Photo.selection (Wire.Photo.selection_query s) = s);
+        (fun s -> Wire.Photo.read_filter (Wire.Photo.filter_query s) = s);
       property ~count:20
-        "the store pages a selection and each album in the order taken, the \
+        "the store pages a filter and each album in the order taken, the \
          undated last, each photo between the photos beside it"
         G.(
           triple
@@ -317,14 +317,15 @@ let service =
                        all
               in
               let* everything = agrees Everything (fun _ -> true) in
+              let* e = Repo.Events.insert ~db event in
               let* during =
-                agrees (During event) (fun (hour, _) ->
+                agrees (During e) (fun (hour, _) ->
                     Option.fold ~none:false
                       ~some:(fun h -> from <= h && h <= until)
                       hour)
               in
               let* albumed =
-                agrees (Album first) (fun (_, places) -> fst places)
+                agrees (Album first.id) (fun (_, places) -> fst places)
               in
               let filed = taken (fun (_, places) -> fst places)
               and refiled = taken (fun (_, places) -> snd places) in
@@ -413,7 +414,7 @@ let service =
                          ]);
                    ])));
       case
-        "a photo steps through the selection it was opened in, or through them \
+        "a photo steps through the filter it was opened in, or through them \
          all when that no longer holds it" (fun () ->
           Persistence_test.outcome
           @@ Persistence_test.with_db (fun db ->
@@ -450,7 +451,7 @@ let service =
                      Check.holds "not stepping within the album"
                        (id inside.before = Some p1 && id inside.after = None);
                      Check.holds "not falling back to every photo"
-                       (Core.Photos.selection outside.from.subject = Everything
+                       (outside.from.filter = Everything
                        && id outside.before = Some p1
                        && id outside.after = Some p3);
                    ])));

@@ -5,7 +5,7 @@ module Album = Domain.Photo.Album
 let style = Css.albums
 
 let photo_link (a : _ Album.t) (p : _ Domain.Photo.t) =
-  Part.Photo.with_selection (Album a.id) (Path.link Path.photo_view p.id)
+  Part.Photo.with_filter (Album a.id) (Path.link Path.photo_view p.id)
 
 let card (ctx : Common.Context.t)
     ((a : Album.(id t)), (photos : _ Encoding.Listing.page)) =

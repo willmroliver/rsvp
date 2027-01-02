@@ -72,18 +72,23 @@ let invited e =
     |> Query.where
          Expr.(Table.Event_user.event_id = i (Domain.Event.Id.to_int e)))
 
-let shown = function
-  | Domain.Household.Everyone -> Expr.true_
-  | Tagged t ->
-      holding
-        (Query.select [ Table.User_tag.user_id ] ~from:Table.User_tag.table
-        |> Query.where Expr.(Table.User_tag.tag_id = i (Domain.Tag.Id.to_int t))
-        )
-  | Invited e -> invited e
-  | Uninvited e -> Expr.not (invited e)
+let tagged t =
+  holding
+    (Query.select [ Table.User_tag.user_id ] ~from:Table.User_tag.table
+    |> Query.where Expr.(Table.User_tag.tag_id = i (Domain.Tag.Id.to_int t)))
 
-let list ~db selection args =
-  Sql.page db T.table ~where:(shown selection) (select ()) decode args
+let any matches = function
+  | [] -> Expr.true_
+  | values ->
+      List.fold_left (fun e v -> Expr.(e || matches v)) Expr.false_ values
+
+let shown (filter : Domain.Household.filter) =
+  Expr.(
+    any tagged filter.tagged && any invited filter.invited
+    && any (fun e -> not (invited e)) filter.uninvited)
+
+let list ~db filter args =
+  Sql.page db T.table ~where:(shown filter) (select ()) decode args
 
 let insert ~db settings =
   Query.insert ~table:T.table ~values:(values settings)
