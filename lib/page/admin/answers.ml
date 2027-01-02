@@ -6,7 +6,7 @@ module Ordinal = Selection.Ordinal
 let link (selection : Selection.t) =
   Path.with_query (Selection.encode selection) (Path.link Path.admin_answers ())
 
-let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
+let actions (l : Lang.t) (v : Core.Admin.Responses.answers) =
   Option.fold ~none:[]
     ~some:(fun (f : _ Domain.Form.t) ->
       [
@@ -14,7 +14,7 @@ let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
           (Path.link Path.admin_form f.id)
           [ Icon.(view Pencil); txt l.answers.edit_form ];
       ])
-    x.form
+    v.form
   @ Option.fold ~none:[]
       ~some:(fun (e : _ Domain.Event.t) ->
         [
@@ -26,19 +26,19 @@ let actions (l : Lang.t) (x : Core.Admin.Responses.answers) =
                (Path.link Path.admin_responses ()))
             [ Icon.(view AccountCheckOutline); txt l.nav.responses ];
         ])
-      x.event
+      v.event
 
-let title (l : Lang.t) (x : Core.Admin.Responses.answers) =
-  match (x.form, x.event) with
+let title (l : Lang.t) (v : Core.Admin.Responses.answers) =
+  match (v.form, v.event) with
   | Some f, _ -> Domain.Text.local l.language f.title
   | None, Some e -> Domain.Text.local l.language e.title
   | None, None -> ""
 
 let preview = 12
 
-let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
+let view (v : Core.Admin.Responses.answers) (selection : Selection.t)
     (ctx : Common.Context.t) =
-  let answers = x.answers in
+  let answers = v.answers in
   let at ?option q =
     link { selection with question = Some (Domain.Form.Question.id q); option }
   in
@@ -48,14 +48,14 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
         Quotes.view ~empty:ctx.lang.answers.nobody_has_written
           (List.map
              (fun (u, t) -> (Domain.User.full_name u, Domain.Text.to_string t))
-             (Domain.Form.Answer.written question x.audience answers))
+             (Domain.Form.Answer.written question v.audience answers))
     | Photos -> (
         let selection =
           Option.fold ~none:Domain.Photo.Everything
             ~some:(fun (f : _ Domain.Form.t) -> Domain.Photo.Answered f.id)
-            x.form
+            v.form
         in
-        match x.photos with
+        match v.photos with
         | [] -> p [ txt ctx.lang.answers.nobody_yet ]
         | photos ->
             Stack.view
@@ -76,7 +76,7 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
                   ];
               ])
     | One _ | Many _ ->
-        Bars.view ~out_of:(List.length x.audience)
+        Bars.view ~out_of:(List.length v.audience)
           (List.mapi
              (fun n ((c : _ Domain.Form.Choice.t), users) ->
                let nth = Ordinal.of_int (n + 1) in
@@ -108,7 +108,7 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
                  (Domain.Form.Question.id question));
           ];
         ])
-      (Domain.Household.within x.households Domain.User.id users)
+      (Domain.Household.within v.households Domain.User.id users)
   in
   let detail ((Domain.Form.Question.Question q as question), groups) =
     let chosen =
@@ -129,10 +129,10 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
               ];
             roster question users;
           ]
-      | _, None -> [ roster question x.audience ]))
+      | _, None -> [ roster question v.audience ]))
   in
-  Layout.admin ~title:(title ctx.lang x) ~actions:(actions ctx.lang x) ctx
-    (match x.question with
+  Layout.admin ~title:(title ctx.lang v) ~actions:(actions ctx.lang v) ctx
+    (match v.question with
     | None -> [ p [ txt ctx.lang.answers.no_questions ] ]
     | Some ((current, _) as shown) ->
         [
@@ -144,6 +144,6 @@ let view (x : Core.Admin.Responses.answers) (selection : Selection.t)
                    at question,
                    Domain.Form.Question.id question
                    = Domain.Form.Question.id current ))
-               (Domain.Form.questions x.forms));
+               (Domain.Form.questions v.forms));
           detail shown;
         ])

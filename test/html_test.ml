@@ -175,7 +175,7 @@ let pages =
             }
           in
           let paged = Gen.page Encoding.Listing.default shown in
-          let listed : Core.Albums.listed =
+          let listed : Core.Albums.item =
             { album = a; photos = paged; audience = [] }
           in
           let choices : Core.Albums.choices =
@@ -245,7 +245,7 @@ let pages =
                    selection = Album a.id;
                    photos =
                      Gen.page
-                       (Encoding.Listing.read ~lim:Page.Part.Photo.size []
+                       (Encoding.Listing.read ~lim:Page.Part.Photo.limit []
                        |> Result.get_ok)
                        shown;
                    uploads = [];

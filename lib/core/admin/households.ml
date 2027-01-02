@@ -11,7 +11,7 @@ type view = {
   tagged : (Tag.(id t) * User.id Lists.non_empty) list;
 }
 
-type row = {
+type item = {
   household : Household.t;
   tagged : (Tag.(id t) * User.t User.group) list;
   invitations : (Event.(id t) * Event.user list) list;
@@ -21,7 +21,7 @@ type listing = {
   selection : Household.selection;
   tags : Tag.(id t) list;
   events : Event.(id t) list;
-  households : row Encoding.Listing.page;
+  households : item Encoding.Listing.page;
 }
 
 let invitations events (event_users : Event.user list) h =
@@ -77,7 +77,7 @@ struct
     let ids = List.map User.id (Household.users page.items) in
     let* tagged = S.User_tags.of_users ~db ids in
     let+ event_users = S.Event_users.of_users ~db ids in
-    let row h =
+    let item h =
       {
         household = h;
         tagged =
@@ -94,7 +94,7 @@ struct
       selection;
       tags;
       events;
-      households = { page with items = List.map row page.items };
+      households = { page with items = List.map item page.items };
     }
 
   let create ctx ~access:(_ : User.admin) user =

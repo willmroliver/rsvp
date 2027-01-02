@@ -11,7 +11,7 @@ type choices = {
   forms : Form.(id t) list;
 }
 
-type listed = {
+type item = {
   album : Album.(id t);
   photos : Photo.(id t) Encoding.Listing.page;
   audience : member list;
@@ -75,14 +75,14 @@ struct
     | Everyone -> []
     | Only keys -> List.filter_map (member choices) (Proof.Lists.to_list keys)
 
-  let listed choices (album, photos) =
+  let item choices (album, photos) =
     { album; photos; audience = members choices album }
 
   let list ctx ~(access : User.admin) () =
     let* albums = S.Albums.list ~db:ctx.db in
     let* choices = choices ctx ~access () in
     let+ shown = S.Album_photos.list ~db:ctx.db albums cover in
-    List.map (listed choices) shown
+    List.map (item choices) shown
 
   let create ctx ~access:(_ : User.admin) album =
     S.Albums.insert ~db:ctx.db album

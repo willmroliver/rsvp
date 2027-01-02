@@ -234,7 +234,7 @@ let admin ?(passkeys : Webauthn.t option) inner =
       inner req
   | None, _, _ -> respond req Forbidden
 
-let paged q = Encoding.Listing.read ~lim:Page.Part.Photo.size q
+let paged q = Encoding.Listing.read ~lim:Page.Part.Photo.limit q
 
 module Invalid = struct
   let page page fields errors _ =

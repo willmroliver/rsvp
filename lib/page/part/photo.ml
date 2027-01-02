@@ -115,7 +115,7 @@ let steps (ctx : Common.Context.t) ~link before after =
       div (step ctx ~link ChevronRight ctx.lang.words.next after);
     ]
 
-let size = Encoding.Listing.Limit.clamp 60
+let limit = Encoding.Listing.Limit.clamp 60
 
 let pages path ?keep (ctx : Common.Context.t) page =
   Platform.Ui.Pager.view ?keep ~words:ctx.lang.words path page

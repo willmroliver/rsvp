@@ -10,7 +10,7 @@ let status (l : Lang.t) =
     | Domain.Event.Accepted -> l.responses.coming
     | Declined -> l.responses.declined)
 
-let event (l : Lang.t) (s : Core.Admin.Responses.overview)
+let event (l : Lang.t) (v : Core.Admin.Responses.overview)
     (rows : Domain.Event.user Lists.non_empty) =
   let e = rows.head.event in
   let users = Lists.to_list rows in
@@ -47,12 +47,12 @@ let event (l : Lang.t) (s : Core.Admin.Responses.overview)
             ];
             [ txt (status l r.response) ];
           ])
-        (Domain.Household.within s.households
+        (Domain.Household.within v.households
            (fun (r : Domain.Event.user) -> r.user.id)
            users);
     ]
 
-let view ((s : Core.Admin.Responses.overview), filter) (ctx : Common.Context.t)
+let view ((v : Core.Admin.Responses.overview), filter) (ctx : Common.Context.t)
     =
   Layout.admin ~title:ctx.lang.nav.responses
     ~actions:
@@ -68,6 +68,6 @@ let view ((s : Core.Admin.Responses.overview), filter) (ctx : Common.Context.t)
            ])
          filter)
     ctx
-    (match s.events with
+    (match v.events with
     | [] -> [ p [ txt ctx.lang.events.no_events_yet ] ]
-    | events -> List.map (event ctx.lang s) events)
+    | events -> List.map (event ctx.lang v) events)

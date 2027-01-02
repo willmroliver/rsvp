@@ -109,13 +109,15 @@ let invitation entry (l : Lang.t) events =
            (Widget.message l.words (Checks []))
            (Entry.reason entry Wire.Household.chosen)))
 
-let guests selection =
+let list_link selection =
   Path.with_query
     (Wire.Household.selection_query selection)
     (Path.link Path.admin_households ())
 
 let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
-  let tab text selection = (text, guests selection, selection = v.selection) in
+  let tab text selection =
+    (text, list_link selection, selection = v.selection)
+  in
   [
     Tabs.view ~label:l.households.everyone
       [ tab l.households.everyone Everyone ];
@@ -144,11 +146,11 @@ let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
         ])
       v.events
 
-let tagged (l : Lang.t) ((t : _ Domain.Tag.t), group) =
+let tag (l : Lang.t) ((t : _ Domain.Tag.t), group) =
   let name = Domain.Text.to_string t.name in
   Forms.link
     ~a:[ Css.cls Css.households_tag ]
-    (guests (Tagged t.id))
+    (list_link (Tagged t.id))
     [
       txt
         (match group with
@@ -182,24 +184,26 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
         @ if List.mem value chosen then [ a_checked () ] else [])
       ()
   in
-  let tags =
+  let tag_column =
     match v.tags with
     | [] -> None
     | _ :: _ ->
         Some
-          (fun (r : Core.Admin.Households.row) ->
-            [ div (List.map (tagged l) r.tagged) ])
+          (fun (r : Core.Admin.Households.item) ->
+            [ div (List.map (tag l) r.tagged) ])
   in
   let table select =
     Table.view ~empty:l.households.no_guests_yet
       ~headers:
         (Option.fold ~none:[] ~some:(Fun.const [ "" ]) select
         @ [ l.households.household; l.nav.guests ]
-        @ Option.fold ~none:[] ~some:(Fun.const [ l.households.tags ]) tags
+        @ Option.fold ~none:[]
+            ~some:(Fun.const [ l.households.tags ])
+            tag_column
         @ List.map
             (fun (e : _ Domain.Event.t) -> Domain.Text.local l.language e.title)
             v.events)
-      ~row:(fun (r : Core.Admin.Households.row) ->
+      ~row:(fun (r : Core.Admin.Households.item) ->
         let h = r.household in
         Option.fold ~none:[] ~some:(fun select -> [ [ select h ] ]) select
         @ [
@@ -212,7 +216,7 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
             ];
             [ txt (Record.Household.names h.users) ];
           ]
-        @ Option.fold ~none:[] ~some:(fun cell -> [ cell r ]) tags
+        @ Option.fold ~none:[] ~some:(fun cell -> [ cell r ]) tag_column
         @ List.map (fun (_, invited) -> tally l invited) r.invitations)
       page.items
   in
@@ -254,7 +258,7 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
                       Forms.button_link ~classes:[ Forms.Class.quiet ]
                         (here
                            (List.map
-                              (fun (r : Core.Admin.Households.row) ->
+                              (fun (r : Core.Admin.Households.item) ->
                                 r.household.id)
                               page.items))
                         [
@@ -367,7 +371,7 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
             v.invitations);
     ]
 
-let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
+let link_inputs (lang : Lang.t) h ?except links ~scope entry =
   [
     Widget.render ~words:lang.words ~scope ~name:Wire.Auth.users
       ~label:lang.households.link_is_for
@@ -403,7 +407,7 @@ let link sign_in focus (ctx : Common.Context.t) h links
         ~action:(Path.link Path.admin_link l.id)
         ~delete:(Delete.make ~id (Path.link Path.admin_link_delete l.id))
         entry
-        (scope_inputs ctx.lang h ~except:l links ~scope:id entry))
+        (link_inputs ctx.lang h ~except:l links ~scope:id entry))
 
 let links sign_in focus (v : Core.Admin.Households.view)
     (ctx : Common.Context.t) =
@@ -441,7 +445,7 @@ let links sign_in focus (v : Core.Admin.Households.view)
               ~submit:ctx.lang.households.create_link
               ~action:(Path.link Path.admin_household_links h.id)
               entry
-              (scope_inputs ctx.lang h v.links ~scope:"new-link" entry)
+              (link_inputs ctx.lang h v.links ~scope:"new-link" entry)
               ~csrf:ctx.csrf);
       ])
 
@@ -527,7 +531,7 @@ let view sign_in ?(selection = Domain.Household.Everyone) focus
     (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
   let h = v.profile.household in
   Layout.admin ~title:(Record.Household.title h)
-    ~crumbs:[ (ctx.lang.nav.guests, guests selection) ]
+    ~crumbs:[ (ctx.lang.nav.guests, list_link selection) ]
     ctx
     ([
        household focus h ctx;
