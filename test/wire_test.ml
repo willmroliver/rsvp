@@ -54,6 +54,30 @@ let suite =
         (fun s -> (Encoding.Field.optional Text.codec).decode s = Ok None);
       property "guest round-trips" ~print:Show.user Gen.profile
         (decodes User.decode User.encode);
+      property
+        "an admin may leave a guest's questions unanswered, though the guest \
+         must answer any that takes one choice"
+        G.(
+          pair Gen.profile
+            (let* n = int_range 1 4 in
+             flatten_list
+               (List.init n (fun i ->
+                    Gen.question (Domain.Form.Question.Id.of_int (i + 1))))))
+        (fun (p, questions) ->
+          let u = Domain.User.Id.of_int 1 in
+          let fields = User.encode p in
+          let one =
+            List.exists
+              (fun (Domain.Form.Question.Question q) ->
+                match q.kind with
+                | One _ -> true
+                | Many _ | Free | Photos -> false)
+              questions
+          in
+          Form.Answer.profile u questions fields = Ok (p, [])
+          && Result.is_ok
+               (Form.Answer.changes Domain.User.all u questions fields)
+             = not one);
       property "household settings round-trip with their address"
         ~print:Show.settings Gen.settings
         (decodes Household.decode Household.encode);

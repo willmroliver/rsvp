@@ -30,6 +30,11 @@ let decode fields user (Domain.Form.Question.Question q) =
   |> Result.map (fun value ->
       Domain.Form.Answer.Answer { user; question = q.id; kind = q.kind; value })
 
+let optional fields user question =
+  match Decode.values fields (name user (Domain.Form.Question.id question)) with
+  | [] -> Ok None
+  | _ :: _ -> Result.map Option.some (decode fields user question)
+
 let encode answers =
   List.concat_map
     (fun (Domain.Form.Answer.Answer a) ->
@@ -55,16 +60,19 @@ let form users questions =
       Decode.all
         (List.concat_map (fun u -> List.map (decode fields u) questions) users))
 
-let answered (fields_of_user, user) id questions =
+let answered answer (fields_of_user, user) id questions =
   Field.strict
     (fields_of_user @ names id questions)
     (fun fields ->
       let open Decode in
       let+ user = user fields
-      and+ answers = all (List.map (decode fields id) questions) in
-      (user, answers))
+      and+ answers = all (List.map (answer fields id) questions) in
+      (user, List.filter_map Fun.id answers))
 
-let profile id = answered (User.Model.names, User.parse) id
+let profile id = answered optional (User.Model.names, User.parse) id
 
 let changes editable id =
-  answered (User.names editable, User.changes editable) id
+  answered
+    (fun fields id q -> Result.map Option.some (decode fields id q))
+    (User.names editable, User.changes editable)
+    id
