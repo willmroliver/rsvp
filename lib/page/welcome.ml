@@ -160,7 +160,9 @@ let cover (ctx : Common.Context.t) =
 
 let page ~title ?(progress = []) ?(actions = []) mode arrival
     (ctx : Common.Context.t) content =
-  Layout.page ~title ctx
+  Layout.page
+    ~area:(match mode with Live -> Journey | Preview -> Guest)
+    ~title ctx
     ((match arrival with Opened -> [ cover ctx ] | Moved _ | Stayed -> [])
     @ (match mode with
       | Live -> []

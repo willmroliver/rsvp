@@ -2,7 +2,7 @@ open Tyxml.Html
 open Platform.Ui
 open Common
 
-type area = Guest | Admin
+type area = Guest | Journey | Admin
 
 let style = Css.layout
 
@@ -270,7 +270,7 @@ let headline ~area ~actions ~intro ~crumbs ctx title =
           ~a:[ a_user_data "title" "" ]
           ((trail ctx ~current:(h1 [ txt title ]) crumbs :: actions) @ intro);
       ]
-  | (Guest | Admin), _ ->
+  | (Guest | Journey | Admin), _ ->
       (match crumbs with [] -> [] | crumbs -> [ trail ctx crumbs ])
       @ [
           div
@@ -309,17 +309,22 @@ let page ?(area = Guest) ?(actions = []) ?(intro = []) ?(crumbs = [])
          [
            Css.cls style;
            a_user_data "area"
-             (match area with Guest -> "guest" | Admin -> "admin");
+             (match area with Guest | Journey -> "guest" | Admin -> "admin");
          ]
        (theme_marker ctx.theme
-       @ [ header [ nav ctx ] ]
        @ (match area with
-         | Guest -> List.map (Part.Art.view ~alt:"") [ Wisteria; Wisteria_drop ]
+         | Journey -> []
+         | Guest | Admin -> [ header [ nav ctx ] ])
+       @ (match area with
+         | Guest | Journey ->
+             List.map (Part.Art.view ~alt:"") [ Wisteria; Wisteria_drop ]
          | Admin -> [])
        @ [
            main
              (headline ~area ~actions ~intro ~crumbs ctx heading
-             @ (match area with Guest -> [ Ornament.view () ] | Admin -> [])
+             @ (match area with
+               | Guest | Journey -> [ Ornament.view () ]
+               | Admin -> [])
              @ List.map (Notice.view Success) ctx.notices
              @ content);
          ]))
