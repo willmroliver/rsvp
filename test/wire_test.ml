@@ -272,7 +272,7 @@ let suite =
                   [
                     map (fun e -> Domain.Mail.Invitees e) Gen.event_id;
                     map2
-                      (fun e r -> Domain.Mail.Responded (e, r))
+                      (fun e r -> Domain.Mail.Replied (e, r))
                       Gen.event_id
                       (oneof_list Domain.Event.responses);
                     map (fun e -> Domain.Mail.Unreplied e) Gen.event_id;

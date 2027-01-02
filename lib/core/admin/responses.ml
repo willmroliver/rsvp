@@ -100,7 +100,7 @@ struct
         (Option.fold ~none:[]
            ~some:(fun (q, _) ->
              List.concat_map Form.Answer.photos
-               (Form.Answer.to_question q answers))
+               (Form.Answer.of_question q answers))
            question)
     in
     Lwt_result.return

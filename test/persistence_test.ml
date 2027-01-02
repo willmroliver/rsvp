@@ -841,7 +841,7 @@ let suite =
                 unsent had_by_c (Gen.group [ Domain.Mail.Invitees e ])
               in
               let* accepted =
-                unsent m (Gen.group [ Domain.Mail.Responded (e, Accepted) ])
+                unsent m (Gen.group [ Domain.Mail.Replied (e, Accepted) ])
               in
               let* unreplied =
                 unsent m (Gen.group [ Domain.Mail.Unreplied e ])
@@ -852,8 +852,7 @@ let suite =
               in
               let* either =
                 unsent m
-                  (Gen.group
-                     [ Domain.Mail.Responded (e, Accepted); Unreplied e ])
+                  (Gen.group [ Domain.Mail.Replied (e, Accepted); Unreplied e ])
               in
               Lwt_result.return
                 (Check.all

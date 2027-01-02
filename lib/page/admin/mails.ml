@@ -438,8 +438,8 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
                     (List.map one
                        [
                          (l.mails.invited, Domain.Mail.Invitees e.id);
-                         (l.mails.accepted, Responded (e.id, Accepted));
-                         (l.mails.declined, Responded (e.id, Declined));
+                         (l.mails.accepted, Replied (e.id, Accepted));
+                         (l.mails.declined, Replied (e.id, Declined));
                          (l.mails.yet_to_reply, Unreplied e.id);
                        ]))
                 v.events

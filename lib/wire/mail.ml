@@ -291,7 +291,7 @@ let key_codec =
   Codec.tagged
     (function
       | Invitees e -> ("invited", Domain.Event.Id.to_int e)
-      | Responded (e, response) ->
+      | Replied (e, response) ->
           (Event.response_codec.encode response, Domain.Event.Id.to_int e)
       | Unreplied e -> ("unreplied", Domain.Event.Id.to_int e)
       | Unanswered f -> ("unanswered", Domain.Form.Id.to_int f))
@@ -301,7 +301,7 @@ let key_codec =
     :: List.map
          (fun response ->
            ( Event.response_codec.encode response,
-             fun n -> Responded (Domain.Event.Id.of_int n, response) ))
+             fun n -> Replied (Domain.Event.Id.of_int n, response) ))
          Domain.Event.responses)
 
 let audience_codec = User.group_codec (many key_codec)

@@ -86,7 +86,7 @@ let insert ~db answers =
              (Domain.Form.Answer.chosen answer)
           @ List.map
               (fun t -> [ Expr.(value := s (Domain.Text.to_string t)) ])
-              (Option.to_list (Domain.Form.Answer.wrote answer))))
+              (Option.to_list (Domain.Form.Answer.text answer))))
       answers
   in
   Port.each

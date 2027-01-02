@@ -21,7 +21,7 @@ let unsent ~db m (audience : Domain.Mail.audience) =
   in
   let key : Domain.Mail.key -> _ = function
     | Invitees e -> among (Expr.in_ Table.User.id (invited e))
-    | Responded (e, response) ->
+    | Replied (e, response) ->
         among
           (Expr.in_ Table.User.id
              (invited e

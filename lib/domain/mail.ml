@@ -196,7 +196,7 @@ let edit change e =
 
 type key =
   | Invitees of Event.id
-  | Responded of Event.id * Event.response
+  | Replied of Event.id * Event.response
   | Unreplied of Event.id
   | Unanswered of Form.id
 
