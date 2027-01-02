@@ -62,7 +62,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : Domain.Welcome.t) answers
            answers t.user.id)
   | Replied { step = Profile _; _ } ->
       part l.welcome.about_you
-        (Part.Question.display l v.profile profile t.user.id)
+        (Part.Question.display l v.questions profile t.user.id)
   | Replied { step = Address _; _ } ->
       part l.address.postal [ Record.Address.summary l address ]
   | Replied { step = Confirm _; _ } -> []
@@ -104,7 +104,9 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : Domain.Welcome.t)
         [
           p [ txt l.welcome.anything_for_the_day ];
           questions
-            (List.filter_map (Part.Question.input l entry t.user.id) v.profile);
+            (List.filter_map
+               (Part.Question.input l entry t.user.id)
+               v.questions);
         ],
         [ next l; back l ] )
   | Replied { step = Address _; _ } ->
@@ -249,7 +251,7 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
 let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
   let shown =
     Wire.Welcome.stage_name :: Wire.Welcome.action_name
-    :: Wire.Welcome.names v.profile t
+    :: Wire.Welcome.names v.questions t
   in
   let title, body, actions = stage ctx.lang ctx.maps v entry t in
   page ~title

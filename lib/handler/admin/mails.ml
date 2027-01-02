@@ -151,8 +151,8 @@ let send config =
   In.param Path.admin_mail_send @@ fun id ->
   In.form
   @@ pipe Wire.Mail.guests (fun ctx chosen ->
-      Service.send ctx ~access id chosen)
-  @@ fun (s : Core.Mails.sent) req ->
+      Service.address ctx ~access id chosen)
+  @@ fun (s : Core.Mails.addressed) req ->
   Lwt.async (fun () ->
       let%lwt fetched = Mail.fetch_photos config s.letter in
       Lwt_list.iter_s

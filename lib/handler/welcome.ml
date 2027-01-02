@@ -159,9 +159,9 @@ let update (config : Config.t) =
         ~invalid:
           (Invalid.page (fun entry ->
                Page.Welcome.view v Live Stayed
-                 (Wire.Welcome.at v.profile entry.values first)
+                 (Wire.Welcome.at v.questions entry.values first)
                  entry))
-        (fun fields -> Wire.Welcome.move v.profile fields first)
+        (fun fields -> Wire.Welcome.move v.questions fields first)
         (fun ctx -> function
           | `Send, t ->
               Service.update ctx s.link t

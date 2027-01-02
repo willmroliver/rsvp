@@ -32,7 +32,7 @@ type 'within view = {
   after : Photo.(id t) option;
 }
 
-type actor = Admin of User.admin | Uploader of User.id
+type access = Admin of User.admin | Uploader of User.id
 
 type filed = {
   subject : subject;
@@ -73,7 +73,7 @@ struct
         Household.user h u
     | None -> Lwt_result.return None
 
-  let found make r =
+  let or_everything make r =
     Lwt.map
       (function
         | Ok v -> Ok (make v)
@@ -86,18 +86,20 @@ struct
     function
     | Everything -> Lwt_result.return Photo.Everything
     | Uploaded_by u ->
-        found
+        or_everything
           (fun h ->
             Option.fold ~none:Photo.Everything
               ~some:(fun u -> Photo.Uploaded_by u)
               (Household.user h u))
           (S.Households.of_user ~db u)
-    | Household h -> found (fun h -> Photo.Household h) (S.Households.get ~db h)
-    | During e -> found (fun e -> Photo.During e) (S.Events.get ~db e)
-    | Album a -> found (fun a -> Photo.Album a) (S.Albums.get ~db a)
-    | Answered f -> found (fun f -> Photo.Answered f) (S.Forms.get ~db f)
+    | Household h ->
+        or_everything (fun h -> Photo.Household h) (S.Households.get ~db h)
+    | During e -> or_everything (fun e -> Photo.During e) (S.Events.get ~db e)
+    | Album a -> or_everything (fun a -> Photo.Album a) (S.Albums.get ~db a)
+    | Answered f ->
+        or_everything (fun f -> Photo.Answered f) (S.Forms.get ~db f)
     | Users u ->
-        found
+        or_everything
           (fun h ->
             Option.fold ~none:Photo.Everything
               ~some:(fun u -> Photo.Users u)
@@ -135,7 +137,7 @@ struct
   let update_albums ctx ~access:(_ : User.admin) id albums =
     S.Album_photos.replace ~db:ctx.db id albums
 
-  let own ~access ctx id =
+  let editable ~access ctx id =
     let* p = S.Photos.get ~db:ctx.db id in
     match access with
     | Admin _ -> Lwt_result.return p
@@ -144,7 +146,7 @@ struct
         else Lwt_result.fail Error.Not_found
 
   let update ~access ctx id caption =
-    let* p = own ~access ctx id in
+    let* p = editable ~access ctx id in
     S.Photos.update ~db:ctx.db { p with caption }
 
   let remove ctx ~bucket ~file (p : Photo.(id t)) =
@@ -157,6 +159,6 @@ struct
     p
 
   let delete ~access ctx ~bucket ~file id =
-    let* p = own ~access ctx id in
+    let* p = editable ~access ctx id in
     remove ctx ~bucket ~file p
 end

@@ -54,7 +54,7 @@ type sending = {
   chosen : User.id list;
 }
 
-type sent = {
+type addressed = {
   letter : letter;
   recipients : recipient list;
   unaddressed : User.t list;
@@ -171,7 +171,7 @@ struct
     let+ chosen = S.Mail_users.unsent ~db id audience in
     { mail; audience; events; forms; households; unlinked; received; chosen }
 
-  let send ctx ~access:(_ : User.admin) id chosen =
+  let address ctx ~access:(_ : User.admin) id chosen =
     let db = ctx.db in
     let* letter = Lwt_result.bind (S.Mails.get ~db id) (letter ctx) in
     let* people = S.Links.of_users ~db chosen in
