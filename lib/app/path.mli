@@ -83,6 +83,8 @@ val admin_photos : unit route
 val admin_photo : Domain.Photo.id route
 val admin_photo_delete : Domain.Photo.id route
 val admin_photo_albums : Domain.Photo.id route
+val admin_photo_users : Domain.Photo.id route
+val admin_photo_users_delete : Domain.Photo.id route
 val admin_photos_added : unit route
 val albums : unit route
 val album_view : Domain.Photo.Album.id route

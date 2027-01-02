@@ -28,7 +28,8 @@ let fonts =
 let transition = Path.link Path.static "transition.js"
 
 let scripts =
-  List.map (Path.link Path.static) [ "copy.js"; "passkey.js"; "upload.js" ]
+  List.map (Path.link Path.static)
+    [ "copy.js"; "passkey.js"; "search.js"; "upload.js" ]
 
 let favicon = "favicon.ico"
 

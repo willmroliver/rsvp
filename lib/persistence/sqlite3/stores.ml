@@ -4,6 +4,7 @@ module Events = Repo.Events
 module Event_users = Repo.Event_users
 module Tags = Repo.Tag
 module User_tags = Repo.User_tag
+module Photo_users = Repo.Photo_user
 module Forms = Repo.Forms
 module Questions = Repo.Questions
 module Answers = Repo.Answers

@@ -537,7 +537,12 @@
     "albums": "Album",
     "keep_these": "Togli la spunta da quelle che vuoi ritirare.",
     "add_photos": "Aggiungi foto",
-    "from_forms": "Dai moduli"
+    "from_forms": "Dai moduli",
+    "search_guests": "Cerca ospiti",
+    "in_this_photo": "In questa foto",
+    "add_to_photo": "Aggiungi alla foto",
+    "remove_from_photo": "Rimuovi dalla foto",
+    "no_guests_found": "Nessun ospite trovato"
   },
   "albums": {
     "intro": "Negli album gli ospiti vedono le foto e aggiungono le proprie. Un album è per tutti, a meno che tu non scelga per chi è: ospiti, nuclei familiari, tutti gli invitati a un evento o tutti quelli a cui si chiede un modulo.",

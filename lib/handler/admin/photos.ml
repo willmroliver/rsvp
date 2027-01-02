@@ -21,14 +21,47 @@ let create (config : Config.t) =
 
 let within query path = Page.Part.Photo.within (Wire.Photo.selection query) path
 
+module Users = Core.Admin.Photo_users.Make (Context) (Uploads.Stores)
+
+let viewed ctx ~by query id =
+  let open Lwt_result.Syntax in
+  let search =
+    Result.value (Wire.Photo.search query) ~default:Wire.Photo.everyone
+  in
+  let* v = Service.get ctx ~by (Wire.Photo.selection query) id in
+  let+ listing = Users.page ctx ~by id search.term search.args in
+  (v, listing)
+
 let show =
   In.admin @@ fun by ->
   In.param Path.admin_photo @@ fun id ->
   In.query
-  @@ pipe
-       (fun q -> Ok (Wire.Photo.selection q))
-       (fun ctx selection -> Service.get ctx ~by selection id)
+  @@ pipe Result.ok (fun ctx query -> viewed ctx ~by query id)
   @@ Out.html (Page.Admin.Photos.view Viewing)
+
+let chosen route change =
+  In.admin @@ fun by ->
+  In.param route @@ fun id ->
+  In.query @@ fun query ->
+  In.form
+  @@ pipe
+       ~invalid:(fun fields errors ctx ->
+         Lwt_result.map
+           (Page.Admin.Photos.view ~entry:(Entry.invalid fields errors) Viewing)
+           (viewed ctx ~by query id))
+       Wire.Photo.chosen_users
+       (fun ctx users -> change ctx ~by id users)
+  @@ Out.to_path
+       ~notice:(fun l -> l.notice.saved)
+       (Path.with_query
+          (Wire.Photo.selection_query (Wire.Photo.selection query)
+          @ Wire.Photo.search_query
+              (Result.value (Wire.Photo.search query)
+                 ~default:Wire.Photo.everyone))
+          (Path.link Path.admin_photo id))
+
+let add_users = chosen Path.admin_photo_users Users.create
+let remove_users = chosen Path.admin_photo_users_delete Users.delete
 
 let update =
   In.admin @@ fun by ->
@@ -38,7 +71,7 @@ let update =
   @@ pipe
        ~invalid:
          (Invalid.load
-            (fun ctx -> Service.get ctx ~by (Wire.Photo.selection query) id)
+            (fun ctx -> viewed ctx ~by query id)
             (fun v s -> Page.Admin.Photos.view (Open ((), s)) v))
        Wire.Photo.decode
        (fun ctx caption ->

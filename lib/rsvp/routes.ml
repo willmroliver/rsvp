@@ -135,6 +135,8 @@ let pages (config : Config.t) =
            post Path.admin_photo Handler.Admin.Photos.update;
            post Path.admin_photo_delete (Handler.Admin.Photos.delete config);
            post Path.admin_photo_albums Handler.Admin.Photos.albums;
+           post Path.admin_photo_users Handler.Admin.Photos.add_users;
+           post Path.admin_photo_users_delete Handler.Admin.Photos.remove_users;
            get Path.admin_translations Handler.Admin.Translations.list;
            get Path.admin_translation (Handler.Admin.Translations.show config);
            post Path.admin_translation Handler.Admin.Translations.update;

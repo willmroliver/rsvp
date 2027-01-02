@@ -13,6 +13,7 @@ let selection : subject -> Photo.selection = function
   | During e -> During e.id
   | Album a -> Album a.id
   | Answered f -> Answered f.id
+  | Users u -> Users u.id
 
 type overview = {
   selection : Photo.selection;
@@ -95,6 +96,13 @@ struct
     | During e -> found (fun e -> Photo.During e) (S.Events.get ~db e)
     | Album a -> found (fun a -> Photo.Album a) (S.Albums.get ~db a)
     | Answered f -> found (fun f -> Photo.Answered f) (S.Forms.get ~db f)
+    | Users u ->
+        found
+          (fun h ->
+            Option.fold ~none:Photo.Everything
+              ~some:(fun u -> Photo.Users u)
+              (Household.user h u))
+          (S.Households.of_user ~db u)
 
   let view ctx within (before, after) (photo : _ Photo.t) =
     let+ uploader = uploader ctx photo in

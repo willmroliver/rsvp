@@ -135,6 +135,83 @@ let crumbs (l : Lang.t) (subject : Core.Photos.subject) =
         (Domain.Text.local l.language a.title, Path.link Path.admin_album a.id);
       ]
   | Answered f -> within (Domain.Text.local l.language f.title)
+  | Users u -> within (Domain.User.full_name u)
+
+let users ?(entry = Entry.blank) (ctx : Common.Context.t) selection
+    (p : _ Domain.Photo.t) (listing : Core.Admin.Photo_users.listing) =
+  let l = ctx.lang in
+  let context = Wire.Photo.selection_query selection in
+  let here = Path.link Path.admin_photo p.id in
+  let acting route =
+    Path.with_query
+      (context
+      @ Wire.Photo.search_query
+          { term = listing.term; args = listing.users.args })
+      (Path.link route p.id)
+  in
+  let chosen = Entry.values entry Wire.Photo.users in
+  let row (u : Domain.User.t) mark =
+    let value = Wire.User.id_codec.encode u.id in
+    [
+      [
+        input
+          ~a:
+            ([
+               a_input_type `Checkbox;
+               a_name Wire.Photo.users;
+               a_value value;
+               a_aria "label"
+                 [ l.households.select ~name:(Domain.User.full_name u) ];
+             ]
+            @ if List.mem value chosen then [ a_checked () ] else [])
+          ();
+      ];
+      [ Forms.link (href (Users u.id)) [ txt (Domain.User.full_name u) ] ];
+      mark;
+    ]
+  in
+  Card.view
+    [
+      h2 [ txt l.nav.guests ];
+      Search.view ~label:l.photos.search_guests ~action:here ~keep:context
+        ~name:Encoding.Listing.search ~target:"photo-users"
+        (Option.fold ~none:"" ~some:Domain.Text.to_string listing.term);
+      div
+        ~a:[ a_id "photo-users" ]
+        [
+          Forms.post ~csrf:ctx.csrf
+            ~action:(acting Path.admin_photo_users)
+            (Entry.problems l.words entry
+            @ [
+                Stack.view ~dir:Row ~gap:Small
+                  [
+                    button
+                      ~a:[ a_button_type `Submit; a_user_data "primary" "" ]
+                      [ txt l.photos.add_to_photo ];
+                    button
+                      ~a:
+                        [
+                          a_button_type `Submit;
+                          a_formaction
+                            (Path.to_string
+                               (acting Path.admin_photo_users_delete));
+                          a_class [ Forms.Class.quiet ];
+                        ]
+                      [ Icon.(view Close); txt l.photos.remove_from_photo ];
+                  ];
+                Table.view ~empty:l.photos.no_guests_found
+                  ~headers:[ ""; l.table.guest; "" ]
+                  ~row:(function
+                    | Domain.Photo.Tagged u ->
+                        row u [ small [ txt l.photos.in_this_photo ] ]
+                    | Untagged u -> row u [])
+                  listing.users.items;
+              ]);
+          Pager.view ~words:l.words
+            ~keep:(context @ Wire.Photo.term_query listing.term)
+            here listing.users;
+        ];
+    ]
 
 let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
   let filed = v.within in
@@ -169,8 +246,8 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
           ];
       ]
 
-let view focus (v : Core.Photos.filed Core.Photos.view) (ctx : Common.Context.t)
-    =
+let view ?entry focus ((v : Core.Photos.filed Core.Photos.view), listing)
+    (ctx : Common.Context.t) =
   let p = v.photo and selection = Core.Photos.selection v.within.subject in
   Layout.admin ~title:(Part.Photo.alt ctx p)
     ~crumbs:(crumbs ctx.lang v.within.subject)
@@ -201,4 +278,5 @@ let view focus (v : Core.Photos.filed Core.Photos.view) (ctx : Common.Context.t)
                  (Record.Photo.inputs ctx.lang ~scope:"photo" entry));
          ];
      ]
-    @ albums ctx v)
+    @ albums ctx v
+    @ [ users ?entry ctx selection p listing ])

@@ -205,6 +205,8 @@ module Album = struct
   let decode language = strict Model.names (parse language)
 end
 
+let users = "users"
+
 let selection_query = function
   | Everything -> []
   | Uploaded_by u ->
@@ -222,6 +224,8 @@ let selection_query = function
       ]
   | Answered f ->
       [ (Listing.selection, Codec.tag Form.tag (Domain.Form.Id.to_int f)) ]
+  | Users u ->
+      [ (Listing.selection, Codec.tag users (Domain.User.Id.to_int u)) ]
 
 let selection q =
   Option.fold ~none:Everything
@@ -234,9 +238,32 @@ let selection q =
              (Event.tag, fun n -> During (Domain.Event.Id.of_int n));
              (Album.tag, fun n -> Album (Domain.Photo.Album.Id.of_int n));
              (Form.tag, fun n -> Answered (Domain.Form.Id.of_int n));
+             (users, fun n -> Users (Domain.User.Id.of_int n));
            ]
            v))
     (List.assoc_opt Listing.selection q)
+
+type search = { term : Domain.Text.t option; args : Listing.args }
+
+let search fields =
+  let open Decode in
+  let+ term = Field.one ~missing:"" (optional Text.codec) fields Listing.search
+  and+ args = Listing.read fields in
+  { term; args }
+
+let everyone = { term = None; args = Listing.default }
+
+let term_query =
+  Option.fold ~none:[] ~some:(fun t ->
+      [ (Listing.search, Text.codec.encode t) ])
+
+let search_query s = term_query s.term @ Listing.encode s.args
+
+let chosen_users =
+  strict [ users ] (fun fields ->
+      Result.bind (values User.id_codec fields users) (fun ids ->
+          Option.to_result ~none:(Error.one users Missing)
+            (Proof.Lists.of_list ids)))
 
 let chosen = "photo"
 let chosen_photos fields = values id_codec fields chosen

@@ -86,6 +86,7 @@ let shown :
         |> Query.where
              (Expr.in_ Table.Answer_photo.question_id
                 (Question.ids_of_form f.id)))
+  | Users u -> Expr.in_ id (Photo_user.showing u.id)
 
 let within ~db subject =
   select ()

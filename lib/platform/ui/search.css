@@ -1,0 +1,17 @@
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  & .icon {
+    position: absolute;
+    inset-inline-start: var(--p-md);
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  & input[type="search"] {
+    inline-size: 100%;
+    padding-inline-start: calc(var(--p-md) * 2 + 1.25em);
+  }
+}
