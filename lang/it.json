@@ -425,6 +425,8 @@
     "changed_since_translated": "Modificati dopo la traduzione",
     "translated": "Tradotti",
     "nothing_translated_yet": "Ancora nessun testo tradotto.",
+    "nothing_missing_a_translation": "Nessun testo da tradurre.",
+    "nothing_changed_since_translated": "Nessun testo modificato dopo la traduzione.",
     "source": "originale",
     "out_of_date": "da aggiornare",
     "translate": "Traduci",

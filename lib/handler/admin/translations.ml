@@ -7,7 +7,8 @@ let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 let list =
   In.admin @@ fun access ->
   In.query
-  @@ pipe Encoding.Listing.decode (Service.list ~access)
+  @@ pipe Wire.Localised.decode_query (fun ctx (status, args) ->
+      Service.list ctx ~access status args)
   @@ Out.html Page.Admin.Translations.view
 
 let show (config : Config.t) =

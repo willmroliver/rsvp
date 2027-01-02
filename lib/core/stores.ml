@@ -198,9 +198,6 @@ end
 module type Texts = sig
   type db
 
-  val of_status :
-    db:db -> Localised.status -> Localised.((id, Text.t) text) list io
-
   val list :
     db:db ->
     Localised.status ->

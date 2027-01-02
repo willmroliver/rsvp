@@ -40,6 +40,8 @@ let translate language text t =
 
 type status = Untranslated | Stale | Translated
 
+let statuses = [ Untranslated; Stale; Translated ]
+
 let status t =
   List.fold_left
     (fun status language ->

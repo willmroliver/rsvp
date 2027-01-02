@@ -14,6 +14,27 @@ let pinned current fields =
        ~missing:(language_codec.encode current)
        language_codec fields language)
 
+let status_codec =
+  Codec.enum ~all:Domain.Localised.statuses (function
+    | Domain.Localised.Untranslated -> "untranslated"
+    | Stale -> "stale"
+    | Translated -> "translated")
+
+let status_query status =
+  [ (Encoding.Listing.filter, status_codec.encode status) ]
+
+let decode_query =
+  Field.strict
+    Encoding.Listing.[ filter; from; size ]
+    (fun fields ->
+      let open Decode in
+      let+ status =
+        Field.one
+          ~missing:(status_codec.encode Untranslated)
+          status_codec fields Encoding.Listing.filter
+      and+ args = Encoding.Listing.read fields in
+      (status, args))
+
 let decode =
   Field.strict (List.map language_codec.encode Language.all) (fun fields ->
       Ok

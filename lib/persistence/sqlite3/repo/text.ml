@@ -12,7 +12,6 @@ let decode (id, (source, ())) =
   |> Result.map_error (fun m -> Errors.one "source" (Invalid m))
 
 let by_id t = Expr.(T.id = i (Domain.Localised.Id.to_int t))
-let list ~db = select () |> collect db decode
 
 let of_ids ~db ids =
   select ()

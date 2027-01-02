@@ -132,6 +132,16 @@ let disconnect db =
   let module C = (val db : Caqti_lwt.CONNECTION) in
   Lwt_result.ok (C.disconnect ())
 
+let stored_texts ~db =
+  let module C = (val db : Caqti_lwt.CONNECTION) in
+  Lwt_result.bind
+    (C.collect_list
+       Caqti_request.Infix.(
+         (Caqti_type.unit ->* Caqti_type.int) "SELECT id FROM text ORDER BY id")
+       ()
+    |> Lwt_result.map_error (fun e -> Error.Backend (Caqti_error.show e)))
+    (fun ids -> Repo.Texts.of_ids ~db (List.map Domain.Localised.Id.of_int ids))
+
 let holds = function
   | Ok b -> b
   | Error e -> QCheck2.Test.fail_report (Error.to_string e)
@@ -393,7 +403,7 @@ let suite =
                      (One (options [ "Yes please"; "No thanks" ])))
               in
               let* _ = Repo.Mails.insert ~db (mail (leaf "Hello all")) in
-              let* texts = Repo.Texts.all ~db in
+              let* texts = stored_texts ~db in
               let* uses =
                 Port.all
                   (fun (t : (_, _) Domain.Localised.text) ->
@@ -427,7 +437,7 @@ let suite =
       case "deleting an event deletes its texts" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* before = Repo.Texts.all ~db in
+              let* before = stored_texts ~db in
               let* e = event db in
               let* f = form db e in
               let* _ =
@@ -436,7 +446,7 @@ let suite =
                      (One (options [ "Yes"; "No" ])))
               in
               let* () = Repo.Events.delete ~db e in
-              let* after = Repo.Texts.all ~db in
+              let* after = stored_texts ~db in
               Lwt_result.return
                 (Check.equal ~pp:string_of_int ~expected:(List.length before)
                    (List.length after))));
@@ -525,9 +535,9 @@ let suite =
           @@ with_db (fun db ->
               let* id = event db in
               let* e = Repo.Events.get ~db id in
-              let* before = Repo.Texts.all ~db in
+              let* before = stored_texts ~db in
               let* () = Repo.Events.update ~db e in
-              let* after = Repo.Texts.all ~db in
+              let* after = stored_texts ~db in
               Lwt_result.return (Check.equal ~expected:before after)));
       property ~count "a mail round-trips with its texts in every language"
         G.(
@@ -624,7 +634,7 @@ let suite =
                     description = None;
                   }
               in
-              let* texts = Repo.Texts.all ~db in
+              let* texts = stored_texts ~db in
               let* title =
                 lift
                   (List.find_opt
@@ -658,13 +668,13 @@ let suite =
       case "deleting a mail deletes its texts" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* before = Repo.Texts.all ~db in
+              let* before = stored_texts ~db in
               let* id =
                 Repo.Mails.insert ~db
                   (mail (Col (Proof.Lists.make (leaf "Hello") [ leaf "Bye" ])))
               in
               let* () = Repo.Mails.delete ~db id in
-              let* after = Repo.Texts.all ~db in
+              let* after = stored_texts ~db in
               Lwt_result.return (Check.equal ~expected:before after)));
       case "an event a mail shows is kept until the mail no longer shows it"
         (fun () ->
@@ -1721,7 +1731,7 @@ let suite =
           holds
           @@ with_db (fun db ->
               let* _ = Port.all (fun t -> Repo.Texts.insert ~db t) texts in
-              let* all = Repo.Texts.all ~db in
+              let* all = stored_texts ~db in
               let args : Encoding.Listing.args =
                 {
                   off = Option.get (Encoding.Listing.Offset.of_int off);
@@ -1734,16 +1744,14 @@ let suite =
                     Domain.Localised.status t.text = status)
                   all
               in
-              let* chosen =
+              let+ pages =
                 Port.all
-                  (fun status ->
-                    let+ texts = Repo.Texts.of_status ~db status in
-                    texts = expected status)
-                  Domain.Localised.[ Untranslated; Stale; Translated ]
+                  (fun status -> Repo.Texts.list ~db status args)
+                  Domain.Localised.statuses
               in
-              let+ page = Repo.Texts.list ~db Translated args in
-              List.for_all Fun.id chosen
-              && page = Gen.page args (expected Translated)));
+              List.for_all2
+                (fun status page -> page = Gen.page args (expected status))
+                Domain.Localised.statuses pages));
       property ~count:20 "an album round-trips with whoever it is for"
         G.(
           pair

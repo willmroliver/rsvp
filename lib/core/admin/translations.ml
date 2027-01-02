@@ -3,9 +3,8 @@ open Domain
 open Lwt_result.Syntax
 
 type view = {
-  untranslated : Localised.((id, Text.t) text) list;
-  stale : Localised.((id, Text.t) text) list;
-  translated : Localised.((id, Text.t) text) Encoding.Listing.page;
+  status : Localised.status;
+  texts : Localised.((id, Text.t) text) Encoding.Listing.page;
 }
 
 module Make
@@ -16,12 +15,9 @@ module Make
 struct
   open Context
 
-  let list ctx ~access:(_ : User.admin) args =
-    let db = ctx.db in
-    let* untranslated = S.Texts.of_status ~db Untranslated in
-    let* stale = S.Texts.of_status ~db Stale in
-    let+ translated = S.Texts.list ~db Translated args in
-    { untranslated; stale; translated }
+  let list ctx ~access:(_ : User.admin) status args =
+    let+ texts = S.Texts.list ~db:ctx.db status args in
+    { status; texts }
 
   let get ctx ~access:(_ : User.admin) id = S.Texts.get ~db:ctx.db id
   let use ctx ~access:(_ : User.admin) id = S.Texts.use ~db:ctx.db id
