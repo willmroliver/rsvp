@@ -133,6 +133,7 @@
     "email_me_a_code": "Email me a code",
     "enter_your_code": "Enter your code",
     "email_with_code_sent": "If {email} is on our list, we’ve sent it a code. It works for {minutes} minutes.",
+    "check_spam": "Can’t see it? Check your spam or promotions folder.",
     "code": "Code",
     "send_a_new_code": "Send a new code",
     "code_email_subject": "Your sign-in code",

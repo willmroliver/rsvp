@@ -133,6 +133,7 @@
     "email_me_a_code": "Inviami un codice",
     "enter_your_code": "Inserisci il codice",
     "email_with_code_sent": "Se {email} è nella nostra lista, gli abbiamo inviato un codice. Vale per {minutes} minuti.",
+    "check_spam": "Non lo trovi? Controlla la cartella spam o promozioni.",
     "code": "Codice",
     "send_a_new_code": "Invia un nuovo codice",
     "code_email_subject": "Il tuo codice di accesso",
