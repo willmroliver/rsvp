@@ -56,7 +56,7 @@ let ask (config : Config.t) (s : session) fields req =
   | Ok e -> (
       match%lwt
         sql req (fun ctx ->
-            Auth.Codes.create_for ctx ~now:(Auth.now ())
+            Auth.Otps.create_for ctx ~now:(Auth.now ())
               ~fresh:(Auth.fresh config e) s.user)
       with
       | Error err -> respond req (Failed err)
@@ -72,15 +72,15 @@ let confirm (config : Config.t) (s : session) e fields req =
   let shown ?notice entry =
     Out.html (Page.Welcome.contact ?notice (Checking e) Stayed) entry req
   in
-  match Encoding.Field.one Wire.Auth.code_codec fields Wire.Auth.code with
+  match Encoding.Field.one Wire.Auth.otp_codec fields Wire.Auth.otp with
   | Error errors -> shown (Entry.invalid fields errors)
-  | Ok code -> (
+  | Ok otp -> (
       match%lwt
         sql req (fun ctx ->
-            Auth.Codes.confirm ctx ~now:(Auth.now ())
-              ~matches:(fun (c : _ Domain.Code.t) ->
+            Auth.Otps.confirm ctx ~now:(Auth.now ())
+              ~matches:(fun (c : _ Domain.Otp.t) ->
                 Platform.Auth.Signed.equal c.digest
-                  (Auth.digest config e c.user code))
+                  (Auth.digest config e c.user otp))
               s.user e)
       with
       | Ok (Some user) ->

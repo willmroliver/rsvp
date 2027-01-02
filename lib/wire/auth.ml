@@ -32,10 +32,10 @@ let email = User.Model.name Domain.User.Email
 let decode_email =
   strict [ email ] (fun fields -> one Contact.email_codec fields email)
 
-let code = "code"
+let otp = "otp"
 let destination = "to"
 
-let code_codec =
+let otp_codec =
   Codec.
     {
       encode = Fun.id;
@@ -43,20 +43,20 @@ let code_codec =
         (fun v ->
           let digits = String.concat "" (String.split_on_char ' ' v) in
           if
-            String.length digits = Domain.Code.digits
+            String.length digits = Domain.Otp.digits
             && String.for_all (fun c -> c >= '0' && c <= '9') digits
           then Ok digits
-          else Error "not a code");
+          else Error "not an otp");
     }
 
 let encode_entered (e, c) =
-  [ (email, Contact.email_codec.encode e); (code, code_codec.encode c) ]
+  [ (email, Contact.email_codec.encode e); (otp, otp_codec.encode c) ]
 
 let decode_entered =
-  strict [ email; code ] (fun fields ->
+  strict [ email; otp ] (fun fields ->
       let open Decode in
       let+ e = one Contact.email_codec fields email
-      and+ c = one code_codec fields code in
+      and+ c = one otp_codec fields otp in
       (e, c))
 
 let encode (l : _ link) =

@@ -20,7 +20,7 @@ val theme : unit route
 val language : unit route
 val auth : string route
 val auth_email : unit route
-val auth_code : unit route
+val auth_otp : unit route
 val welcome_contact : unit route
 val stylesheet : string route
 val original : (Domain.Photo.digest * Domain.Photo.format) route

@@ -222,9 +222,9 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
               txt
                 (l.welcome.code_sent_to
                    ~email:(Domain.Contact.email_to_string email)
-                   ~minutes:Part.Code.minutes);
+                   ~minutes:Part.Otp.minutes);
             ]
-          :: Part.Code.inputs l email entry,
+          :: Part.Otp.inputs l email entry,
           [
             submit
               ~a:[ a_user_data "primary" "" ]

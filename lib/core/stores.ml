@@ -59,13 +59,13 @@ module type Passkeys = sig
   val delete : db:db -> User.id -> unit io
 end
 
-module type Codes = sig
+module type Otps = sig
   type db
 
-  val live : db:db -> now:int -> User.id list -> Code.(id t) list io
-  val recent : db:db -> now:int -> User.id -> Code.(id t) list io
-  val insert : db:db -> Code.(draft t) -> Code.id io
-  val update : db:db -> Code.(id t) -> unit io
+  val live : db:db -> now:int -> User.id list -> Otp.(id t) list io
+  val recent : db:db -> now:int -> User.id -> Otp.(id t) list io
+  val insert : db:db -> Otp.(draft t) -> Otp.id io
+  val update : db:db -> Otp.(id t) -> unit io
   val delete : db:db -> User.id -> unit io
 end
 

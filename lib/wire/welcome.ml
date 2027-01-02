@@ -93,7 +93,7 @@ let move profile fields (t : Domain.Welcome.t) =
 let contact_stage_codec =
   Codec.enum ~all:[ `Asking; `Checking ] (function
     | `Asking -> "email"
-    | `Checking -> "code")
+    | `Checking -> "otp")
 
 let contact_name = function
   | Domain.Welcome.Asking -> contact_stage_codec.encode `Asking

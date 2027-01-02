@@ -32,7 +32,7 @@ let auth =
   Param { before = [ "auth" ]; after = []; codec = Encoding.Codec.identity }
 
 let auth_email = Static [ "auth"; "email" ]
-let auth_code = Static [ "auth"; "code" ]
+let auth_otp = Static [ "auth"; "otp" ]
 let welcome_contact = Static [ "welcome"; "contact" ]
 
 let stylesheet =

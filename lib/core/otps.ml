@@ -7,28 +7,26 @@ module Make
     (S : sig
       module Links : Stores.Links with type db = Context.db
       module Users : Stores.Users with type db = Context.db
-      module Codes : Stores.Codes with type db = Context.db
+      module Otps : Stores.Otps with type db = Context.db
     end) =
 struct
   open Context
 
   let create_for ctx ~now ~fresh (u : User.t) =
-    let* recent = S.Codes.recent ~db:ctx.db ~now u.id in
-    let code, digest = fresh u.id in
-    match Code.make ~now ~user:u.id ~digest recent with
+    let* recent = S.Otps.recent ~db:ctx.db ~now u.id in
+    let otp, digest = fresh u.id in
+    match Otp.make ~now ~user:u.id ~digest recent with
     | Some c ->
-        Lwt_result.map (fun _ -> Some (u, code)) (S.Codes.insert ~db:ctx.db c)
+        Lwt_result.map (fun _ -> Some (u, otp)) (S.Otps.insert ~db:ctx.db c)
     | None -> Lwt_result.return None
 
   let check ctx ~matches live =
     match List.find_opt matches live with
-    | Some (c : _ Code.t) ->
-        let+ () = S.Codes.delete ~db:ctx.db c.user in
+    | Some (c : _ Otp.t) ->
+        let+ () = S.Otps.delete ~db:ctx.db c.user in
         Some c
     | None ->
-        let+ () =
-          each (fun c -> S.Codes.update ~db:ctx.db (Code.tried c)) live
-        in
+        let+ () = each (fun c -> S.Otps.update ~db:ctx.db (Otp.tried c)) live in
         None
 
   let create ctx ~now ~fresh email =
@@ -39,7 +37,7 @@ struct
   let verify ctx ~now ~matches email =
     let* people = S.Links.of_email ~db:ctx.db email in
     let* live =
-      S.Codes.live ~db:ctx.db ~now
+      S.Otps.live ~db:ctx.db ~now
         (List.map (fun ((u : User.t), _) -> u.id) people)
     in
     let* checked = check ctx ~matches live in
@@ -57,7 +55,7 @@ struct
         | None -> Lwt_result.fail Error.Not_found)
 
   let confirm ctx ~now ~matches (u : User.t) email =
-    let* live = S.Codes.live ~db:ctx.db ~now [ u.id ] in
+    let* live = S.Otps.live ~db:ctx.db ~now [ u.id ] in
     let* checked = check ctx ~matches live in
     match checked with
     | None -> Lwt_result.return None

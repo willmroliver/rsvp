@@ -3,7 +3,7 @@ open Persistence.Sqlite3
 module G = QCheck2.Gen
 module Lists = Proof.Lists
 module Error = Port.Error
-module Codes = Core.Codes.Make (Migrate.Context) (Stores)
+module Otps = Core.Otps.Make (Migrate.Context) (Stores)
 open Lwt_result.Syntax
 
 let proof =
@@ -14,13 +14,13 @@ let proof =
       G.map (fun n -> Domain.Auth.Passkey (Domain.Passkey.Id.of_int n)) Gen.id;
     ]
 
-let code user = Printf.sprintf "%06d" (Domain.User.Id.to_int user)
-let fresh user = (code user, "digest-" ^ code user)
-let matches given (c : _ Domain.Code.t) = c.digest = "digest-" ^ given
+let otp user = Printf.sprintf "%06d" (Domain.User.Id.to_int user)
+let fresh user = (otp user, "digest-" ^ otp user)
+let matches given (c : _ Domain.Otp.t) = c.digest = "digest-" ^ given
 let now = 1_000_000
 
-let issued user expires : Domain.Code.(id t) =
-  { id = Domain.Code.Id.of_int 1; user; digest = ""; expires; tries = 0 }
+let issued user expires : Domain.Otp.(id t) =
+  { id = Domain.Otp.Id.of_int 1; user; digest = ""; expires; tries = 0 }
 
 let shared db =
   let* h = Auth_test.household db 3 in
@@ -110,19 +110,19 @@ let suite =
               | Ok _ | Error _ -> false)
             Domain.User.sign_ins);
       property
-        "a code email shows each code plainly, and one for signing in links to \
-         the code page with it filled in"
+        "a otp email shows each otp plainly, and one for signing in links to \
+         the otp page with it filled in"
         G.(pair Gen.email (list_size (int_range 1 3) (int_range 0 999_999)))
         (fun (email, numbers) ->
-          let codes =
+          let otps =
             List.mapi
               (fun i n -> ("Guest" ^ string_of_int i, Printf.sprintf "%06d" n))
               numbers
           in
           let m =
-            Page.Mail.code Lang.en_gb
+            Page.Mail.otp Lang.en_gb
               ~origin:(Uri.of_string "https://example.com")
-              Sign_in email codes
+              Sign_in email otps
           in
           let links =
             List.filter_map
@@ -138,33 +138,33 @@ let suite =
               (String.split_on_char '\n' m.text)
           in
           let confirming =
-            Page.Mail.code Lang.en_gb
+            Page.Mail.otp Lang.en_gb
               ~origin:(Uri.of_string "https://example.com")
-              Confirm email codes
+              Confirm email otps
           in
-          links = List.map (fun (_, c) -> Ok (email, c)) codes
+          links = List.map (fun (_, c) -> Ok (email, c)) otps
           && (not (contains confirming.text "https://"))
           && List.for_all
                (fun (_, c) -> List.mem c (String.split_on_char '\n' m.text))
-               codes);
+               otps);
       property "a session's proof reads back as written" proof (fun p ->
           Wire.Auth.proof_codec.decode (Wire.Auth.proof_codec.encode p) = Ok p);
       case "an older session's key reads as a passkey" (fun () ->
           Check.equal
             ~expected:(Ok (Domain.Auth.Passkey (Domain.Passkey.Id.of_int 12)))
             (Wire.Auth.proof_codec.decode "12"));
-      case "a person may ask for three codes an hour" (fun () ->
+      case "a person may ask for three otps an hour" (fun () ->
           let a = Domain.User.Id.of_int 1 and b = Domain.User.Id.of_int 2 in
-          let made codes =
+          let made otps =
             Option.is_some
-              (Domain.Code.make ~now ~user:a ~digest:""
+              (Domain.Otp.make ~now ~user:a ~digest:""
                  (List.filter
-                    (fun (c : _ Domain.Code.t) ->
-                      c.user = a && Domain.Code.recent ~now c)
-                    codes))
+                    (fun (c : _ Domain.Otp.t) ->
+                      c.user = a && Domain.Otp.recent ~now c)
+                    otps))
           in
-          let soon = now + Domain.Code.lifetime in
-          let long_ago = now - Domain.Code.hour in
+          let soon = now + Domain.Otp.lifetime in
+          let long_ago = now - Domain.Otp.hour in
           Check.all
             [
               Check.holds "with none" (made []);
@@ -178,31 +178,31 @@ let suite =
                    [ issued a long_ago; issued a long_ago; issued a long_ago ]);
             ]);
       case
-        "an emailed code signs in the person it was sent to, once, and they \
+        "an emailed otp signs in the person it was sent to, once, and they \
          then sign in by email" (fun () ->
           Auth_test.outcome
           @@ Auth_test.with_db (fun db ->
               let* ctx, a, b, email = shared db in
-              let* sent = Codes.create ctx ~now ~fresh email in
+              let* sent = Otps.create ctx ~now ~fresh email in
               let* wrong =
                 Lwt.bind
-                  (Codes.verify ctx ~now ~matches:(matches "999999") email)
+                  (Otps.verify ctx ~now ~matches:(matches "999999") email)
                   refused
               in
               let* person, _ =
                 accepted
-                  (Codes.verify ctx ~now ~matches:(matches (code b.id)) email)
+                  (Otps.verify ctx ~now ~matches:(matches (otp b.id)) email)
               in
               let* again =
                 Lwt.bind
-                  (Codes.verify ctx ~now ~matches:(matches (code b.id)) email)
+                  (Otps.verify ctx ~now ~matches:(matches (otp b.id)) email)
                   refused
               in
               let* reloaded = Repo.User.get ~db b.id in
               let* other = Repo.User.get ~db a.id in
               let* first, _ =
                 accepted
-                  (Codes.verify ctx ~now ~matches:(matches (code a.id)) email)
+                  (Otps.verify ctx ~now ~matches:(matches (otp a.id)) email)
               in
               Lwt_result.return
                 (Check.all
@@ -210,41 +210,41 @@ let suite =
                      Check.equal ~expected:[ a.id; b.id ]
                        (List.sort compare
                           (List.map (fun ((u : Domain.User.t), _) -> u.id) sent));
-                     Check.holds "a wrong code is refused" wrong;
+                     Check.holds "a wrong otp is refused" wrong;
                      Check.equal ~expected:b.id person.id;
-                     Check.holds "a used code is refused" again;
-                     Check.holds "who used a code signs in by email"
+                     Check.holds "a used otp is refused" again;
+                     Check.holds "who used a otp signs in by email"
                        (reloaded.sign_in = Email);
                      Check.holds "who didn't still signs in by link"
                        (other.sign_in = Link);
                      Check.equal ~expected:a.id first.id;
                    ])));
-      case "a code stops working after five wrong tries, or once it expires"
+      case "a otp stops working after five wrong tries, or once it expires"
         (fun () ->
           Auth_test.outcome
           @@ Auth_test.with_db (fun db ->
               let* ctx, a, _, email = shared db in
-              let* _ = Codes.create ctx ~now ~fresh email in
+              let* _ = Otps.create ctx ~now ~fresh email in
               let* () =
                 Port.each
                   (fun _ ->
                     Lwt.map
                       (fun _ -> Ok ())
-                      (Codes.verify ctx ~now ~matches:(matches "999999") email))
-                  (List.init Domain.Code.attempts Fun.id)
+                      (Otps.verify ctx ~now ~matches:(matches "999999") email))
+                  (List.init Domain.Otp.attempts Fun.id)
               in
               let* tried =
                 Lwt.bind
-                  (Codes.verify ctx ~now ~matches:(matches (code a.id)) email)
+                  (Otps.verify ctx ~now ~matches:(matches (otp a.id)) email)
                   refused
               in
-              let later = now + Domain.Code.hour in
-              let* _ = Codes.create ctx ~now:later ~fresh email in
+              let later = now + Domain.Otp.hour in
+              let* _ = Otps.create ctx ~now:later ~fresh email in
               let* expired =
                 Lwt.bind
-                  (Codes.verify ctx
-                     ~now:(later + Domain.Code.lifetime)
-                     ~matches:(matches (code a.id))
+                  (Otps.verify ctx
+                     ~now:(later + Domain.Otp.lifetime)
+                     ~matches:(matches (otp a.id))
                      email)
                   refused
               in
@@ -255,7 +255,7 @@ let suite =
                      Check.holds "ten minutes end it" expired;
                    ])));
       case
-        "confirming a code makes its address the person's email and how they \
+        "confirming a otp makes its address the person's email and how they \
          sign in" (fun () ->
           Auth_test.outcome
           @@ Auth_test.with_db (fun db ->
@@ -263,39 +263,39 @@ let suite =
               let fresh_address =
                 Result.get_ok (Domain.Contact.parse_email "new@example.com")
               in
-              let* sent = Codes.create_for ctx ~now ~fresh a in
+              let* sent = Otps.create_for ctx ~now ~fresh a in
               let* wrong =
                 Lwt.bind
-                  (Codes.confirm ctx ~now ~matches:(matches "999999") a
+                  (Otps.confirm ctx ~now ~matches:(matches "999999") a
                      fresh_address)
                   refused
               in
               let* confirmed =
                 accepted
-                  (Codes.confirm ctx ~now
-                     ~matches:(matches (code a.id))
+                  (Otps.confirm ctx ~now
+                     ~matches:(matches (otp a.id))
                      a fresh_address)
               in
               let* reloaded = Repo.User.get ~db a.id in
               Lwt_result.return
                 (Check.all
                    [
-                     Check.holds "a code was sent" (Option.is_some sent);
-                     Check.holds "a wrong code is refused" wrong;
+                     Check.holds "a otp was sent" (Option.is_some sent);
+                     Check.holds "a wrong otp is refused" wrong;
                      Check.holds "the address is theirs"
                        (reloaded.profile.email = Some fresh_address);
                      Check.holds "they sign in by email"
                        (reloaded.sign_in = Email);
                      Check.holds "as returned" (confirmed = reloaded);
                    ])));
-      case "nobody is sent more than three codes an hour" (fun () ->
+      case "nobody is sent more than three otps an hour" (fun () ->
           Auth_test.outcome
           @@ Auth_test.with_db (fun db ->
               let* ctx, _, _, email = shared db in
               let* sent =
                 Port.all
-                  (fun _ -> Codes.create ctx ~now ~fresh email)
-                  (List.init (Domain.Code.hourly + 1) Fun.id)
+                  (fun _ -> Otps.create ctx ~now ~fresh email)
+                  (List.init (Domain.Otp.hourly + 1) Fun.id)
               in
               Lwt_result.return
                 (Check.equal ~expected:[ 2; 2; 2; 0 ]

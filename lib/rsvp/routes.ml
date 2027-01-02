@@ -10,10 +10,10 @@ let pages (config : Config.t) =
        get Path.choose (Handler.Auth.select_user config);
        post Path.choose (Handler.Auth.choose config);
        get Path.auth_email (Handler.Auth.email config);
-       get Path.auth_code Handler.Auth.enter_otp;
+       get Path.auth_otp Handler.Auth.enter_otp;
        get Path.auth (Handler.Auth.sign_in config);
        post Path.auth_email (Handler.Auth.request_otp config);
-       post Path.auth_code (Handler.Auth.verify_otp config);
+       post Path.auth_otp (Handler.Auth.verify_otp config);
        post Path.theme Handler.Site.theme;
        post Path.language Handler.Site.language;
        get Path.responses Handler.Responses.show;

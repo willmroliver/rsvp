@@ -1,20 +1,20 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-module T = Table.Code
+module T = Table.Otp
 
 type db = Caqti_lwt.connection
 
 let decode (id, (user_id, (digest, (expires, (tries, ()))))) =
   Ok
     ({
-       id = Domain.Code.Id.of_int id;
+       id = Domain.Otp.Id.of_int id;
        user = Domain.User.Id.of_int user_id;
        digest;
        expires;
        tries;
      }
-      : _ Domain.Code.t)
+      : _ Domain.Otp.t)
 
 let of_users ~db users =
   Query.select
@@ -24,12 +24,12 @@ let of_users ~db users =
   |> collect db decode
 
 let live ~db ~now users =
-  Lwt_result.map (List.filter (Domain.Code.live ~now)) (of_users ~db users)
+  Lwt_result.map (List.filter (Domain.Otp.live ~now)) (of_users ~db users)
 
 let recent ~db ~now u =
-  Lwt_result.map (List.filter (Domain.Code.recent ~now)) (of_users ~db [ u ])
+  Lwt_result.map (List.filter (Domain.Otp.recent ~now)) (of_users ~db [ u ])
 
-let insert ~db (c : Domain.Code.(draft t)) =
+let insert ~db (c : Domain.Otp.(draft t)) =
   Query.insert ~table:T.table
     ~values:
       Expr.
@@ -40,11 +40,11 @@ let insert ~db (c : Domain.Code.(draft t)) =
           T.tries := i c.tries;
         ]
   |> Sql.insert db
-  |> Lwt_result.map Domain.Code.Id.of_int
+  |> Lwt_result.map Domain.Otp.Id.of_int
 
-let update ~db (c : Domain.Code.(id t)) =
+let update ~db (c : Domain.Otp.(id t)) =
   Query.update ~table:T.table ~set:Expr.[ T.tries := i c.tries ]
-  |> Query.where Expr.(T.id = i (Domain.Code.Id.to_int c.id))
+  |> Query.where Expr.(T.id = i (Domain.Otp.Id.to_int c.id))
   |> exec db
 
 let delete ~db u =

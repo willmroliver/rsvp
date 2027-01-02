@@ -24,7 +24,8 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let photo_users = [ "DROP TABLE photo_user" ] in
+  let otps = [ "ALTER TABLE otp RENAME TO code" ] in
+  let photo_users = otps @ [ "DROP TABLE photo_user" ] in
   let tags = photo_users @ [ "DROP TABLE user_tag"; "DROP TABLE tag" ] in
   let last_names =
     tags
@@ -65,6 +66,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.15", otps);
     ("1.0.14", photo_users);
     ("1.0.13", tags);
     ("1.0.12", last_names);
@@ -94,9 +96,11 @@ let version db =
   Sql.value db Caqti_type.string ("SELECT version FROM " ^ versions)
 
 let schema db =
-  Sql.value db Caqti_type.string
-    "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master ORDER \
-     BY name)"
+  Lwt_result.map
+    (fun sql -> String.concat "" (String.split_on_char '"' sql))
+    (Sql.value db Caqti_type.string
+       "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master \
+        ORDER BY name)")
 
 let added = " DEFAULT '" ^ Wire.User.sign_in_codec.encode Link ^ "'"
 

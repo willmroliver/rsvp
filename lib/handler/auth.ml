@@ -1,7 +1,7 @@
 open Common
 module Service = Core.Links.Make (Context) (Persistence.Sqlite3.Stores)
 module Responses = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
-module Codes = Core.Codes.Make (Context) (Persistence.Sqlite3.Stores)
+module Otps = Core.Otps.Make (Context) (Persistence.Sqlite3.Stores)
 
 let home = Path.link Path.home ()
 
@@ -102,38 +102,37 @@ let choose config =
 
 let now () = int_of_float (Unix.time ())
 
-let digest (config : Config.t) email user code =
+let digest (config : Config.t) email user otp =
   Platform.Auth.Signed.mac ~secret:config.secret
     ~purpose:
-      (String.concat "-"
-         [ "code"; Wire.Contact.email_codec.encode email; code ])
+      (String.concat "-" [ "otp"; Wire.Contact.email_codec.encode email; otp ])
     (Domain.User.Id.to_int user)
 
 let fresh config email user =
-  let code = Platform.Auth.Code.fresh ~digits:Domain.Code.digits in
-  (code, digest config email user code)
+  let otp = Platform.Auth.Otp.fresh ~digits:Domain.Otp.digits in
+  (otp, digest config email user otp)
 
-let send_otp (config : Config.t) req purpose email codes =
-  match codes with
+let send_otp (config : Config.t) req purpose email otps =
+  match otps with
   | [] -> ()
   | _ :: _ ->
       Lwt.async (fun () ->
           match%lwt
             Mail.deliver config
-              (Page.Mail.code (lang req) ~origin:config.origin purpose email
+              (Page.Mail.otp (lang req) ~origin:config.origin purpose email
                  (List.map
-                    (fun ((u : Domain.User.t), code) ->
-                      (Domain.Text.to_string u.profile.first_name, code))
-                    codes))
+                    (fun ((u : Domain.User.t), otp) ->
+                      (Domain.Text.to_string u.profile.first_name, otp))
+                    otps))
           with
           | Ok () -> Lwt.return_unit
           | Error reason ->
-              Dream.log "sign-in codes for users %s not sent: %s"
+              Dream.log "sign-in otps for users %s not sent: %s"
                 (String.concat ", "
                    (List.map
                       (fun ((u : Domain.User.t), _) ->
                         string_of_int (Domain.User.Id.to_int u.id))
-                      codes))
+                      otps))
                 reason;
               Lwt.return_unit)
 
@@ -156,39 +155,38 @@ let request_otp config =
   | Ok e -> (
       match%lwt
         sql req (fun ctx ->
-            Codes.create ctx ~now:(now ()) ~fresh:(fresh config e) e)
+            Otps.create ctx ~now:(now ()) ~fresh:(fresh config e) e)
       with
       | Error err -> respond req (Failed err)
-      | Ok codes ->
-          send_otp config req Sign_in e codes;
-          Out.html (Page.Sign_in.code ?notice:None) e req)
+      | Ok otps ->
+          send_otp config req Sign_in e otps;
+          Out.html (Page.Sign_in.otp ?notice:None) e req)
 
 let enter_otp =
   In.query @@ fun fields req ->
   match Wire.Auth.decode_entered fields with
   | Error _ -> Out.to_route Path.auth_email () req
-  | Ok (e, code) ->
+  | Ok (e, otp) ->
       Out.html
-        (Page.Sign_in.code ~entry:(Entry.of_values [ (Wire.Auth.code, code) ]))
+        (Page.Sign_in.otp ~entry:(Entry.of_values [ (Wire.Auth.otp, otp) ]))
         e req
 
 let verify_otp config =
   In.form @@ fun fields req ->
   match Wire.Auth.decode_entered fields with
   | Error _ -> Out.to_route Path.auth_email () req
-  | Ok (e, code) -> (
+  | Ok (e, otp) -> (
       match%lwt
         sql req (fun ctx ->
-            Codes.verify ctx ~now:(now ())
-              ~matches:(fun (c : _ Domain.Code.t) ->
-                Platform.Auth.Signed.equal c.digest
-                  (digest config e c.user code))
+            Otps.verify ctx ~now:(now ())
+              ~matches:(fun (c : _ Domain.Otp.t) ->
+                Platform.Auth.Signed.equal c.digest (digest config e c.user otp))
               e)
       with
       | Ok (Some (u, l)) -> enter config ~user:(u, Email) l req
       | Ok None ->
           Out.html
-            (Page.Sign_in.code ~notice:(fun l -> l.notice.code_wrong))
+            (Page.Sign_in.otp ~notice:(fun l -> l.notice.code_wrong))
             e req
       | Error err -> respond req (Failed err))
 

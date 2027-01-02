@@ -6,7 +6,7 @@ type block =
   | Header of Domain.Mail.level * string
   | Paragraph of string list
   | Rows of (string * string) Lists.non_empty
-  | Code of string
+  | Otp of string
   | Button of string * string
   | Image of { src : string; alt : string; dims : Domain.Photo.dims }
   | Divider
@@ -132,7 +132,7 @@ let rec block = function
         | H6 -> h6 ~a [ txt title ]);
       ]
   | Divider -> [ div ~a:[ style [ margin Space.[ lg; 0 ] ] ] [ ornament ] ]
-  | Code code ->
+  | Otp otp ->
       [
         p
           ~a:
@@ -147,7 +147,7 @@ let rec block = function
                   "color:" ^ Colour.text;
                 ];
             ]
-          [ txt code ];
+          [ txt otp ];
       ]
   | Columns columns ->
       let width = "width:" ^ string_of_int (100 / Lists.length columns) ^ "%" in
@@ -410,7 +410,7 @@ let rec plain = function
       let row (label, value) = label ^ ": " ^ value in
       [ String.concat "\n" (row head :: List.map (fun r -> "  " ^ row r) tail) ]
   | Button (label, url) -> [ label ^ ":\n" ^ url ]
-  | Code code -> [ code ]
+  | Otp otp -> [ otp ]
   | Image { alt; _ } -> [ "[" ^ alt ^ "]" ]
   | Divider -> [ Platform.Ui.Ornament.glyph ]
   | Columns columns ->
@@ -529,9 +529,9 @@ let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
 
 type purpose = Sign_in | Confirm
 
-let code (l : Lang.t) ~origin purpose email codes : Platform.Mail.t =
+let otp (l : Lang.t) ~origin purpose email otps : Platform.Mail.t =
   let subject = l.sign_in.code_email_subject in
-  let button label code =
+  let button label otp =
     match purpose with
     | Sign_in ->
         [
@@ -539,27 +539,27 @@ let code (l : Lang.t) ~origin purpose email codes : Platform.Mail.t =
             ( label,
               Uri.to_string
                 (Uri.with_query'
-                   (Path.absolute origin (Path.link Path.auth_code ()))
-                   (Wire.Auth.encode_entered (email, code))) );
+                   (Path.absolute origin (Path.link Path.auth_otp ()))
+                   (Wire.Auth.encode_entered (email, otp))) );
         ]
     | Confirm -> []
   in
   let blocks =
     Paragraph [ l.sign_in.code_email_intro ]
     ::
-    (match codes with
-    | [ (_, code) ] -> Code code :: button l.sign_in.title code
+    (match otps with
+    | [ (_, otp) ] -> Otp otp :: button l.sign_in.title otp
     | people ->
         List.concat_map
-          (fun (name, code) ->
-            Paragraph [ name ] :: Code code
-            :: button (l.sign_in.sign_in_as ~name) code)
+          (fun (name, otp) ->
+            Paragraph [ name ] :: Otp otp
+            :: button (l.sign_in.sign_in_as ~name) otp)
           people)
     @ [
         Paragraph
           [
             l.sign_in.code_expires
-              ~minutes:(string_of_int (Domain.Code.lifetime / 60));
+              ~minutes:(string_of_int (Domain.Otp.lifetime / 60));
           ];
       ]
   in
