@@ -132,7 +132,7 @@ let view focus ({ form = f; event; answers } : Core.Admin.Forms.view)
     ~actions:
       (Forms.button_link
          (Path.with_query
-            (Wire.Selection.encode
+            (Wire.Filter.encode
                { scope = Form f.id; question = None; option = None })
             (Path.link Path.admin_answers ()))
          [ Icon.(view ClipboardTextOutline); txt ctx.lang.forms.answers ]

@@ -24,8 +24,8 @@ let of_ids ~db ids = Lwt_result.bind (Household.of_ids ~db ids) (assemble ~db)
 let of_users ~db users =
   Lwt_result.bind (Household.of_users ~db users) (assemble ~db)
 
-let list ~db selection args =
-  let* page = Household.list ~db selection args in
+let list ~db filter args =
+  let* page = Household.list ~db filter args in
   let* items = assemble ~db page.items in
   Lwt_result.return { page with items }
 

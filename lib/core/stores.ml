@@ -6,7 +6,7 @@ module type Households = sig
 
   val list :
     db:db ->
-    Household.selection ->
+    Household.filter ->
     Encoding.Listing.args ->
     Household.t Encoding.Listing.page io
 
@@ -252,7 +252,7 @@ module type Photos = sig
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.filter ->
+    Photo.subject ->
     Photo.(id t) list io
 
   val list :
@@ -262,7 +262,7 @@ module type Photos = sig
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.filter ->
+    Photo.subject ->
     Encoding.Listing.args ->
     Photo.(id t) Encoding.Listing.page io
 
@@ -273,7 +273,7 @@ module type Photos = sig
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.filter ->
+    Photo.subject ->
     Photo.id ->
     (Photo.(id t) option * Photo.(id t) option) option io
 

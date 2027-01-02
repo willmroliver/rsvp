@@ -68,7 +68,7 @@ let shown :
       _ Domain.Event.t,
       _ Domain.Photo.Album.t,
       _ Domain.Form.t )
-    Domain.Photo.filter ->
+    Domain.Photo.subject ->
     bool Expr.t = function
   | Everything -> Expr.true_
   | Uploaded_by u -> Expr.(T.uploader_id = i (Domain.User.Id.to_int u.id))

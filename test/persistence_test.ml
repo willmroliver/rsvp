@@ -990,11 +990,11 @@ let suite =
                     Lwt_result.return (p, invited, tagged > 0))
                   households
               in
-              let shown selection =
+              let shown filter =
                 Lwt_result.map
                   (fun (page : _ Encoding.Listing.page) ->
                     List.map (fun (h : Domain.Household.t) -> h.id) page.items)
-                  (Repo.Households.list ~db selection
+                  (Repo.Households.list ~db filter
                      {
                        Encoding.Listing.default with
                        lim = Encoding.Listing.Limit.clamp 100;

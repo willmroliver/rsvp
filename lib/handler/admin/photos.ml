@@ -6,9 +6,8 @@ let list =
   In.query
   @@ pipe
        (fun q ->
-         Result.map (fun args -> (Wire.Photo.selection q, args)) (paged q))
-       (fun ctx (selection, args) ->
-         Service.overview ctx ~access selection args)
+         Result.map (fun args -> (Wire.Photo.read_filter q, args)) (paged q))
+       (fun ctx (filter, args) -> Service.overview ctx ~access filter args)
   @@ Out.html Page.Admin.Photos.list
 
 let create (config : Config.t) =
@@ -20,8 +19,8 @@ let create (config : Config.t) =
     (Uploads.uploaded (Path.link Path.admin_photos ()) refused)
     uploads
 
-let with_selection query path =
-  Page.Part.Photo.with_selection (Wire.Photo.selection query) path
+let with_filter query path =
+  Page.Part.Photo.with_filter (Wire.Photo.read_filter query) path
 
 module Users = Core.Admin.Photo_users.Make (Context) (Uploads.Stores)
 
@@ -30,7 +29,7 @@ let load ctx ~access query id =
   let search =
     Result.value (Wire.Photo.search query) ~default:Wire.Photo.everyone
   in
-  let* v = Service.get ctx ~access (Wire.Photo.selection query) id in
+  let* v = Service.get ctx ~access (Wire.Photo.read_filter query) id in
   let+ listing = Users.list ctx ~access id search.term search.args in
   (v, listing)
 
@@ -56,7 +55,7 @@ let apply route change =
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
        (Path.with_query
-          (Wire.Photo.selection_query (Wire.Photo.selection query)
+          (Wire.Photo.filter_query (Wire.Photo.read_filter query)
           @ Wire.Photo.search_query
               (Result.value (Wire.Photo.search query)
                  ~default:Wire.Photo.everyone))
@@ -80,7 +79,7 @@ let update =
          Service.update ~access:(Core.Photos.Admin access) ctx id caption)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
-       (with_selection query (Path.link Path.admin_photo id))
+       (with_filter query (Path.link Path.admin_photo id))
 
 let delete (config : Config.t) =
   In.admin @@ fun access ->
@@ -106,7 +105,7 @@ let update_albums =
       Service.update_albums ctx ~access id albums)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
-       (with_selection query (Path.link Path.admin_photo id))
+       (with_filter query (Path.link Path.admin_photo id))
 
 module Albums = Core.Albums.Make (Context) (Uploads.Stores)
 
@@ -116,13 +115,13 @@ let added =
   @@ pipe
        (fun fields ->
          Result.map
-           (fun album -> (album, Wire.Photo.selection fields))
+           (fun album -> (album, Wire.Photo.read_filter fields))
            (Encoding.Field.one Wire.Photo.Album.id_codec fields
               Wire.Photo.Album.selected))
-       (fun ctx (album, selection) ->
+       (fun ctx (album, filter) ->
          Lwt_result.map
            (fun () -> album)
-           (Albums.add_selection ctx ~access album selection))
+           (Albums.add_matching ctx ~access album filter))
   @@ Out.redirect
        ~notice:(fun l -> l.notice.photos_added)
        (Path.link Path.admin_album)

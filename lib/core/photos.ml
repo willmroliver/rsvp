@@ -4,9 +4,9 @@ open Lwt_result.Syntax
 module Album = Photo.Album
 
 type subject =
-  (User.t, Household.t, Event.(id t), Album.(id t), Form.(id t)) Photo.filter
+  (User.t, Household.t, Event.(id t), Album.(id t), Form.(id t)) Photo.subject
 
-let selection : subject -> Photo.selection = function
+let filter : subject -> Photo.filter = function
   | Everything -> Everything
   | Uploaded_by u -> Uploaded_by u.id
   | Household h -> Household h.id
@@ -16,7 +16,7 @@ let selection : subject -> Photo.selection = function
   | Users u -> Users u.id
 
 type overview = {
-  selection : Photo.selection;
+  filter : Photo.filter;
   photos : Photo.(id t) Encoding.Listing.page;
   uploads : (Household.t * (User.t * int) Proof.Lists.non_empty) list;
   events : Event.(id t) list;
@@ -81,7 +81,7 @@ struct
         | Error e -> Error e)
       r
 
-  let resolve ctx : Photo.selection -> subject io =
+  let resolve ctx : Photo.filter -> subject io =
     let db = ctx.db in
     function
     | Everything -> Lwt_result.return Photo.Everything
@@ -110,18 +110,18 @@ struct
     let+ uploader = uploader ctx photo in
     { from; photo; uploader; before; after }
 
-  let overview ctx ~access:(_ : User.admin) selection args =
+  let overview ctx ~access:(_ : User.admin) filter args =
     let* uploads = S.Photos.uploads ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
     let* albums = S.Albums.list ~db:ctx.db in
     let* forms = S.Forms.with_photos ~db:ctx.db in
-    let* subject = resolve ctx selection in
+    let* subject = resolve ctx filter in
     let+ photos = S.Photos.list ~db:ctx.db subject args in
-    { selection; photos; uploads; events; albums; forms }
+    { filter; photos; uploads; events; albums; forms }
 
-  let get ctx ~access:(_ : User.admin) selection id =
+  let get ctx ~access:(_ : User.admin) filter id =
     let* photo = S.Photos.get ~db:ctx.db id in
-    let* subject = resolve ctx selection in
+    let* subject = resolve ctx filter in
     let* found = S.Photos.around ~db:ctx.db subject id in
     let* subject, neighbours =
       match found with

@@ -1,10 +1,10 @@
 open Tyxml.Html
 open Platform.Ui
-module Selection = Wire.Selection
-module Ordinal = Selection.Ordinal
+module Filter = Wire.Filter
+module Ordinal = Filter.Ordinal
 
-let link (selection : Selection.t) =
-  Path.with_query (Selection.encode selection) (Path.link Path.admin_answers ())
+let link (filter : Filter.t) =
+  Path.with_query (Filter.encode filter) (Path.link Path.admin_answers ())
 
 let actions (l : Lang.t) (v : Core.Admin.Responses.answers) =
   Option.fold ~none:[]
@@ -22,7 +22,7 @@ let actions (l : Lang.t) (v : Core.Admin.Responses.answers) =
             (Path.link Path.admin_event e.id)
             [ Icon.(view Pencil); txt l.answers.edit_event ];
           Forms.button_link
-            (Path.with_query (Selection.for_event e.id)
+            (Path.with_query (Filter.for_event e.id)
                (Path.link Path.admin_responses ()))
             [ Icon.(view AccountCheckOutline); txt l.nav.responses ];
         ])
@@ -36,11 +36,11 @@ let title (l : Lang.t) (v : Core.Admin.Responses.answers) =
 
 let preview = 12
 
-let view (v : Core.Admin.Responses.answers) (selection : Selection.t)
+let view (v : Core.Admin.Responses.answers) (filter : Filter.t)
     (ctx : Common.Context.t) =
   let answers = v.answers in
   let at ?option q =
-    link { selection with question = Some (Domain.Form.Question.id q); option }
+    link { filter with question = Some (Domain.Form.Question.id q); option }
   in
   let chart ?chosen (Domain.Form.Question.Question q as question) groups =
     match q.kind with
@@ -50,7 +50,7 @@ let view (v : Core.Admin.Responses.answers) (selection : Selection.t)
              (fun (u, t) -> (Domain.User.full_name u, Domain.Text.to_string t))
              (Domain.Form.Answer.written question v.audience answers))
     | Photos -> (
-        let selection =
+        let answered =
           Option.fold ~none:Domain.Photo.Everything
             ~some:(fun (f : _ Domain.Form.t) -> Domain.Photo.Answered f.id)
             v.form
@@ -60,12 +60,12 @@ let view (v : Core.Admin.Responses.answers) (selection : Selection.t)
         | photos ->
             Stack.view
               [
-                Part.Photo.grid ctx ~link:(Photos.photo selection)
+                Part.Photo.grid ctx ~link:(Photos.photo answered)
                   (List.filteri (fun i _ -> i < preview) photos);
                 p
                   [
                     Forms.button_link
-                      (Part.Photo.with_selection selection
+                      (Part.Photo.with_filter answered
                          (Path.link Path.admin_photos ()))
                       [
                         Icon.(view ImageMultipleOutline);
@@ -112,11 +112,11 @@ let view (v : Core.Admin.Responses.answers) (selection : Selection.t)
   in
   let detail ((Domain.Form.Question.Question q as question), groups) =
     let chosen =
-      Option.bind selection.option (fun o ->
+      Option.bind filter.option (fun o ->
           List.nth_opt groups (Ordinal.to_int o - 1))
     in
     Card.view
-      (chart ?chosen:selection.option question groups
+      (chart ?chosen:filter.option question groups
       ::
       (match (q.kind, chosen) with
       | (Free | Photos), _ -> []

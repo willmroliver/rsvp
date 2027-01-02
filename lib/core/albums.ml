@@ -107,8 +107,8 @@ struct
   let add ctx ~access:(_ : User.admin) id photos =
     S.Album_photos.insert ~db:ctx.db id photos
 
-  let add_selection ctx ~(access : User.admin) id selection =
-    let* subject = Photos.resolve ctx selection in
+  let add_matching ctx ~(access : User.admin) id filter =
+    let* subject = Photos.resolve ctx filter in
     let* photos = S.Photos.all ~db:ctx.db subject in
     add ctx ~access id (List.map (fun (p : _ Photo.t) -> p.id) photos)
 

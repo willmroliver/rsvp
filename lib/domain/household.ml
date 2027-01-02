@@ -55,7 +55,7 @@ let members h ids =
   | _ :: _, [] -> Some User.everyone
   | g :: rest, _ :: _ -> Some (User.only (Lists.make g rest))
 
-type selection = {
+type filter = {
   tagged : Tag.id list;
   invited : Event_id.t list;
   uninvited : Event_id.t list;

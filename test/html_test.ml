@@ -183,7 +183,7 @@ let pages =
           in
           let overview : Core.Photos.overview =
             {
-              selection = Album a.id;
+              filter = Album a.id;
               photos = paged;
               uploads = [];
               events = [];
@@ -242,7 +242,7 @@ let pages =
             page
               (Page.Admin.Photos.list
                  {
-                   selection = Album a.id;
+                   filter = Album a.id;
                    photos =
                      Gen.page
                        (Encoding.Listing.read ~lim:Page.Part.Photo.limit []
@@ -258,7 +258,7 @@ let pages =
           Check.all
             [
               Check.holds "no link to the next page, within the album"
-                (contains html "selection=album-1&amp;from=60&amp;size=60");
+                (contains html "filter=album-1&amp;from=60&amp;size=60");
               Check.holds "more than a page of photos shown"
                 (List.length
                    (List.filter

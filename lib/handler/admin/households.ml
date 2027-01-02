@@ -11,7 +11,7 @@ let list =
   @@ pipe Wire.Household.decode_query (fun ctx (q : Wire.Household.query) ->
       Lwt_result.map
         (fun v -> (v, q))
-        (Service.list ctx ~access q.selection q.args))
+        (Service.list ctx ~access q.filter q.args))
   @@ Out.html (fun (v, q) ->
       Page.Admin.Households.list
         (Entry.of_values (Wire.Household.encode_query q))
@@ -29,7 +29,7 @@ let select =
        (fun ctx ((q : Wire.Household.query), extent) ->
          Lwt_result.map
            (fun selected -> { q with selected })
-           (Service.select ctx ~access q.selection q.args extent))
+           (Service.select ctx ~access q.filter q.args extent))
   @@ Out.redirect listed
 
 let apply decode ~notice change =
@@ -44,7 +44,7 @@ let apply decode ~notice change =
          in
          Lwt_result.map
            (Page.Admin.Households.list (Entry.invalid fields errors))
-           (Service.list ctx ~access q.selection q.args))
+           (Service.list ctx ~access q.filter q.args))
        decode
        (fun ctx (q, households, target, back) ->
          Lwt_result.map
@@ -71,11 +71,11 @@ let show config =
   @@ pipe
        (fun q ->
          Result.map
-           (fun (q : Wire.Household.query) -> q.selection)
+           (fun (q : Wire.Household.query) -> q.filter)
            (Wire.Household.read q))
-       (fun ctx selection ->
-         Lwt_result.map (fun v -> (selection, v)) (Service.get ctx ~access id))
-  @@ Out.html (fun (selection, v) -> view config ~selection Viewing v)
+       (fun ctx filter ->
+         Lwt_result.map (fun v -> (filter, v)) (Service.get ctx ~access id))
+  @@ Out.html (fun (filter, v) -> view config ~filter Viewing v)
 
 let update config =
   In.admin @@ fun access ->

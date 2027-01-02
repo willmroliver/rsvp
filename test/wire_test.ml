@@ -48,7 +48,7 @@ let query =
          off = Encoding.Listing.Offset.clamp off;
          lim = Encoding.Listing.Limit.clamp lim;
        };
-     selection = { tagged; invited; uninvited };
+     filter = { tagged; invited; uninvited };
      selected;
      event;
      tag;

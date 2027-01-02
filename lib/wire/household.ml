@@ -37,24 +37,24 @@ let tagged = "tagged"
 let invited = "invited"
 let uninvited = "uninvited"
 
-let selection_query (s : Domain.Household.selection) =
-  List.map (fun t -> (tagged, Tag.id_codec.encode t)) s.tagged
-  @ List.map (fun e -> (invited, Event.id_codec.encode e)) s.invited
-  @ List.map (fun e -> (uninvited, Event.id_codec.encode e)) s.uninvited
+let filter_query (f : Domain.Household.filter) =
+  List.map (fun t -> (tagged, Tag.id_codec.encode t)) f.tagged
+  @ List.map (fun e -> (invited, Event.id_codec.encode e)) f.invited
+  @ List.map (fun e -> (uninvited, Event.id_codec.encode e)) f.uninvited
 
-let read_selection fields =
+let read_filter fields =
   let open Decode in
   let+ tagged = Field.values Tag.id_codec fields tagged
   and+ invited = Field.values Event.id_codec fields invited
   and+ uninvited = Field.values Event.id_codec fields uninvited in
-  ({ tagged; invited; uninvited } : Domain.Household.selection)
+  ({ tagged; invited; uninvited } : Domain.Household.filter)
 
 let event = "event"
 let tag = "tag"
 
 type query = {
   args : Listing.args;
-  selection : Domain.Household.selection;
+  filter : Domain.Household.filter;
   selected : Domain.Household.id list;
   event : Domain.Event.id option;
   tag : Domain.Tag.id option;
@@ -63,24 +63,23 @@ type query = {
 let read fields =
   let open Decode in
   let+ args = Listing.read fields
-  and+ selection = read_selection fields
+  and+ filter = read_filter fields
   and+ selected = Field.values id_codec fields selected
   and+ event = Field.one ~missing:"" (optional Event.id_codec) fields event
   and+ tag = Field.one ~missing:"" (optional Tag.id_codec) fields tag in
-  { args; selection; selected; event; tag }
+  { args; filter; selected; event; tag }
 
 let everyone =
   {
     args = Listing.default;
-    selection = Domain.Household.everyone;
+    filter = Domain.Household.everyone;
     selected = [];
     event = None;
     tag = None;
   }
 
 let encode_query q =
-  Listing.encode q.args
-  @ selection_query q.selection
+  Listing.encode q.args @ filter_query q.filter
   @ List.map (fun h -> (selected, id_codec.encode h)) q.selected
   @ Option.fold ~none:[]
       ~some:(fun e -> [ (event, Event.id_codec.encode e) ])

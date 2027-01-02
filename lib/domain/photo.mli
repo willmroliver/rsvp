@@ -82,7 +82,7 @@ module Album : sig
   val reach : key list -> 'id t -> access
 end
 
-type ('user, 'household, 'event, 'album, 'form) filter =
+type ('user, 'household, 'event, 'album, 'form) subject =
   | Everything
   | Uploaded_by of 'user
   | Household of 'household
@@ -91,5 +91,5 @@ type ('user, 'household, 'event, 'album, 'form) filter =
   | Answered of 'form
   | Users of 'user
 
-type selection = (User.id, Household.id, Event_id.t, Album.id, Form_id.t) filter
+type filter = (User.id, Household.id, Event_id.t, Album.id, Form_id.t) subject
 type user = Tagged of User.t | Untagged of User.t

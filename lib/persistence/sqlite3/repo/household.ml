@@ -82,14 +82,13 @@ let any matches = function
   | values ->
       List.fold_left (fun e v -> Expr.(e || matches v)) Expr.false_ values
 
-let shown (selection : Domain.Household.selection) =
+let shown (filter : Domain.Household.filter) =
   Expr.(
-    any tagged selection.tagged
-    && any invited selection.invited
-    && any (fun e -> not (invited e)) selection.uninvited)
+    any tagged filter.tagged && any invited filter.invited
+    && any (fun e -> not (invited e)) filter.uninvited)
 
-let list ~db selection args =
-  Sql.page db T.table ~where:(shown selection) (select ()) decode args
+let list ~db filter args =
+  Sql.page db T.table ~where:(shown filter) (select ()) decode args
 
 let insert ~db settings =
   Query.insert ~table:T.table ~values:(values settings)
