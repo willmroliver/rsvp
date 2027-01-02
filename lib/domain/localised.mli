@@ -15,6 +15,7 @@ val translate : Language.t -> 'a -> 'a t -> 'a t
 
 type status = Untranslated | Stale | Translated
 
+val statuses : status list
 val status : 'a t -> status
 val stored : Language.t -> (Language.t * 'a translation) list -> 'a t option
 

@@ -31,22 +31,36 @@ let table ctx ~empty texts =
     texts
 
 let view (v : Core.Admin.Translations.view) (ctx : Common.Context.t) =
-  let group title = function
-    | [] -> []
-    | texts -> [ h2 [ txt title ]; table ctx ~empty:"" texts ]
+  let l = ctx.lang in
+  let named : Domain.Localised.status -> string * string = function
+    | Untranslated ->
+        ( l.translations.missing_translation,
+          l.translations.nothing_missing_a_translation )
+    | Stale ->
+        ( l.translations.changed_since_translated,
+          l.translations.nothing_changed_since_translated )
+    | Translated ->
+        (l.translations.translated, l.translations.nothing_translated_yet)
+  in
+  let listed status =
+    Path.with_query
+      (Wire.Localised.status_query status)
+      (Path.link Path.admin_translations ())
   in
   Layout.admin ~title:ctx.lang.nav.translations ctx
-    (p [ txt ctx.lang.translations.intro ]
-     :: group ctx.lang.translations.missing_translation v.untranslated
-    @ group ctx.lang.translations.changed_since_translated v.stale
-    @ [
-        h2 [ txt ctx.lang.translations.translated ];
-        table ctx ~empty:ctx.lang.translations.nothing_translated_yet
-          v.translated.items;
-        Pager.view ~words:ctx.lang.words
-          (Path.link Path.admin_translations ())
-          v.translated;
-      ])
+    [
+      p [ txt l.translations.intro ];
+      Tabs.view ~label:l.nav.translations
+        (List.map
+           (fun status ->
+             (fst (named status), listed status, status = v.status))
+           Domain.Localised.statuses);
+      table ctx ~empty:(snd (named v.status)) v.texts.items;
+      Pager.view ~words:l.words
+        ~keep:(Wire.Localised.status_query v.status)
+        (Path.link Path.admin_translations ())
+        v.texts;
+    ]
 
 type suggestions = Off | On of (Language.t * Domain.Text.t) list
 

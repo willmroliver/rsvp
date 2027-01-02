@@ -425,6 +425,8 @@
     "changed_since_translated": "Changed since translated",
     "translated": "Translated",
     "nothing_translated_yet": "Nothing translated yet.",
+    "nothing_missing_a_translation": "Nothing is missing a translation.",
+    "nothing_changed_since_translated": "Nothing has changed since translated.",
     "source": "source",
     "out_of_date": "out of date",
     "translate": "Translate",

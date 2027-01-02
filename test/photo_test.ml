@@ -231,7 +231,8 @@ let service =
         (fun s -> Wire.Photo.read_filter (Wire.Photo.filter_query s) = s);
       property ~count:20
         "the store pages a filter and each album in the order taken, the \
-         undated last, each photo between the photos beside it"
+         undated last, each photo between the photos beside it, and an album \
+         filled from a filter holds its photos"
         G.(
           triple
             (list_size (int_range 1 10)
@@ -297,6 +298,11 @@ let service =
                 in
                 let* listed = Repo.Photo.all ~db subject in
                 let* page = Repo.Photo.list ~db subject args in
+                let* fresh = album (fun _ -> false) in
+                let* () =
+                  Repo.Album_photo.insert_matching ~db fresh.id subject
+                in
+                let* filled = Repo.Photo.list ~db (Album fresh.id) args in
                 let+ around =
                   Port.all
                     (fun (p : _ Domain.Photo.t) ->
@@ -305,6 +311,7 @@ let service =
                 in
                 listed = expected
                 && page = Gen.page args expected
+                && filled = page
                 && around
                    = List.map
                        (fun (p : _ Domain.Photo.t) ->

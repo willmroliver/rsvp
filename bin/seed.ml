@@ -141,6 +141,22 @@ let italian =
 
 let pick i l = List.nth l (i mod List.length l)
 
+let rec texts ~db status (args : Encoding.Listing.args) =
+  let* page = Repo.Texts.list ~db status args in
+  match page.items with
+  | [] -> Lwt_result.return []
+  | items ->
+      let+ rest =
+        texts ~db status
+          {
+            args with
+            off =
+              Encoding.Listing.Offset.clamp
+                (Encoding.Listing.Offset.to_int args.off + List.length items);
+          }
+      in
+      items @ rest
+
 let answer i (Domain.Form.Question.Question q) =
   let os =
     List.map
@@ -226,7 +242,10 @@ let seed db =
            [ "Wine"; "Beer"; "Cocktails"; "Soft drinks" ])
     in
     let* _ = ask dinner (question "Any song requests?" Free []) in
-    let* texts = Repo.Texts.all ~db in
+    let* texts =
+      texts ~db Untranslated
+        { off = Encoding.Listing.Offset.min; lim = Encoding.Listing.Limit.max }
+    in
     let* () =
       each
         (fun (t : (_, _) Domain.Localised.text) ->
