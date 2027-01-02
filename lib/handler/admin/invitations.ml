@@ -4,13 +4,13 @@ module Service = Core.Admin.Invitations.Make (Context) (Stores)
 
 let create_chosen =
   Households.chosen
-    (Wire.Household.decode_chosen Wire.Event.prefix Wire.Event.id_codec)
+    (Wire.Household.decode_chosen Wire.Household.event Wire.Event.id_codec)
     ~notice:(fun l -> l.notice.invitations_saved)
     Service.create
 
 let delete_chosen =
   Households.chosen
-    (Wire.Household.decode_chosen Wire.Event.prefix Wire.Event.id_codec)
+    (Wire.Household.decode_chosen Wire.Household.event Wire.Event.id_codec)
     ~notice:(fun l -> l.notice.invitations_saved)
     Service.delete
 

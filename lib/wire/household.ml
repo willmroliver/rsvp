@@ -32,10 +32,6 @@ let parse fields =
   { name; address }
 
 let decode = strict (Model.names @ Address.Model.names) parse
-
-let decode_invitation =
-  strict [ Event.prefix ] (fun fields -> one Event.id_codec fields Event.prefix)
-
 let chosen = "households"
 let uninvited = "uninvited"
 
@@ -70,6 +66,12 @@ let selection_query = function
   | Domain.Household.Everyone -> []
   | s -> [ (Listing.selection, selection_codec.encode s) ]
 
+let event = "event"
+let tag = "tag"
+
+let decode_invitation =
+  strict [ event ] (fun fields -> one Event.id_codec fields event)
+
 type query = {
   args : Listing.args;
   selection : Domain.Household.selection;
@@ -84,9 +86,8 @@ let read fields =
   and+ selection =
     Field.one ~missing:"" selection_codec fields Listing.selection
   and+ chosen = Field.values id_codec fields chosen
-  and+ event =
-    Field.one ~missing:"" (optional Event.id_codec) fields Event.prefix
-  and+ tag = Field.one ~missing:"" (optional Tag.id_codec) fields Tag.prefix in
+  and+ event = Field.one ~missing:"" (optional Event.id_codec) fields event
+  and+ tag = Field.one ~missing:"" (optional Tag.id_codec) fields tag in
   { args; selection; chosen; event; tag }
 
 let everyone =
@@ -103,21 +104,12 @@ let encode_query q =
   @ selection_query q.selection
   @ List.map (fun h -> (chosen, id_codec.encode h)) q.chosen
   @ Option.fold ~none:[]
-      ~some:(fun e -> [ (Event.prefix, Event.id_codec.encode e) ])
+      ~some:(fun e -> [ (event, Event.id_codec.encode e) ])
       q.event
-  @ Option.fold ~none:[]
-      ~some:(fun t -> [ (Tag.prefix, Tag.id_codec.encode t) ])
-      q.tag
+  @ Option.fold ~none:[] ~some:(fun t -> [ (tag, Tag.id_codec.encode t) ]) q.tag
 
 let names =
-  [
-    chosen;
-    Listing.from;
-    Listing.size;
-    Listing.selection;
-    Event.prefix;
-    Tag.prefix;
-  ]
+  [ chosen; Listing.from; Listing.size; Listing.selection; event; tag ]
 
 let decode_query = strict names read
 let select = "select"

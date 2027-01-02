@@ -4,13 +4,13 @@ module Service = Core.Admin.User_tags.Make (Context) (Stores)
 
 let create_chosen =
   Households.chosen
-    (Wire.Household.decode_chosen Wire.Tag.prefix Wire.Tag.id_codec)
+    (Wire.Household.decode_chosen Wire.Household.tag Wire.Tag.id_codec)
     ~notice:(fun l -> l.notice.tags_saved)
     Service.create
 
 let delete_chosen =
   Households.chosen
-    (Wire.Household.decode_chosen Wire.Tag.prefix Wire.Tag.id_codec)
+    (Wire.Household.decode_chosen Wire.Household.tag Wire.Tag.id_codec)
     ~notice:(fun l -> l.notice.tags_saved)
     Service.delete
 

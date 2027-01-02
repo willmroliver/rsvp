@@ -151,13 +151,13 @@ let suite =
           let fields =
             Household.encode_query { q with event = None; tag = None }
             @ [
-                (Event.prefix, Event.id_codec.encode e);
-                (Tag.prefix, Tag.id_codec.encode t);
+                (Household.event, Event.id_codec.encode e);
+                (Household.tag, Tag.id_codec.encode t);
               ]
           in
           match
-            ( Household.decode_chosen Event.prefix Event.id_codec fields,
-              Household.decode_chosen Tag.prefix Tag.id_codec fields,
+            ( Household.decode_chosen Household.event Event.id_codec fields,
+              Household.decode_chosen Household.tag Tag.id_codec fields,
               q.chosen )
           with
           | Ok (r, hs, event), Ok (r', hs', tag), _ :: _ ->
@@ -166,7 +166,7 @@ let suite =
               && hs = hs' && event = e && tag = t
           | Error _, Error _, [] ->
               errors_for fields
-                (Household.decode_chosen Event.prefix Event.id_codec)
+                (Household.decode_chosen Household.event Event.id_codec)
               = [ Household.chosen ]
           | _ -> false);
       property
