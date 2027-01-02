@@ -134,7 +134,7 @@ let albums =
               else Hidden);
       property "an audience round-trips through its keys, none being everyone"
         album (fun a ->
-          let keys = Wire.User.group Encoding.Codec.identity in
+          let keys = Wire.User.group_codec Encoding.Codec.identity in
           keys.decode (keys.encode a.audience) = Ok a.audience
           && keys.decode [] = Ok Domain.User.everyone);
       property "a group holds each of its keys once, in no particular order"

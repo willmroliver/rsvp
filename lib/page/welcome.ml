@@ -11,8 +11,7 @@ let form_id = "welcome"
 let submit ?(a = []) action content =
   button
     ~a:
-      (a_button_type `Submit :: a_form form_id
-      :: a_name Wire.Welcome.action_name
+      (a_button_type `Submit :: a_form form_id :: a_name Wire.Welcome.action
       :: a_text_value (Wire.Welcome.encode_action action)
       :: a)
     content
@@ -244,13 +243,13 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
           ~csrf:ctx.csrf
           ~action:(Path.link Path.welcome_contact ())
           (Entry.problems l.words entry
-          @ Forms.hidden (Wire.Welcome.stage_name, Wire.Welcome.contact_name c)
+          @ Forms.hidden (Wire.Welcome.stage, Wire.Welcome.contact_name c)
             :: body);
       ])
 
 let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
   let shown =
-    Wire.Welcome.stage_name :: Wire.Welcome.action_name
+    Wire.Welcome.stage :: Wire.Welcome.action
     :: Wire.Welcome.names v.questions t
   in
   let title, body, actions = stage ctx.lang ctx.maps v entry t in
@@ -268,7 +267,7 @@ let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
         (Entry.problems ctx.lang.words entry
         @ List.map Forms.hidden
             (List.filter (fun (k, _) -> not (List.mem k shown)) entry.values)
-        @ [ Forms.hidden (Wire.Welcome.stage_name, Wire.Welcome.name t) ]
+        @ [ Forms.hidden (Wire.Welcome.stage, Wire.Welcome.name t) ]
         @ body);
     ]
 

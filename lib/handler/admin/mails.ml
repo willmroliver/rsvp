@@ -133,7 +133,7 @@ let hook =
   In.admin @@ fun access ->
   In.param Path.admin_mail_hook @@ fun id ->
   In.form
-  @@ pipe Wire.Mail.chosen (fun ctx h -> Service.hook ctx ~access h id)
+  @@ pipe Wire.Mail.decode_hook (fun ctx h -> Service.hook ctx ~access h id)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
        (Path.link Path.admin_mail id)
@@ -142,7 +142,7 @@ let sending =
   In.admin @@ fun access ->
   In.param Path.admin_mail_send @@ fun id ->
   In.query
-  @@ pipe Wire.Mail.audience (fun ctx audience ->
+  @@ pipe Wire.Mail.decode_audience (fun ctx audience ->
       Service.sending ctx ~access id audience)
   @@ Out.html Page.Admin.Mails.send
 

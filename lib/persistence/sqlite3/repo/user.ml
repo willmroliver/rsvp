@@ -52,7 +52,7 @@ let values (p : Domain.User.profile) =
     maybe last_name (Option.map Domain.Text.to_string p.last_name);
     maybe email (Option.map Wire.Contact.email_codec.encode p.email);
     maybe mobile (Option.map Wire.Contact.mobile_codec.encode p.mobile);
-    Expr.(language := s (Wire.Localised.language.encode p.language));
+    Expr.(language := s (Wire.Localised.language_codec.encode p.language));
   ]
 
 let joined () =

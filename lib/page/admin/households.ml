@@ -42,7 +42,7 @@ let tagging entry (l : Lang.t) tags =
   div
     ~a:[ Css.cls Css.households_invitation ]
     [
-      Widget.render ~words:l.words ~name:Wire.Tag.tag ~label:l.households.tag
+      Widget.render ~words:l.words ~name:Wire.Tag.prefix ~label:l.households.tag
         ~encode:(fun id -> [ Wire.Tag.id_codec.encode id ])
         (Segments
            (List.map
@@ -76,7 +76,7 @@ let invitation entry (l : Lang.t) events =
   div
     ~a:[ Css.cls Css.households_invitation ]
     ([
-       Widget.render ~words:l.words ~name:Wire.Event.tag
+       Widget.render ~words:l.words ~name:Wire.Event.prefix
          ~label:l.households.event
          ~encode:(fun id -> [ Wire.Event.id_codec.encode id ])
          (Segments
@@ -332,7 +332,7 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
             ~headers:[ l.households.event; l.responses.status; "" ]
             ~row:(fun ((e : _ Domain.Event.t), invited) ->
               let fields =
-                [ (Wire.Event.tag, Wire.Event.id_codec.encode e.id) ]
+                [ (Wire.Event.prefix, Wire.Event.id_codec.encode e.id) ]
               in
               [
                 [ txt (Domain.Text.local l.language e.title) ];

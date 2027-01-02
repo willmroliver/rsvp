@@ -4,7 +4,7 @@ open Field
 
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
 
-let proof =
+let proof_codec =
   Codec.
     {
       encode =
@@ -27,10 +27,10 @@ let users = "users"
 let user = "user"
 let chosen fields = one User.id_codec fields user
 let person = strict [ user ] chosen
-let address = User.Model.name Domain.User.Email
+let email = User.Model.name Domain.User.Email
 
-let email =
-  strict [ address ] (fun fields -> one Contact.email_codec fields address)
+let decode_email =
+  strict [ email ] (fun fields -> one Contact.email_codec fields email)
 
 let code = "code"
 let destination = "to"
@@ -50,12 +50,12 @@ let code_codec =
     }
 
 let encode_entered (e, c) =
-  [ (address, Contact.email_codec.encode e); (code, code_codec.encode c) ]
+  [ (email, Contact.email_codec.encode e); (code, code_codec.encode c) ]
 
-let entered =
-  strict [ address; code ] (fun fields ->
+let decode_entered =
+  strict [ email; code ] (fun fields ->
       let open Decode in
-      let+ e = one Contact.email_codec fields address
+      let+ e = one Contact.email_codec fields email
       and+ c = one code_codec fields code in
       (e, c))
 

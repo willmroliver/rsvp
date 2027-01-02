@@ -230,7 +230,8 @@ let lossy form language (lost : (Domain.User.t * Domain.Form.Answer.t) list)
             ~submit:[ txt ctx.lang.forms.save_and_drop_answers ]
             (List.map Forms.hidden
                ((Wire.Form.Question.confirm, "yes")
-               :: (Wire.Localised.pin, Wire.Localised.language.encode language)
+               :: ( Wire.Localised.language,
+                    Wire.Localised.language_codec.encode language )
                :: Wire.Form.Question.encode language
                     ~key:
                       (Encoding.Field.optional Wire.Form.Question.choice_codec)

@@ -48,7 +48,7 @@ let answer (form : _ Domain.Form.t) user value =
   match form.questions with
   | [ q ] ->
       Result.get_ok
-        (Wire.Form.Answer.form [ user ] form.questions
+        (Wire.Form.Answer.decode_all [ user ] form.questions
            [ (Wire.Form.Answer.name user (Domain.Form.Question.id q), value) ])
   | _ -> failwith "expected one question"
 
@@ -221,7 +221,7 @@ let suite =
               let* v = Answers.get ctx link ~by:a.id form.id in
               let answering = Core.Answers.answering v and others = v.locked in
               let forged =
-                Wire.Form.Answer.form (ids answering) form.questions
+                Wire.Form.Answer.decode_all (ids answering) form.questions
                   (Wire.Form.Answer.encode (answer form b.id "mine now"))
               in
               let* () =

@@ -130,7 +130,7 @@ let suite =
                 match String.starts_with ~prefix:"https://" line with
                 | true ->
                     Some
-                      (Wire.Auth.entered
+                      (Wire.Auth.decode_entered
                          (List.map
                             (fun (k, vs) -> (k, String.concat "" vs))
                             (Uri.query (Uri.of_string line))))
@@ -148,11 +148,11 @@ let suite =
                (fun (_, c) -> List.mem c (String.split_on_char '\n' m.text))
                codes);
       property "a session's proof reads back as written" proof (fun p ->
-          Wire.Auth.proof.decode (Wire.Auth.proof.encode p) = Ok p);
+          Wire.Auth.proof_codec.decode (Wire.Auth.proof_codec.encode p) = Ok p);
       case "an older session's key reads as a passkey" (fun () ->
           Check.equal
             ~expected:(Ok (Domain.Auth.Passkey (Domain.Passkey.Id.of_int 12)))
-            (Wire.Auth.proof.decode "12"));
+            (Wire.Auth.proof_codec.decode "12"));
       case "a person may ask for three codes an hour" (fun () ->
           let a = Domain.User.Id.of_int 1 and b = Domain.User.Id.of_int 2 in
           let made codes =

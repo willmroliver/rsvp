@@ -124,7 +124,7 @@ let suite =
           | Error _ -> false);
       property "a reply's version ignores the order it was read in" ~print
         scenario (fun (_, events, _) ->
-          Wire.Event.version events [] = Wire.Event.version (List.rev events) []);
+          Wire.Event.digest events [] = Wire.Event.digest (List.rev events) []);
       property "changing a reply changes the version" ~print scenario
         (fun (_, events, _) ->
           let flip = function
@@ -133,8 +133,8 @@ let suite =
           in
           match events with
           | (r : Event.user) :: others ->
-              Wire.Event.version events []
-              <> Wire.Event.version
+              Wire.Event.digest events []
+              <> Wire.Event.digest
                    ({ r with response = flip r.response } :: others)
                    []
           | _ -> true);
@@ -143,10 +143,10 @@ let suite =
           match decode input with
           | Error _ -> false
           | Ok sub ->
-              let current = Wire.Event.version events [] in
+              let current = Wire.Event.digest events [] in
               let post token =
                 Wire.Event.posted events ~current
-                  ((Wire.Event.version_name, token) :: fields)
+                  ((Wire.Event.version, token) :: fields)
               in
               post current = Ok (Some sub) && post (current ^ "x") = Ok None);
       property "answers come only from those coming" ~print scenario

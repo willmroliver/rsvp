@@ -21,7 +21,7 @@ let status : Domain.Localised.status -> bool Petrol.Sqlite3.Expr.t =
   let open Petrol in
   let open Petrol.Sqlite3 in
   let held rows language =
-    let tag = Expr.s (Wire.Localised.language.encode language) in
+    let tag = Expr.s (Wire.Localised.language_codec.encode language) in
     Expr.(
       Table.Text.source = tag
       || in_ Table.Text.id

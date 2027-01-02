@@ -1,8 +1,8 @@
 open Encoding
 open Decode
 
-let stage_name = "stage"
-let action_name = "action"
+let stage = "stage"
+let action = "action"
 
 let encode_name : Domain.Welcome.Name.t -> string = function
   | Attending e -> "attending-" ^ Event.id_codec.encode e
@@ -68,14 +68,14 @@ let rec path profile fields (t : Domain.Welcome.t) =
 let at profile fields t =
   Option.value ~default:t
     (Option.bind
-       (Result.to_option (Field.one Codec.identity fields stage_name))
+       (Result.to_option (Field.one Codec.identity fields stage))
        (fun stage ->
          List.find_opt (fun t -> name t = stage) (path profile fields t)))
 
 let move profile fields (t : Domain.Welcome.t) =
   let here = at profile fields t in
-  let* action = Field.one (journey_codec here) fields action_name in
-  match action with
+  let* chosen = Field.one (journey_codec here) fields action in
+  match chosen with
   | `Next -> next profile fields here |> Result.map (fun t -> (`Next, t))
   | `Back -> Ok (`Back, Option.value ~default:here (Domain.Welcome.back here))
   | `Change stage ->
@@ -88,22 +88,22 @@ let move profile fields (t : Domain.Welcome.t) =
   | `Send -> (
       match here.stage with
       | Replied { step = Confirm _; _ } -> Ok (`Send, here)
-      | _ -> Error (Error.one action_name (Invalid "not ready to send")))
+      | _ -> Error (Error.one action (Invalid "not ready to send")))
 
-let contact_stage =
+let contact_stage_codec =
   Codec.enum ~all:[ `Asking; `Checking ] (function
     | `Asking -> "email"
     | `Checking -> "code")
 
 let contact_name = function
-  | Domain.Welcome.Asking -> contact_stage.encode `Asking
-  | Checking _ -> contact_stage.encode `Checking
+  | Domain.Welcome.Asking -> contact_stage_codec.encode `Asking
+  | Checking _ -> contact_stage_codec.encode `Checking
 
 let contact fields =
-  let* stage = Field.one contact_stage fields stage_name in
-  match stage with
+  let* chosen = Field.one contact_stage_codec fields stage in
+  match chosen with
   | `Asking -> Ok Domain.Welcome.Asking
   | `Checking ->
       Result.map
         (fun e -> Domain.Welcome.Checking e)
-        (Field.one Contact.email_codec fields Auth.address)
+        (Field.one Contact.email_codec fields Auth.email)

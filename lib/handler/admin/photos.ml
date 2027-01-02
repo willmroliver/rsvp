@@ -117,7 +117,7 @@ let added =
          Result.map
            (fun album -> (album, Wire.Photo.selection fields))
            (Encoding.Field.one Wire.Photo.Album.id_codec fields
-              Wire.Photo.Album.within))
+              Wire.Photo.Album.chosen))
        (fun ctx (album, selection) ->
          Lwt_result.map
            (fun () -> album)

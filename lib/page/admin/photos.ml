@@ -93,7 +93,7 @@ let add (o : Core.Photos.overview) (ctx : Common.Context.t) =
           ~submit:[ txt ctx.lang.photos.add ]
           (List.map Forms.hidden (Wire.Photo.selection_query o.selection)
           @ [
-              Widget.render ~words:ctx.lang.words ~name:Wire.Photo.Album.within
+              Widget.render ~words:ctx.lang.words ~name:Wire.Photo.Album.chosen
                 ~label:ctx.lang.photos.add_to_album
                 ~encode:(fun a -> [ Wire.Photo.Album.id_codec.encode a ])
                 (Choice
@@ -229,7 +229,7 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
               ~submit:[ txt ctx.lang.words.save ]
               [
                 Widget.render ~words:ctx.lang.words
-                  ~name:Wire.Photo.Album.within ~label:ctx.lang.photos.albums
+                  ~name:Wire.Photo.Album.chosen ~label:ctx.lang.photos.albums
                   ~encode:(List.map Wire.Photo.Album.id_codec.encode)
                   (Checks
                      (List.map
@@ -239,7 +239,7 @@ let albums (ctx : Common.Context.t) (v : Core.Photos.filed Core.Photos.view) =
                   (Entry.of_values
                      (List.map
                         (fun a ->
-                          ( Wire.Photo.Album.within,
+                          ( Wire.Photo.Album.chosen,
                             Wire.Photo.Album.id_codec.encode a ))
                         filed.chosen));
               ];

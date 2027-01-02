@@ -61,7 +61,8 @@ let user ?(diet = "none") ?(allergies = []) ?(language = Language.En_gb) name =
         ( Wire.User.Model.name Email,
           String.lowercase_ascii first ^ "@example.com" );
         (Wire.User.Model.name Mobile, "");
-        (Wire.User.Model.name Language, Wire.Localised.language.encode language);
+        ( Wire.User.Model.name Language,
+          Wire.Localised.language_codec.encode language );
       ];
     diet;
     allergies;

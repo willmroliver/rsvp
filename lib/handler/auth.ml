@@ -10,7 +10,7 @@ let write config ?user response req (l : link) =
     ?user:
       (Option.map
          (fun ((u : Domain.User.t), proof) ->
-           (Domain.User.Id.to_int u.id, Wire.Auth.proof.encode proof))
+           (Domain.User.Id.to_int u.id, Wire.Auth.proof_codec.encode proof))
          user)
     response req
     (Domain.Auth.Id.to_int l.id)
@@ -151,7 +151,7 @@ let prove config (s : session) proof inner req =
 
 let request_otp config =
   In.form @@ fun fields req ->
-  match Wire.Auth.email fields with
+  match Wire.Auth.decode_email fields with
   | Error _ -> Out.to_route Path.auth_email () req
   | Ok e -> (
       match%lwt
@@ -165,7 +165,7 @@ let request_otp config =
 
 let enter_otp =
   In.query @@ fun fields req ->
-  match Wire.Auth.entered fields with
+  match Wire.Auth.decode_entered fields with
   | Error _ -> Out.to_route Path.auth_email () req
   | Ok (e, code) ->
       Out.html
@@ -174,7 +174,7 @@ let enter_otp =
 
 let verify_otp config =
   In.form @@ fun fields req ->
-  match Wire.Auth.entered fields with
+  match Wire.Auth.decode_entered fields with
   | Error _ -> Out.to_route Path.auth_email () req
   | Ok (e, code) -> (
       match%lwt
@@ -204,7 +204,7 @@ let identify (config : Config.t) inner req =
         let+ p =
           Result.to_option
             (Option.fold ~none:(Ok Domain.Auth.Link)
-               ~some:Wire.Auth.proof.decode proof)
+               ~some:Wire.Auth.proof_codec.decode proof)
         in
         (Domain.User.Id.of_int u, p)
       in

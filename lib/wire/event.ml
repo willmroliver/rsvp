@@ -5,7 +5,7 @@ open Field
 open Field.GADT
 
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
-let tag = "event"
+let prefix = "event"
 
 module Model =
   Make
@@ -104,9 +104,9 @@ let encode_responses users answers =
     users
   @ Form.Answer.encode answers
 
-let version_name = "version"
+let version = "version"
 
-let version users answers =
+let digest users answers =
   encode_responses users answers
   |> List.map (fun (k, v) ->
       Printf.sprintf "%d:%s%d:%s" (String.length k) k (String.length v) v)
@@ -114,6 +114,6 @@ let version users answers =
   |> Digest.to_hex
 
 let posted events ~current fields =
-  let+ seen = one Codec.identity fields version_name
-  and+ replies = responses events (List.remove_assoc version_name fields) in
+  let+ seen = one Codec.identity fields version
+  and+ replies = responses events (List.remove_assoc version fields) in
   if seen = current then Some replies else None

@@ -22,7 +22,7 @@ let read ~db questions ?users () =
   in
   let decode (rows : _ Proof.Lists.non_empty) =
     let u, (q, _) = rows.head in
-    Wire.Form.Answer.read questions (Domain.User.Id.of_int u)
+    Wire.Form.Answer.stored questions (Domain.User.Id.of_int u)
       (Domain.Form.Question.Id.of_int q)
       (List.map (fun (_, (_, v)) -> v) (Proof.Lists.to_list rows))
     |> Result.map_error (fun m -> Errors.one "value" (Invalid m))

@@ -33,7 +33,7 @@ let update (config : Config.t) =
   in
   pipe
     ~invalid:(Invalid.page (Page.Answers.view v))
-    (Wire.Form.Answer.form answering v.form.questions)
+    (Wire.Form.Answer.decode_all answering v.form.questions)
     (fun ctx answers ->
       Service.update ctx ~bucket:config.files ~file:Uploads.file v answers
         uploads)

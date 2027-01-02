@@ -6,7 +6,7 @@ open Field
 open Field.GADT
 
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
-let tag = "form"
+let prefix = "form"
 
 module Model =
   Make

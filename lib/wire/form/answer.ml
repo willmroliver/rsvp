@@ -43,7 +43,7 @@ let encode answers =
         ((Question.answer_codec a.kind).encode a.value))
     answers
 
-let read questions user question values =
+let stored questions user question values =
   match
     List.find_opt (fun q -> Domain.Form.Question.id q = question) questions
   with
@@ -53,7 +53,7 @@ let read questions user question values =
           Domain.Form.Answer.Answer { user; question; kind = q.kind; value })
   | None -> Error "unknown question"
 
-let form users questions =
+let decode_all users questions =
   Field.strict
     (List.concat_map (fun u -> names u questions) users)
     (fun fields ->

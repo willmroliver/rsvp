@@ -67,7 +67,7 @@ let accept =
 
 let upload ?label (ctx : Common.Context.t) action =
   Platform.Ui.Upload.view ~words:ctx.lang.words ~csrf:ctx.csrf ~action
-    ~name:Wire.Photo.field
+    ~name:Wire.Photo.upload
     ~label:(Option.value ~default:ctx.lang.photos.choose_photos label)
     ~accept
 

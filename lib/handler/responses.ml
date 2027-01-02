@@ -5,11 +5,11 @@ module Mails = Core.Mails.Make (Context) (Persistence.Sqlite3.Stores)
 let load link ctx = Service.get ctx link
 
 let version (v : Core.Responses.view) =
-  Wire.Event.version v.event_users v.answers
+  Wire.Event.digest v.event_users v.answers
 
 let prefill (v : Core.Responses.view) =
   Entry.of_values
-    ((Wire.Event.version_name, version v)
+    ((Wire.Event.version, version v)
     :: Wire.Event.encode_responses v.event_users v.answers)
 
 let decode (v : Core.Responses.view) =

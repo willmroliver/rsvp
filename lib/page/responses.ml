@@ -45,8 +45,8 @@ let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
                   (Entry.problems ctx.lang.words state
                   @ [
                       Forms.hidden
-                        ( Wire.Event.version_name,
-                          Entry.value state Wire.Event.version_name );
+                        ( Wire.Event.version,
+                          Entry.value state Wire.Event.version );
                       div
                         ~a:[ Css.cls style ]
                         (List.concat_map

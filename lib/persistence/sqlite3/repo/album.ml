@@ -24,7 +24,7 @@ let decode texts keys (heading, (details, (k, (way, ())))) =
       [ (Wire.Photo.Album.Model.name Access, way) ]
       Access
   and+ audience =
-    (Wire.User.group Encoding.Codec.identity).decode
+    (Wire.User.group_codec Encoding.Codec.identity).decode
       (under (Domain.Photo.Album.Id.of_int k) keys)
   in
   ({ id = Domain.Photo.Album.Id.of_int k; title; description; audience; access }

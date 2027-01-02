@@ -15,8 +15,7 @@ let skipped = "contact"
 let address (s : session) =
   Entry.of_values
     (Option.fold ~none:[]
-       ~some:(fun e ->
-         [ (Wire.Auth.address, Wire.Contact.email_codec.encode e) ])
+       ~some:(fun e -> [ (Wire.Auth.email, Wire.Contact.email_codec.encode e) ])
        s.user.profile.email)
 
 let journey (s : session) arrival =
@@ -52,9 +51,7 @@ let ask (config : Config.t) (s : session) fields req =
   let shown ?notice c arrival entry =
     Out.html (Page.Welcome.contact ?notice c arrival) entry req
   in
-  match
-    Encoding.Field.one Wire.Contact.email_codec fields Wire.Auth.address
-  with
+  match Encoding.Field.one Wire.Contact.email_codec fields Wire.Auth.email with
   | Error errors -> shown Asking Stayed (Entry.invalid fields errors)
   | Ok e -> (
       match%lwt
@@ -99,8 +96,8 @@ let contact (config : Config.t) =
   In.form @@ fun fields req ->
   match
     ( Wire.Welcome.contact fields,
-      Encoding.Field.one Wire.Welcome.contact_codec fields
-        Wire.Welcome.action_name )
+      Encoding.Field.one Wire.Welcome.contact_codec fields Wire.Welcome.action
+    )
   with
   | Ok _, Ok `Skip -> skip s req
   | Ok (Checking _), Ok `Back ->

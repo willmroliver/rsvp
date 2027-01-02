@@ -7,7 +7,7 @@ module Errors = Encoding.Error
 let select () = Query.select Expr.[ id; source ] ~from:table
 
 let decode (key, (tag, ())) =
-  Wire.Localised.language.decode tag
+  Wire.Localised.language_codec.decode tag
   |> Result.map (fun language -> (Domain.Localised.Id.of_int key, language))
   |> Result.map_error (fun m -> Errors.one "source" (Invalid m))
 
@@ -21,12 +21,12 @@ let of_ids ~db ids =
 
 let insert ~db language =
   Query.insert ~table
-    ~values:Expr.[ source := s (Wire.Localised.language.encode language) ]
+    ~values:Expr.[ source := s (Wire.Localised.language_codec.encode language) ]
   |> Sql.insert db
   |> Lwt_result.map Domain.Localised.Id.of_int
 
 let update ~db t language =
-  let tag = Wire.Localised.language.encode language in
+  let tag = Wire.Localised.language_codec.encode language in
   Query.update ~table ~set:Expr.[ source := s tag ]
   |> Query.where Expr.(by_id t && source <> s tag)
   |> exec db
