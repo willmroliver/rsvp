@@ -22,4 +22,6 @@ type t = {
   upload : string;
   uploading : sent:string -> total:string -> string;
   not_uploaded : name:string -> string;
+  drop_or_choose : string;
+  chosen : count:string -> string;
 }

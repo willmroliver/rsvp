@@ -23,7 +23,9 @@
     "fill_this_in": "Please fill this in",
     "upload": "Upload",
     "uploading": "{sent} of {total} uploaded…",
-    "not_uploaded": "Couldn’t upload {name}."
+    "not_uploaded": "Couldn’t upload {name}.",
+    "drop_or_choose": "Drop files here, or tap to choose",
+    "chosen": "{count} chosen"
   },
   "nav": {
     "home": "Home",

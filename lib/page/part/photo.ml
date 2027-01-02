@@ -140,6 +140,6 @@ let answered (ctx : Common.Context.t) ~label ~name kept =
                kept;
            ])
     @ [
-        Platform.Ui.Upload.input ~name ~label:ctx.lang.photos.add_photos ~accept
-          ();
+        Platform.Ui.Upload.input ~words:ctx.lang.words ~name
+          ~label:ctx.lang.photos.add_photos ~accept ();
       ])

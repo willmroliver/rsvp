@@ -49,3 +49,19 @@ for (const form of document.querySelectorAll("form[data-uploading]")) {
     else button.disabled = false;
   });
 }
+
+for (const zone of document.querySelectorAll("[data-chosen]")) {
+  const input = zone.querySelector('input[type="file"]');
+  const count = zone.querySelector("[data-count]");
+  const show = () => {
+    count.textContent = input.files.length
+      ? zone.dataset.chosen.replace("{count}", input.files.length)
+      : "";
+  };
+  input.addEventListener("change", show);
+  for (const type of ["dragenter", "dragover"])
+    zone.addEventListener(type, () => (zone.dataset.dragging = ""));
+  for (const type of ["dragleave", "drop"])
+    zone.addEventListener(type, () => delete zone.dataset.dragging);
+  show();
+}

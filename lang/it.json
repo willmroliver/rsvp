@@ -23,7 +23,9 @@
     "fill_this_in": "Compila questo campo",
     "upload": "Carica",
     "uploading": "{sent} di {total} caricate…",
-    "not_uploaded": "Impossibile caricare {name}."
+    "not_uploaded": "Impossibile caricare {name}.",
+    "drop_or_choose": "Trascina qui i file, o tocca per sceglierli",
+    "chosen": "{count} selezionati"
   },
   "nav": {
     "home": "Home",
