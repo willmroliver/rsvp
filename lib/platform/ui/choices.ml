@@ -4,7 +4,7 @@ let style = Css.choices
 
 type look = Tiles | Segments | Switches
 
-let options ~kind ~name ~id ~chosen options =
+let options ~kind ~name ~id ~selected options =
   List.map
     (fun (v, text) ->
       label
@@ -17,14 +17,14 @@ let options ~kind ~name ~id ~chosen options =
               @ (match kind with
                 | `Radio -> [ a_required () ]
                 | `Checkbox -> [])
-              @ if List.mem v chosen then [ a_checked () ] else [])
+              @ if List.mem v selected then [ a_checked () ] else [])
             ();
           txt text;
         ])
     options
 
-let view ?(look = Tiles) ~kind ~name ~id ~legend ?error ~chosen choices =
-  let options = options ~kind ~name ~id ~chosen choices in
+let view ?(look = Tiles) ~kind ~name ~id ~legend ?error ~selected choices =
+  let options = options ~kind ~name ~id ~selected choices in
   let styled look =
     [ div ~a:[ Css.cls style; a_user_data "look" look ] options ]
   in

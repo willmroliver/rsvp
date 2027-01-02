@@ -51,7 +51,7 @@ type sending = {
   households : Household.t list;
   unlinked : User.id list;
   received : User.id list;
-  chosen : User.id list;
+  selected : User.id list;
 }
 
 type addressed = {
@@ -168,13 +168,13 @@ struct
     let* households = S.Households.all ~db in
     let* unlinked = S.Links.unlinked ~db in
     let* received = S.Mail_users.of_mail ~db id in
-    let+ chosen = S.Mail_users.unsent ~db id audience in
-    { mail; audience; events; forms; households; unlinked; received; chosen }
+    let+ selected = S.Mail_users.unsent ~db id audience in
+    { mail; audience; events; forms; households; unlinked; received; selected }
 
-  let address ctx ~access:(_ : User.admin) id chosen =
+  let address ctx ~access:(_ : User.admin) id selected =
     let db = ctx.db in
     let* letter = Lwt_result.bind (S.Mails.get ~db id) (letter ctx) in
-    let* people = S.Links.of_users ~db chosen in
+    let* people = S.Links.of_users ~db selected in
     let addressed, unaddressed =
       List.partition_map
         (fun ((u : User.t), link) ->

@@ -42,7 +42,6 @@ let favicons =
       (`Other "apple-touch-icon", "apple-touch-icon.png", []);
     ]
 
-let back = "back"
 let theme = "theme"
 let language = "language"
 let sidebar = "sidebar"
@@ -92,7 +91,11 @@ let theme_switch (ctx : Context.t) =
     | Dark | Default -> (Theme.Light, Icon.WeatherSunny)
   in
   Forms.button_form ~csrf:ctx.csrf ~action:(Path.link Path.theme ())
-    ~fields:[ (theme, Theme.to_string next); (back, Path.to_string ctx.path) ]
+    ~fields:
+      [
+        (theme, Theme.to_string next);
+        (Encoding.Field.back, Path.to_string ctx.path);
+      ]
     ~a:[ a_aria "label" [ ctx.lang.nav.switch_theme ] ]
     [ Icon.view icon ]
 
@@ -111,7 +114,11 @@ let languages ?(a = []) (ctx : Context.t) =
     (fun l ->
       Forms.button_form ~csrf:ctx.csrf
         ~action:(Path.link Path.language ())
-        ~fields:[ (language, Language.tag l); (back, Path.to_string ctx.path) ]
+        ~fields:
+          [
+            (language, Language.tag l);
+            (Encoding.Field.back, Path.to_string ctx.path);
+          ]
         ~a:
           ((a_lang (Language.tag l) :: a)
           @

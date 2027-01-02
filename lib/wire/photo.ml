@@ -186,7 +186,7 @@ module Album = struct
       end)
 
   let encode language a = Model.encode (language, a)
-  let chosen = "album"
+  let selected = "album"
 
   let parse language fields =
     let+ title = Model.field fields Title
@@ -261,12 +261,12 @@ let term_query =
 
 let search_query s = term_query s.term @ Listing.encode s.args
 
-let chosen_users =
+let selected_users =
   strict [ users ] (fun fields ->
       Result.bind (values User.id_codec fields users) (fun ids ->
           Option.to_result ~none:(Error.one users Missing)
             (Proof.Lists.of_list ids)))
 
-let chosen = "photo"
-let chosen_photos fields = values id_codec fields chosen
-let chosen_albums fields = values Album.id_codec fields Album.chosen
+let selected = "photo"
+let selected_photos fields = values id_codec fields selected
+let selected_albums fields = values Album.id_codec fields Album.selected

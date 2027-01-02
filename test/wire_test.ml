@@ -43,9 +43,10 @@ let query =
         map (fun e -> Domain.Household.Invited e) Gen.event_id;
         map (fun e -> Domain.Household.Uninvited e) Gen.event_id;
       ]
-  and+ chosen =
+  and+ selected =
     list_size (int_range 0 4) (map Domain.Household.Id.of_int Gen.id)
-  in
+  and+ event = option Gen.event_id
+  and+ tag = option (map Domain.Tag.Id.of_int Gen.id) in
   ({
      args =
        {
@@ -53,7 +54,9 @@ let query =
          lim = Encoding.Listing.Limit.clamp lim;
        };
      selection;
-     chosen;
+     selected;
+     event;
+     tag;
    }
     : Household.query)
 
@@ -140,32 +143,48 @@ let suite =
       property "the guests list's address reads back as written" query (fun q ->
           Household.decode_query (Household.encode_query q) = Ok q);
       property
-        "a bulk action reads back its households, its event or tag, and the \
-         list it came from, and needs a household"
-        G.(triple query Gen.event_id (map Domain.Tag.Id.of_int Gen.id))
-        (fun (q, e, t) ->
+        "a change to households reads back its households, its event or tag, \
+         the list it came from and the page to go back to, and needs a \
+         household"
+        G.(
+          quad query Gen.event_id
+            (map Domain.Tag.Id.of_int Gen.id)
+            (option (oneof_list [ "/admin/households/1"; "/admin/tags" ])))
+        (fun (q, e, t, back) ->
+          let rest = { q with selected = []; event = None; tag = None } in
           let fields =
-            Household.encode_query q
+            Household.encode_query { q with event = None; tag = None }
             @ [
-                (Event.prefix, Event.id_codec.encode e);
-                (Tag.prefix, Tag.id_codec.encode t);
+                (Household.event, Event.id_codec.encode e);
+                (Household.tag, Tag.id_codec.encode t);
               ]
+            @ Option.fold ~none:[]
+                ~some:(fun b -> [ (Encoding.Field.back, b) ])
+                back
           in
-          let rest = { q with chosen = [] } in
           match
-            ( Household.decode_chosen Event.prefix Event.id_codec fields,
-              Household.decode_chosen Tag.prefix Tag.id_codec fields,
-              q.chosen )
+            ( Household.decode_change Household.event Event.id_codec fields,
+              Household.decode_change Household.tag Tag.id_codec fields,
+              q.selected )
           with
-          | Ok (r, hs, event), Ok (r', hs', tag), _ :: _ ->
+          | Ok (r, hs, event, b), Ok (r', hs', tag, b'), _ :: _ ->
               r = rest && r' = rest
-              && Proof.Lists.to_list hs = q.chosen
-              && hs = hs' && event = e && tag = t
+              && Proof.Lists.to_list hs = q.selected
+              && hs = hs' && event = e && tag = t && b = back && b' = back
           | Error _, Error _, [] ->
               errors_for fields
-                (Household.decode_chosen Event.prefix Event.id_codec)
-              = [ Household.chosen ]
+                (Household.decode_change Household.event Event.id_codec)
+              = [ Household.selected ]
           | _ -> false);
+      property
+        "selecting all or none on the guests list keeps its event and tag, and \
+         the list it came from"
+        G.(pair query (oneof_list [ `All; `None ]))
+        (fun (q, extent) ->
+          Household.decode_select
+            ((Household.select, Household.select_codec.encode extent)
+            :: Household.encode_query q)
+          = Ok (q, extent));
       property "household settings round-trip with their address"
         ~print:Show.settings Gen.settings
         (decodes Household.decode Household.encode);

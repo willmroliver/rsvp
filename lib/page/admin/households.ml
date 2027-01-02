@@ -42,7 +42,8 @@ let tagging entry (l : Lang.t) tags =
   div
     ~a:[ Css.cls Css.households_invitation ]
     [
-      Widget.render ~words:l.words ~name:Wire.Tag.prefix ~label:l.households.tag
+      Widget.render ~words:l.words ~name:Wire.Household.tag
+        ~label:l.households.tag
         ~encode:(fun id -> [ Wire.Tag.id_codec.encode id ])
         (Segments
            (List.map
@@ -76,7 +77,7 @@ let invitation entry (l : Lang.t) events =
   div
     ~a:[ Css.cls Css.households_invitation ]
     ([
-       Widget.render ~words:l.words ~name:Wire.Event.prefix
+       Widget.render ~words:l.words ~name:Wire.Household.event
          ~label:l.households.event
          ~encode:(fun id -> [ Wire.Event.id_codec.encode id ])
          (Segments
@@ -104,10 +105,10 @@ let invitation entry (l : Lang.t) events =
                 [ Icon.(view TrashCanOutline); txt l.households.uninvite ]);
          ];
      ]
-    @ Field.error Wire.Household.chosen
+    @ Field.error Wire.Household.selected
         (Option.map
            (Widget.message l.words (Checks []))
-           (Entry.reason entry Wire.Household.chosen)))
+           (Entry.reason entry Wire.Household.selected)))
 
 let list_link selection =
   Path.with_query
@@ -163,12 +164,19 @@ let tag (l : Lang.t) ((t : _ Domain.Tag.t), group) =
 let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
   let l = ctx.lang in
   let page = v.households in
-  let chosen = Entry.values entry Wire.Household.chosen in
-  let here chosen =
-    Path.with_query
-      (Wire.Household.encode_query
-         { args = page.args; selection = v.selection; chosen })
-      (Path.link Path.admin_households ())
+  let selected = Entry.values entry Wire.Household.selected in
+  let select extent icon label =
+    button
+      ~a:
+        [
+          a_button_type `Submit;
+          a_formaction
+            (Path.to_string (Path.link Path.admin_households_select ()));
+          a_name Wire.Household.select;
+          a_text_value (Wire.Household.select_codec.encode extent);
+          a_class [ Forms.Class.quiet ];
+        ]
+      [ Icon.view icon; txt label ]
   in
   let checkbox (h : Domain.Household.t) =
     let value = Wire.Household.id_codec.encode h.id in
@@ -176,12 +184,12 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
       ~a:
         ([
            a_input_type `Checkbox;
-           a_name Wire.Household.chosen;
+           a_name Wire.Household.selected;
            a_value value;
            a_aria "label"
              [ l.households.select ~name:(Record.Household.title h) ];
          ]
-        @ if List.mem value chosen then [ a_checked () ] else [])
+        @ if List.mem value selected then [ a_checked () ] else [])
       ()
   in
   let tag_column =
@@ -250,26 +258,21 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
               (Entry.problems l.words entry
               @ List.map Forms.hidden
                   (Wire.Household.encode_query
-                     { args = page.args; selection = v.selection; chosen = [] })
+                     {
+                       args = page.args;
+                       selection = v.selection;
+                       selected = [];
+                       event = None;
+                       tag = None;
+                     })
               @ bars
               @ [
                   Stack.view ~dir:Row ~gap:Small
                     [
-                      Forms.button_link ~classes:[ Forms.Class.quiet ]
-                        (here
-                           (List.map
-                              (fun (r : Core.Admin.Households.item) ->
-                                r.household.id)
-                              page.items))
-                        [
-                          Icon.(view CheckboxMultipleMarkedOutline);
-                          txt l.households.select_all;
-                        ];
-                      Forms.button_link ~classes:[ Forms.Class.quiet ] (here [])
-                        [
-                          Icon.(view CheckboxMultipleBlankOutline);
-                          txt l.households.select_none;
-                        ];
+                      select `All CheckboxMultipleMarkedOutline
+                        l.households.select_all;
+                      select `None CheckboxMultipleBlankOutline
+                        l.households.select_none;
                     ];
                   table (Some checkbox);
                 ]));
@@ -336,7 +339,12 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
             ~headers:[ l.households.event; l.responses.status; "" ]
             ~row:(fun ((e : _ Domain.Event.t), invited) ->
               let fields =
-                [ (Wire.Event.prefix, Wire.Event.id_codec.encode e.id) ]
+                [
+                  (Wire.Household.selected, Wire.Household.id_codec.encode h.id);
+                  (Wire.Household.event, Wire.Event.id_codec.encode e.id);
+                  ( Encoding.Field.back,
+                    Path.to_string (Path.link Path.admin_household h.id) );
+                ]
               in
               [
                 [ txt (Domain.Text.local l.language e.title) ];
@@ -349,8 +357,7 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
                       Stack.view ~dir:Row ~end_:true
                         [
                           Forms.button_form ~csrf:ctx.csrf ~fields
-                            ~action:
-                              (Path.link Path.admin_household_invitations h.id)
+                            ~action:(Path.link Path.admin_invitations ())
                             ~a:[ a_class [ Forms.Class.quiet ] ]
                             [ Icon.(view Plus); txt l.households.invite ];
                         ]
@@ -358,9 +365,7 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
                       Delete.confirm ~impact:l.households.uninvite_drops_replies
                         ~id:("uninvite-" ^ Wire.Event.id_codec.encode e.id)
                         (Forms.button_form ~csrf:ctx.csrf ~fields
-                           ~action:
-                             (Path.link Path.admin_household_invitations_delete
-                                h.id)
+                           ~action:(Path.link Path.admin_invitations_delete ())
                            ~a:[ a_class [ Forms.Class.danger ] ]
                            [
                              Icon.(view TrashCanOutline);
@@ -518,7 +523,7 @@ let tags (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
                  let name = Wire.Tag.user_tags_name u.id in
                  Choices.view ~look:Switches ~kind:`Checkbox ~name ~id:name
                    ~legend:(Domain.User.full_name u)
-                   ~chosen:(Entry.values entry name)
+                   ~selected:(Entry.values entry name)
                    (List.map
                       (fun (t : _ Domain.Tag.t) ->
                         ( Wire.Tag.id_codec.encode t.id,

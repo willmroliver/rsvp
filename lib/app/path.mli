@@ -31,11 +31,10 @@ val calendar : string route
 val event_calendar : Domain.Event.id route
 val admin_households : unit route
 val admin_household_new : unit route
+val admin_households_select : unit route
 val admin_household : Domain.Household.id route
 val admin_household_delete : Domain.Household.id route
 val admin_household_users : Domain.Household.id route
-val admin_household_invitations : Domain.Household.id route
-val admin_household_invitations_delete : Domain.Household.id route
 val admin_household_tags : Domain.Household.id route
 val admin_household_links : Domain.Household.id route
 val admin_household_links_email : Domain.Household.id route
@@ -96,5 +95,5 @@ val admin_album_new : unit route
 val admin_album : Domain.Photo.Album.id route
 val admin_album_delete : Domain.Photo.Album.id route
 val admin_album_photos : Domain.Photo.Album.id route
-val admin_album_chosen : Domain.Photo.Album.id route
+val admin_album_selected : Domain.Photo.Album.id route
 val admin_album_choose : Domain.Photo.Album.id route

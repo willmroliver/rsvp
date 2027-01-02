@@ -59,21 +59,16 @@ let pages (config : Config.t) =
            get Path.admin_households Handler.Admin.Households.list;
            post Path.admin_households Handler.Admin.Households.create;
            get Path.admin_household_new Handler.Admin.Households.new_;
+           post Path.admin_households_select Handler.Admin.Households.select;
            get Path.admin_household (Handler.Admin.Households.show config);
            post Path.admin_household (Handler.Admin.Households.update config);
            post Path.admin_household_delete Handler.Admin.Households.delete;
            post Path.admin_household_users (Handler.Admin.Users.create config);
-           post Path.admin_household_invitations
-             Handler.Admin.Invitations.create;
-           post Path.admin_household_invitations_delete
-             Handler.Admin.Invitations.delete;
-           post Path.admin_invitations Handler.Admin.Invitations.create_chosen;
-           post Path.admin_invitations_delete
-             Handler.Admin.Invitations.delete_chosen;
+           post Path.admin_invitations Handler.Admin.Invitations.create;
+           post Path.admin_invitations_delete Handler.Admin.Invitations.delete;
            post Path.admin_household_tags Handler.Admin.User_tags.update;
-           post Path.admin_user_tags Handler.Admin.User_tags.create_chosen;
-           post Path.admin_user_tags_delete
-             Handler.Admin.User_tags.delete_chosen;
+           post Path.admin_user_tags Handler.Admin.User_tags.create;
+           post Path.admin_user_tags_delete Handler.Admin.User_tags.delete;
            get Path.admin_tags Handler.Admin.Tags.list;
            post Path.admin_tags Handler.Admin.Tags.create;
            post Path.admin_tag Handler.Admin.Tags.update;
@@ -127,7 +122,7 @@ let pages (config : Config.t) =
            post Path.admin_album_delete Handler.Admin.Albums.delete;
            post Path.admin_album_photos (Handler.Admin.Albums.upload config);
            get Path.admin_album_choose Handler.Admin.Albums.choose;
-           post Path.admin_album_chosen Handler.Admin.Albums.add;
+           post Path.admin_album_selected Handler.Admin.Albums.add;
            get Path.admin_photos Handler.Admin.Photos.list;
            post Path.admin_photos (Handler.Admin.Photos.create config);
            post Path.admin_photos_added Handler.Admin.Photos.added;

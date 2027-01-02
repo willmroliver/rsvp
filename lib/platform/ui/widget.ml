@@ -50,7 +50,7 @@ let render : type a.
     input ~a:((a_input_type kind :: a_value value :: a) @ attrs placeholder) ()
   in
   let choices ?look kind options =
-    Choices.view ?look ~kind ~name ~id ~legend:label ?error ~chosen:current
+    Choices.view ?look ~kind ~name ~id ~legend:label ?error ~selected:current
       options
   in
   match widget with

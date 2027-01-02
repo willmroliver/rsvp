@@ -117,7 +117,7 @@ let chooser (ctx : Common.Context.t) ~grouped path id =
               ])
            [
              Part.Photo.pick ~kind:`Radio
-               ~chosen:[ Wire.Photo.id_codec.encode id ]
+               ~selected:[ Wire.Photo.id_codec.encode id ]
                ctx
                ~name:(Wire.Mail.photo_name path)
                photos;
@@ -415,7 +415,7 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
     in
     (u.id, String.concat " · " (Domain.User.full_name u :: notes))
   in
-  let chosen = List.map Wire.User.id_codec.encode v.chosen in
+  let selected = List.map Wire.User.id_codec.encode v.selected in
   Layout.admin ~title:l.mails.send
     ~crumbs:
       [
@@ -472,7 +472,7 @@ let send (v : Core.Mails.sending) (ctx : Common.Context.t) =
                        (Option.fold
                           ~none:(Record.Household.names h.users)
                           ~some:Domain.Text.to_string h.settings.name)
-                     ~chosen
+                     ~selected
                      (List.map
                         (fun u ->
                           let id, text = guest u in
