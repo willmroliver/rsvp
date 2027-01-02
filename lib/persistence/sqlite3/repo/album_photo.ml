@@ -72,6 +72,14 @@ let insert ~db a photos =
       |> exec db)
     photos
 
+let insert_matching ~db a filter =
+  let* photos =
+    Query.select Expr.[ Table.Photo.id ] ~from:Table.Photo.table
+    |> Query.where (Photo.shown filter)
+    |> collect db (fun (p, ()) -> Ok (Domain.Photo.Id.of_int p))
+  in
+  insert ~db a photos
+
 let replace ~db p albums =
   Sql.replace db T.table
     (T.photo_id, Domain.Photo.Id.to_int p)

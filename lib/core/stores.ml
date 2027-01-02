@@ -310,5 +310,6 @@ module type Album_photos = sig
 
   val of_photo : db:db -> Photo.id -> Photo.Album.id list io
   val insert : db:db -> Photo.Album.id -> Photo.id list -> unit io
+  val insert_matching : db:db -> Photo.Album.id -> Photo.filter -> unit io
   val replace : db:db -> Photo.id -> Photo.Album.id list -> unit io
 end
