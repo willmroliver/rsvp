@@ -278,7 +278,8 @@ let seed db =
               (Proof.Lists.to_list h.users)
           in
           let* () =
-            Repo.Event_users.replace ~db users
+            Port.each
+              (Repo.Event_users.insert ~db users)
               (if p.evening_only then [ reception ] else [ ceremony; reception ])
           in
           if not p.replies then Lwt_result.return ()

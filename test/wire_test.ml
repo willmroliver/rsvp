@@ -104,6 +104,36 @@ let suite =
           && Result.is_ok
                (Form.Answer.changes Domain.User.all u questions fields)
              = not one);
+      property "a household's tags card reads back the tags its guests have"
+        G.(list_size (int_range 0 8) (pair (int_range 1 3) (int_range 1 4)))
+        (fun pairs ->
+          let pairs = List.sort_uniq compare pairs in
+          let users = List.map Domain.User.Id.of_int [ 1; 2; 3 ] in
+          let tagged =
+            List.map
+              (fun (g : _ Proof.Lists.non_empty) ->
+                ( ({
+                     id = Domain.Tag.Id.of_int (snd g.head);
+                     name = Option.get (Domain.Text.parse "tag");
+                   }
+                    : _ Domain.Tag.t),
+                  Proof.Lists.map (fun (u, _) -> Domain.User.Id.of_int u) g ))
+              (Proof.Lists.group snd pairs)
+          in
+          Result.map
+            (List.map (fun (u, tags) -> (u, List.sort compare tags)))
+            (Tag.decode_user_tags users (Tag.encode_user_tags tagged))
+          = Ok
+              (List.map
+                 (fun u ->
+                   ( u,
+                     List.filter_map
+                       (fun (x, t) ->
+                         if Domain.User.Id.of_int x = u then
+                           Some (Domain.Tag.Id.of_int t)
+                         else None)
+                       pairs ))
+                 users));
       property "the guests list's address reads back as written" query (fun q ->
           Household.decode_query (Household.encode_query q) = Ok q);
       property

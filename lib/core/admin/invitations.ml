@@ -24,10 +24,4 @@ struct
   let delete ctx ~by:(_ : User.admin) households event =
     let* users = users ctx households in
     S.Event_users.delete ~db:ctx.db users event
-
-  let update ctx ~by:(_ : User.admin) id events =
-    let* h = S.Households.get ~db:ctx.db id in
-    S.Event_users.replace ~db:ctx.db
-      (List.map User.id (Lists.to_list h.users))
-      events
 end

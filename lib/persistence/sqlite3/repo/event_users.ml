@@ -23,20 +23,6 @@ let of_users ~db ids =
 let of_event ~db e =
   Lwt_result.bind (Event_user.of_event ~db e) (with_events ~db)
 
-let replace ~db users events =
-  transaction db (fun () ->
-      let* () =
-        Event_user.delete ~db users
-          (Petrol.Sqlite3.Expr.not (Event_user.events events))
-      in
-      let* () =
-        Answer.delete_within ~db users
-          (Question.ids_of_forms (Form.ids_of_other_events events))
-      in
-      Port.each
-        (fun e -> Port.each (fun u -> Event_user.insert ~db u e) users)
-        events)
-
 let insert ~db users e =
   transaction db (fun () ->
       Port.each (fun u -> Event_user.insert ~db u e) users)

@@ -144,17 +144,18 @@ let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
         ])
       v.events
 
-let tagged (l : Lang.t) ((t : _ Domain.Tag.t), held) =
+let tagged (l : Lang.t) ((t : _ Domain.Tag.t), group) =
   let name = Domain.Text.to_string t.name in
   Forms.link
     ~a:[ Css.cls Css.households_tag ]
     (guests (Tagged t.id))
     [
       txt
-        (match held with
+        (match group with
         | Domain.User.Everyone -> name
         | Only users ->
-            l.households.held_by ~tag:name ~names:(Record.Household.names users));
+            l.households.tag_and_names ~tag:name
+              ~names:(Record.Household.names users));
     ]
 
 let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
@@ -314,7 +315,7 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
   Card.view
     [
       h2 [ txt ctx.lang.households.invitations ];
-      (match v.events with
+      (match v.invitations with
       | [] ->
           p
             [
@@ -324,22 +325,46 @@ let invitations (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
                 [ txt ctx.lang.nav.events ];
               txt ".";
             ]
-      | events ->
-          Forms.form ~csrf:ctx.csrf
-            ~action:
-              (Path.link Path.admin_household_invitations v.profile.household.id)
-            ~submit:[ txt ctx.lang.households.save_invitations ]
-            [
-              (let value = Wire.Event.id_codec.encode in
-               Choices.view ~look:Switches ~kind:`Checkbox
-                 ~name:Wire.Household.invited ~id:"invitations"
-                 ~legend:ctx.lang.households.invited_to
-                 ~chosen:(List.map value v.invited)
-                 (List.map
-                    (fun (e : _ Domain.Event.t) ->
-                      (value e.id, Domain.Text.local ctx.lang.language e.title))
-                    events));
-            ]);
+      | _ :: _ ->
+          let h = v.profile.household in
+          let l = ctx.lang in
+          Table.view ~empty:l.events.no_events_yet
+            ~headers:[ l.households.event; l.responses.status; "" ]
+            ~row:(fun ((e : _ Domain.Event.t), invited) ->
+              let fields =
+                [ (Wire.Event.tag, Wire.Event.id_codec.encode e.id) ]
+              in
+              [
+                [ txt (Domain.Text.local l.language e.title) ];
+                (match invited with
+                | [] -> [ txt l.households.not_invited ]
+                | invited -> tally l invited);
+                [
+                  (match invited with
+                  | [] ->
+                      Stack.view ~dir:Row ~end_:true
+                        [
+                          Forms.button_form ~csrf:ctx.csrf ~fields
+                            ~action:
+                              (Path.link Path.admin_household_invitations h.id)
+                            ~a:[ a_class [ Forms.Class.quiet ] ]
+                            [ Icon.(view Plus); txt l.households.invite ];
+                        ]
+                  | _ :: _ ->
+                      Delete.confirm ~impact:l.households.uninvite_drops_replies
+                        ~id:("uninvite-" ^ Wire.Event.id_codec.encode e.id)
+                        (Forms.button_form ~csrf:ctx.csrf ~fields
+                           ~action:
+                             (Path.link Path.admin_household_invitations_delete
+                                h.id)
+                           ~a:[ a_class [ Forms.Class.danger ] ]
+                           [
+                             Icon.(view TrashCanOutline);
+                             txt l.households.uninvite;
+                           ]));
+                ];
+              ])
+            v.invitations);
     ]
 
 let scope_inputs (lang : Lang.t) h ?except links ~scope entry =
@@ -480,21 +505,22 @@ let tags (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
               txt ".";
             ]
       | tags ->
+          let entry = Entry.of_values (Wire.Tag.encode_user_tags v.tagged) in
           Forms.form ~csrf:ctx.csrf
             ~action:(Path.link Path.admin_household_tags v.profile.household.id)
             ~submit:[ txt l.households.save_tags ]
             (List.map
-               (fun ((u : Domain.User.t), held) ->
-                 let value = Wire.Tag.id_codec.encode in
-                 Choices.view ~look:Switches ~kind:`Checkbox
-                   ~name:(Wire.Tag.held u.id) ~id:(Wire.Tag.held u.id)
+               (fun (u : Domain.User.t) ->
+                 let name = Wire.Tag.user_tags_name u.id in
+                 Choices.view ~look:Switches ~kind:`Checkbox ~name ~id:name
                    ~legend:(Domain.User.full_name u)
-                   ~chosen:(List.map value held)
+                   ~chosen:(Entry.values entry name)
                    (List.map
                       (fun (t : _ Domain.Tag.t) ->
-                        (value t.id, Domain.Text.to_string t.name))
+                        ( Wire.Tag.id_codec.encode t.id,
+                          Domain.Text.to_string t.name ))
                       tags))
-               v.held));
+               (Proof.Lists.to_list v.profile.household.users)));
     ]
 
 let view sign_in ?(selection = Domain.Household.Everyone) focus

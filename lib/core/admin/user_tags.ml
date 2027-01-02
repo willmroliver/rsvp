@@ -25,11 +25,11 @@ struct
     let* users = users ctx households in
     S.User_tags.delete ~db:ctx.db users tag
 
-  let update ctx ~by:(_ : User.admin) id held =
+  let update ctx ~by:(_ : User.admin) id user_tags =
     let* h = S.Households.get ~db:ctx.db id in
     S.User_tags.replace ~db:ctx.db
       (List.filter_map
          (fun (u, tags) ->
            Option.map (fun (g : User.t) -> (g.id, tags)) (Household.user h u))
-         held)
+         user_tags)
 end

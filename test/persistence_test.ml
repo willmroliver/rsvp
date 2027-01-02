@@ -216,7 +216,17 @@ let members db p =
 
 let invite db p events =
   let* users = members db p in
-  Repo.Event_users.replace ~db users events
+  let* current = Repo.Event_users.of_users ~db users in
+  let* () =
+    Port.each
+      (Repo.Event_users.delete ~db users)
+      (List.sort_uniq compare
+         (List.filter_map
+            (fun (r : Domain.Event.user) ->
+              if List.mem r.event.id events then None else Some r.event.id)
+            current))
+  in
+  Port.each (Repo.Event_users.insert ~db users) events
 
 let rsvp db p fields =
   let* users = members db p in
@@ -885,9 +895,9 @@ let suite =
               let* p = found db (one Gen.profile) in
               let* e = event db in
               let* () =
-                Invitations.update ctx
+                Invitations.create ctx
                   ~by:(Gen.admin (Domain.User.Id.of_int 1))
-                  p [ e ]
+                  (Proof.Lists.singleton p) e
               in
               let* joined =
                 Users.create ctx
@@ -1025,14 +1035,22 @@ let suite =
               in
               let* users = members db p in
               let* outsiders = members db other in
-              let held ids =
-                Lwt_result.map (List.sort compare)
+              let pairs ids =
+                Lwt_result.map
+                  (fun tagged ->
+                    List.sort compare
+                      (List.concat_map
+                         (fun ((t : _ Domain.Tag.t), users) ->
+                           List.map
+                             (fun u -> (u, t.id))
+                             (Proof.Lists.to_list users))
+                         tagged))
                   (Repo.User_tag.of_users ~db ids)
               in
               let* () =
                 User_tags.create ctx ~by (Proof.Lists.make p [ other ]) family
               in
-              let* tagged = held (users @ outsiders) in
+              let* tagged = pairs (users @ outsiders) in
               let* () =
                 User_tags.delete ctx ~by (Proof.Lists.singleton other) family
               in
@@ -1040,7 +1058,7 @@ let suite =
                 User_tags.update ctx ~by p
                   [ (List.hd users, [ maybe ]); (List.hd outsiders, [ maybe ]) ]
               in
-              let* after = held (users @ outsiders) in
+              let* after = pairs (users @ outsiders) in
               Lwt_result.return
                 (Check.all
                    [

@@ -70,6 +70,10 @@ let admin_household = household households []
 let admin_household_delete = household households [ "delete" ]
 let admin_household_users = household households [ "users" ]
 let admin_household_invitations = household households [ "invitations" ]
+
+let admin_household_invitations_delete =
+  household households [ "invitations"; "delete" ]
+
 let admin_household_tags = household households [ "tags" ]
 let admin_household_links = household households [ "links" ]
 let admin_household_links_email = household households [ "links"; "email" ]

@@ -45,7 +45,7 @@ let within households id_of items =
         items)
     households
 
-let among h ids =
+let members h ids =
   match
     List.partition
       (fun (g : User.t) -> List.mem g.id ids)

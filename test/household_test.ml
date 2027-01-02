@@ -34,7 +34,7 @@ let suite =
               (fun (g : User.t) -> List.mem g.id ids)
               (Lists.to_list h.users)
           in
-          match (Household.among h ids, members, others) with
+          match (Household.members h ids, members, others) with
           | None, [], _ -> true
           | Some User.Everyone, _ :: _, [] -> true
           | Some (Only gs), _ :: _, _ :: _ -> Lists.to_list gs = members

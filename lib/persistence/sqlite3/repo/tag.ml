@@ -15,6 +15,14 @@ let decode (key, (text, ())) =
       { t with id = Domain.Tag.Id.of_int key })
     (Wire.Tag.decode [ (Wire.Tag.Model.name Name, text) ])
 
+let joined () =
+  let key, key_ref = Expr.as_ id ~name:"tag_pk" in
+  let label, label_ref = Expr.as_ name ~name:"tag_name" in
+  ( Query.select Expr.[ key; label ] ~from:table,
+    key_ref,
+    label_ref,
+    Expr.[ key_ref; label_ref ] )
+
 let by_id t = Expr.(id = i (Domain.Tag.Id.to_int t))
 let list ~db = select () |> collect db decode
 

@@ -27,7 +27,7 @@ type joining = private { household : id; profile : User.profile }
 
 val join : t -> User.profile -> joining
 val within : t list -> ('a -> User.id) -> 'a list -> (t * 'a) list
-val among : t -> User.id list -> User.t User.group option
+val members : t -> User.id list -> User.t User.group option
 
 type selection =
   | Everyone

@@ -32,10 +32,9 @@ let parse fields =
   { name; address }
 
 let decode = strict (Model.names @ Address.Model.names) parse
-let invited = "events"
 
-let decode_invited =
-  strict [ invited ] (fun fields -> values Event.id_codec fields invited)
+let decode_invitation =
+  strict [ Event.tag ] (fun fields -> one Event.id_codec fields Event.tag)
 
 let chosen = "households"
 let uninvited = "uninvited"

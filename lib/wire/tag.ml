@@ -29,14 +29,23 @@ let decode =
       let+ name = Model.field fields Name in
       ({ id = (); name } : draft t))
 
-let held user = tag ^ "s-" ^ string_of_int (Domain.User.Id.to_int user)
+let user_tags_name user =
+  tag ^ "s-" ^ string_of_int (Domain.User.Id.to_int user)
 
-let decode_held users =
-  strict (List.map held users) (fun fields ->
+let encode_user_tags tagged =
+  List.concat_map
+    (fun ((t : _ Domain.Tag.t), users) ->
+      List.map
+        (fun u -> (user_tags_name u, id_codec.encode t.id))
+        (Proof.Lists.to_list users))
+    tagged
+
+let decode_user_tags users =
+  strict (List.map user_tags_name users) (fun fields ->
       Decode.all
         (List.map
            (fun u ->
              Result.map
                (fun tags -> (u, tags))
-               (values id_codec fields (held u)))
+               (values id_codec fields (user_tags_name u)))
            users))

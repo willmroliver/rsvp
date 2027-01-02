@@ -63,12 +63,16 @@ let pages (config : Config.t) =
            post Path.admin_household_delete Handler.Admin.Households.delete;
            post Path.admin_household_users (Handler.Admin.Users.create config);
            post Path.admin_household_invitations
-             Handler.Admin.Invitations.update;
-           post Path.admin_invitations Handler.Admin.Invitations.create;
-           post Path.admin_invitations_delete Handler.Admin.Invitations.delete;
+             Handler.Admin.Invitations.create;
+           post Path.admin_household_invitations_delete
+             Handler.Admin.Invitations.delete;
+           post Path.admin_invitations Handler.Admin.Invitations.create_chosen;
+           post Path.admin_invitations_delete
+             Handler.Admin.Invitations.delete_chosen;
            post Path.admin_household_tags Handler.Admin.User_tags.update;
-           post Path.admin_user_tags Handler.Admin.User_tags.create;
-           post Path.admin_user_tags_delete Handler.Admin.User_tags.delete;
+           post Path.admin_user_tags Handler.Admin.User_tags.create_chosen;
+           post Path.admin_user_tags_delete
+             Handler.Admin.User_tags.delete_chosen;
            get Path.admin_tags Handler.Admin.Tags.list;
            post Path.admin_tags Handler.Admin.Tags.create;
            post Path.admin_tag Handler.Admin.Tags.update;

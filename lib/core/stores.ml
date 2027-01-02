@@ -86,7 +86,6 @@ module type Event_users = sig
   val list : db:db -> Event.user list io
   val of_users : db:db -> User.id list -> Event.user list io
   val of_event : db:db -> Event.id -> Event.user list io
-  val replace : db:db -> User.id list -> Event.id list -> unit io
   val insert : db:db -> User.id list -> Event.id -> unit io
   val delete : db:db -> User.id list -> Event.id -> unit io
   val update : db:db -> Event.user list -> Form.Answer.t list -> unit io
@@ -104,7 +103,11 @@ end
 module type User_tags = sig
   type db
 
-  val of_users : db:db -> User.id list -> (User.id * Tag.id) list io
+  val of_users :
+    db:db ->
+    User.id list ->
+    (Tag.(id t) * User.id Proof.Lists.non_empty) list io
+
   val replace : db:db -> (User.id * Tag.id list) list -> unit io
   val insert : db:db -> User.id list -> Tag.id -> unit io
   val delete : db:db -> User.id list -> Tag.id -> unit io

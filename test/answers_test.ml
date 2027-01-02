@@ -183,7 +183,7 @@ let suite =
               let* ctx, link, a, b = couple db in
               let* e = Repo.Events.insert ~db (G.generate1 Gen.event) in
               let* form = asking db (Event e) in
-              let* () = Repo.Event_users.replace ~db [ a.id; b.id ] [ e ] in
+              let* () = Repo.Event_users.insert ~db [ a.id; b.id ] e in
               let* unasked =
                 Lwt.bind (Answers.get ctx link ~by:a.id form.id) refused
               in
