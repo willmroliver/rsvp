@@ -33,38 +33,21 @@ let parse fields =
 
 let decode = strict (Model.names @ Address.Model.names) parse
 let selected = "selected"
+let tagged = "tagged"
+let invited = "invited"
 let uninvited = "uninvited"
 
-let selection_codec =
-  Codec.
-    {
-      encode =
-        (function
-        | Domain.Household.Everyone -> ""
-        | Tagged t -> tag Tag.prefix (Domain.Tag.Id.to_int t)
-        | Invited e -> tag Event.prefix (Domain.Event.Id.to_int e)
-        | Uninvited e -> tag uninvited (Domain.Event.Id.to_int e));
-      decode =
-        (function
-        | "" -> Ok Domain.Household.Everyone
-        | v ->
-            untag
-              [
-                ( Tag.prefix,
-                  fun n -> Domain.Household.Tagged (Domain.Tag.Id.of_int n) );
-                ( Event.prefix,
-                  fun n -> Domain.Household.Invited (Domain.Event.Id.of_int n)
-                );
-                ( uninvited,
-                  fun n -> Domain.Household.Uninvited (Domain.Event.Id.of_int n)
-                );
-              ]
-              v);
-    }
+let selection_query (s : Domain.Household.selection) =
+  List.map (fun t -> (tagged, Tag.id_codec.encode t)) s.tagged
+  @ List.map (fun e -> (invited, Event.id_codec.encode e)) s.invited
+  @ List.map (fun e -> (uninvited, Event.id_codec.encode e)) s.uninvited
 
-let selection_query = function
-  | Domain.Household.Everyone -> []
-  | s -> [ (Listing.selection, selection_codec.encode s) ]
+let read_selection fields =
+  let open Decode in
+  let+ tagged = Field.values Tag.id_codec fields tagged
+  and+ invited = Field.values Event.id_codec fields invited
+  and+ uninvited = Field.values Event.id_codec fields uninvited in
+  ({ tagged; invited; uninvited } : Domain.Household.selection)
 
 let event = "event"
 let tag = "tag"
@@ -80,8 +63,7 @@ type query = {
 let read fields =
   let open Decode in
   let+ args = Listing.read fields
-  and+ selection =
-    Field.one ~missing:"" selection_codec fields Listing.selection
+  and+ selection = read_selection fields
   and+ selected = Field.values id_codec fields selected
   and+ event = Field.one ~missing:"" (optional Event.id_codec) fields event
   and+ tag = Field.one ~missing:"" (optional Tag.id_codec) fields tag in
@@ -90,7 +72,7 @@ let read fields =
 let everyone =
   {
     args = Listing.default;
-    selection = Domain.Household.Everyone;
+    selection = Domain.Household.everyone;
     selected = [];
     event = None;
     tag = None;
@@ -106,7 +88,9 @@ let encode_query q =
   @ Option.fold ~none:[] ~some:(fun t -> [ (tag, Tag.id_codec.encode t) ]) q.tag
 
 let names =
-  [ selected; Listing.from; Listing.size; Listing.selection; event; tag ]
+  [
+    selected; Listing.from; Listing.size; tagged; invited; uninvited; event; tag;
+  ]
 
 let decode_query = strict names read
 let select = "select"

@@ -116,12 +116,21 @@ let list_link selection =
     (Path.link Path.admin_households ())
 
 let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
-  let tab text selection =
-    (text, list_link selection, selection = v.selection)
+  let toggle text values set value =
+    let others = List.filter (( <> ) value) values in
+    ( text,
+      list_link
+        (set (if List.mem value values then others else others @ [ value ])),
+      List.mem value values )
   in
+  let s = v.selection in
   [
     Tabs.view ~label:l.households.everyone
-      [ tab l.households.everyone Everyone ];
+      [
+        ( l.households.everyone,
+          list_link Domain.Household.everyone,
+          s = Domain.Household.everyone );
+      ];
   ]
   @ (match v.tags with
     | [] -> []
@@ -131,7 +140,11 @@ let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
           Tabs.view ~label:l.households.tagged
             (List.map
                (fun (t : _ Domain.Tag.t) ->
-                 tab (Domain.Text.to_string t.name) (Tagged t.id))
+                 toggle
+                   (Domain.Text.to_string t.name)
+                   s.tagged
+                   (fun tagged -> { s with tagged })
+                   t.id)
                tags);
         ])
   @ List.concat_map
@@ -141,8 +154,12 @@ let filters (v : Core.Admin.Households.listing) (l : Lang.t) =
           strong [ txt title ];
           Tabs.view ~label:title
             [
-              tab l.households.invited (Invited e.id);
-              tab l.households.not_invited (Uninvited e.id);
+              toggle l.households.invited s.invited
+                (fun invited -> { s with invited })
+                e.id;
+              toggle l.households.not_invited s.uninvited
+                (fun uninvited -> { s with uninvited })
+                e.id;
             ];
         ])
       v.events
@@ -151,7 +168,7 @@ let tag (l : Lang.t) ((t : _ Domain.Tag.t), group) =
   let name = Domain.Text.to_string t.name in
   Forms.link
     ~a:[ Css.cls Css.households_tag ]
-    (list_link (Tagged t.id))
+    (list_link { Domain.Household.everyone with tagged = [ t.id ] })
     [
       txt
         (match group with
@@ -532,7 +549,7 @@ let tags (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
                (Proof.Lists.to_list v.profile.household.users)));
     ]
 
-let view sign_in ?(selection = Domain.Household.Everyone) focus
+let view sign_in ?(selection = Domain.Household.everyone) focus
     (v : Core.Admin.Households.view) (ctx : Common.Context.t) =
   let h = v.profile.household in
   Layout.admin ~title:(Record.Household.title h)

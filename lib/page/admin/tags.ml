@@ -6,7 +6,8 @@ type focus = key Panel.focus
 
 let tagged t =
   Path.with_query
-    (Wire.Household.selection_query (Tagged t))
+    (Wire.Household.selection_query
+       { Domain.Household.everyone with tagged = [ t ] })
     (Path.link Path.admin_households ())
 
 let tag focus (ctx : Common.Context.t) (t : _ Domain.Tag.t) =

@@ -57,22 +57,6 @@ struct
     let db = ctx.db in
     let* tags = S.Tags.list ~db in
     let* events = S.Events.list ~db in
-    let event e = List.find_opt (fun (x : _ Event.t) -> x.id = e) events in
-    let selection =
-      Option.value ~default:Household.Everyone
-        (match (selection : Household.selection) with
-        | Everyone -> Some Household.Everyone
-        | Tagged t ->
-            Option.map
-              (fun (x : _ Tag.t) -> Household.Tagged x.id)
-              (List.find_opt (fun (x : _ Tag.t) -> x.id = t) tags)
-        | Invited e ->
-            Option.map (fun (x : _ Event.t) -> Household.Invited x.id) (event e)
-        | Uninvited e ->
-            Option.map
-              (fun (x : _ Event.t) -> Household.Uninvited x.id)
-              (event e))
-    in
     let* page = S.Households.list ~db selection args in
     let ids = List.map User.id (Household.users page.items) in
     let* tagged = S.User_tags.of_users ~db ids in

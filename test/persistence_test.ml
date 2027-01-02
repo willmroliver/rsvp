@@ -955,8 +955,9 @@ let suite =
               Repo.Households.get ~db (Domain.Household.Id.of_int 42))
           |> expect_error (( = ) Error.Not_found));
       property ~count:20
-        "the guests list shows the households each filter names: those with a \
-         guest tagged, invited, or not invited"
+        "the guests list shows the households its filters name: those with a \
+         guest tagged, invited, or not invited, any of each and all of them \
+         together"
         G.(
           list_size (int_range 1 5)
             (triple (int_range 1 3) bool (int_range 0 3)))
@@ -1005,15 +1006,27 @@ let suite =
                     if keep invited tagged then Some p else None)
                   made
               in
-              let* everyone = shown Everyone in
-              let* with_tag = shown (Tagged t) in
-              let* invited = shown (Invited e) in
-              let* uninvited = shown (Uninvited e) in
+              let everyone = Domain.Household.everyone in
+              let* all = shown everyone in
+              let* with_tag = shown { everyone with tagged = [ t ] } in
+              let* invited = shown { everyone with invited = [ e ] } in
+              let* uninvited = shown { everyone with uninvited = [ e ] } in
+              let* both =
+                shown { everyone with tagged = [ t ]; invited = [ e ] }
+              in
+              let* either =
+                shown { everyone with tagged = [ t; Domain.Tag.Id.of_int 999 ] }
+              in
+              let* neither =
+                shown { everyone with invited = [ e ]; uninvited = [ e ] }
+              in
               Lwt_result.return
-                (everyone = those (fun _ _ -> true)
+                (all = those (fun _ _ -> true)
                 && with_tag = those (fun _ tagged -> tagged)
                 && invited = those (fun invited _ -> invited)
-                && uninvited = those (fun invited _ -> not invited))));
+                && uninvited = those (fun invited _ -> not invited)
+                && both = those (fun invited tagged -> invited && tagged)
+                && either = with_tag && neither = [])));
       case
         "tagging households tags each of their guests, untagging clears them, \
          and a household's own tags stay with its guests" (fun () ->
@@ -1094,7 +1107,7 @@ let suite =
               let* _ = found db (one Gen.profile) in
               let lim = Option.get @@ Encoding.Listing.Limit.of_int 3 in
               let* page =
-                Repo.Households.list ~db Everyone
+                Repo.Households.list ~db Domain.Household.everyone
                   { Encoding.Listing.default with lim }
               in
               Lwt_result.return
