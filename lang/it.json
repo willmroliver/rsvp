@@ -359,7 +359,12 @@
     "make_admin": "Rendi amministratore",
     "remove_admin": "Togli da amministratore",
     "email_links": "Invia a tutti il proprio link",
-    "reset_sign_in": "Reimposta l’accesso"
+    "reset_sign_in": "Reimposta l’accesso",
+    "event": "Evento",
+    "invite": "Invita",
+    "uninvite": "Annulla invito",
+    "select": "Seleziona {name}",
+    "uninvite_drops_replies": "Le loro risposte per questo evento verranno eliminate."
   },
   "events": {
     "add_event": "Aggiungi evento",
@@ -387,7 +392,8 @@
     "declined": "Non partecipa",
     "nobody_invited_yet": "Ancora nessun invitato",
     "status": "Stato",
-    "show_all_events": "Mostra tutti gli eventi"
+    "show_all_events": "Mostra tutti gli eventi",
+    "tally": "{status}: {count, number}"
   },
   "translations": {
     "intro": "Gli ospiti leggono ogni testo nella propria lingua. Modifica l’originale dove si trova; traducilo qui.",

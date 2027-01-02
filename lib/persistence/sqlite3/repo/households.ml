@@ -19,6 +19,7 @@ let get ~db h =
 
 let of_user ~db u = Lwt_result.bind (User.household ~db u) (get ~db)
 let list ~db = Lwt_result.bind (Household.list ~db) (assemble ~db)
+let of_ids ~db ids = Lwt_result.bind (Household.of_ids ~db ids) (assemble ~db)
 
 let of_users ~db users =
   Lwt_result.bind (Household.of_users ~db users) (assemble ~db)

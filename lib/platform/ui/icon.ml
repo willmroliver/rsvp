@@ -45,6 +45,7 @@ type t =
   | Paperclip
   | AccountGroupOutline
   | Translate
+  | ClockOutline
 
 let all =
   [
@@ -94,6 +95,7 @@ let all =
     Paperclip;
     AccountGroupOutline;
     Translate;
+    ClockOutline;
   ]
 
 let id = function
@@ -143,6 +145,7 @@ let id = function
   | Paperclip -> "icon-paperclip"
   | AccountGroupOutline -> "icon-account-group-outline"
   | Translate -> "icon-translate"
+  | ClockOutline -> "icon-clock-outline"
 
 let style = Css.icon
 let file = Digest.to_hex (Digest.string Sprite.svg) ^ ".svg"

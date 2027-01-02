@@ -8,6 +8,7 @@ module type Households = sig
     db:db -> Encoding.Listing.args -> Household.t Encoding.Listing.page io
 
   val list : db:db -> Household.t list io
+  val of_ids : db:db -> Household.id list -> Household.t list io
   val of_users : db:db -> User.id list -> Household.t list io
   val get : db:db -> Household.id -> Household.t io
   val of_user : db:db -> User.id -> Household.t io
@@ -83,6 +84,8 @@ module type Event_users = sig
   val of_users : db:db -> User.id list -> Event.user list io
   val of_event : db:db -> Event.id -> Event.user list io
   val replace : db:db -> User.id list -> Event.id list -> unit io
+  val insert : db:db -> User.id list -> Event.id -> unit io
+  val delete : db:db -> User.id list -> Event.id -> unit io
   val update : db:db -> Event.user list -> Form.Answer.t list -> unit io
 end
 

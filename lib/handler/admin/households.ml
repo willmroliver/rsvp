@@ -9,7 +9,7 @@ let list =
   In.admin @@ fun by ->
   In.query
   @@ pipe Encoding.Listing.decode (Service.list ~by)
-  @@ Out.html Page.Admin.Households.list
+  @@ Out.html (Page.Admin.Households.list Entry.blank)
 
 let new_ =
   Out.static (Page.Admin.Households.create (Entry.of_values Wire.User.defaults))

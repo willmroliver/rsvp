@@ -46,6 +46,11 @@ let by_id h = Expr.(id = i (Domain.Household.Id.to_int h))
 let get ~db h = select () |> Query.where (by_id h) |> find db decode
 let list ~db = select () |> collect db decode
 
+let of_ids ~db ids =
+  select ()
+  |> Query.where (one_of id (List.map Domain.Household.Id.to_int ids))
+  |> collect db decode
+
 let of_users ~db users =
   select ()
   |> Query.where

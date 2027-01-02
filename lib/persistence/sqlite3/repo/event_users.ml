@@ -25,22 +25,27 @@ let of_event ~db e =
 
 let replace ~db users events =
   transaction db (fun () ->
-      let* current = Event_user.of_users ~db users in
-      let* () = Event_user.delete ~db users ~except:events in
+      let* () =
+        Event_user.delete ~db users
+          (Petrol.Sqlite3.Expr.not (Event_user.events events))
+      in
       let* () =
         Answer.delete_within ~db users
           (Question.ids_of_forms (Form.ids_of_other_events events))
       in
       Port.each
-        (fun (u, e) -> Event_user.insert ~db u e)
-        (List.filter
-           (fun (u, e) ->
-             not
-               (List.exists
-                  (fun (event, (user : Domain.User.t), _) ->
-                    user.id = u && event = e)
-                  current))
-           (List.concat_map (fun e -> List.map (fun u -> (u, e)) users) events)))
+        (fun e -> Port.each (fun u -> Event_user.insert ~db u e) users)
+        events)
+
+let insert ~db users e =
+  transaction db (fun () ->
+      Port.each (fun u -> Event_user.insert ~db u e) users)
+
+let delete ~db users e =
+  transaction db (fun () ->
+      let* () = Event_user.delete ~db users (Event_user.events [ e ]) in
+      Answer.delete_within ~db users
+        (Question.ids_of_forms (Form.ids_of_events [ e ])))
 
 let update ~db users answers =
   transaction db (fun () ->

@@ -78,6 +78,33 @@ let suite =
           && Result.is_ok
                (Form.Answer.changes Domain.User.all u questions fields)
              = not one);
+      property
+        "the invitation form reads back its households, event and page, and \
+         needs a household"
+        G.(triple (list_size (int_range 0 4) Gen.id) Gen.id (int_range 1 100))
+        (fun (households, event, size) ->
+          let args =
+            {
+              Encoding.Listing.default with
+              lim = Encoding.Listing.Limit.clamp size;
+            }
+          in
+          let ids = List.map Domain.Household.Id.of_int households in
+          let e = Domain.Event.Id.of_int event in
+          let fields =
+            List.map
+              (fun h -> (Household.chosen, Household.id_codec.encode h))
+              ids
+            @ [ (Event.tag, Event.id_codec.encode e) ]
+            @ Encoding.Listing.encode args
+          in
+          match (Household.decode_invitation fields, ids) with
+          | Ok (read, chosen, event), _ :: _ ->
+              read = args && Proof.Lists.to_list chosen = ids && event = e
+          | Error _, [] ->
+              errors_for fields Household.decode_invitation
+              = [ Household.chosen ]
+          | Ok _, [] | Error _, _ :: _ -> false);
       property "household settings round-trip with their address"
         ~print:Show.settings Gen.settings
         (decodes Household.decode Household.encode);

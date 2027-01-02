@@ -64,6 +64,8 @@ let pages (config : Config.t) =
            post Path.admin_household_users (Handler.Admin.Users.create config);
            post Path.admin_household_invitations
              Handler.Admin.Invitations.update;
+           post Path.admin_invitations Handler.Admin.Invitations.create;
+           post Path.admin_invitations_delete Handler.Admin.Invitations.delete;
            post Path.admin_household_links (Handler.Admin.Links.create config);
            post Path.admin_household_links_email
              (Handler.Admin.Links.email config);

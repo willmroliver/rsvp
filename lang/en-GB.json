@@ -359,7 +359,12 @@
     "make_admin": "Make admin",
     "remove_admin": "Remove admin",
     "email_links": "Email everyone their link",
-    "reset_sign_in": "Reset sign-in"
+    "reset_sign_in": "Reset sign-in",
+    "event": "Event",
+    "invite": "Invite",
+    "uninvite": "Uninvite",
+    "select": "Select {name}",
+    "uninvite_drops_replies": "Their replies and answers for this event will be deleted."
   },
   "events": {
     "add_event": "Add event",
@@ -387,7 +392,8 @@
     "declined": "Declined",
     "nobody_invited_yet": "Nobody invited yet",
     "status": "Status",
-    "show_all_events": "Show all events"
+    "show_all_events": "Show all events",
+    "tally": "{status}: {count, number}"
   },
   "translations": {
     "intro": "Guests read each text in their own language. Change a text's source where it lives; translate it here.",

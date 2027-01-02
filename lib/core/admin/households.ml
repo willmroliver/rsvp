@@ -10,6 +10,16 @@ type view = {
   links : Auth.(id link) list;
 }
 
+type row = {
+  household : Household.t;
+  invitations : (Event.(id t) * Event.user list) list;
+}
+
+type listing = {
+  events : Event.(id t) list;
+  households : row Encoding.Listing.page;
+}
+
 let invited (event_users : Event.user list) =
   List.sort_uniq compare
     (List.map (fun (r : Event.user) -> r.event.id) event_users)
@@ -27,7 +37,31 @@ module Make
 struct
   open Context
 
-  let list ctx ~by:(_ : User.admin) args = S.Households.page ~db:ctx.db args
+  let list ctx ~by:(_ : User.admin) args =
+    let db = ctx.db in
+    let* page = S.Households.page ~db args in
+    let* events = S.Events.list ~db in
+    let+ event_users =
+      S.Event_users.of_users ~db (List.map User.id (Household.users page.items))
+    in
+    let row h =
+      let own =
+        List.map snd
+          (Household.within [ h ]
+             (fun (r : Event.user) -> r.user.id)
+             event_users)
+      in
+      {
+        household = h;
+        invitations =
+          List.map
+            (fun (e : _ Event.t) ->
+              (e, List.filter (fun (r : Event.user) -> r.event.id = e.id) own))
+            events;
+      }
+    in
+    { events; households = { page with items = List.map row page.items } }
+
   let create ctx ~by:(_ : User.admin) user = S.Households.create ~db:ctx.db user
 
   let of_user ctx ~by:(_ : User.admin) u =

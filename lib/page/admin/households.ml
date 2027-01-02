@@ -10,29 +10,129 @@ type key =
 
 type focus = key Panel.focus
 
-let list page (ctx : Common.Context.t) =
-  Layout.admin ~title:ctx.lang.nav.guests
-    ~actions:
-      [
-        Forms.button_link
-          (Path.link Path.admin_household_new ())
-          [ Icon.(view Plus); txt ctx.lang.households.add_guest ];
-      ]
-    ctx
-    [
-      Table.view ~empty:ctx.lang.households.no_guests_yet
-        ~headers:[ ctx.lang.households.household; ctx.lang.nav.guests ]
-        ~row:(fun (h : Domain.Household.t) ->
-          [
+let tally (l : Lang.t) invited =
+  List.filter_map
+    (fun (response, n) ->
+      Option.map
+        (fun count ->
+          span
+            ~a:
+              [
+                Css.cls Css.households_tally;
+                a_role [ "img" ];
+                a_aria "label"
+                  [
+                    l.responses.tally
+                      ~status:(Responses.status l response)
+                      ~count:(Proof.Ints.Positive.to_int count);
+                  ];
+              ]
+            [
+              Icon.view
+                (match response with
+                | Some Domain.Event.Accepted -> Check
+                | Some Declined -> Close
+                | None -> ClockOutline);
+              txt (string_of_int n);
+            ])
+        (Proof.Ints.Positive.of_int n))
+    (Domain.Event.tally invited)
+
+let invitation entry (l : Lang.t) events =
+  div
+    ~a:[ Css.cls Css.households_invitation ]
+    ([
+       Widget.render ~words:l.words ~name:Wire.Event.tag
+         ~label:l.households.event
+         ~encode:(fun id -> [ Wire.Event.id_codec.encode id ])
+         (Segments
+            (List.map
+               (fun (e : _ Domain.Event.t) ->
+                 (e.id, Domain.Text.local l.language e.title))
+               events))
+         entry;
+       Stack.view ~dir:Row ~gap:Small
+         [
+           button
+             ~a:[ a_button_type `Submit; a_user_data "primary" "" ]
+             [ txt l.households.invite ];
+           Delete.confirm ~impact:l.households.uninvite_drops_replies
+             ~id:"uninvite"
+             (button
+                ~a:
+                  [
+                    a_button_type `Submit;
+                    a_formaction
+                      (Path.to_string
+                         (Path.link Path.admin_invitations_delete ()));
+                    a_class [ Forms.Class.danger ];
+                  ]
+                [ Icon.(view TrashCanOutline); txt l.households.uninvite ]);
+         ];
+     ]
+    @ Field.error Wire.Household.chosen
+        (Option.map
+           (Widget.message l.words (Checks []))
+           (Entry.reason entry Wire.Household.chosen)))
+
+let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
+  let l = ctx.lang in
+  let page = v.households in
+  let chosen = Entry.values entry Wire.Household.chosen in
+  let checkbox (h : Domain.Household.t) =
+    let value = Wire.Household.id_codec.encode h.id in
+    input
+      ~a:
+        ([
+           a_input_type `Checkbox;
+           a_name Wire.Household.chosen;
+           a_value value;
+           a_aria "label"
+             [ l.households.select ~name:(Record.Household.title h) ];
+         ]
+        @ if List.mem value chosen then [ a_checked () ] else [])
+      ()
+  in
+  let table select =
+    Table.view ~empty:l.households.no_guests_yet
+      ~headers:
+        (Option.fold ~none:[] ~some:(Fun.const [ "" ]) select
+        @ [ l.households.household; l.nav.guests ]
+        @ List.map
+            (fun (e : _ Domain.Event.t) -> Domain.Text.local l.language e.title)
+            v.events)
+      ~row:(fun (r : Core.Admin.Households.row) ->
+        let h = r.household in
+        Option.fold ~none:[] ~some:(fun select -> [ [ select h ] ]) select
+        @ [
             [
               Forms.link
                 (Path.link Path.admin_household h.id)
                 [ txt (Record.Household.title h) ];
             ];
             [ txt (Record.Household.names h.users) ];
-          ])
-        page.Encoding.Listing.items;
-      Pager.view ~words:ctx.lang.words (Path.link Path.admin_households ()) page;
+          ]
+        @ List.map (fun (_, invited) -> tally l invited) r.invitations)
+      page.items
+  in
+  Layout.admin ~title:l.nav.guests
+    ~actions:
+      [
+        Forms.button_link
+          (Path.link Path.admin_household_new ())
+          [ Icon.(view Plus); txt l.households.add_guest ];
+      ]
+    ctx
+    [
+      (match v.events with
+      | [] -> table None
+      | events ->
+          Forms.post ~csrf:ctx.csrf
+            ~action:(Path.link Path.admin_invitations ())
+            (Entry.problems l.words entry
+            @ List.map Forms.hidden (Encoding.Listing.encode page.args)
+            @ [ invitation entry l events; table (Some checkbox) ]));
+      Pager.view ~words:l.words (Path.link Path.admin_households ()) page;
     ]
 
 let create state (ctx : Common.Context.t) =

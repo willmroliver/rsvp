@@ -1154,6 +1154,61 @@ let suite =
                      Check.equal ~pp:string_of_int ~expected:0
                        (List.length answers);
                    ])));
+      case
+        "inviting households to an event keeps their replies, and uninviting \
+         them clears only that event's" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let module Invitations =
+                Core.Admin.Invitations.Make (Migrate.Context) (Stores)
+              in
+              let ctx = Migrate.context db in
+              let by = Gen.admin (Domain.User.Id.of_int 1) in
+              let* p = found db (one Gen.profile) in
+              let* other = found db (one Gen.profile) in
+              let* a = event db in
+              let* b = event db in
+              let* () = invite db p [ a; b ] in
+              let* f = form db b in
+              let* id =
+                Repo.Questions.insert ~db f
+                  (Domain.Form.Question.make (prompt "Coach?")
+                     (One (options [ "Yes"; "No" ])))
+              in
+              let* q = Repo.Questions.get ~db id in
+              let* users = members db p in
+              let g = List.hd users in
+              let* () =
+                rsvp db p
+                  [
+                    (Wire.Event.response_name g a, "accepted");
+                    (Wire.Event.response_name g b, "accepted");
+                    (Wire.Form.Answer.name g id, Option.get (chose q "Yes"));
+                  ]
+              in
+              let* () =
+                Invitations.create ctx ~by (Proof.Lists.make p [ other ]) a
+              in
+              let* () =
+                Invitations.delete ctx ~by (Proof.Lists.singleton p) b
+              in
+              let* kept = invited db p in
+              let* joined = invited db other in
+              let* replies = Repo.Event_users.of_users ~db [ g ] in
+              let* answers = Repo.Answers.of_question ~db q in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal ~expected:[ a ] kept;
+                     Check.equal ~expected:[ a ] joined;
+                     Check.equal
+                       ~expected:[ Some Domain.Event.Accepted ]
+                       (List.map
+                          (fun (r : Domain.Event.user) -> r.response)
+                          replies);
+                     Check.equal ~pp:string_of_int ~expected:0
+                       (List.length answers);
+                   ])));
       case "questions keep the order they are put in" (fun () ->
           outcome
           @@ with_db (fun db ->

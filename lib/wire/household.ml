@@ -36,3 +36,16 @@ let invited = "events"
 
 let decode_invited =
   strict [ invited ] (fun fields -> values Event.id_codec fields invited)
+
+let chosen = "households"
+
+let decode_invitation =
+  strict [ chosen; Event.tag; Listing.from; Listing.size ] (fun fields ->
+      let open Decode in
+      let+ households =
+        Result.bind (Field.values id_codec fields chosen) (fun ids ->
+            Option.to_result ~none:(Error.one chosen Missing)
+              (Proof.Lists.of_list ids))
+      and+ event = Field.one Event.id_codec fields Event.tag
+      and+ args = Listing.read fields in
+      (args, households, event))
