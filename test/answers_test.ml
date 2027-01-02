@@ -7,8 +7,8 @@ module Answers = Core.Answers.Make (Migrate.Context) (Handler.Uploads.Stores)
 
 let bucket = Platform.Files.Folder (Filename.get_temp_dir_name ())
 
-let update ctx link ~by id answers =
-  Lwt_result.bind (Answers.get ctx link ~by id) (fun v ->
+let update ctx link ~editor id answers =
+  Lwt_result.bind (Answers.get ctx link ~editor id) (fun v ->
       Lwt_result.map ignore
         (Answers.update ctx ~bucket ~file:Handler.Uploads.file v answers []))
 
@@ -125,13 +125,13 @@ let suite =
               let upload =
                 ((a.id, q), (G.generate1 (Gen.photo (Some a.id)), "bytes"))
               in
-              let* before = Answers.get ctx link ~by:a.id f in
+              let* before = Answers.get ctx link ~editor:a.id f in
               let* deleted =
                 Answers.update ctx ~bucket ~file:Handler.Uploads.file before
                   (answer [ kept; forged ])
                   [ upload ]
               in
-              let* v = Answers.get ctx link ~by:a.id f in
+              let* v = Answers.get ctx link ~editor:a.id f in
               let given =
                 Option.fold ~none:[]
                   ~some:(fun (_, answers) ->
@@ -162,7 +162,7 @@ let suite =
           @@ Auth_test.with_db (fun db ->
               let* ctx, link, a, b = couple db in
               let* form = asking db Alone in
-              let* v = Answers.get ctx link ~by:a.id form.id in
+              let* v = Answers.get ctx link ~editor:a.id form.id in
               let answering = Core.Answers.answering v and others = v.locked in
               let* profile = Repo.Forms.profile ~db in
               Lwt_result.return
@@ -185,7 +185,7 @@ let suite =
               let* form = asking db (Event e) in
               let* () = Repo.Event_users.insert ~db [ a.id; b.id ] e in
               let* unasked =
-                Lwt.bind (Answers.get ctx link ~by:a.id form.id) refused
+                Lwt.bind (Answers.get ctx link ~editor:a.id form.id) refused
               in
               let* events = Repo.Event_users.of_users ~db [ a.id; b.id ] in
               let* replies, answers =
@@ -200,7 +200,7 @@ let suite =
                         ]))
               in
               let* () = Repo.Event_users.update ~db replies answers in
-              let* v = Answers.get ctx link ~by:b.id form.id in
+              let* v = Answers.get ctx link ~editor:b.id form.id in
               let answering = Core.Answers.answering v and others = v.locked in
               Lwt_result.return
                 (Check.all
@@ -218,19 +218,19 @@ let suite =
               let* () = Repo.User.update_sign_in ~db b.id Email in
               let* link = Repo.Links.get ~db link.id in
               let* form = asking db Alone in
-              let* v = Answers.get ctx link ~by:a.id form.id in
+              let* v = Answers.get ctx link ~editor:a.id form.id in
               let answering = Core.Answers.answering v and others = v.locked in
               let forged =
                 Wire.Form.Answer.decode_all (ids answering) form.questions
                   (Wire.Form.Answer.encode (answer form b.id "mine now"))
               in
               let* () =
-                update ctx link ~by:a.id form.id (answer form a.id "first")
+                update ctx link ~editor:a.id form.id (answer form a.id "first")
               in
               let* () =
-                update ctx link ~by:a.id form.id (answer form a.id "second")
+                update ctx link ~editor:a.id form.id (answer form a.id "second")
               in
-              let* saved = Answers.get ctx link ~by:a.id form.id in
+              let* saved = Answers.get ctx link ~editor:a.id form.id in
               Lwt_result.return
                 (Check.all
                    [

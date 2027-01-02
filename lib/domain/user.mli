@@ -42,6 +42,6 @@ type change = Change : 'a field * 'a -> change
 
 val get : profile -> 'a field -> 'a
 val set : profile -> 'a field -> 'a -> profile
-val editable : by:id -> t -> any list
-val revise : by:id -> t -> change list -> profile option
+val editable : editor:id -> t -> any list
+val revise : editor:id -> t -> change list -> profile option
 val full_name : t -> string

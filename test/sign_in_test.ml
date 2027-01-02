@@ -74,9 +74,9 @@ let suite =
               Domain.User.all
           in
           let self =
-            Domain.User.revise ~by:(Domain.User.Id.of_int 1) current changes
+            Domain.User.revise ~editor:(Domain.User.Id.of_int 1) current changes
           and other =
-            Domain.User.revise ~by:(Domain.User.Id.of_int 2) current changes
+            Domain.User.revise ~editor:(Domain.User.Id.of_int 2) current changes
           in
           match sign_in with
           | Link -> self = Some draft && other = self
@@ -91,7 +91,7 @@ let suite =
           List.for_all
             (fun (sign_in : Domain.User.sign_in) ->
               let u = { (Gen.with_id 1 stored) with sign_in } in
-              let editable = Domain.User.editable ~by:u.id u in
+              let editable = Domain.User.editable ~editor:u.id u in
               let shown = Wire.User.names editable in
               let form =
                 List.filter
@@ -105,7 +105,7 @@ let suite =
               in
               match Wire.Form.Answer.changes editable u.id [] form with
               | Ok (changes, []) ->
-                  Domain.User.revise ~by:u.id u changes
+                  Domain.User.revise ~editor:u.id u changes
                   = Some { posted with email }
               | Ok _ | Error _ -> false)
             Domain.User.sign_ins);

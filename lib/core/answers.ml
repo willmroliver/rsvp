@@ -40,13 +40,15 @@ struct
     in
     (form, Event.asked form event_users User.id (Proof.Lists.to_list link.users))
 
-  let split ~by people =
+  let split ~editor people =
     List.partition_map
       (fun (u : User.t) ->
-        match User.editable ~by u with [] -> Either.Right u | _ :: _ -> Left u)
+        match User.editable ~editor u with
+        | [] -> Either.Right u
+        | _ :: _ -> Left u)
       people
 
-  let get ctx link ~by id =
+  let get ctx link ~editor id =
     let* form, people = asked ctx link id in
     match people with
     | [] -> Lwt_result.fail Error.Not_found
@@ -61,11 +63,13 @@ struct
           S.Photos.of_ids ~db:ctx.db
             (List.concat_map Form.Answer.photos answers)
         in
-        let answerable, locked = split ~by people in
+        let answerable, locked = split ~editor people in
         let yours, others =
           List.partition_map
             (fun (u : User.t) ->
-              match u.id with id when id = by -> Either.Left u | _ -> Right u)
+              match u.id with
+              | id when id = editor -> Either.Left u
+              | _ -> Right u)
             answerable
         in
         Lwt_result.return

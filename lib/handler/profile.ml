@@ -24,9 +24,9 @@ let update =
           (Invalid.load (load link) (fun h s ->
                Page.Profile.view (Open (User id, s)) h))
         (Wire.Form.Answer.changes
-           (Domain.User.editable ~by:me.id current)
+           (Domain.User.editable ~editor:me.id current)
            id questions)
-        (fun ctx edit -> Service.update ctx link ~by:me.id id edit)
+        (fun ctx edit -> Service.update ctx link ~editor:me.id id edit)
       @@ Out.to_path
            ~notice:(fun l -> l.notice.saved)
            (Path.with_fragment (Page.Part.User.anchor id) back)
