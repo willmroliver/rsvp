@@ -27,7 +27,7 @@ let journey (s : session) arrival =
   | Some t -> Out.html (Page.Welcome.view v Live arrival t) (prefill v)
   | None -> Out.to_route Path.responses ()
 
-let get =
+let show =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load s ctx)
@@ -68,7 +68,7 @@ let ask (config : Config.t) (s : session) fields req =
             ~notice:(fun l -> l.notice.codes_capped)
             Asking Stayed (Entry.of_values fields)
       | Ok (Some sent) ->
-          Auth.mail config req Confirm e [ sent ];
+          Auth.send_otp config req Confirm e [ sent ];
           shown (Checking e) (Moved `Next) (Entry.of_values fields))
 
 let confirm (config : Config.t) (s : session) e fields req =
@@ -147,7 +147,7 @@ let out (config : Config.t) (s : session) (v : Core.Welcome.view) fields =
         ~notice:(fun l -> l.notice.welcome_outdated)
         Path.responses ()
 
-let post (config : Config.t) =
+let update (config : Config.t) =
   In.session @@ fun s ->
   In.form
   @@ In.load (load s)
@@ -170,7 +170,7 @@ let post (config : Config.t) =
               Lwt_result.return (Either.Left (action, t)))
         (out config s v fields) fields
 
-let get_calendar (config : Config.t) =
+let show_calendar (config : Config.t) =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user.id)

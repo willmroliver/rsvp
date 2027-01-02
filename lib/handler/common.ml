@@ -153,7 +153,7 @@ let remember req =
   | `GET, Some path -> set_destination req path
   | _ -> Lwt.return_unit
 
-let admin_id : Domain.User.admin Dream.field = Dream.new_field ~name:"admin" ()
+let access : Domain.User.admin Dream.field = Dream.new_field ~name:"admin" ()
 
 module In = struct
   let source get (pipeline : _ pipeline) req =
@@ -203,7 +203,7 @@ module In = struct
   let admin pipeline =
     source
       (fun req ->
-        Lwt.return (Option.to_result ~none:Forbidden (Dream.field req admin_id)))
+        Lwt.return (Option.to_result ~none:Forbidden (Dream.field req access)))
       pipeline
 
   let language pipeline =
@@ -230,7 +230,7 @@ let admin ?(passkeys : Webauthn.t option) inner =
   match (Domain.User.admin s.user, s.proof, passkeys) with
   | Some _, (Link | Email), Some _ -> respond req Unverified
   | Some a, _, _ ->
-      Dream.set_field req admin_id a;
+      Dream.set_field req access a;
       inner req
   | None, _, _ -> respond req Forbidden
 

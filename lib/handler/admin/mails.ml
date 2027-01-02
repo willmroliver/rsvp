@@ -78,7 +78,7 @@ let page config req ((v : Core.Mails.view), recipient) =
   Page.Admin.Mails.view v
     ~preview:
       (Option.map
-         (Mail.compose config (lang req) v.letter ~image:(Mail.shown config)
+         (Mail.compose config (lang req) v.letter ~image:(Mail.image_url config)
             ~fetched:[])
          recipient)
 
@@ -154,7 +154,7 @@ let send config =
       Service.send ctx ~access id chosen)
   @@ fun (s : Core.Mails.sent) req ->
   Lwt.async (fun () ->
-      let%lwt fetched = Mail.fetched config s.letter in
+      let%lwt fetched = Mail.fetch_photos config s.letter in
       Lwt_list.iter_s
         (fun r -> Lwt.map ignore (Mail.send config req ~fetched s.letter r))
         s.recipients);

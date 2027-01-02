@@ -15,7 +15,7 @@ let prefill (v : Core.Responses.view) =
 let decode (v : Core.Responses.view) =
   Wire.Event.posted v.event_users ~current:(version v)
 
-let get =
+let show =
   In.session @@ fun { link; _ } ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load link ctx)
@@ -44,14 +44,14 @@ let confirm (config : Config.t) (s : session) ~notice route req =
               (Core_error.to_string e);
             unsent ()
         | Ok (letter, r) -> (
-            let%lwt fetched = Mail.fetched config letter in
+            let%lwt fetched = Mail.fetch_photos config letter in
             match%lwt Mail.send config req ~fetched letter r with
             | Ok () -> Lwt.return_unit
             | Error _ -> unsent ()))
   in
   Out.to_route route () req
 
-let post (config : Config.t) =
+let update (config : Config.t) =
   In.session @@ fun s ->
   In.form
   @@ In.load (load s.link)

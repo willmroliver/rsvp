@@ -47,7 +47,7 @@ let enter config ?path ~user l req =
 let enter_shared config l req =
   arrive config None (Path.link Path.choose ()) l req
 
-let protected =
+let to_login =
   Out.to_route ~notice:(fun l -> l.notice.sign_in_code) Path.auth_email ()
 
 let sign_in config =
@@ -67,17 +67,17 @@ let sign_in config =
               let%lwt path = onward req in
               Dream.redirect req (Path.to_string path)
           | _, Admitted -> enter config ~user:(head, Link) l req
-          | _, Moved_on -> protected req)
+          | _, Moved_on -> to_login req)
       | Ok l -> enter_shared config l req
       | Error _ -> respond req Signed_out)
 
-let people config =
+let select_user config =
   In.link @@ fun l ->
   match l.users with
   | { head; tail = [] } -> (
       match Domain.Auth.admit Link head with
       | Admitted -> enter config ~user:(head, Link) l
-      | Moved_on -> protected)
+      | Moved_on -> to_login)
   | _ ->
       In.unit
       @@ pipe Result.ok (fun ctx () -> Responses.people ctx l)
@@ -98,7 +98,7 @@ let choose config =
   @@ fun (user : Domain.User.t) ->
   match Domain.Auth.admit Link user with
   | Admitted -> enter config ~user:(user, Link) l
-  | Moved_on -> protected
+  | Moved_on -> to_login
 
 let now () = int_of_float (Unix.time ())
 
@@ -113,7 +113,7 @@ let fresh config email user =
   let code = Platform.Auth.Code.fresh ~digits:Domain.Code.digits in
   (code, digest config email user code)
 
-let mail (config : Config.t) req purpose email codes =
+let send_otp (config : Config.t) req purpose email codes =
   match codes with
   | [] -> ()
   | _ :: _ ->
@@ -137,7 +137,7 @@ let mail (config : Config.t) req purpose email codes =
                 reason;
               Lwt.return_unit)
 
-let page (config : Config.t) req =
+let email (config : Config.t) req =
   match config.passkeys with
   | Some webauthn ->
       let%lwt passkey = Challenge.issue webauthn req in
@@ -149,7 +149,7 @@ let prove config (s : session) proof inner req =
   write config ~user:(s.user, proof) response req s.link;
   Lwt.return response
 
-let email config =
+let request_otp config =
   In.form @@ fun fields req ->
   match Wire.Auth.email fields with
   | Error _ -> Out.to_route Path.auth_email () req
@@ -160,10 +160,10 @@ let email config =
       with
       | Error err -> respond req (Failed err)
       | Ok codes ->
-          mail config req Sign_in e codes;
+          send_otp config req Sign_in e codes;
           Out.html (Page.Sign_in.code ?notice:None) e req)
 
-let code_page =
+let enter_otp =
   In.query @@ fun fields req ->
   match Wire.Auth.entered fields with
   | Error _ -> Out.to_route Path.auth_email () req
@@ -172,7 +172,7 @@ let code_page =
         (Page.Sign_in.code ~entry:(Entry.of_values [ (Wire.Auth.code, code) ]))
         e req
 
-let code config =
+let verify_otp config =
   In.form @@ fun fields req ->
   match Wire.Auth.entered fields with
   | Error _ -> Out.to_route Path.auth_email () req

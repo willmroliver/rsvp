@@ -53,7 +53,7 @@ let person =
             (Entry.of_values fields))
   | None -> Out.to_route Path.admin_preview ()
 
-let post (config : Config.t) =
+let update (config : Config.t) =
   In.session @@ fun s ->
   In.form @@ fun fields ->
   match chosen s fields with

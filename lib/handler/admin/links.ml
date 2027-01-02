@@ -57,7 +57,7 @@ let email config =
          let+ recipients = Mails.recipients ctx addressed in
          (v, letter, recipients, unaddressed))
   @@ fun (v, letter, recipients, unaddressed) req ->
-  let%lwt fetched = Mail.fetched config letter in
+  let%lwt fetched = Mail.fetch_photos config letter in
   let%lwt results =
     Lwt_list.map_s (Mail.send config req ~fetched letter) recipients
   in

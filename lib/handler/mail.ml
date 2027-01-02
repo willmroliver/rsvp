@@ -11,7 +11,7 @@ let resized (config : Config.t) size p =
   Platform.Cloudflare.Images.path ~format:"jpeg" config.images
     (Domain.Photo.edge size) (Page.Part.Photo.file p)
 
-let shown (config : Config.t) p =
+let image_url (config : Config.t) p =
   Uri.to_string (Path.absolute config.origin (resized config Page.Mail.size p))
 
 let fetch (config : Config.t) (disposition, size, (p : _ Domain.Photo.t)) =
@@ -32,7 +32,7 @@ let fetch (config : Config.t) (disposition, size, (p : _ Domain.Photo.t)) =
       Dream.log "photo %d not attached: %s" (Domain.Photo.Id.to_int p.id) e;
       Lwt.return_none
 
-let fetched (config : Config.t) (letter : Core.Mails.letter) =
+let fetch_photos (config : Config.t) (letter : Core.Mails.letter) =
   Lwt_list.filter_map_s (fetch config)
     (List.filter_map
        (fun node ->

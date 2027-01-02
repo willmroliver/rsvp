@@ -24,7 +24,7 @@ let within query path = Page.Part.Photo.within (Wire.Photo.selection query) path
 
 module Users = Core.Admin.Photo_users.Make (Context) (Uploads.Stores)
 
-let viewed ctx ~access query id =
+let load ctx ~access query id =
   let open Lwt_result.Syntax in
   let search =
     Result.value (Wire.Photo.search query) ~default:Wire.Photo.everyone
@@ -37,7 +37,7 @@ let show =
   In.admin @@ fun access ->
   In.param Path.admin_photo @@ fun id ->
   In.query
-  @@ pipe Result.ok (fun ctx query -> viewed ctx ~access query id)
+  @@ pipe Result.ok (fun ctx query -> load ctx ~access query id)
   @@ Out.html (Page.Admin.Photos.view Viewing)
 
 let chosen route change =
@@ -49,7 +49,7 @@ let chosen route change =
        ~invalid:(fun fields errors ctx ->
          Lwt_result.map
            (Page.Admin.Photos.view ~entry:(Entry.invalid fields errors) Viewing)
-           (viewed ctx ~access query id))
+           (load ctx ~access query id))
        Wire.Photo.chosen_users
        (fun ctx users -> change ctx ~access id users)
   @@ Out.to_path
@@ -72,7 +72,7 @@ let update =
   @@ pipe
        ~invalid:
          (Invalid.load
-            (fun ctx -> viewed ctx ~access query id)
+            (fun ctx -> load ctx ~access query id)
             (fun v s -> Page.Admin.Photos.view (Open ((), s)) v))
        Wire.Photo.decode
        (fun ctx caption ->
@@ -96,7 +96,7 @@ let delete (config : Config.t) =
     ~notice:(fun l -> l.notice.photo_deleted)
     Path.admin_photos () req
 
-let albums =
+let update_albums =
   In.admin @@ fun access ->
   In.param Path.admin_photo_albums @@ fun id ->
   In.query @@ fun query ->

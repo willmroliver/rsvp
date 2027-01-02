@@ -20,7 +20,7 @@ let show =
           Service.view ctx groups id args))
   @@ Out.html Page.Albums.view
 
-let add (config : Config.t) =
+let share (config : Config.t) =
   In.session @@ fun s ->
   In.param Path.album_photos @@ fun id ->
   Uploads.uploads s.user.id @@ fun (uploads, refused) ->

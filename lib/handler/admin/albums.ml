@@ -58,7 +58,7 @@ let delete =
        ~notice:(fun l -> l.notice.album_deleted)
        (Path.link Path.admin_albums ())
 
-let add (config : Config.t) =
+let upload (config : Config.t) =
   In.admin @@ fun access ->
   In.session @@ fun s ->
   In.param Path.admin_album_photos @@ fun id ->
@@ -70,7 +70,7 @@ let add (config : Config.t) =
     (Uploads.uploaded (Path.link Path.admin_album id) refused)
     uploads
 
-let chosen =
+let add =
   In.admin @@ fun access ->
   In.param Path.admin_album_chosen @@ fun id ->
   In.form
