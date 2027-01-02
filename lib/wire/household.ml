@@ -69,9 +69,6 @@ let selection_query = function
 let event = "event"
 let tag = "tag"
 
-let decode_invitation =
-  strict [ event ] (fun fields -> one Event.id_codec fields event)
-
 type query = {
   args : Listing.args;
   selection : Domain.Household.selection;
