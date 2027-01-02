@@ -149,7 +149,7 @@ let theme_marker = function
       ]
 
 let current (ctx : Context.t) path =
-  if Path.within path ctx.path then [ a_aria "current" [ "page" ] ] else []
+  if Path.contains path ctx.path then [ a_aria "current" [ "page" ] ] else []
 
 let links ctx items =
   ul

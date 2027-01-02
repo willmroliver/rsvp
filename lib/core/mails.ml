@@ -84,7 +84,7 @@ struct
   let available ctx : available io =
     let* events = S.Events.list ~db:ctx.db in
     let* forms = S.Forms.list ~db:ctx.db in
-    let* photos = S.Photos.within ~db:ctx.db Photo.Everything in
+    let* photos = S.Photos.all ~db:ctx.db Photo.Everything in
     let+ albums = S.Albums.list ~db:ctx.db in
     { Mail.events; forms; photos; albums }
 

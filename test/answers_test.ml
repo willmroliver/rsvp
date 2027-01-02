@@ -138,7 +138,7 @@ let suite =
                     List.concat_map Domain.Form.Answer.photos answers)
                   v.yours
               in
-              let* remaining = Repo.Photo.within ~db Domain.Photo.Everything in
+              let* remaining = Repo.Photo.all ~db Domain.Photo.Everything in
               let ids = List.map (fun (p : _ Domain.Photo.t) -> p.id) in
               Lwt_result.return
                 (Check.all

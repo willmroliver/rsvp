@@ -165,9 +165,9 @@ let pages =
         (fun (drafts, a) ->
           let shown = numbered drafts in
           let p = List.hd shown in
-          let view within : _ Core.Photos.view =
+          let view from : _ Core.Photos.view =
             {
-              within;
+              from;
               photo = p;
               uploader = None;
               before = None;

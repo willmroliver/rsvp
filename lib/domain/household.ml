@@ -37,7 +37,7 @@ let remove h id =
         (Lists.of_list rest))
     (user h id)
 
-let within households id_of items =
+let pair households id_of items =
   List.concat_map
     (fun h ->
       List.filter_map

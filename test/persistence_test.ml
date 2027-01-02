@@ -1599,7 +1599,7 @@ let suite =
               let* () = Repo.Photo_user.insert ~db c [ u ] in
               let* () = Repo.Photo_user.delete ~db c [ u ] in
               let+ shown =
-                Repo.Photo.within ~db
+                Repo.Photo.all ~db
                   (Users (Option.get (Domain.Household.user household u)))
               in
               Check.equal ~expected:[ a ]

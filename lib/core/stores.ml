@@ -245,14 +245,14 @@ module type Photos = sig
   val get : db:db -> Photo.id -> Photo.(id t) io
   val of_digest : db:db -> Photo.digest -> Photo.(id t) option io
 
-  val within :
+  val all :
     db:db ->
     ( User.t,
       Household.t,
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.within ->
+    Photo.filter ->
     Photo.(id t) list io
 
   val list :
@@ -262,7 +262,7 @@ module type Photos = sig
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.within ->
+    Photo.filter ->
     Encoding.Listing.args ->
     Photo.(id t) Encoding.Listing.page io
 
@@ -273,7 +273,7 @@ module type Photos = sig
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.within ->
+    Photo.filter ->
     Photo.id ->
     (Photo.(id t) option * Photo.(id t) option) option io
 

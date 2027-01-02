@@ -4,7 +4,7 @@ open Lwt_result.Syntax
 module Album = Photo.Album
 
 type subject =
-  (User.t, Household.t, Event.(id t), Album.(id t), Form.(id t)) Photo.within
+  (User.t, Household.t, Event.(id t), Album.(id t), Form.(id t)) Photo.filter
 
 let selection : subject -> Photo.selection = function
   | Everything -> Everything
@@ -24,8 +24,8 @@ type overview = {
   forms : Form.(id t) list;
 }
 
-type 'within view = {
-  within : 'within;
+type 'from view = {
+  from : 'from;
   photo : Photo.(id t);
   uploader : User.t option;
   before : Photo.(id t) option;
@@ -106,9 +106,9 @@ struct
               (Household.user h u))
           (S.Households.of_user ~db u)
 
-  let view ctx within (before, after) (photo : _ Photo.t) =
+  let view ctx from (before, after) (photo : _ Photo.t) =
     let+ uploader = uploader ctx photo in
-    { within; photo; uploader; before; after }
+    { from; photo; uploader; before; after }
 
   let overview ctx ~access:(_ : User.admin) selection args =
     let* uploads = S.Photos.uploads ~db:ctx.db in

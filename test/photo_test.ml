@@ -295,7 +295,7 @@ let service =
                 let place =
                   List.mapi (fun i (p : _ Domain.Photo.t) -> (p.id, i)) expected
                 in
-                let* within = Repo.Photo.within ~db subject in
+                let* listed = Repo.Photo.all ~db subject in
                 let* page = Repo.Photo.list ~db subject args in
                 let+ around =
                   Port.all
@@ -303,7 +303,7 @@ let service =
                       Repo.Photo.around ~db subject p.id)
                     all
                 in
-                within = expected
+                listed = expected
                 && page = Gen.page args expected
                 && around
                    = List.map
@@ -450,8 +450,7 @@ let service =
                      Check.holds "not stepping within the album"
                        (id inside.before = Some p1 && id inside.after = None);
                      Check.holds "not falling back to every photo"
-                       (Core.Photos.selection outside.within.subject
-                        = Everything
+                       (Core.Photos.selection outside.from.subject = Everything
                        && id outside.before = Some p1
                        && id outside.after = Some p3);
                    ])));

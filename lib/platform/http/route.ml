@@ -48,7 +48,7 @@ let local s =
   | 1 -> if s = "/" then Some s else None
   | _ -> if s.[0] = '/' && s.[1] <> '/' && s.[1] <> '\\' then Some s else None
 
-let within section path =
+let contains section path =
   section = path
   || (section <> "/" && String.starts_with ~prefix:(section ^ "/") path)
 

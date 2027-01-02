@@ -8,10 +8,10 @@ let insert = Mail_user.insert
 let of_mail = Mail_user.of_mail
 
 let unsent ~db m (audience : Domain.Mail.audience) =
-  let among within =
+  let unreceived matching =
     Query.select Expr.[ Table.User.id ] ~from:Table.User.table
     |> Query.where
-         Expr.(within && not (in_ Table.User.id (Mail_user.received m)))
+         Expr.(matching && not (in_ Table.User.id (Mail_user.received m)))
     |> collect db (fun (u, ()) -> Ok (Domain.User.Id.of_int u))
   in
   let invited e =
@@ -20,9 +20,9 @@ let unsent ~db m (audience : Domain.Mail.audience) =
          Expr.(Table.Event_user.event_id = i (Domain.Event.Id.to_int e))
   in
   let key : Domain.Mail.key -> _ = function
-    | Invitees e -> among (Expr.in_ Table.User.id (invited e))
+    | Invitees e -> unreceived (Expr.in_ Table.User.id (invited e))
     | Replied (e, response) ->
-        among
+        unreceived
           (Expr.in_ Table.User.id
              (invited e
              |> Query.where
@@ -30,7 +30,7 @@ let unsent ~db m (audience : Domain.Mail.audience) =
                     Table.Event_user.response
                     = s (Wire.Event.response_codec.encode response))))
     | Unreplied e ->
-        among
+        unreceived
           (Expr.in_ Table.User.id
              (invited e |> Query.where (Expr.is_null Table.Event_user.response)))
     | Unanswered form ->
@@ -39,7 +39,7 @@ let unsent ~db m (audience : Domain.Mail.audience) =
           |> Query.where
                (Expr.in_ Table.Answer.question_id (Question.ids_of_form form))
         in
-        among
+        unreceived
           Expr.(
             (not (in_ Table.User.id answered))
             && in_
@@ -47,7 +47,7 @@ let unsent ~db m (audience : Domain.Mail.audience) =
                  (Form.ids_asking Table.User.id))
   in
   match audience with
-  | Everyone -> among Expr.true_
+  | Everyone -> unreceived Expr.true_
   | Only keys ->
       let+ chosen = Port.all key (Proof.Lists.to_list keys) in
       List.sort_uniq compare (List.concat chosen)

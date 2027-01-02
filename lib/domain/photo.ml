@@ -121,7 +121,7 @@ module Album = struct
         else Hidden
 end
 
-type ('user, 'household, 'event, 'album, 'form) within =
+type ('user, 'household, 'event, 'album, 'form) filter =
   | Everything
   | Uploaded_by of 'user
   | Household of 'household
@@ -130,5 +130,5 @@ type ('user, 'household, 'event, 'album, 'form) within =
   | Answered of 'form
   | Users of 'user
 
-type selection = (User.id, Household.id, Event_id.t, Album.id, Form_id.t) within
+type selection = (User.id, Household.id, Event_id.t, Album.id, Form_id.t) filter
 type user = Tagged of User.t | Untagged of User.t

@@ -47,7 +47,7 @@ let event (l : Lang.t) (v : Core.Admin.Responses.overview)
             ];
             [ txt (status l r.response) ];
           ])
-        (Domain.Household.within v.households
+        (Domain.Household.pair v.households
            (fun (r : Domain.Event.user) -> r.user.id)
            users);
     ]

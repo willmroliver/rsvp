@@ -120,7 +120,7 @@ let limit = Encoding.Listing.Limit.clamp 60
 let pages path ?keep (ctx : Common.Context.t) page =
   Platform.Ui.Pager.view ?keep ~words:ctx.lang.words path page
 
-let within selection path =
+let with_selection selection path =
   Path.with_query (Wire.Photo.selection_query selection) path
 
 let answered (ctx : Common.Context.t) ~label ~name kept =

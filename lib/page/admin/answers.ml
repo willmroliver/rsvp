@@ -65,7 +65,7 @@ let view (v : Core.Admin.Responses.answers) (selection : Selection.t)
                 p
                   [
                     Forms.button_link
-                      (Part.Photo.within selection
+                      (Part.Photo.with_selection selection
                          (Path.link Path.admin_photos ()))
                       [
                         Icon.(view ImageMultipleOutline);
@@ -108,7 +108,7 @@ let view (v : Core.Admin.Responses.answers) (selection : Selection.t)
                  (Domain.Form.Question.id question));
           ];
         ])
-      (Domain.Household.within v.households Domain.User.id users)
+      (Domain.Household.pair v.households Domain.User.id users)
   in
   let detail ((Domain.Form.Question.Question q as question), groups) =
     let chosen =

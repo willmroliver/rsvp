@@ -20,7 +20,8 @@ let create (config : Config.t) =
     (Uploads.uploaded (Path.link Path.admin_photos ()) refused)
     uploads
 
-let within query path = Page.Part.Photo.within (Wire.Photo.selection query) path
+let with_selection query path =
+  Page.Part.Photo.with_selection (Wire.Photo.selection query) path
 
 module Users = Core.Admin.Photo_users.Make (Context) (Uploads.Stores)
 
@@ -79,7 +80,7 @@ let update =
          Service.update ~access:(Core.Photos.Admin access) ctx id caption)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
-       (within query (Path.link Path.admin_photo id))
+       (with_selection query (Path.link Path.admin_photo id))
 
 let delete (config : Config.t) =
   In.admin @@ fun access ->
@@ -105,7 +106,7 @@ let update_albums =
       Service.update_albums ctx ~access id albums)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
-       (within query (Path.link Path.admin_photo id))
+       (with_selection query (Path.link Path.admin_photo id))
 
 module Albums = Core.Albums.Make (Context) (Uploads.Stores)
 

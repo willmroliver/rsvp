@@ -64,7 +64,7 @@ let shown :
       _ Domain.Event.t,
       _ Domain.Photo.Album.t,
       _ Domain.Form.t )
-    Domain.Photo.within ->
+    Domain.Photo.filter ->
     bool Expr.t = function
   | Everything -> Expr.true_
   | Uploaded_by u -> Expr.(uploader_id = i (Domain.User.Id.to_int u.id))
@@ -88,7 +88,7 @@ let shown :
                 (Question.ids_of_form f.id)))
   | Users u -> Expr.in_ id (Photo_user.showing u.id)
 
-let within ~db subject =
+let all ~db subject =
   select ()
   |> Query.where (shown subject)
   |> Query.order_by_ taken_order

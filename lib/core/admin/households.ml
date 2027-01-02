@@ -27,7 +27,7 @@ type listing = {
 let invitations events (event_users : Event.user list) h =
   let own =
     List.map snd
-      (Household.within [ h ] (fun (r : Event.user) -> r.user.id) event_users)
+      (Household.pair [ h ] (fun (r : Event.user) -> r.user.id) event_users)
   in
   List.map
     (fun (e : _ Event.t) ->

@@ -109,7 +109,7 @@ struct
 
   let add_selection ctx ~(access : User.admin) id selection =
     let* subject = Photos.resolve ctx selection in
-    let* photos = S.Photos.within ~db:ctx.db subject in
+    let* photos = S.Photos.all ~db:ctx.db subject in
     add ctx ~access id (List.map (fun (p : _ Photo.t) -> p.id) photos)
 
   let upload ctx ~(access : User.admin) ~bucket ~file id uploads =

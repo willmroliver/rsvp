@@ -6,7 +6,7 @@ module Errors = Encoding.Error
 module Photos = Table.Answer_photo
 
 let read ~db questions ?users () =
-  let within users_column question_column query =
+  let where_asked users_column question_column query =
     query
     |> Query.where
          Expr.(
@@ -31,7 +31,7 @@ let read ~db questions ?users () =
     Query.select
       Expr.[ user_id; question_id; nullable choice; nullable value ]
       ~from:table
-    |> within user_id question_id
+    |> where_asked user_id question_id
     |> collect db (fun (u, (q, (chosen, (written, ())))) ->
         Ok
           ( u,
@@ -46,7 +46,7 @@ let read ~db questions ?users () =
     Query.select
       Expr.[ Photos.user_id; Photos.question_id; Photos.photo_id ]
       ~from:Photos.table
-    |> within Photos.user_id Photos.question_id
+    |> where_asked Photos.user_id Photos.question_id
     |> collect db (fun (u, (q, (p, ()))) ->
         Ok
           ( u,

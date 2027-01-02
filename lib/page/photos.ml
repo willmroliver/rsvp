@@ -18,7 +18,7 @@ let view focus (s : Domain.Photo.Album.(id t) option Core.Photos.view)
                ( Domain.Text.local ctx.lang.language a.title,
                  Path.link Path.album_view a.id );
              ])
-           s.within)
+           s.from)
     ctx
     ([
        Part.Photo.view ctx p;
@@ -27,7 +27,7 @@ let view focus (s : Domain.Photo.Album.(id t) option Core.Photos.view)
            Option.fold
              ~none:(Path.link Path.photo_view p.id)
              ~some:(fun a -> Albums.photo_link a p)
-             s.within)
+             s.from)
          s.before s.after;
        Card.view
          [
