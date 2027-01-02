@@ -65,7 +65,7 @@ let recipient (h : Domain.Household.t) email : Core.Mails.recipient =
     user = h.users.head;
     email;
     link = link h;
-    replies = { users = h.users; event_users = []; events = []; answers = [] };
+    replies = { users = h.users; event_users = []; by_event = []; answers = [] };
     joined = [];
   }
 
@@ -128,7 +128,7 @@ let suite =
                   {
                     users = h.users;
                     event_users = Proof.Lists.to_list rows;
-                    events = [ rows ];
+                    by_event = [ rows ];
                     answers = [];
                   };
               }

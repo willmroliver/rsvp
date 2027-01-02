@@ -11,9 +11,9 @@ let status (l : Lang.t) =
     | Declined -> l.responses.declined)
 
 let event (l : Lang.t) (v : Core.Admin.Responses.overview)
-    (rows : Domain.Event.user Lists.non_empty) =
-  let e = rows.head.event in
-  let users = Lists.to_list rows in
+    (event_users : Domain.Event.user Lists.non_empty) =
+  let e = event_users.head.event in
+  let users = Lists.to_list event_users in
   Card.view
     [
       Stack.view ~dir:Row ~spread:true
@@ -68,6 +68,6 @@ let view ((v : Core.Admin.Responses.overview), filter) (ctx : Common.Context.t)
            ])
          filter)
     ctx
-    (match v.events with
+    (match v.by_event with
     | [] -> [ p [ txt ctx.lang.events.no_events_yet ] ]
     | events -> List.map (event ctx.lang v) events)

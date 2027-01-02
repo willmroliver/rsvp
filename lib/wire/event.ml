@@ -60,8 +60,8 @@ let response_codec =
 let response_name u e =
   Printf.sprintf "response-%d-%d" (Domain.User.Id.to_int u) (Id.to_int e)
 
-let responses users fields =
-  let* users =
+let responses event_users fields =
+  let* event_users =
     let+ () =
       only
         (List.concat_map
@@ -69,9 +69,9 @@ let responses users fields =
              response_name r.user.id r.event.id
              :: Form.Answer.names r.user.id
                   (Domain.Form.questions r.event.forms))
-           users)
+           event_users)
         fields
-    and+ users =
+    and+ event_users =
       all
         (List.map
            (fun r ->
@@ -79,9 +79,9 @@ let responses users fields =
                one response_codec fields (response_name r.user.id r.event.id)
              in
              { r with response = Some response })
-           users)
+           event_users)
     in
-    users
+    event_users
   in
   let+ answers =
     all
@@ -90,30 +90,30 @@ let responses users fields =
            List.map
              (Form.Answer.decode fields r.user.id)
              (Domain.Form.questions (forms [ r ])))
-         users)
+         event_users)
   in
-  (users, answers)
+  (event_users, answers)
 
-let encode_responses users answers =
+let encode_responses event_users answers =
   List.filter_map
     (fun r ->
       Option.map
         (fun response ->
           (response_name r.user.id r.event.id, response_codec.encode response))
         r.response)
-    users
+    event_users
   @ Form.Answer.encode answers
 
 let version = "version"
 
-let digest users answers =
-  encode_responses users answers
+let digest event_users answers =
+  encode_responses event_users answers
   |> List.map (fun (k, v) ->
       Printf.sprintf "%d:%s%d:%s" (String.length k) k (String.length v) v)
   |> List.sort String.compare |> String.concat "" |> Digest.string
   |> Digest.to_hex
 
-let posted events ~current fields =
+let posted event_users ~current fields =
   let+ seen = one Codec.identity fields version
-  and+ replies = responses events (List.remove_assoc version fields) in
+  and+ replies = responses event_users (List.remove_assoc version fields) in
   if seen = current then Some replies else None

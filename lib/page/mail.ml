@@ -441,8 +441,9 @@ let card (l : Lang.t) (e : _ Domain.Event.t) =
         Record.Address.lines e.address;
       ] )
 
-let event (l : Lang.t) answers (rows : Domain.Event.user Lists.non_empty) =
-  card l rows.head.event
+let event (l : Lang.t) answers (event_users : Domain.Event.user Lists.non_empty)
+    =
+  card l event_users.head.event
   :: List.map
        (fun (r : Domain.Event.user) ->
          Rows
@@ -451,7 +452,7 @@ let event (l : Lang.t) answers (rows : Domain.Event.user Lists.non_empty) =
               (Part.Question.display l
                  (Domain.Form.questions (Domain.Event.forms [ r ]))
                  answers r.user.id)))
-       (Lists.to_list rows)
+       (Lists.to_list event_users)
 
 let cid (p : _ Domain.Photo.t) =
   "photo-" ^ string_of_int (Domain.Photo.Id.to_int p.id)
@@ -515,7 +516,7 @@ let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
   | Invite ->
       (Button (l.mail.open_your_invitation, url None) :: shared l r.link, [])
   | Replies ->
-      (List.concat_map (event l r.replies.answers) r.replies.events, r.joined)
+      (List.concat_map (event l r.replies.answers) r.replies.by_event, r.joined)
   | Row children ->
       let parts = Lists.map (content l ~url ~image ~available r) children in
       ( [ Columns (Lists.map fst parts) ],

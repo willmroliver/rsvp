@@ -7,7 +7,7 @@ type outcome = Sent | Outdated
 type view = {
   users : User.t Lists.non_empty;
   event_users : Event.user list;
-  events : Event.user Lists.non_empty list;
+  by_event : Event.user Lists.non_empty list;
   answers : Form.Answer.t list;
 }
 
@@ -36,7 +36,7 @@ struct
       {
         users = link.users;
         event_users;
-        events = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
+        by_event = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
         answers;
       }
 

@@ -4,7 +4,7 @@ module Lists = Proof.Lists
 open Lwt_result.Syntax
 
 type overview = {
-  events : Event.user Lists.non_empty list;
+  by_event : Event.user Lists.non_empty list;
   households : Household.t list;
 }
 
@@ -47,7 +47,7 @@ struct
     in
     Lwt_result.return
       {
-        events = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
+        by_event = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
         households;
       }
 
