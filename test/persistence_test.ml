@@ -1608,17 +1608,13 @@ let suite =
               let* h = found db (one Gen.profile) in
               let* users = members db h in
               let u = List.hd users in
-              let* household = Repo.Households.get ~db h in
               let* a = Repo.Photo.insert ~db (one (Gen.photo None)) in
               let* _ = Repo.Photo.insert ~db (one (Gen.photo None)) in
               let* c = Repo.Photo.insert ~db (one (Gen.photo None)) in
               let* () = Repo.Photo_user.insert ~db a [ u ] in
               let* () = Repo.Photo_user.insert ~db c [ u ] in
               let* () = Repo.Photo_user.delete ~db c [ u ] in
-              let+ shown =
-                Repo.Photo.all ~db
-                  (Users (Option.get (Domain.Household.user household u)))
-              in
+              let+ shown = Repo.Photo.all ~db (Users u) in
               Check.equal ~expected:[ a ]
                 (List.map (fun (p : _ Domain.Photo.t) -> p.id) shown)));
       property ~count:10

@@ -3,17 +3,12 @@ open Domain
 open Lwt_result.Syntax
 module Album = Photo.Album
 
-type subject =
-  (User.t, Household.t, Event.(id t), Album.(id t), Form.(id t)) Photo.subject
-
-let filter : subject -> Photo.filter = function
-  | Everything -> Everything
-  | Uploaded_by u -> Uploaded_by u.id
-  | Household h -> Household h.id
-  | During e -> During e.id
-  | Album a -> Album a.id
-  | Answered f -> Answered f.id
-  | Users u -> Users u.id
+type about =
+  | User of User.t
+  | Household of Household.t
+  | Event of Event.(id t)
+  | Album of Album.(id t)
+  | Form of Form.(id t)
 
 type overview = {
   filter : Photo.filter;
@@ -35,7 +30,8 @@ type 'from view = {
 type access = Admin of User.admin | Uploader of User.id
 
 type filed = {
-  subject : subject;
+  filter : Photo.filter;
+  about : about option;
   albums : Album.(id t) list;
   selected : Album.id list;
 }
@@ -73,38 +69,32 @@ struct
         Household.user h u
     | None -> Lwt_result.return None
 
-  let or_everything make r =
+  let found r =
     Lwt.map
       (function
-        | Ok v -> Ok (make v)
-        | Error Error.Not_found -> Ok Photo.Everything
+        | Ok v -> Ok (Some v)
+        | Error Error.Not_found -> Ok None
         | Error e -> Error e)
       r
 
-  let resolve ctx : Photo.filter -> subject io =
+  let about ctx : Photo.filter -> about option io =
     let db = ctx.db in
+    let named make r = Lwt_result.map (Option.map make) (found r) in
+    let user u =
+      Lwt_result.map
+        (fun h ->
+          Option.map
+            (fun u -> User u)
+            (Option.bind h (fun h -> Household.user h u)))
+        (found (S.Households.of_user ~db u))
+    in
     function
-    | Everything -> Lwt_result.return Photo.Everything
-    | Uploaded_by u ->
-        or_everything
-          (fun h ->
-            Option.fold ~none:Photo.Everything
-              ~some:(fun u -> Photo.Uploaded_by u)
-              (Household.user h u))
-          (S.Households.of_user ~db u)
-    | Household h ->
-        or_everything (fun h -> Photo.Household h) (S.Households.get ~db h)
-    | During e -> or_everything (fun e -> Photo.During e) (S.Events.get ~db e)
-    | Album a -> or_everything (fun a -> Photo.Album a) (S.Albums.get ~db a)
-    | Answered f ->
-        or_everything (fun f -> Photo.Answered f) (S.Forms.get ~db f)
-    | Users u ->
-        or_everything
-          (fun h ->
-            Option.fold ~none:Photo.Everything
-              ~some:(fun u -> Photo.Users u)
-              (Household.user h u))
-          (S.Households.of_user ~db u)
+    | Everything -> Lwt_result.return None
+    | Uploaded_by u | Users u -> user u
+    | Household h -> named (fun h -> Household h) (S.Households.get ~db h)
+    | During e -> named (fun e -> Event e) (S.Events.get ~db e)
+    | Album a -> named (fun a -> Album a) (S.Albums.get ~db a)
+    | Answered f -> named (fun f -> Form f) (S.Forms.get ~db f)
 
   let view ctx from (before, after) (photo : _ Photo.t) =
     let+ uploader = uploader ctx photo in
@@ -115,24 +105,23 @@ struct
     let* events = S.Events.list ~db:ctx.db in
     let* albums = S.Albums.list ~db:ctx.db in
     let* forms = S.Forms.with_photos ~db:ctx.db in
-    let* subject = resolve ctx filter in
-    let+ photos = S.Photos.list ~db:ctx.db subject args in
+    let+ photos = S.Photos.list ~db:ctx.db filter args in
     { filter; photos; uploads; events; albums; forms }
 
   let get ctx ~access:(_ : User.admin) filter id =
     let* photo = S.Photos.get ~db:ctx.db id in
-    let* subject = resolve ctx filter in
-    let* found = S.Photos.around ~db:ctx.db subject id in
-    let* subject, neighbours =
-      match found with
-      | Some neighbours -> Lwt_result.return (subject, neighbours)
+    let* around = S.Photos.around ~db:ctx.db filter id in
+    let* filter, neighbours =
+      match around with
+      | Some neighbours -> Lwt_result.return (filter, neighbours)
       | None ->
           let+ all = S.Photos.around ~db:ctx.db Photo.Everything id in
           (Photo.Everything, Option.value ~default:(None, None) all)
     in
+    let* about = about ctx filter in
     let* albums = S.Albums.list ~db:ctx.db in
     let* selected = S.Album_photos.of_photo ~db:ctx.db id in
-    view ctx { subject; albums; selected } neighbours photo
+    view ctx { filter; about; albums; selected } neighbours photo
 
   let update_albums ctx ~access:(_ : User.admin) id albums =
     S.Album_photos.replace ~db:ctx.db id albums

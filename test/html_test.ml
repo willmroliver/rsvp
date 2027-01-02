@@ -205,7 +205,8 @@ let pages =
               Page.Admin.Photos.view Viewing
                 ( view
                     {
-                      Core.Photos.subject = Album a;
+                      Core.Photos.filter = Album a.id;
+                      about = Some (Album a);
                       albums = [ a ];
                       selected = [ a.id ];
                     },

@@ -317,14 +317,15 @@ let service =
                        all
               in
               let* everything = agrees Everything (fun _ -> true) in
+              let* e = Repo.Events.insert ~db event in
               let* during =
-                agrees (During event) (fun (hour, _) ->
+                agrees (During e) (fun (hour, _) ->
                     Option.fold ~none:false
                       ~some:(fun h -> from <= h && h <= until)
                       hour)
               in
               let* albumed =
-                agrees (Album first) (fun (_, places) -> fst places)
+                agrees (Album first.id) (fun (_, places) -> fst places)
               in
               let filed = taken (fun (_, places) -> fst places)
               and refiled = taken (fun (_, places) -> snd places) in
@@ -450,7 +451,7 @@ let service =
                      Check.holds "not stepping within the album"
                        (id inside.before = Some p1 && id inside.after = None);
                      Check.holds "not falling back to every photo"
-                       (Core.Photos.filter outside.from.subject = Everything
+                       (outside.from.filter = Everything
                        && id outside.before = Some p1
                        && id outside.after = Some p3);
                    ])));

@@ -90,7 +90,7 @@ struct
   let get ctx ~(access : User.admin) id args =
     let* album = S.Albums.get ~db:ctx.db id in
     let* choices = choices ctx ~access () in
-    let+ photos = S.Photos.list ~db:ctx.db (Photo.Album album) args in
+    let+ photos = S.Photos.list ~db:ctx.db (Photo.Album album.id) args in
     { album; audience = members choices album; photos; choices }
 
   let others ctx ~access:(_ : User.admin) id args =
@@ -108,8 +108,7 @@ struct
     S.Album_photos.insert ~db:ctx.db id photos
 
   let add_matching ctx ~(access : User.admin) id filter =
-    let* subject = Photos.resolve ctx filter in
-    let* photos = S.Photos.all ~db:ctx.db subject in
+    let* photos = S.Photos.all ~db:ctx.db filter in
     add ctx ~access id (List.map (fun (p : _ Photo.t) -> p.id) photos)
 
   let upload ctx ~(access : User.admin) ~bucket ~file id uploads =
@@ -132,7 +131,7 @@ struct
     let* album = S.Albums.get ~db:ctx.db id in
     match Album.reach person album with
     | Viewing | Sharing ->
-        let+ photos = S.Photos.list ~db:ctx.db (Photo.Album album) args in
+        let+ photos = S.Photos.list ~db:ctx.db (Photo.Album album.id) args in
         (album, photos)
     | Hidden -> Lwt_result.fail Error.Not_found
 
@@ -156,7 +155,7 @@ struct
     match (chosen, Photo.uploaded_by user p) with
     | None, false -> Lwt_result.fail Error.Not_found
     | Some a, _ ->
-        let* neighbours = S.Photos.around ~db:ctx.db (Photo.Album a) p.id in
+        let* neighbours = S.Photos.around ~db:ctx.db (Photo.Album a.id) p.id in
         Photos.view ctx (Some a)
           (Option.value ~default:(None, None) neighbours)
           p
