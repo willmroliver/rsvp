@@ -78,7 +78,7 @@ let mover (ctx : Common.Context.t) q (direction, icon, label, available) =
 let question focus (ctx : Common.Context.t) ~place answers ~first ~last
     (Domain.Form.Question.Question q as question) =
   let id = "question-" ^ string_of_int (Domain.Form.Question.Id.to_int q.id) in
-  let given = Domain.Form.Answer.to_question question answers in
+  let given = Domain.Form.Answer.of_question question answers in
   let shown =
     div
       [
@@ -230,7 +230,8 @@ let lossy form language (lost : (Domain.User.t * Domain.Form.Answer.t) list)
             ~submit:[ txt ctx.lang.forms.save_and_drop_answers ]
             (List.map Forms.hidden
                ((Wire.Form.Question.confirm, "yes")
-               :: (Wire.Localised.pin, Wire.Localised.language.encode language)
+               :: ( Wire.Localised.language,
+                    Wire.Localised.language_codec.encode language )
                :: Wire.Form.Question.encode language
                     ~key:
                       (Encoding.Field.optional Wire.Form.Question.choice_codec)

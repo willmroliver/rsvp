@@ -3,8 +3,16 @@ open Petrol.Sqlite3
 open Sql
 
 let table, Expr.[ id; user_id; digest; expires; tries ] =
-  VersionedSchema.declare_table Version.schema ~name:"code"
+  VersionedSchema.declare_table Version.schema ~name:"otp"
     ~since:(VersionedSchema.version [ 1; 0; 6 ])
+    ~migrations:
+      [
+        ( VersionedSchema.version [ 1; 0; 16 ],
+          [
+            Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit)
+              "ALTER TABLE code RENAME TO otp";
+          ] );
+      ]
     Schema.
       [
         field

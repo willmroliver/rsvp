@@ -3,7 +3,7 @@ open Domain
 
 type view = {
   event_users : Event.user list;
-  profile : Form.((Question.id, Choice.id) Question.t) list;
+  questions : Form.((Question.id, Choice.id) Question.t) list;
   answers : Form.Answer.t list;
   address : Address.complete option;
 }
@@ -24,11 +24,11 @@ struct
   let get ctx (link : _ Auth.link) (user : User.t) =
     let db = ctx.db in
     let* event_users = S.Event_users.of_users ~db [ user.id ] in
-    let* profile = Lwt_result.map Form.questions (S.Forms.profile ~db) in
-    let* answers = S.Answers.of_users ~db profile [ user.id ] in
+    let* questions = Lwt_result.map Form.questions (S.Forms.profile ~db) in
+    let* answers = S.Answers.of_users ~db questions [ user.id ] in
     let* household = S.Households.get ~db link.household in
     Lwt_result.return
-      { event_users; profile; answers; address = household.settings.address }
+      { event_users; questions; answers; address = household.settings.address }
 
   let update ctx (link : _ Auth.link) = function
     | ({

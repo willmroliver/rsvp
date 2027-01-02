@@ -64,7 +64,10 @@ let suite =
         G.(pair Gen.language Gen.language)
         (fun (pinned, current) ->
           let fields =
-            [ (Localised.pin, Localised.language.encode pinned); ("x", "y") ]
+            [
+              (Localised.language, Localised.language_codec.encode pinned);
+              ("x", "y");
+            ]
           in
           Localised.pinned current fields = Ok (pinned, [ ("x", "y") ])
           && Localised.pinned current [ ("x", "y") ]
@@ -144,14 +147,14 @@ let suite =
           let fields =
             Household.encode_query q
             @ [
-                (Event.tag, Event.id_codec.encode e);
-                (Tag.tag, Tag.id_codec.encode t);
+                (Event.prefix, Event.id_codec.encode e);
+                (Tag.prefix, Tag.id_codec.encode t);
               ]
           in
           let rest = { q with chosen = [] } in
           match
-            ( Household.decode_chosen Event.tag Event.id_codec fields,
-              Household.decode_chosen Tag.tag Tag.id_codec fields,
+            ( Household.decode_chosen Event.prefix Event.id_codec fields,
+              Household.decode_chosen Tag.prefix Tag.id_codec fields,
               q.chosen )
           with
           | Ok (r, hs, event), Ok (r', hs', tag), _ :: _ ->
@@ -160,7 +163,7 @@ let suite =
               && hs = hs' && event = e && tag = t
           | Error _, Error _, [] ->
               errors_for fields
-                (Household.decode_chosen Event.tag Event.id_codec)
+                (Household.decode_chosen Event.prefix Event.id_codec)
               = [ Household.chosen ]
           | _ -> false);
       property "household settings round-trip with their address"
@@ -269,13 +272,13 @@ let suite =
                   [
                     map (fun e -> Domain.Mail.Invitees e) Gen.event_id;
                     map2
-                      (fun e r -> Domain.Mail.Responded (e, r))
+                      (fun e r -> Domain.Mail.Replied (e, r))
                       Gen.event_id
                       (oneof_list Domain.Event.responses);
                     map (fun e -> Domain.Mail.Unreplied e) Gen.event_id;
                     map (fun f -> Domain.Mail.Unanswered f) Gen.form_id;
                   ])))
-        (fun a -> Mail.audience (Mail.audience_query a) = Ok a);
+        (fun a -> Mail.decode_audience (Mail.audience_query a) = Ok a);
       property "every edit of a mail round-trips through its button"
         (let events = [ Domain.Event.Id.of_int 1; Domain.Event.Id.of_int 2 ]
          and forms = [ Domain.Form.Id.of_int 3 ]

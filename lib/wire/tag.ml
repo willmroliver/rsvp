@@ -4,7 +4,7 @@ open Field
 open Field.GADT
 
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
-let tag = "tag"
+let prefix = "tag"
 
 module Model =
   Make
@@ -30,7 +30,7 @@ let decode =
       ({ id = (); name } : draft t))
 
 let user_tags_name user =
-  tag ^ "s-" ^ string_of_int (Domain.User.Id.to_int user)
+  prefix ^ "s-" ^ string_of_int (Domain.User.Id.to_int user)
 
 let encode_user_tags tagged =
   List.concat_map

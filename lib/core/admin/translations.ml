@@ -16,17 +16,17 @@ module Make
 struct
   open Context
 
-  let list ctx ~by:(_ : User.admin) args =
+  let list ctx ~access:(_ : User.admin) args =
     let db = ctx.db in
     let* untranslated = S.Texts.of_status ~db Untranslated in
     let* stale = S.Texts.of_status ~db Stale in
-    let+ translated = S.Texts.page ~db Translated args in
+    let+ translated = S.Texts.list ~db Translated args in
     { untranslated; stale; translated }
 
-  let get ctx ~by:(_ : User.admin) id = S.Texts.get ~db:ctx.db id
-  let use ctx ~by:(_ : User.admin) id = S.Texts.use ~db:ctx.db id
+  let get ctx ~access:(_ : User.admin) id = S.Texts.get ~db:ctx.db id
+  let use ctx ~access:(_ : User.admin) id = S.Texts.use ~db:ctx.db id
 
-  let update ctx ~by:(_ : User.admin) id translations =
+  let update ctx ~access:(_ : User.admin) id translations =
     let* t = S.Texts.get ~db:ctx.db id in
     S.Texts.update ~db:ctx.db
       {

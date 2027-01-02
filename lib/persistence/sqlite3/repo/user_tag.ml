@@ -1,17 +1,17 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-open Table.User_tag
+module T = Table.User_tag
 
 type db = Caqti_lwt.connection
 
-let users ids = one_of user_id (List.map Domain.User.Id.to_int ids)
+let users ids = one_of T.user_id (List.map Domain.User.Id.to_int ids)
 
 let of_users ~db ids =
   let tags, key, label, tag = Tag.joined () in
   let+ rows =
-    Query.select Expr.(user_id :: tag) ~from:table
-    |> Query.join tags ~on:Expr.(tag_id = key)
+    Query.select Expr.(T.user_id :: tag) ~from:T.table
+    |> Query.join tags ~on:Expr.(T.tag_id = key)
     |> Query.where (users ids)
     |> Query.order_by_ Expr.[ label; key ]
     |> collect db (fun (u, row) ->
@@ -22,17 +22,19 @@ let of_users ~db ids =
     (Proof.Lists.group (fun ((t : _ Domain.Tag.t), _) -> t.id) rows)
 
 let add ~db u t =
-  Query.insert ~table
+  Query.insert ~table:T.table
     ~values:
       Expr.
         [
-          user_id := i (Domain.User.Id.to_int u);
-          tag_id := i (Domain.Tag.Id.to_int t);
+          T.user_id := i (Domain.User.Id.to_int u);
+          T.tag_id := i (Domain.Tag.Id.to_int t);
         ]
   |> Query.on_err `IGNORE |> exec db
 
 let remove ~db ids chosen =
-  Query.delete ~from:table |> Query.where Expr.(users ids && chosen) |> exec db
+  Query.delete ~from:T.table
+  |> Query.where Expr.(users ids && chosen)
+  |> exec db
 
 let replace ~db user_tags =
   transaction db (fun () ->
@@ -45,4 +47,5 @@ let replace ~db user_tags =
 let insert ~db ids t =
   transaction db (fun () -> Port.each (fun u -> add ~db u t) ids)
 
-let delete ~db ids t = remove ~db ids Expr.(tag_id = i (Domain.Tag.Id.to_int t))
+let delete ~db ids t =
+  remove ~db ids Expr.(T.tag_id = i (Domain.Tag.Id.to_int t))

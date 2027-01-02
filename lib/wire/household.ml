@@ -4,7 +4,7 @@ open Field
 open Field.GADT
 
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
-let tag = "household"
+let prefix = "household"
 
 module Model =
   Make
@@ -34,7 +34,7 @@ let parse fields =
 let decode = strict (Model.names @ Address.Model.names) parse
 
 let decode_invitation =
-  strict [ Event.tag ] (fun fields -> one Event.id_codec fields Event.tag)
+  strict [ Event.prefix ] (fun fields -> one Event.id_codec fields Event.prefix)
 
 let chosen = "households"
 let uninvited = "uninvited"
@@ -45,8 +45,8 @@ let selection_codec =
       encode =
         (function
         | Domain.Household.Everyone -> ""
-        | Tagged t -> tag Tag.tag (Domain.Tag.Id.to_int t)
-        | Invited e -> tag Event.tag (Domain.Event.Id.to_int e)
+        | Tagged t -> tag Tag.prefix (Domain.Tag.Id.to_int t)
+        | Invited e -> tag Event.prefix (Domain.Event.Id.to_int e)
         | Uninvited e -> tag uninvited (Domain.Event.Id.to_int e));
       decode =
         (function
@@ -54,9 +54,9 @@ let selection_codec =
         | v ->
             untag
               [
-                ( Tag.tag,
+                ( Tag.prefix,
                   fun n -> Domain.Household.Tagged (Domain.Tag.Id.of_int n) );
-                ( Event.tag,
+                ( Event.prefix,
                   fun n -> Domain.Household.Invited (Domain.Event.Id.of_int n)
                 );
                 ( uninvited,
@@ -96,7 +96,7 @@ let names = [ chosen; Listing.from; Listing.size; Listing.selection ]
 let decode_query = strict names read
 
 let decode_chosen key codec =
-  strict (Event.tag :: Tag.tag :: names) (fun fields ->
+  strict (Event.prefix :: Tag.prefix :: names) (fun fields ->
       let open Decode in
       let+ query = read fields
       and+ households =

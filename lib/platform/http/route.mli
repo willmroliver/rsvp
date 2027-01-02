@@ -20,7 +20,7 @@ val link : 'a route -> 'a -> t
 val parse : 'a route -> (string -> string) -> 'a option
 val of_target : string -> t
 val local : string -> t option
-val within : t -> t -> bool
+val contains : t -> t -> bool
 val sprite : string route
 val static : string -> string route
 

@@ -3,7 +3,7 @@ open Sql
 type db = Caqti_lwt.connection
 
 let assemble ~db rows =
-  let* users = Link_user.users ~db (List.map fst rows) in
+  let* users = Link_user.of_links ~db (List.map fst rows) in
   Lwt_result.return
     (List.filter_map
        (fun (l, h) -> Domain.Auth.stored l h (under l users))
@@ -19,7 +19,7 @@ let of_household ~db h =
 
 let paired ~db users =
   let* ids = Link_user.of_users ~db (List.map Domain.User.id users) in
-  let+ links = Lwt_result.bind (Link.within ~db ids) (assemble ~db) in
+  let+ links = Lwt_result.bind (Link.of_ids ~db ids) (assemble ~db) in
   List.map
     (fun (u : Domain.User.t) ->
       ( u,

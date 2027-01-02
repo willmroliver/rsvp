@@ -48,7 +48,7 @@ let insert ~db (form : Domain.Form.(draft t)) =
       let* title = Texts.insert ~db form.title in
       Form.insert ~db form title)
 
-let rename ~db form name =
+let update ~db form name =
   let* title, _ = Form.get ~db form in
   Texts.update ~db { id = Domain.Localised.Id.of_int title; text = name }
 

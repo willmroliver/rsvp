@@ -171,10 +171,10 @@ let blank_codec available =
     | Replies -> "replies"
     | Row _ -> "row"
     | Col _ -> "column"
-    | Event e -> Codec.tag Event.tag (Domain.Event.Id.to_int e)
-    | Form f -> Codec.tag Form.tag (Domain.Form.Id.to_int f)
-    | Photo _ -> Photo.tag
-    | Album a -> Codec.tag Photo.Album.tag (Domain.Photo.Album.Id.to_int a))
+    | Event e -> Codec.tag Event.prefix (Domain.Event.Id.to_int e)
+    | Form f -> Codec.tag Form.prefix (Domain.Form.Id.to_int f)
+    | Photo _ -> Photo.prefix
+    | Album a -> Codec.tag Photo.Album.prefix (Domain.Photo.Album.Id.to_int a))
 
 let edit_codec available =
   let blank = blank_codec available in
@@ -206,7 +206,7 @@ let edit_codec available =
 let edit available fields =
   one ~missing:"" (optional (edit_codec available)) fields action
 
-let chosen fields = one hook_codec fields hook
+let decode_hook fields = one hook_codec fields hook
 
 let rec fill (text : ('t, string, string) Codec.t) make fields path = function
   | Divider -> Ok Divider
@@ -284,14 +284,14 @@ let editing language (m : (_, Domain.Localised.id) t) =
       (Some t.id, Domain.Text.local language t.text))
     m.content
 
-let audience_name = "audience"
+let audience = "audience"
 let guest = "guest"
 
 let key_codec =
   Codec.tagged
     (function
       | Invitees e -> ("invited", Domain.Event.Id.to_int e)
-      | Responded (e, response) ->
+      | Replied (e, response) ->
           (Event.response_codec.encode response, Domain.Event.Id.to_int e)
       | Unreplied e -> ("unreplied", Domain.Event.Id.to_int e)
       | Unanswered f -> ("unanswered", Domain.Form.Id.to_int f))
@@ -301,17 +301,17 @@ let key_codec =
     :: List.map
          (fun response ->
            ( Event.response_codec.encode response,
-             fun n -> Responded (Domain.Event.Id.of_int n, response) ))
+             fun n -> Replied (Domain.Event.Id.of_int n, response) ))
          Domain.Event.responses)
 
-let audience_codec = User.group (many key_codec)
+let audience_codec = User.group_codec (many key_codec)
 
-let audience fields =
+let decode_audience fields =
   Result.map_error
-    (fun e -> Error.one audience_name (Invalid e))
-    (audience_codec.decode (Decode.values fields audience_name))
+    (fun e -> Error.one audience (Invalid e))
+    (audience_codec.decode (Decode.values fields audience))
 
 let audience_query a =
-  List.map (fun v -> (audience_name, v)) (audience_codec.encode a)
+  List.map (fun v -> (audience, v)) (audience_codec.encode a)
 
 let guests fields = values User.id_codec fields guest

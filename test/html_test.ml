@@ -165,9 +165,9 @@ let pages =
         (fun (drafts, a) ->
           let shown = numbered drafts in
           let p = List.hd shown in
-          let view within : _ Core.Photos.view =
+          let view from : _ Core.Photos.view =
             {
-              within;
+              from;
               photo = p;
               uploader = None;
               before = None;
@@ -175,7 +175,7 @@ let pages =
             }
           in
           let paged = Gen.page Encoding.Listing.default shown in
-          let listed : Core.Albums.listed =
+          let listed : Core.Albums.item =
             { album = a; photos = paged; audience = [] }
           in
           let choices : Core.Albums.choices =
@@ -245,7 +245,7 @@ let pages =
                    selection = Album a.id;
                    photos =
                      Gen.page
-                       (Encoding.Listing.read ~lim:Page.Part.Photo.size []
+                       (Encoding.Listing.read ~lim:Page.Part.Photo.limit []
                        |> Result.get_ok)
                        shown;
                    uploads = [];

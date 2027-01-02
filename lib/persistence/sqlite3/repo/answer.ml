@@ -1,12 +1,12 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-open Table.Answer
+module T = Table.Answer
 module Errors = Encoding.Error
 module Photos = Table.Answer_photo
 
 let read ~db questions ?users () =
-  let within users_column question_column query =
+  let where_asked users_column question_column query =
     query
     |> Query.where
          Expr.(
@@ -22,16 +22,16 @@ let read ~db questions ?users () =
   in
   let decode (rows : _ Proof.Lists.non_empty) =
     let u, (q, _) = rows.head in
-    Wire.Form.Answer.read questions (Domain.User.Id.of_int u)
+    Wire.Form.Answer.stored questions (Domain.User.Id.of_int u)
       (Domain.Form.Question.Id.of_int q)
       (List.map (fun (_, (_, v)) -> v) (Proof.Lists.to_list rows))
     |> Result.map_error (fun m -> Errors.one "value" (Invalid m))
   in
   let* given =
     Query.select
-      Expr.[ user_id; question_id; nullable choice; nullable value ]
-      ~from:table
-    |> within user_id question_id
+      Expr.[ T.user_id; T.question_id; nullable T.choice; nullable T.value ]
+      ~from:T.table
+    |> where_asked T.user_id T.question_id
     |> collect db (fun (u, (q, (chosen, (written, ())))) ->
         Ok
           ( u,
@@ -46,7 +46,7 @@ let read ~db questions ?users () =
     Query.select
       Expr.[ Photos.user_id; Photos.question_id; Photos.photo_id ]
       ~from:Photos.table
-    |> within Photos.user_id Photos.question_id
+    |> where_asked Photos.user_id Photos.question_id
     |> collect db (fun (u, (q, (p, ()))) ->
         Ok
           ( u,
@@ -73,20 +73,21 @@ let insert ~db answers =
       (fun (Domain.Form.Answer.Answer a as answer) ->
         Port.each
           (fun given ->
-            Query.insert ~table
+            Query.insert ~table:T.table
               ~values:
-                (Expr.(user_id := i (Domain.User.Id.to_int a.user))
+                (Expr.(T.user_id := i (Domain.User.Id.to_int a.user))
                 :: Expr.(
-                     question_id :=
+                     T.question_id :=
                        i (Domain.Form.Question.Id.to_int a.question))
                 :: given)
             |> exec db)
           (List.map
-             (fun c -> [ Expr.(choice := i (Domain.Form.Choice.Id.to_int c)) ])
+             (fun c ->
+               [ Expr.(T.choice := i (Domain.Form.Choice.Id.to_int c)) ])
              (Domain.Form.Answer.chosen answer)
           @ List.map
-              (fun t -> [ Expr.(value := s (Domain.Text.to_string t)) ])
-              (Option.to_list (Domain.Form.Answer.wrote answer))))
+              (fun t -> [ Expr.(T.value := s (Domain.Text.to_string t)) ])
+              (Option.to_list (Domain.Form.Answer.text answer))))
       answers
   in
   Port.each
@@ -108,11 +109,11 @@ let insert ~db answers =
 
 let delete ~db u q =
   let* () =
-    Query.delete ~from:table
+    Query.delete ~from:T.table
     |> Query.where
          Expr.(
-           user_id = i (Domain.User.Id.to_int u)
-           && question_id
+           T.user_id = i (Domain.User.Id.to_int u)
+           && T.question_id
               = i (Domain.Form.Question.Id.to_int (Domain.Form.Question.id q)))
     |> exec db
   in
@@ -126,11 +127,11 @@ let delete ~db u q =
 
 let delete_within ~db users questions =
   let* () =
-    Query.delete ~from:table
+    Query.delete ~from:T.table
     |> Query.where
          Expr.(
-           one_of user_id (List.map Domain.User.Id.to_int users)
-           && in_ question_id questions)
+           one_of T.user_id (List.map Domain.User.Id.to_int users)
+           && in_ T.question_id questions)
     |> exec db
   in
   Query.delete ~from:Photos.table

@@ -134,7 +134,7 @@ let albums =
               else Hidden);
       property "an audience round-trips through its keys, none being everyone"
         album (fun a ->
-          let keys = Wire.User.group Encoding.Codec.identity in
+          let keys = Wire.User.group_codec Encoding.Codec.identity in
           keys.decode (keys.encode a.audience) = Ok a.audience
           && keys.decode [] = Ok Domain.User.everyone);
       property "a group holds each of its keys once, in no particular order"
@@ -295,15 +295,15 @@ let service =
                 let place =
                   List.mapi (fun i (p : _ Domain.Photo.t) -> (p.id, i)) expected
                 in
-                let* within = Repo.Photo.within ~db subject in
-                let* page = Repo.Photo.page ~db subject args in
+                let* listed = Repo.Photo.all ~db subject in
+                let* page = Repo.Photo.list ~db subject args in
                 let+ around =
                   Port.all
                     (fun (p : _ Domain.Photo.t) ->
                       Repo.Photo.around ~db subject p.id)
                     all
                 in
-                within = expected
+                listed = expected
                 && page = Gen.page args expected
                 && around
                    = List.map
@@ -329,7 +329,7 @@ let service =
               let filed = taken (fun (_, places) -> fst places)
               and refiled = taken (fun (_, places) -> snd places) in
               let* listed = Repo.Album_photo.of_albums ~db [ first; second ] in
-              let+ paged = Repo.Album_photo.page ~db [ first; second ] args in
+              let+ paged = Repo.Album_photo.list ~db [ first; second ] args in
               everything && during && albumed
               && listed = [ (first, filed); (second, refiled) ]
               && paged
@@ -371,19 +371,19 @@ let service =
               in
               let* () =
                 Albums.add ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   album [ p1; p3 ]
               in
               let shown s =
                 Lwt_result.map
                   (fun (o : Core.Photos.overview) -> ids o.photos.items)
                   (Photos.overview ctx
-                     ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                     ~access:(Gen.admin (Domain.User.Id.of_int 1))
                      s Encoding.Listing.default)
               in
               let* everything =
                 Photos.overview ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   Everything Encoding.Listing.default
               in
               let* by_a = shown (Uploaded_by a) in
@@ -430,18 +430,18 @@ let service =
               in
               let* () =
                 Albums.add ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   album [ p1; p3 ]
               in
               let id = Option.map (fun (p : _ Domain.Photo.t) -> p.id) in
               let* inside =
                 Photos.get ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   (Album album) p3
               in
               let* outside =
                 Photos.get ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   (Album album) p2
               in
               Lwt_result.return
@@ -450,8 +450,7 @@ let service =
                      Check.holds "not stepping within the album"
                        (id inside.before = Some p1 && id inside.after = None);
                      Check.holds "not falling back to every photo"
-                       (Core.Photos.selection outside.within.subject
-                        = Everything
+                       (Core.Photos.selection outside.from.subject = Everything
                        && id outside.before = Some p1
                        && id outside.after = Some p3);
                    ])));

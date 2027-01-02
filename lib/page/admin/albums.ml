@@ -20,7 +20,7 @@ let list albums (ctx : Common.Context.t) =
             ctx.lang.albums.audience;
             ctx.lang.nav.photos;
           ]
-        ~row:(fun ({ album = a; photos; audience } : Core.Albums.listed) ->
+        ~row:(fun ({ album = a; photos; audience } : Core.Albums.item) ->
           [
             [
               Forms.link

@@ -40,15 +40,13 @@ let suite =
         (fun (_, attendings) ->
           List.fold_left ( + ) 0 (List.map snd (Event.tally attendings))
           = List.length attendings);
-      property "people are placed within their household, strangers nowhere"
+      property "people are paired with their household, strangers nowhere"
         replies (fun (h, _) ->
           let users = Household.users [ h ] in
-          let placed =
-            Household.within [ h ] (fun (u : User.t) -> u.id) users
-          in
+          let placed = Household.pair [ h ] (fun (u : User.t) -> u.id) users in
           List.map snd placed = users
           && List.for_all (fun ((x : Household.t), _) -> x.id = h.id) placed
-          && Household.within [ h ] Fun.id [ User.Id.of_int 999 ] = []);
+          && Household.pair [ h ] Fun.id [ User.Id.of_int 999 ] = []);
       property "an answer is found by its person and question, and only those"
         replies (fun (h, _) ->
           let q n = Form.Question.Id.of_int n in

@@ -4,9 +4,9 @@ open Field
 open Field.GADT
 
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
-let tag = "user"
+let prefix = "user"
 
-let group keys =
+let group_codec keys =
   Codec.map
     (function Everyone -> [] | Only ks -> Proof.Lists.to_list ks)
     (fun ks -> Option.fold ~none:everyone ~some:only (Proof.Lists.of_list ks))
@@ -39,7 +39,7 @@ module Model =
         | LastName -> One (optional Text.codec)
         | Email -> One (optional Contact.email_codec)
         | Mobile -> One (optional Contact.mobile_codec)
-        | Language -> One Localised.language
+        | Language -> One Localised.language_codec
     end)
 
 let encode = Model.encode

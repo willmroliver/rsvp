@@ -52,8 +52,8 @@ let verify config webauthn =
   @@ enter config (fun l -> l.notice.passkey_verified) s
 
 let reset =
-  In.admin @@ fun by ->
+  In.admin @@ fun access ->
   In.param Path.admin_user_sign_in_reset @@ fun id ->
   In.form
-  @@ pipe (fun _ -> Ok id) (fun ctx id -> Service.delete ctx ~by id)
+  @@ pipe (fun _ -> Ok id) (fun ctx id -> Service.delete ctx ~access id)
   @@ Out.to_route ~notice:(fun l -> l.notice.sign_in_reset) Path.admin_household

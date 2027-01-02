@@ -15,8 +15,7 @@ let skipped = "contact"
 let address (s : session) =
   Entry.of_values
     (Option.fold ~none:[]
-       ~some:(fun e ->
-         [ (Wire.Auth.address, Wire.Contact.email_codec.encode e) ])
+       ~some:(fun e -> [ (Wire.Auth.email, Wire.Contact.email_codec.encode e) ])
        s.user.profile.email)
 
 let journey (s : session) arrival =
@@ -27,7 +26,7 @@ let journey (s : session) arrival =
   | Some t -> Out.html (Page.Welcome.view v Live arrival t) (prefill v)
   | None -> Out.to_route Path.responses ()
 
-let get =
+let show =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> load s ctx)
@@ -52,14 +51,12 @@ let ask (config : Config.t) (s : session) fields req =
   let shown ?notice c arrival entry =
     Out.html (Page.Welcome.contact ?notice c arrival) entry req
   in
-  match
-    Encoding.Field.one Wire.Contact.email_codec fields Wire.Auth.address
-  with
+  match Encoding.Field.one Wire.Contact.email_codec fields Wire.Auth.email with
   | Error errors -> shown Asking Stayed (Entry.invalid fields errors)
   | Ok e -> (
       match%lwt
         sql req (fun ctx ->
-            Auth.Codes.create_for ctx ~now:(Auth.now ())
+            Auth.Otps.create_for ctx ~now:(Auth.now ())
               ~fresh:(Auth.fresh config e) s.user)
       with
       | Error err -> respond req (Failed err)
@@ -68,22 +65,22 @@ let ask (config : Config.t) (s : session) fields req =
             ~notice:(fun l -> l.notice.codes_capped)
             Asking Stayed (Entry.of_values fields)
       | Ok (Some sent) ->
-          Auth.mail config req Confirm e [ sent ];
+          Auth.send_otp config req Confirm e [ sent ];
           shown (Checking e) (Moved `Next) (Entry.of_values fields))
 
 let confirm (config : Config.t) (s : session) e fields req =
   let shown ?notice entry =
     Out.html (Page.Welcome.contact ?notice (Checking e) Stayed) entry req
   in
-  match Encoding.Field.one Wire.Auth.code_codec fields Wire.Auth.code with
+  match Encoding.Field.one Wire.Auth.otp_codec fields Wire.Auth.otp with
   | Error errors -> shown (Entry.invalid fields errors)
-  | Ok code -> (
+  | Ok otp -> (
       match%lwt
         sql req (fun ctx ->
-            Auth.Codes.confirm ctx ~now:(Auth.now ())
-              ~matches:(fun (c : _ Domain.Code.t) ->
+            Auth.Otps.confirm ctx ~now:(Auth.now ())
+              ~matches:(fun (c : _ Domain.Otp.t) ->
                 Platform.Auth.Signed.equal c.digest
-                  (Auth.digest config e c.user code))
+                  (Auth.digest config e c.user otp))
               s.user e)
       with
       | Ok (Some user) ->
@@ -99,8 +96,8 @@ let contact (config : Config.t) =
   In.form @@ fun fields req ->
   match
     ( Wire.Welcome.contact fields,
-      Encoding.Field.one Wire.Welcome.contact_codec fields
-        Wire.Welcome.action_name )
+      Encoding.Field.one Wire.Welcome.contact_codec fields Wire.Welcome.action
+    )
   with
   | Ok _, Ok `Skip -> skip s req
   | Ok (Checking _), Ok `Back ->
@@ -147,7 +144,7 @@ let out (config : Config.t) (s : session) (v : Core.Welcome.view) fields =
         ~notice:(fun l -> l.notice.welcome_outdated)
         Path.responses ()
 
-let post (config : Config.t) =
+let update (config : Config.t) =
   In.session @@ fun s ->
   In.form
   @@ In.load (load s)
@@ -159,9 +156,9 @@ let post (config : Config.t) =
         ~invalid:
           (Invalid.page (fun entry ->
                Page.Welcome.view v Live Stayed
-                 (Wire.Welcome.at v.profile entry.values first)
+                 (Wire.Welcome.at v.questions entry.values first)
                  entry))
-        (fun fields -> Wire.Welcome.move v.profile fields first)
+        (fun fields -> Wire.Welcome.move v.questions fields first)
         (fun ctx -> function
           | `Send, t ->
               Service.update ctx s.link t
@@ -170,7 +167,7 @@ let post (config : Config.t) =
               Lwt_result.return (Either.Left (action, t)))
         (out config s v fields) fields
 
-let get_calendar (config : Config.t) =
+let show_calendar (config : Config.t) =
   In.session @@ fun s ->
   In.unit
   @@ pipe Result.ok (fun ctx () -> Responses.Service.of_user ctx s.user.id)

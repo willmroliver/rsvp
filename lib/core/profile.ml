@@ -38,10 +38,10 @@ struct
     in
     Lwt_result.return (view household questions users answers)
 
-  let update ctx (link : _ Auth.link) ~by id (changes, answers) =
+  let update ctx (link : _ Auth.link) ~editor id (changes, answers) =
     match Auth.user link id with
     | Some current -> (
-        match User.revise ~by current changes with
+        match User.revise ~editor current changes with
         | Some profile ->
             let* () = S.Users.update ~db:ctx.db current.id profile in
             S.Answers.save_profile ~db:ctx.db current.id answers

@@ -30,7 +30,7 @@ let assemble ~db rows =
          rows)
   in
   let found t =
-    Lwt.return (corrupt (Texts.find texts (Domain.Localised.Id.to_int t)))
+    Lwt.return (corrupt (Texts.decode texts (Domain.Localised.Id.to_int t)))
   in
   Port.all
     (fun (id, heading, body) ->

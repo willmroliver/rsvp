@@ -67,7 +67,7 @@ let accept =
 
 let upload ?label (ctx : Common.Context.t) action =
   Platform.Ui.Upload.view ~words:ctx.lang.words ~csrf:ctx.csrf ~action
-    ~name:Wire.Photo.field
+    ~name:Wire.Photo.upload
     ~label:(Option.value ~default:ctx.lang.photos.choose_photos label)
     ~accept
 
@@ -115,12 +115,12 @@ let steps (ctx : Common.Context.t) ~link before after =
       div (step ctx ~link ChevronRight ctx.lang.words.next after);
     ]
 
-let size = Encoding.Listing.Limit.clamp 60
+let limit = Encoding.Listing.Limit.clamp 60
 
 let pages path ?keep (ctx : Common.Context.t) page =
   Platform.Ui.Pager.view ?keep ~words:ctx.lang.words path page
 
-let within selection path =
+let with_selection selection path =
   Path.with_query (Wire.Photo.selection_query selection) path
 
 let answered (ctx : Common.Context.t) ~label ~name kept =

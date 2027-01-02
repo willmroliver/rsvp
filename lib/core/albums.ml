@@ -11,7 +11,7 @@ type choices = {
   forms : Form.(id t) list;
 }
 
-type listed = {
+type item = {
   album : Album.(id t);
   photos : Photo.(id t) Encoding.Listing.page;
   audience : member list;
@@ -44,8 +44,8 @@ struct
   open Context
   module Photos = Photos.Make (Context) (S)
 
-  let choices ctx ~by:(_ : User.admin) () =
-    let* households = S.Households.list ~db:ctx.db in
+  let choices ctx ~access:(_ : User.admin) () =
+    let* households = S.Households.all ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
     let+ forms = S.Forms.list ~db:ctx.db in
     { households; events; forms }
@@ -75,45 +75,46 @@ struct
     | Everyone -> []
     | Only keys -> List.filter_map (member choices) (Proof.Lists.to_list keys)
 
-  let listed choices (album, photos) =
+  let item choices (album, photos) =
     { album; photos; audience = members choices album }
 
-  let list ctx ~(by : User.admin) () =
+  let list ctx ~(access : User.admin) () =
     let* albums = S.Albums.list ~db:ctx.db in
-    let* choices = choices ctx ~by () in
-    let+ shown = S.Album_photos.page ~db:ctx.db albums cover in
-    List.map (listed choices) shown
+    let* choices = choices ctx ~access () in
+    let+ shown = S.Album_photos.list ~db:ctx.db albums cover in
+    List.map (item choices) shown
 
-  let create ctx ~by:(_ : User.admin) album = S.Albums.insert ~db:ctx.db album
+  let create ctx ~access:(_ : User.admin) album =
+    S.Albums.insert ~db:ctx.db album
 
-  let get ctx ~(by : User.admin) id args =
+  let get ctx ~(access : User.admin) id args =
     let* album = S.Albums.get ~db:ctx.db id in
-    let* choices = choices ctx ~by () in
-    let+ photos = S.Photos.page ~db:ctx.db (Photo.Album album) args in
+    let* choices = choices ctx ~access () in
+    let+ photos = S.Photos.list ~db:ctx.db (Photo.Album album) args in
     { album; audience = members choices album; photos; choices }
 
-  let others ctx ~by:(_ : User.admin) id args =
+  let others ctx ~access:(_ : User.admin) id args =
     let* album = S.Albums.get ~db:ctx.db id in
     let+ others = S.Photos.outside ~db:ctx.db id args in
     (album, others)
 
-  let update ctx ~by:(_ : User.admin) language id album =
+  let update ctx ~access:(_ : User.admin) language id album =
     let* old = S.Albums.get ~db:ctx.db id in
     S.Albums.update ~db:ctx.db (Album.update language old album)
 
-  let delete ctx ~by:(_ : User.admin) id = S.Albums.delete ~db:ctx.db id
+  let delete ctx ~access:(_ : User.admin) id = S.Albums.delete ~db:ctx.db id
 
-  let add ctx ~by:(_ : User.admin) id photos =
+  let add ctx ~access:(_ : User.admin) id photos =
     S.Album_photos.insert ~db:ctx.db id photos
 
-  let add_selection ctx ~(by : User.admin) id selection =
+  let add_selection ctx ~(access : User.admin) id selection =
     let* subject = Photos.resolve ctx selection in
-    let* photos = S.Photos.within ~db:ctx.db subject in
-    add ctx ~by id (List.map (fun (p : _ Photo.t) -> p.id) photos)
+    let* photos = S.Photos.all ~db:ctx.db subject in
+    add ctx ~access id (List.map (fun (p : _ Photo.t) -> p.id) photos)
 
-  let upload ctx ~(by : User.admin) ~bucket ~file id uploads =
+  let upload ctx ~(access : User.admin) ~bucket ~file id uploads =
     let* ids = Photos.create ctx ~bucket ~file uploads in
-    let+ () = add ctx ~by id ids in
+    let+ () = add ctx ~access id ids in
     ids
 
   let person ctx (link : _ Auth.link) user =
@@ -125,13 +126,13 @@ struct
 
   let visible ctx person () =
     let* albums = S.Albums.of_person ~db:ctx.db person in
-    S.Album_photos.page ~db:ctx.db albums cover
+    S.Album_photos.list ~db:ctx.db albums cover
 
   let view ctx person id args =
     let* album = S.Albums.get ~db:ctx.db id in
     match Album.reach person album with
     | Viewing | Sharing ->
-        let+ photos = S.Photos.page ~db:ctx.db (Photo.Album album) args in
+        let+ photos = S.Photos.list ~db:ctx.db (Photo.Album album) args in
         (album, photos)
     | Hidden -> Lwt_result.fail Error.Not_found
 

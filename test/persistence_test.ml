@@ -24,7 +24,8 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let photo_users = [ "DROP TABLE photo_user" ] in
+  let otps = [ "ALTER TABLE otp RENAME TO code" ] in
+  let photo_users = otps @ [ "DROP TABLE photo_user" ] in
   let tags = photo_users @ [ "DROP TABLE user_tag"; "DROP TABLE tag" ] in
   let last_names =
     tags
@@ -65,6 +66,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.15", otps);
     ("1.0.14", photo_users);
     ("1.0.13", tags);
     ("1.0.12", last_names);
@@ -94,9 +96,11 @@ let version db =
   Sql.value db Caqti_type.string ("SELECT version FROM " ^ versions)
 
 let schema db =
-  Sql.value db Caqti_type.string
-    "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master ORDER \
-     BY name)"
+  Lwt_result.map
+    (fun sql -> String.concat "" (String.split_on_char '"' sql))
+    (Sql.value db Caqti_type.string
+       "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master \
+        ORDER BY name)")
 
 let added = " DEFAULT '" ^ Wire.User.sign_in_codec.encode Link ^ "'"
 
@@ -154,7 +158,7 @@ let gains older =
 
 let one = G.generate1
 let count = 30
-let found db g = Repo.Households.create ~db g
+let found db g = Repo.Households.insert ~db g
 
 let expect_error matches = function
   | Ok _ -> Fail "expected an error"
@@ -334,7 +338,7 @@ let suite =
                       (List.init (size - 1) (fun _ -> one Gen.profile)))
                   sizes
               in
-              let* all = Repo.Households.list ~db in
+              let* all = Repo.Households.all ~db in
               let users = Domain.Household.users all in
               let chosen =
                 List.filteri
@@ -389,7 +393,7 @@ let suite =
                      (One (options [ "Yes please"; "No thanks" ])))
               in
               let* _ = Repo.Mails.insert ~db (mail (leaf "Hello all")) in
-              let* texts = Repo.Texts.list ~db in
+              let* texts = Repo.Texts.all ~db in
               let* uses =
                 Port.all
                   (fun (t : (_, _) Domain.Localised.text) ->
@@ -423,7 +427,7 @@ let suite =
       case "deleting an event deletes its texts" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* before = Repo.Texts.list ~db in
+              let* before = Repo.Texts.all ~db in
               let* e = event db in
               let* f = form db e in
               let* _ =
@@ -432,7 +436,7 @@ let suite =
                      (One (options [ "Yes"; "No" ])))
               in
               let* () = Repo.Events.delete ~db e in
-              let* after = Repo.Texts.list ~db in
+              let* after = Repo.Texts.all ~db in
               Lwt_result.return
                 (Check.equal ~pp:string_of_int ~expected:(List.length before)
                    (List.length after))));
@@ -521,9 +525,9 @@ let suite =
           @@ with_db (fun db ->
               let* id = event db in
               let* e = Repo.Events.get ~db id in
-              let* before = Repo.Texts.list ~db in
+              let* before = Repo.Texts.all ~db in
               let* () = Repo.Events.update ~db e in
-              let* after = Repo.Texts.list ~db in
+              let* after = Repo.Texts.all ~db in
               Lwt_result.return (Check.equal ~expected:before after)));
       property ~count "a mail round-trips with its texts in every language"
         G.(
@@ -620,7 +624,7 @@ let suite =
                     description = None;
                   }
               in
-              let* texts = Repo.Texts.list ~db in
+              let* texts = Repo.Texts.all ~db in
               let* title =
                 lift
                   (List.find_opt
@@ -654,13 +658,13 @@ let suite =
       case "deleting a mail deletes its texts" (fun () ->
           outcome
           @@ with_db (fun db ->
-              let* before = Repo.Texts.list ~db in
+              let* before = Repo.Texts.all ~db in
               let* id =
                 Repo.Mails.insert ~db
                   (mail (Col (Proof.Lists.make (leaf "Hello") [ leaf "Bye" ])))
               in
               let* () = Repo.Mails.delete ~db id in
-              let* after = Repo.Texts.list ~db in
+              let* after = Repo.Texts.all ~db in
               Lwt_result.return (Check.equal ~expected:before after)));
       case "an event a mail shows is kept until the mail no longer shows it"
         (fun () ->
@@ -841,7 +845,7 @@ let suite =
                 unsent had_by_c (Gen.group [ Domain.Mail.Invitees e ])
               in
               let* accepted =
-                unsent m (Gen.group [ Domain.Mail.Responded (e, Accepted) ])
+                unsent m (Gen.group [ Domain.Mail.Replied (e, Accepted) ])
               in
               let* unreplied =
                 unsent m (Gen.group [ Domain.Mail.Unreplied e ])
@@ -852,8 +856,7 @@ let suite =
               in
               let* either =
                 unsent m
-                  (Gen.group
-                     [ Domain.Mail.Responded (e, Accepted); Unreplied e ])
+                  (Gen.group [ Domain.Mail.Replied (e, Accepted); Unreplied e ])
               in
               Lwt_result.return
                 (Check.all
@@ -898,12 +901,12 @@ let suite =
               let* e = event db in
               let* () =
                 Invitations.create ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   (Proof.Lists.singleton p) e
               in
               let* joined =
                 Users.create ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   p (one Gen.profile)
               in
               let* events = Repo.Event_users.of_users ~db [ joined ] in
@@ -990,7 +993,7 @@ let suite =
                 Lwt_result.map
                   (fun (page : _ Encoding.Listing.page) ->
                     List.map (fun (h : Domain.Household.t) -> h.id) page.items)
-                  (Repo.Households.page ~db selection
+                  (Repo.Households.list ~db selection
                      {
                        Encoding.Listing.default with
                        lim = Encoding.Listing.Limit.clamp 100;
@@ -1020,7 +1023,7 @@ let suite =
                 Core.Admin.User_tags.Make (Migrate.Context) (Stores)
               in
               let ctx = Migrate.context db in
-              let by = Gen.admin (Domain.User.Id.of_int 1) in
+              let access = Gen.admin (Domain.User.Id.of_int 1) in
               let* p = found db (one Gen.profile) in
               let* h = Repo.Households.get ~db p in
               let* _ =
@@ -1050,14 +1053,18 @@ let suite =
                   (Repo.User_tag.of_users ~db ids)
               in
               let* () =
-                User_tags.create ctx ~by (Proof.Lists.make p [ other ]) family
+                User_tags.create ctx ~access
+                  (Proof.Lists.make p [ other ])
+                  family
               in
               let* tagged = pairs (users @ outsiders) in
               let* () =
-                User_tags.delete ctx ~by (Proof.Lists.singleton other) family
+                User_tags.delete ctx ~access
+                  (Proof.Lists.singleton other)
+                  family
               in
               let* () =
-                User_tags.update ctx ~by p
+                User_tags.update ctx ~access p
                   [ (List.hd users, [ maybe ]); (List.hd outsiders, [ maybe ]) ]
               in
               let* after = pairs (users @ outsiders) in
@@ -1087,7 +1094,7 @@ let suite =
               let* _ = found db (one Gen.profile) in
               let lim = Option.get @@ Encoding.Listing.Limit.of_int 3 in
               let* page =
-                Repo.Households.page ~db Everyone
+                Repo.Households.list ~db Everyone
                   { Encoding.Listing.default with lim }
               in
               Lwt_result.return
@@ -1306,7 +1313,7 @@ let suite =
                 Core.Admin.Invitations.Make (Migrate.Context) (Stores)
               in
               let ctx = Migrate.context db in
-              let by = Gen.admin (Domain.User.Id.of_int 1) in
+              let access = Gen.admin (Domain.User.Id.of_int 1) in
               let* p = found db (one Gen.profile) in
               let* other = found db (one Gen.profile) in
               let* a = event db in
@@ -1330,10 +1337,10 @@ let suite =
                   ]
               in
               let* () =
-                Invitations.create ctx ~by (Proof.Lists.make p [ other ]) a
+                Invitations.create ctx ~access (Proof.Lists.make p [ other ]) a
               in
               let* () =
-                Invitations.delete ctx ~by (Proof.Lists.singleton p) b
+                Invitations.delete ctx ~access (Proof.Lists.singleton p) b
               in
               let* kept = invited db p in
               let* joined = invited db other in
@@ -1474,12 +1481,12 @@ let suite =
                     Repo.Households.update ~db (Domain.Household.update h s))
                   settings
               in
-              let* before = Repo.Households.list ~db in
+              let* before = Repo.Households.all ~db in
               let* fresh = schema db in
               let* () = downgrade db "1.0.2" in
               let* () = disconnect db in
               let* db = connect () in
-              let* after = Repo.Households.list ~db in
+              let* after = Repo.Households.all ~db in
               let* migrated = schema db in
               let* at = version db in
               let* () = disconnect db in
@@ -1569,7 +1576,7 @@ let suite =
                      made)
               in
               let+ page =
-                Repo.Photo_user.page ~db p (Option.map text term)
+                Repo.Photo_user.list ~db p (Option.map text term)
                   {
                     Encoding.Listing.default with
                     lim = Encoding.Listing.Limit.clamp 100;
@@ -1596,7 +1603,7 @@ let suite =
               let* () = Repo.Photo_user.insert ~db c [ u ] in
               let* () = Repo.Photo_user.delete ~db c [ u ] in
               let+ shown =
-                Repo.Photo.within ~db
+                Repo.Photo.all ~db
                   (Users (Option.get (Domain.Household.user household u)))
               in
               Check.equal ~expected:[ a ]
@@ -1705,7 +1712,7 @@ let suite =
           holds
           @@ with_db (fun db ->
               let* _ = Port.all (fun t -> Repo.Texts.insert ~db t) texts in
-              let* all = Repo.Texts.list ~db in
+              let* all = Repo.Texts.all ~db in
               let args : Encoding.Listing.args =
                 {
                   off = Option.get (Encoding.Listing.Offset.of_int off);
@@ -1725,7 +1732,7 @@ let suite =
                     texts = expected status)
                   Domain.Localised.[ Untranslated; Stale; Translated ]
               in
-              let+ page = Repo.Texts.page ~db Translated args in
+              let+ page = Repo.Texts.list ~db Translated args in
               List.for_all Fun.id chosen
               && page = Gen.page args (expected Translated)));
       property ~count:20 "an album round-trips with whoever it is for"

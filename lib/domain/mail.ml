@@ -147,7 +147,7 @@ type 'text edit =
 
 let nth items i = if i < 0 then None else List.nth_opt items i
 
-let rec within path f e =
+let rec change_at path f e =
   let container l rebuild =
     let items = Lists.to_list l in
     let changed =
@@ -158,7 +158,7 @@ let rec within path f e =
               Option.map
                 (fun child ->
                   List.mapi (fun j c -> if j = i then child else c) items)
-                (within rest f child))
+                (change_at rest f child))
     in
     Option.map rebuild (Option.bind changed Lists.of_list)
   in
@@ -181,11 +181,11 @@ let swap i j items =
 let edit change e =
   let parent path f =
     match List.rev path with
-    | i :: rest -> within (List.rev rest) (f i) e
+    | i :: rest -> change_at (List.rev rest) (f i) e
     | [] -> None
   in
   match change with
-  | Add (path, node) -> within path (fun items -> Some (items @ [ node ])) e
+  | Add (path, node) -> change_at path (fun items -> Some (items @ [ node ])) e
   | Remove path ->
       parent path (fun i items ->
           Option.map
@@ -196,7 +196,7 @@ let edit change e =
 
 type key =
   | Invitees of Event.id
-  | Responded of Event.id * Event.response
+  | Replied of Event.id * Event.response
   | Unreplied of Event.id
   | Unanswered of Form.id
 

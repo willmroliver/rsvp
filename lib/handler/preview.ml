@@ -53,13 +53,13 @@ let person =
             (Entry.of_values fields))
   | None -> Out.to_route Path.admin_preview ()
 
-let post (config : Config.t) =
+let update (config : Config.t) =
   In.session @@ fun s ->
   In.form @@ fun fields ->
   match chosen s fields with
   | Some user ->
       journey s user (fun v first ->
-          match Wire.Welcome.move v.profile fields first with
+          match Wire.Welcome.move v.questions fields first with
           | Ok (`Send, t) ->
               Welcome.calendar Preview ~onward:Path.admin_households
                 ~notice:(fun l -> l.preview.end_of_preview)
@@ -74,6 +74,6 @@ let post (config : Config.t) =
           | Error errors ->
               Out.html
                 (Page.Welcome.view v Preview Stayed
-                   (Wire.Welcome.at v.profile fields first))
+                   (Wire.Welcome.at v.questions fields first))
                 (Entry.invalid fields errors))
   | None -> Out.to_route Path.admin_preview ()

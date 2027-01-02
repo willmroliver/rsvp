@@ -1,7 +1,7 @@
 open Common
 module Service = Core.Links.Make (Context) (Persistence.Sqlite3.Stores)
 module Responses = Core.Responses.Make (Context) (Persistence.Sqlite3.Stores)
-module Codes = Core.Codes.Make (Context) (Persistence.Sqlite3.Stores)
+module Otps = Core.Otps.Make (Context) (Persistence.Sqlite3.Stores)
 
 let home = Path.link Path.home ()
 
@@ -10,7 +10,7 @@ let write config ?user response req (l : link) =
     ?user:
       (Option.map
          (fun ((u : Domain.User.t), proof) ->
-           (Domain.User.Id.to_int u.id, Wire.Auth.proof.encode proof))
+           (Domain.User.Id.to_int u.id, Wire.Auth.proof_codec.encode proof))
          user)
     response req
     (Domain.Auth.Id.to_int l.id)
@@ -47,7 +47,7 @@ let enter config ?path ~user l req =
 let enter_shared config l req =
   arrive config None (Path.link Path.choose ()) l req
 
-let protected =
+let to_login =
   Out.to_route ~notice:(fun l -> l.notice.sign_in_code) Path.auth_email ()
 
 let sign_in config =
@@ -67,17 +67,17 @@ let sign_in config =
               let%lwt path = onward req in
               Dream.redirect req (Path.to_string path)
           | _, Admitted -> enter config ~user:(head, Link) l req
-          | _, Moved_on -> protected req)
+          | _, Moved_on -> to_login req)
       | Ok l -> enter_shared config l req
       | Error _ -> respond req Signed_out)
 
-let people config =
+let select_user config =
   In.link @@ fun l ->
   match l.users with
   | { head; tail = [] } -> (
       match Domain.Auth.admit Link head with
       | Admitted -> enter config ~user:(head, Link) l
-      | Moved_on -> protected)
+      | Moved_on -> to_login)
   | _ ->
       In.unit
       @@ pipe Result.ok (fun ctx () -> Responses.people ctx l)
@@ -98,46 +98,45 @@ let choose config =
   @@ fun (user : Domain.User.t) ->
   match Domain.Auth.admit Link user with
   | Admitted -> enter config ~user:(user, Link) l
-  | Moved_on -> protected
+  | Moved_on -> to_login
 
 let now () = int_of_float (Unix.time ())
 
-let digest (config : Config.t) email user code =
+let digest (config : Config.t) email user otp =
   Platform.Auth.Signed.mac ~secret:config.secret
     ~purpose:
-      (String.concat "-"
-         [ "code"; Wire.Contact.email_codec.encode email; code ])
+      (String.concat "-" [ "otp"; Wire.Contact.email_codec.encode email; otp ])
     (Domain.User.Id.to_int user)
 
 let fresh config email user =
-  let code = Platform.Auth.Code.fresh ~digits:Domain.Code.digits in
-  (code, digest config email user code)
+  let otp = Platform.Auth.Otp.fresh ~digits:Domain.Otp.digits in
+  (otp, digest config email user otp)
 
-let mail (config : Config.t) req purpose email codes =
-  match codes with
+let send_otp (config : Config.t) req purpose email otps =
+  match otps with
   | [] -> ()
   | _ :: _ ->
       Lwt.async (fun () ->
           match%lwt
             Mail.deliver config
-              (Page.Mail.code (lang req) ~origin:config.origin purpose email
+              (Page.Mail.otp (lang req) ~origin:config.origin purpose email
                  (List.map
-                    (fun ((u : Domain.User.t), code) ->
-                      (Domain.Text.to_string u.profile.first_name, code))
-                    codes))
+                    (fun ((u : Domain.User.t), otp) ->
+                      (Domain.Text.to_string u.profile.first_name, otp))
+                    otps))
           with
           | Ok () -> Lwt.return_unit
           | Error reason ->
-              Dream.log "sign-in codes for users %s not sent: %s"
+              Dream.log "sign-in otps for users %s not sent: %s"
                 (String.concat ", "
                    (List.map
                       (fun ((u : Domain.User.t), _) ->
                         string_of_int (Domain.User.Id.to_int u.id))
-                      codes))
+                      otps))
                 reason;
               Lwt.return_unit)
 
-let page (config : Config.t) req =
+let email (config : Config.t) req =
   match config.passkeys with
   | Some webauthn ->
       let%lwt passkey = Challenge.issue webauthn req in
@@ -149,46 +148,45 @@ let prove config (s : session) proof inner req =
   write config ~user:(s.user, proof) response req s.link;
   Lwt.return response
 
-let email config =
+let request_otp config =
   In.form @@ fun fields req ->
-  match Wire.Auth.email fields with
+  match Wire.Auth.decode_email fields with
   | Error _ -> Out.to_route Path.auth_email () req
   | Ok e -> (
       match%lwt
         sql req (fun ctx ->
-            Codes.create ctx ~now:(now ()) ~fresh:(fresh config e) e)
+            Otps.create ctx ~now:(now ()) ~fresh:(fresh config e) e)
       with
       | Error err -> respond req (Failed err)
-      | Ok codes ->
-          mail config req Sign_in e codes;
-          Out.html (Page.Sign_in.code ?notice:None) e req)
+      | Ok otps ->
+          send_otp config req Sign_in e otps;
+          Out.html (Page.Sign_in.otp ?notice:None) e req)
 
-let code_page =
+let enter_otp =
   In.query @@ fun fields req ->
-  match Wire.Auth.entered fields with
+  match Wire.Auth.decode_entered fields with
   | Error _ -> Out.to_route Path.auth_email () req
-  | Ok (e, code) ->
+  | Ok (e, otp) ->
       Out.html
-        (Page.Sign_in.code ~entry:(Entry.of_values [ (Wire.Auth.code, code) ]))
+        (Page.Sign_in.otp ~entry:(Entry.of_values [ (Wire.Auth.otp, otp) ]))
         e req
 
-let code config =
+let verify_otp config =
   In.form @@ fun fields req ->
-  match Wire.Auth.entered fields with
+  match Wire.Auth.decode_entered fields with
   | Error _ -> Out.to_route Path.auth_email () req
-  | Ok (e, code) -> (
+  | Ok (e, otp) -> (
       match%lwt
         sql req (fun ctx ->
-            Codes.verify ctx ~now:(now ())
-              ~matches:(fun (c : _ Domain.Code.t) ->
-                Platform.Auth.Signed.equal c.digest
-                  (digest config e c.user code))
+            Otps.verify ctx ~now:(now ())
+              ~matches:(fun (c : _ Domain.Otp.t) ->
+                Platform.Auth.Signed.equal c.digest (digest config e c.user otp))
               e)
       with
       | Ok (Some (u, l)) -> enter config ~user:(u, Email) l req
       | Ok None ->
           Out.html
-            (Page.Sign_in.code ~notice:(fun l -> l.notice.code_wrong))
+            (Page.Sign_in.otp ~notice:(fun l -> l.notice.code_wrong))
             e req
       | Error err -> respond req (Failed err))
 
@@ -204,7 +202,7 @@ let identify (config : Config.t) inner req =
         let+ p =
           Result.to_option
             (Option.fold ~none:(Ok Domain.Auth.Link)
-               ~some:Wire.Auth.proof.decode proof)
+               ~some:Wire.Auth.proof_codec.decode proof)
         in
         (Domain.User.Id.of_int u, p)
       in

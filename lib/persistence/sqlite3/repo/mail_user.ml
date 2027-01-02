@@ -1,7 +1,7 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-open Table.Mail_user
+module T = Table.Mail_user
 
 type db = Caqti_lwt.connection
 
@@ -11,19 +11,19 @@ let now () =
     (t.tm_mon + 1) t.tm_mday t.tm_hour t.tm_min t.tm_sec
 
 let insert ~db m u =
-  Query.insert ~table
+  Query.insert ~table:T.table
     ~values:
       Expr.
         [
-          mail_id := i (Domain.Mail.Id.to_int m);
-          user_id := i (Domain.User.Id.to_int u);
-          sent := s (now ());
+          T.mail_id := i (Domain.Mail.Id.to_int m);
+          T.user_id := i (Domain.User.Id.to_int u);
+          T.sent := s (now ());
         ]
   |> exec db
 
 let received m =
-  Query.select Expr.[ user_id ] ~from:table
-  |> Query.where Expr.(mail_id = i (Domain.Mail.Id.to_int m))
+  Query.select Expr.[ T.user_id ] ~from:T.table
+  |> Query.where Expr.(T.mail_id = i (Domain.Mail.Id.to_int m))
 
 let of_mail ~db m =
   received m

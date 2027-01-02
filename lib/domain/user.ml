@@ -61,15 +61,15 @@ let set : type a. profile -> a field -> a -> profile =
   | Mobile -> { p with mobile = v }
   | Language -> { p with language = v }
 
-let editable ~by u =
+let editable ~editor u =
   match u.sign_in with
   | Link -> all
-  | (Email | Passkey) when by = u.id ->
+  | (Email | Passkey) when editor = u.id ->
       List.filter (fun f -> f <> Any Email) all
   | Email | Passkey -> []
 
-let revise ~by u changes =
-  match editable ~by u with
+let revise ~editor u changes =
+  match editable ~editor u with
   | [] -> None
   | fields ->
       Some

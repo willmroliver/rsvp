@@ -48,7 +48,7 @@ type user = { user : User.t; event : id t; response : response option }
 
 let responses = [ Accepted; Declined ]
 
-let forms users =
+let forms event_users =
   List.concat_map
     (fun r ->
       match r.response with
@@ -58,42 +58,43 @@ let forms users =
               Option.map (fun _ -> f) (Proof.Lists.of_list f.questions))
             r.event.forms
       | Some Declined | None -> [])
-    users
+    event_users
 
-let accepted users =
+let accepted event_users =
   List.filter_map
     (fun r ->
       match r.response with
       | Some Accepted -> Some r.user
       | Some Declined | None -> None)
-    users
+    event_users
 
-let replied users = List.filter_map (fun r -> r.response) users
+let replied event_users = List.filter_map (fun r -> r.response) event_users
 
-let calendar users =
+let calendar event_users =
   List.filter_map
     (fun r ->
       match r.response with
       | Some Declined -> None
       | Some Accepted | None -> Some r.event)
-    users
+    event_users
 
-let countdown ~today users =
+let countdown ~today event_users =
   List.filter_map
     (fun (e : _ t) ->
       let days = Calendar.days today e.schedule.from.date in
       if days < 0 then None else Some days)
-    (calendar users)
+    (calendar event_users)
   |> List.sort Int.compare
   |> function
   | [] -> None
   | days :: _ -> Some days
 
-let tally users =
+let tally event_users =
   List.map
     (fun response ->
       ( response,
-        List.length (List.filter (fun r -> r.response = response) users) ))
+        List.length (List.filter (fun r -> r.response = response) event_users)
+      ))
     (List.map Option.some responses @ [ None ])
 
 let asked (form : _ Form.t) event_users id people =

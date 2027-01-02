@@ -11,7 +11,7 @@ let user (Answer a) = a.user
 let question (Answer a) = a.question
 let chosen (Answer a) = Question.chosen a.kind a.value
 
-let wrote (Answer a) : Text.t option =
+let text (Answer a) : Text.t option =
   match a.kind with Free -> a.value | One _ | Many _ | Photos -> None
 
 let photos (Answer a) : Photo.id list =
@@ -20,7 +20,7 @@ let photos (Answer a) : Photo.id list =
 let find u q answers =
   List.find_opt (fun a -> user a = u && question a = q) answers
 
-let to_question q answers =
+let of_question q answers =
   List.filter (fun a -> question a = Question.id q) answers
 
 let by_choice (Question.Question q as question) audience answers =
@@ -45,7 +45,7 @@ let written question audience answers =
     (fun (u : User.t) ->
       let open Option.Syntax in
       let* a = find u.id (Question.id question) answers in
-      let+ t = wrote a in
+      let+ t = text a in
       (u, t))
     audience
 

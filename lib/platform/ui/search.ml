@@ -2,7 +2,7 @@ open Tyxml.Html
 
 let style = Css.search
 
-let view ~label ~action ?(keep = []) ~name ~target value =
+let view ~label ~action ?(keep = []) ~name ~results value =
   form
     ~a:
       [
@@ -10,7 +10,7 @@ let view ~label ~action ?(keep = []) ~name ~target value =
         a_action (Http.Route.to_string action);
         a_method `Get;
         a_role [ "search" ];
-        a_user_data "search" target;
+        a_user_data "search" results;
       ]
     (List.map Forms.hidden keep
     @ [

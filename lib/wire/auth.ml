@@ -4,7 +4,7 @@ open Field
 
 let id_codec = Encoding.Codec.map Id.to_int Id.of_int int_codec
 
-let proof =
+let proof_codec =
   Codec.
     {
       encode =
@@ -27,15 +27,15 @@ let users = "users"
 let user = "user"
 let chosen fields = one User.id_codec fields user
 let person = strict [ user ] chosen
-let address = User.Model.name Domain.User.Email
+let email = User.Model.name Domain.User.Email
 
-let email =
-  strict [ address ] (fun fields -> one Contact.email_codec fields address)
+let decode_email =
+  strict [ email ] (fun fields -> one Contact.email_codec fields email)
 
-let code = "code"
+let otp = "otp"
 let destination = "to"
 
-let code_codec =
+let otp_codec =
   Codec.
     {
       encode = Fun.id;
@@ -43,20 +43,20 @@ let code_codec =
         (fun v ->
           let digits = String.concat "" (String.split_on_char ' ' v) in
           if
-            String.length digits = Domain.Code.digits
+            String.length digits = Domain.Otp.digits
             && String.for_all (fun c -> c >= '0' && c <= '9') digits
           then Ok digits
-          else Error "not a code");
+          else Error "not an otp");
     }
 
 let encode_entered (e, c) =
-  [ (address, Contact.email_codec.encode e); (code, code_codec.encode c) ]
+  [ (email, Contact.email_codec.encode e); (otp, otp_codec.encode c) ]
 
-let entered =
-  strict [ address; code ] (fun fields ->
+let decode_entered =
+  strict [ email; otp ] (fun fields ->
       let open Decode in
-      let+ e = one Contact.email_codec fields address
-      and+ c = one code_codec fields code in
+      let+ e = one Contact.email_codec fields email
+      and+ c = one otp_codec fields otp in
       (e, c))
 
 let encode (l : _ link) =

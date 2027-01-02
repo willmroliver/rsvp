@@ -2,7 +2,7 @@ open Tyxml.Html
 open Entry
 module Error = Encoding.Error
 
-type input = Text | Email | Tel | Number | Code
+type input = Text | Email | Tel | Number | Otp
 
 type _ t =
   | Input : { kind : input; placeholder : string } -> 'a t
@@ -61,7 +61,7 @@ let render : type a.
         | Email -> text `Email placeholder
         | Tel -> text `Tel placeholder
         | Number -> text `Number placeholder
-        | Code ->
+        | Otp ->
             text
               ~a:
                 [

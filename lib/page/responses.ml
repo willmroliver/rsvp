@@ -21,18 +21,18 @@ let user l (v : Core.Responses.view) state (e : _ Domain.Event.t)
     ]
 
 let event l maps (v : Core.Responses.view) state
-    (rows : Domain.Event.user Lists.non_empty) =
+    (event_users : Domain.Event.user Lists.non_empty) =
   section
-    ([ header (Part.Event.view l maps rows.head.event) ]
+    ([ header (Part.Event.view l maps event_users.head.event) ]
     @ List.map
         (fun (r : Domain.Event.user) -> user l v state r.event r.user)
-        (Lists.to_list rows))
+        (Lists.to_list event_users))
 
 let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
   Layout.page ~title:ctx.lang.nav.rsvp ctx
     [
       Card.view
-        (match v.events with
+        (match v.by_event with
         | [] -> [ p [ txt ctx.lang.rsvp.finishing_touches ] ]
         | events ->
             (match Domain.Event.replied v.event_users with
@@ -45,14 +45,14 @@ let view (v : Core.Responses.view) state (ctx : Common.Context.t) =
                   (Entry.problems ctx.lang.words state
                   @ [
                       Forms.hidden
-                        ( Wire.Event.version_name,
-                          Entry.value state Wire.Event.version_name );
+                        ( Wire.Event.version,
+                          Entry.value state Wire.Event.version );
                       div
                         ~a:[ Css.cls style ]
                         (List.concat_map
-                           (fun rows ->
+                           (fun event_users ->
                              [
-                               event ctx.lang ctx.maps v state rows;
+                               event ctx.lang ctx.maps v state event_users;
                                Ornament.view ();
                              ])
                            events);

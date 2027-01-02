@@ -202,10 +202,10 @@ let suite =
               in
               let* _ = Passkeys.create ctx (Some first) (passkey "3") in
               let* own =
-                Lwt.map Result.ok (Passkeys.delete ctx ~by:(Gen.admin a) a)
+                Lwt.map Result.ok (Passkeys.delete ctx ~access:(Gen.admin a) a)
               in
               let* kept = Passkeys.list ctx a in
-              let* _ = Passkeys.delete ctx ~by:(Gen.admin b) a in
+              let* _ = Passkeys.delete ctx ~access:(Gen.admin b) a in
               let* reset = Passkeys.list ctx a in
               let* ended = Lwt.map Result.ok (Repo.Passkey.get ~db a first) in
               Lwt_result.return
@@ -248,7 +248,7 @@ let suite =
                   =
                 Passkeys.owned ctx a
               in
-              let* _ = Passkeys.delete ctx ~by:(Gen.admin b) a in
+              let* _ = Passkeys.delete ctx ~access:(Gen.admin b) a in
               let* reset = Repo.User.get ~db a in
               let* left = Passkeys.list ctx a in
               Lwt_result.return

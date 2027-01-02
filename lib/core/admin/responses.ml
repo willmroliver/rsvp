@@ -4,7 +4,7 @@ module Lists = Proof.Lists
 open Lwt_result.Syntax
 
 type overview = {
-  events : Event.user Lists.non_empty list;
+  by_event : Event.user Lists.non_empty list;
   households : Household.t list;
 }
 
@@ -35,7 +35,7 @@ module Make
 struct
   open Context
 
-  let overview ctx ~by:(_ : User.admin) event =
+  let overview ctx ~access:(_ : User.admin) event =
     let* event_users =
       match event with
       | Some id -> S.Event_users.of_event ~db:ctx.db id
@@ -47,7 +47,7 @@ struct
     in
     Lwt_result.return
       {
-        events = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
+        by_event = Lists.group (fun (r : Event.user) -> r.event.id) event_users;
         households;
       }
 
@@ -66,7 +66,7 @@ struct
             Lwt_result.return (Some e, Some f, [ f ])
         | Builtin _ | Alone -> Lwt_result.return (None, Some f, [ f ]))
 
-  let answers ctx ~by:(_ : User.admin) selected question =
+  let answers ctx ~access:(_ : User.admin) selected question =
     let db = ctx.db in
     let* event, form, forms = scope ctx selected in
     let* audience, households =
@@ -80,7 +80,7 @@ struct
           in
           (accepted, households)
       | None ->
-          let+ households = S.Households.list ~db in
+          let+ households = S.Households.all ~db in
           (Household.users households, households)
     in
     let asked = Form.questions forms in
@@ -100,7 +100,7 @@ struct
         (Option.fold ~none:[]
            ~some:(fun (q, _) ->
              List.concat_map Form.Answer.photos
-               (Form.Answer.to_question q answers))
+               (Form.Answer.of_question q answers))
            question)
     in
     Lwt_result.return

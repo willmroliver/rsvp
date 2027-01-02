@@ -61,7 +61,8 @@ let user ?(diet = "none") ?(allergies = []) ?(language = Language.En_gb) name =
         ( Wire.User.Model.name Email,
           String.lowercase_ascii first ^ "@example.com" );
         (Wire.User.Model.name Mobile, "");
-        (Wire.User.Model.name Language, Wire.Localised.language.encode language);
+        ( Wire.User.Model.name Language,
+          Wire.Localised.language_codec.encode language );
       ];
     diet;
     allergies;
@@ -171,7 +172,7 @@ let reply i events =
        else []))
 
 let seed db =
-  let* page = Repo.Households.page ~db Everyone Encoding.Listing.default in
+  let* page = Repo.Households.list ~db Everyone Encoding.Listing.default in
   if page.total > 0 then
     Lwt_result.fail
       (Error.Conflict "database already has guests; delete it to reseed")
@@ -223,7 +224,7 @@ let seed db =
            [ "Wine"; "Beer"; "Cocktails"; "Soft drinks" ])
     in
     let* _ = ask dinner (question "Any song requests?" Free []) in
-    let* texts = Repo.Texts.list ~db in
+    let* texts = Repo.Texts.all ~db in
     let* () =
       each
         (fun (t : (_, _) Domain.Localised.text) ->
@@ -244,7 +245,7 @@ let seed db =
       |> List.mapi (fun i p -> (i, p))
       |> each (fun (i, p) ->
           let* founder = parse Wire.User.decode (List.hd p.people).fields in
-          let* id = Repo.Households.create ~db founder in
+          let* id = Repo.Households.insert ~db founder in
           let* h = Repo.Households.get ~db id in
           let* settings =
             parse Wire.Household.decode
@@ -296,7 +297,7 @@ let seed db =
         (fun (u : Domain.User.t) -> Repo.User.promote ~db u.id)
         (Proof.Lists.to_list couple.users)
     in
-    let* households = Repo.Households.list ~db in
+    let* households = Repo.Households.all ~db in
     each
       (fun (h : Domain.Household.t) ->
         let users =

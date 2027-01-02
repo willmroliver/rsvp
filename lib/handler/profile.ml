@@ -3,7 +3,7 @@ open Common
 module Service = Core.Profile.Make (Context) (Stores)
 
 let load link ctx = Service.get ctx link
-let page = Path.link Path.profile ()
+let back = Path.link Path.profile ()
 
 let show =
   In.session @@ fun { link; _ } ->
@@ -24,14 +24,14 @@ let update =
           (Invalid.load (load link) (fun h s ->
                Page.Profile.view (Open (User id, s)) h))
         (Wire.Form.Answer.changes
-           (Domain.User.editable ~by:me.id current)
+           (Domain.User.editable ~editor:me.id current)
            id questions)
-        (fun ctx edit -> Service.update ctx link ~by:me.id id edit)
+        (fun ctx edit -> Service.update ctx link ~editor:me.id id edit)
       @@ Out.to_path
            ~notice:(fun l -> l.notice.saved)
-           (Path.with_fragment (Page.Part.User.anchor id) page)
+           (Path.with_fragment (Page.Part.User.anchor id) back)
 
-let readdress =
+let update_address =
   In.session @@ fun { link; _ } ->
   In.form
   @@ pipe
@@ -40,4 +40,4 @@ let readdress =
               Page.Profile.view (Open (Address, s)) h))
        Wire.Address.decode
        (fun ctx address -> Service.update_address ctx link address)
-  @@ Out.to_path ~notice:(fun l -> l.notice.saved) page
+  @@ Out.to_path ~notice:(fun l -> l.notice.saved) back

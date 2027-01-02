@@ -96,7 +96,7 @@ let get ~db a =
   Lwt.return (Option.to_result ~none:Error.Not_found (List.nth_opt albums 0))
 
 let audience ~db a (audience : Domain.Photo.Album.audience) =
-  let keys = (Wire.User.group Encoding.Codec.identity).encode audience in
+  let keys = (Wire.User.group_codec Encoding.Codec.identity).encode audience in
   Port.each
     (fun l ->
       replace db l.table

@@ -22,7 +22,7 @@ struct
     match admins with
     | _ :: _ -> Lwt_result.fail (Error.Conflict "an admin already exists")
     | [] -> (
-        let* id = S.Households.create ~db:ctx.db user in
+        let* id = S.Households.insert ~db:ctx.db user in
         let* h = S.Households.get ~db:ctx.db id in
         let* () = S.Users.promote ~db:ctx.db h.users.head.id in
         match Auth.make h ~links:[] [ h.users.head.id ] with

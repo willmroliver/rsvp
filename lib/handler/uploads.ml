@@ -78,7 +78,7 @@ let uploads uploader pipeline =
           (List.filter_map
              (fun (field, name, content) ->
                match field with
-               | f when f = Wire.Photo.field -> Some ((), name, content)
+               | f when f = Wire.Photo.upload -> Some ((), name, content)
                | _ -> None)
              (files parts))
       in

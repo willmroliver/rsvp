@@ -11,8 +11,7 @@ let form_id = "welcome"
 let submit ?(a = []) action content =
   button
     ~a:
-      (a_button_type `Submit :: a_form form_id
-      :: a_name Wire.Welcome.action_name
+      (a_button_type `Submit :: a_form form_id :: a_name Wire.Welcome.action
       :: a_text_value (Wire.Welcome.encode_action action)
       :: a)
     content
@@ -62,7 +61,7 @@ let review (l : Lang.t) (v : Core.Welcome.view) (t : Domain.Welcome.t) answers
            answers t.user.id)
   | Replied { step = Profile _; _ } ->
       part l.welcome.about_you
-        (Part.Question.display l v.profile profile t.user.id)
+        (Part.Question.display l v.questions profile t.user.id)
   | Replied { step = Address _; _ } ->
       part l.address.postal [ Record.Address.summary l address ]
   | Replied { step = Confirm _; _ } -> []
@@ -104,7 +103,9 @@ let stage (l : Lang.t) maps (v : Core.Welcome.view) entry (t : Domain.Welcome.t)
         [
           p [ txt l.welcome.anything_for_the_day ];
           questions
-            (List.filter_map (Part.Question.input l entry t.user.id) v.profile);
+            (List.filter_map
+               (Part.Question.input l entry t.user.id)
+               v.questions);
         ],
         [ next l; back l ] )
   | Replied { step = Address _; _ } ->
@@ -221,9 +222,9 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
               txt
                 (l.welcome.code_sent_to
                    ~email:(Domain.Contact.email_to_string email)
-                   ~minutes:Part.Code.minutes);
+                   ~minutes:Part.Otp.minutes);
             ]
-          :: Part.Code.inputs l email entry,
+          :: Part.Otp.inputs l email entry,
           [
             submit
               ~a:[ a_user_data "primary" "" ]
@@ -242,14 +243,14 @@ let contact ?notice c arrival entry (ctx : Common.Context.t) =
           ~csrf:ctx.csrf
           ~action:(Path.link Path.welcome_contact ())
           (Entry.problems l.words entry
-          @ Forms.hidden (Wire.Welcome.stage_name, Wire.Welcome.contact_name c)
+          @ Forms.hidden (Wire.Welcome.stage, Wire.Welcome.contact_name c)
             :: body);
       ])
 
 let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
   let shown =
-    Wire.Welcome.stage_name :: Wire.Welcome.action_name
-    :: Wire.Welcome.names v.profile t
+    Wire.Welcome.stage :: Wire.Welcome.action
+    :: Wire.Welcome.names v.questions t
   in
   let title, body, actions = stage ctx.lang ctx.maps v entry t in
   page ~title
@@ -266,7 +267,7 @@ let view (v : Core.Welcome.view) mode arrival t entry (ctx : Common.Context.t) =
         (Entry.problems ctx.lang.words entry
         @ List.map Forms.hidden
             (List.filter (fun (k, _) -> not (List.mem k shown)) entry.values)
-        @ [ Forms.hidden (Wire.Welcome.stage_name, Wire.Welcome.name t) ]
+        @ [ Forms.hidden (Wire.Welcome.stage, Wire.Welcome.name t) ]
         @ body);
     ]
 

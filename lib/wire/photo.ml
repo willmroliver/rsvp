@@ -13,8 +13,8 @@ let format_codec =
     | Webp -> "webp"
     | Avif -> "avif")
 
-let field = "photos"
-let tag = "photo"
+let upload = "photos"
+let prefix = "photo"
 let kind format = "image/" ^ format_codec.encode format
 
 let name ((digest : digest), format) =
@@ -148,20 +148,20 @@ module Album = struct
       | Viewing -> "viewing"
       | Sharing -> "sharing")
 
-  let tag = "album"
+  let prefix = "album"
 
   let key_codec =
     Codec.tagged
       (function
-        | Guest u -> (User.tag, Domain.User.Id.to_int u)
-        | Household h -> (Household.tag, Domain.Household.Id.to_int h)
-        | Invitees e -> (Event.tag, Domain.Event.Id.to_int e)
-        | Asked f -> (Form.tag, Domain.Form.Id.to_int f))
+        | Guest u -> (User.prefix, Domain.User.Id.to_int u)
+        | Household h -> (Household.prefix, Domain.Household.Id.to_int h)
+        | Invitees e -> (Event.prefix, Domain.Event.Id.to_int e)
+        | Asked f -> (Form.prefix, Domain.Form.Id.to_int f))
       [
-        (User.tag, fun n -> Guest (Domain.User.Id.of_int n));
-        (Household.tag, fun n -> Household (Domain.Household.Id.of_int n));
-        (Event.tag, fun n -> Invitees (Domain.Event.Id.of_int n));
-        (Form.tag, fun n -> Asked (Domain.Form.Id.of_int n));
+        (User.prefix, fun n -> Guest (Domain.User.Id.of_int n));
+        (Household.prefix, fun n -> Household (Domain.Household.Id.of_int n));
+        (Event.prefix, fun n -> Invitees (Domain.Event.Id.of_int n));
+        (Form.prefix, fun n -> Asked (Domain.Form.Id.of_int n));
       ]
 
   module Model =
@@ -182,11 +182,11 @@ module Album = struct
           | Title -> One Text.codec
           | Description -> One (optional Text.codec)
           | Access -> One access_codec
-          | Audience -> Many (User.group (many key_codec))
+          | Audience -> Many (User.group_codec (many key_codec))
       end)
 
   let encode language a = Model.encode (language, a)
-  let within = "album"
+  let chosen = "album"
 
   let parse language fields =
     let+ title = Model.field fields Title
@@ -210,20 +210,21 @@ let users = "users"
 let selection_query = function
   | Everything -> []
   | Uploaded_by u ->
-      [ (Listing.selection, Codec.tag User.tag (Domain.User.Id.to_int u)) ]
+      [ (Listing.selection, Codec.tag User.prefix (Domain.User.Id.to_int u)) ]
   | Household h ->
       [
         ( Listing.selection,
-          Codec.tag Household.tag (Domain.Household.Id.to_int h) );
+          Codec.tag Household.prefix (Domain.Household.Id.to_int h) );
       ]
   | During e ->
-      [ (Listing.selection, Codec.tag Event.tag (Domain.Event.Id.to_int e)) ]
+      [ (Listing.selection, Codec.tag Event.prefix (Domain.Event.Id.to_int e)) ]
   | Album a ->
       [
-        (Listing.selection, Codec.tag Album.tag (Domain.Photo.Album.Id.to_int a));
+        ( Listing.selection,
+          Codec.tag Album.prefix (Domain.Photo.Album.Id.to_int a) );
       ]
   | Answered f ->
-      [ (Listing.selection, Codec.tag Form.tag (Domain.Form.Id.to_int f)) ]
+      [ (Listing.selection, Codec.tag Form.prefix (Domain.Form.Id.to_int f)) ]
   | Users u ->
       [ (Listing.selection, Codec.tag users (Domain.User.Id.to_int u)) ]
 
@@ -233,11 +234,12 @@ let selection q =
       Result.value ~default:Everything
         (Codec.untag
            [
-             (User.tag, fun n -> Uploaded_by (Domain.User.Id.of_int n));
-             (Household.tag, fun n -> Household (Domain.Household.Id.of_int n));
-             (Event.tag, fun n -> During (Domain.Event.Id.of_int n));
-             (Album.tag, fun n -> Album (Domain.Photo.Album.Id.of_int n));
-             (Form.tag, fun n -> Answered (Domain.Form.Id.of_int n));
+             (User.prefix, fun n -> Uploaded_by (Domain.User.Id.of_int n));
+             ( Household.prefix,
+               fun n -> Household (Domain.Household.Id.of_int n) );
+             (Event.prefix, fun n -> During (Domain.Event.Id.of_int n));
+             (Album.prefix, fun n -> Album (Domain.Photo.Album.Id.of_int n));
+             (Form.prefix, fun n -> Answered (Domain.Form.Id.of_int n));
              (users, fun n -> Users (Domain.User.Id.of_int n));
            ]
            v))
@@ -267,4 +269,4 @@ let chosen_users =
 
 let chosen = "photo"
 let chosen_photos fields = values id_codec fields chosen
-let chosen_albums fields = values Album.id_codec fields Album.within
+let chosen_albums fields = values Album.id_codec fields Album.chosen

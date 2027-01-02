@@ -84,7 +84,7 @@ let edit suggestions
          (fun (language, _, text) ->
            Option.map
              (fun text ->
-               ( Wire.Localised.language.encode language,
+               ( Wire.Localised.language_codec.encode language,
                  Domain.Text.to_string text ))
              text)
          others)
@@ -121,7 +121,7 @@ let edit suggestions
               :: List.map
                    (fun (language, label, _) ->
                      Widget.render ~words:ctx.lang.words
-                       ~name:(Wire.Localised.language.encode language)
+                       ~name:(Wire.Localised.language_codec.encode language)
                        ~label
                        ~encode:(fun t -> [ Domain.Text.to_string t ])
                        (Input { kind = Text; placeholder = "" })

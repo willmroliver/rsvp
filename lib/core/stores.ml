@@ -4,18 +4,18 @@ open Domain
 module type Households = sig
   type db
 
-  val page :
+  val list :
     db:db ->
     Household.selection ->
     Encoding.Listing.args ->
     Household.t Encoding.Listing.page io
 
-  val list : db:db -> Household.t list io
+  val all : db:db -> Household.t list io
   val of_ids : db:db -> Household.id list -> Household.t list io
   val of_users : db:db -> User.id list -> Household.t list io
   val get : db:db -> Household.id -> Household.t io
   val of_user : db:db -> User.id -> Household.t io
-  val create : db:db -> User.profile -> Household.id io
+  val insert : db:db -> User.profile -> Household.id io
   val join : db:db -> Household.joining -> Event.id list -> User.id io
   val update : db:db -> Household.t -> unit io
   val delete : db:db -> Household.id -> unit io
@@ -59,13 +59,13 @@ module type Passkeys = sig
   val delete : db:db -> User.id -> unit io
 end
 
-module type Codes = sig
+module type Otps = sig
   type db
 
-  val live : db:db -> now:int -> User.id list -> Code.(id t) list io
-  val recent : db:db -> now:int -> User.id -> Code.(id t) list io
-  val insert : db:db -> Code.(draft t) -> Code.id io
-  val update : db:db -> Code.(id t) -> unit io
+  val live : db:db -> now:int -> User.id list -> Otp.(id t) list io
+  val recent : db:db -> now:int -> User.id -> Otp.(id t) list io
+  val insert : db:db -> Otp.(draft t) -> Otp.id io
+  val update : db:db -> Otp.(id t) -> unit io
   val delete : db:db -> User.id -> unit io
 end
 
@@ -116,7 +116,7 @@ end
 module type Photo_users = sig
   type db
 
-  val page :
+  val list :
     db:db ->
     Photo.id ->
     Text.t option ->
@@ -138,7 +138,7 @@ module type Forms = sig
   val profile : db:db -> Form.(id t) list io
   val builtin : db:db -> string -> Form.(id t) option io
   val insert : db:db -> Form.(draft t) -> Form.id io
-  val rename : db:db -> Form.id -> Text.t Localised.t -> unit io
+  val update : db:db -> Form.id -> Text.t Localised.t -> unit io
   val delete : db:db -> Form.id -> unit io
 end
 
@@ -201,7 +201,7 @@ module type Texts = sig
   val of_status :
     db:db -> Localised.status -> Localised.((id, Text.t) text) list io
 
-  val page :
+  val list :
     db:db ->
     Localised.status ->
     Encoding.Listing.args ->
@@ -245,24 +245,24 @@ module type Photos = sig
   val get : db:db -> Photo.id -> Photo.(id t) io
   val of_digest : db:db -> Photo.digest -> Photo.(id t) option io
 
-  val within :
+  val all :
     db:db ->
     ( User.t,
       Household.t,
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.within ->
+    Photo.filter ->
     Photo.(id t) list io
 
-  val page :
+  val list :
     db:db ->
     ( User.t,
       Household.t,
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.within ->
+    Photo.filter ->
     Encoding.Listing.args ->
     Photo.(id t) Encoding.Listing.page io
 
@@ -273,7 +273,7 @@ module type Photos = sig
       Event.(id t),
       Photo.Album.(id t),
       Form.(id t) )
-    Photo.within ->
+    Photo.filter ->
     Photo.id ->
     (Photo.(id t) option * Photo.(id t) option) option io
 
@@ -321,7 +321,7 @@ module type Album_photos = sig
     Photo.Album.(id t) list ->
     (Photo.Album.(id t) * Photo.(id t) list) list io
 
-  val page :
+  val list :
     db:db ->
     Photo.Album.(id t) list ->
     Encoding.Listing.args ->

@@ -15,13 +15,13 @@ let assemble ~db rows =
     rows
 
 let of_ids ~db ids = Lwt_result.bind (Text.of_ids ~db ids) (assemble ~db)
-let list ~db = Lwt_result.bind (Text.list ~db) (assemble ~db)
+let all ~db = Lwt_result.bind (Text.list ~db) (assemble ~db)
 
 let status : Domain.Localised.status -> bool Petrol.Sqlite3.Expr.t =
   let open Petrol in
   let open Petrol.Sqlite3 in
   let held rows language =
-    let tag = Expr.s (Wire.Localised.language.encode language) in
+    let tag = Expr.s (Wire.Localised.language_codec.encode language) in
     Expr.(
       Table.Text.source = tag
       || in_ Table.Text.id
@@ -51,7 +51,7 @@ let of_status ~db s =
     |> collect db Text.decode)
     (assemble ~db)
 
-let page ~db s args =
+let list ~db s args =
   let* page =
     Sql.page db Table.Text.table ~where:(status s)
       (Text.select () |> Petrol.Query.order_by Table.Text.id)
@@ -80,7 +80,7 @@ let use ~db t =
     | use :: _ -> Ok use
     | [] -> Error Error.Not_found)
 
-let find texts key =
+let decode texts key =
   Option.to_result
     ~none:(Errors.one "text" Missing)
     (Option.map

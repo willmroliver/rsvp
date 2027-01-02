@@ -6,7 +6,7 @@ let show =
   In.session @@ fun { link; user = me; _ } ->
   In.param Path.answers @@ fun id ->
   In.unit
-  @@ pipe Result.ok (fun ctx () -> Service.get ctx link ~by:me.id id)
+  @@ pipe Result.ok (fun ctx () -> Service.get ctx link ~editor:me.id id)
   @@ fun v ->
   Out.html (Page.Answers.view v)
     (Entry.of_values
@@ -17,7 +17,7 @@ let update (config : Config.t) =
   In.session @@ fun { link; user = me; _ } ->
   In.param Path.answers @@ fun id ->
   In.multipart
-  @@ In.load (fun ctx -> Service.get ctx link ~by:me.id id)
+  @@ In.load (fun ctx -> Service.get ctx link ~editor:me.id id)
   @@ fun v parts req ->
   let answering =
     List.map (fun ((u : Domain.User.t), _) -> u.id) (Core.Answers.answering v)
@@ -33,7 +33,7 @@ let update (config : Config.t) =
   in
   pipe
     ~invalid:(Invalid.page (Page.Answers.view v))
-    (Wire.Form.Answer.form answering v.form.questions)
+    (Wire.Form.Answer.decode_all answering v.form.questions)
     (fun ctx answers ->
       Service.update ctx ~bucket:config.files ~file:Uploads.file v answers
         uploads)

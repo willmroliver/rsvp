@@ -46,7 +46,7 @@ let event_users t =
 let replied t event_users step =
   { t with stage = Replied { event_users; step } }
 
-let asking event_users =
+let first_step event_users =
   match Lists.of_list (Event.forms (Lists.to_list event_users)) with
   | Some forms -> Event_forms { forms }
   | None -> Profile { answers = [] }
@@ -62,7 +62,7 @@ let next t ~respond ~answers ~profile ~address =
       | Some focus -> { t with stage = Attending focus }
       | None ->
           let event_users = Lists.all focus in
-          replied t event_users (asking event_users))
+          replied t event_users (first_step event_users))
   | Replied { event_users; step } -> (
       match step with
       | Event_forms { forms } ->
@@ -87,7 +87,7 @@ let back t =
       match step with
       | Event_forms _ -> Some attending
       | Profile _ -> (
-          match asking event_users with
+          match first_step event_users with
           | Event_forms _ as forms -> Some (replied t event_users forms)
           | _ -> Some attending)
       | Address { answers; _ } ->

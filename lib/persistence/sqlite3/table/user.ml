@@ -24,7 +24,7 @@ let ( table,
               (Printf.sprintf
                  "ALTER TABLE user ADD COLUMN %s TEXT NOT NULL DEFAULT '%s'"
                  (Wire.User.Model.name Language)
-                 (Wire.Localised.language.encode Language.En_gb));
+                 (Wire.Localised.language_codec.encode Language.En_gb));
           ] );
         ( VersionedSchema.version [ 1; 0; 6 ],
           [
