@@ -25,7 +25,7 @@ let switch field parse encode save =
   save chosen
     (Out.to_path
        (Option.value ~default:(Path.link Path.home ())
-          (Path.local (value Page.Layout.back)))
+          (Path.local (value Encoding.Field.back)))
        ())
     req
 

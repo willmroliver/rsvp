@@ -207,7 +207,7 @@ let pages =
                     {
                       Core.Photos.subject = Album a;
                       albums = [ a ];
-                      chosen = [ a.id ];
+                      selected = [ a.id ];
                     },
                   {
                     Core.Admin.Photo_users.term = Domain.Text.parse "ada";

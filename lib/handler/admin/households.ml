@@ -28,11 +28,11 @@ let select =
   @@ pipe Wire.Household.decode_select
        (fun ctx ((q : Wire.Household.query), extent) ->
          Lwt_result.map
-           (fun chosen -> { q with chosen })
+           (fun selected -> { q with selected })
            (Service.select ctx ~access q.selection q.args extent))
   @@ Out.redirect listed
 
-let chosen decode ~notice change =
+let apply decode ~notice change =
   In.admin @@ fun access ->
   In.form
   @@ pipe
@@ -46,9 +46,12 @@ let chosen decode ~notice change =
            (Page.Admin.Households.list (Entry.invalid fields errors))
            (Service.list ctx ~access q.selection q.args))
        decode
-       (fun ctx (q, households, target) ->
-         Lwt_result.map (Fun.const q) (change ctx ~access households target))
-  @@ Out.redirect ~notice listed
+       (fun ctx (q, households, target, back) ->
+         Lwt_result.map
+           (Fun.const (q, back))
+           (change ctx ~access households target))
+  @@ Out.redirect ~notice (fun (q, back) ->
+      Option.value ~default:(listed q) (Option.bind back Path.local))
 
 let new_ =
   Out.static (Page.Admin.Households.create (Entry.of_values Wire.User.defaults))

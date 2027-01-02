@@ -72,9 +72,9 @@ let upload (config : Config.t) =
 
 let add =
   In.admin @@ fun access ->
-  In.param Path.admin_album_chosen @@ fun id ->
+  In.param Path.admin_album_selected @@ fun id ->
   In.form
-  @@ pipe Wire.Photo.chosen_photos (fun ctx photos ->
+  @@ pipe Wire.Photo.selected_photos (fun ctx photos ->
       Service.add ctx ~access id photos)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.photos_added)

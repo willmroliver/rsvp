@@ -70,11 +70,6 @@ let admin_households_select = Static (households @ [ "select" ])
 let admin_household = household households []
 let admin_household_delete = household households [ "delete" ]
 let admin_household_users = household households [ "users" ]
-let admin_household_invitations = household households [ "invitations" ]
-
-let admin_household_invitations_delete =
-  household households [ "invitations"; "delete" ]
-
 let admin_household_tags = household households [ "tags" ]
 let admin_household_links = household households [ "links" ]
 let admin_household_links_email = household households [ "links"; "email" ]
@@ -143,5 +138,5 @@ let admin_album_new = Static (admin_album_list @ [ "new" ])
 let admin_album = album admin_album_list []
 let admin_album_delete = album admin_album_list [ "delete" ]
 let admin_album_photos = album admin_album_list [ "photos" ]
-let admin_album_chosen = album admin_album_list [ "chosen" ]
+let admin_album_selected = album admin_album_list [ "selected" ]
 let admin_album_choose = album admin_album_list [ "choose" ]

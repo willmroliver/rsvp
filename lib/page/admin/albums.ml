@@ -66,9 +66,9 @@ let choose ((a : Domain.Photo.Album.(id t)), (others : _ Encoding.Listing.page))
         | items ->
             [
               Forms.form ~csrf:ctx.csrf
-                ~action:(Path.link Path.admin_album_chosen a.id)
+                ~action:(Path.link Path.admin_album_selected a.id)
                 ~submit:[ txt ctx.lang.albums.add_chosen ]
-                [ Part.Photo.pick ctx ~name:Wire.Photo.chosen items ];
+                [ Part.Photo.pick ctx ~name:Wire.Photo.selected items ];
               Part.Photo.pages
                 (Path.link Path.admin_album_choose a.id)
                 ctx others;

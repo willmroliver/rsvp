@@ -37,7 +37,7 @@ type access = Admin of User.admin | Uploader of User.id
 type filed = {
   subject : subject;
   albums : Album.(id t) list;
-  chosen : Album.id list;
+  selected : Album.id list;
 }
 
 module Make
@@ -131,8 +131,8 @@ struct
           (Photo.Everything, Option.value ~default:(None, None) all)
     in
     let* albums = S.Albums.list ~db:ctx.db in
-    let* chosen = S.Album_photos.of_photo ~db:ctx.db id in
-    view ctx { subject; albums; chosen } neighbours photo
+    let* selected = S.Album_photos.of_photo ~db:ctx.db id in
+    view ctx { subject; albums; selected } neighbours photo
 
   let update_albums ctx ~access:(_ : User.admin) id albums =
     S.Album_photos.replace ~db:ctx.db id albums

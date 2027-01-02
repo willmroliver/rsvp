@@ -71,7 +71,7 @@ let upload ?label (ctx : Common.Context.t) action =
     ~label:(Option.value ~default:ctx.lang.photos.choose_photos label)
     ~accept
 
-let pick ?(kind = `Checkbox) ?(chosen = []) (ctx : Common.Context.t) ~name
+let pick ?(kind = `Checkbox) ?(selected = []) (ctx : Common.Context.t) ~name
     photos =
   ul
     ~a:[ Css.cls style; a_user_data "pick" "" ]
@@ -90,7 +90,8 @@ let pick ?(kind = `Checkbox) ?(chosen = []) (ctx : Common.Context.t) ~name
                         a_value value;
                         a_aria "label" [ alt ctx p ];
                       ]
-                     @ if List.mem value chosen then [ a_checked () ] else [])
+                     @ if List.mem value selected then [ a_checked () ] else []
+                     )
                    ();
                  image ~sizes:"(min-width: 48rem) 12rem, 33vw" ctx p;
                ];
@@ -132,7 +133,7 @@ let answered (ctx : Common.Context.t) ~label ~name kept =
            [
              p [ small [ txt ctx.lang.photos.keep_these ] ];
              pick ctx ~name
-               ~chosen:
+               ~selected:
                  (List.map
                     (fun (p : _ Domain.Photo.t) ->
                       Wire.Photo.id_codec.encode p.id)

@@ -12,6 +12,8 @@ let natural s =
   | Some n when n >= 0 && string_of_int n = s -> Some n
   | Some _ | None -> None
 
+let back = "back"
+
 let optional (c : _ Codec.t) =
   Codec.
     {

@@ -41,7 +41,7 @@ let show =
   @@ pipe Result.ok (fun ctx query -> load ctx ~access query id)
   @@ Out.html (Page.Admin.Photos.view Viewing)
 
-let chosen route change =
+let apply route change =
   In.admin @@ fun access ->
   In.param route @@ fun id ->
   In.query @@ fun query ->
@@ -51,7 +51,7 @@ let chosen route change =
          Lwt_result.map
            (Page.Admin.Photos.view ~entry:(Entry.invalid fields errors) Viewing)
            (load ctx ~access query id))
-       Wire.Photo.chosen_users
+       Wire.Photo.selected_users
        (fun ctx users -> change ctx ~access id users)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
@@ -62,8 +62,8 @@ let chosen route change =
                  ~default:Wire.Photo.everyone))
           (Path.link Path.admin_photo id))
 
-let add_users = chosen Path.admin_photo_users Users.create
-let remove_users = chosen Path.admin_photo_users_delete Users.delete
+let add_users = apply Path.admin_photo_users Users.create
+let remove_users = apply Path.admin_photo_users_delete Users.delete
 
 let update =
   In.admin @@ fun access ->
@@ -102,7 +102,7 @@ let update_albums =
   In.param Path.admin_photo_albums @@ fun id ->
   In.query @@ fun query ->
   In.form
-  @@ pipe Wire.Photo.chosen_albums (fun ctx albums ->
+  @@ pipe Wire.Photo.selected_albums (fun ctx albums ->
       Service.update_albums ctx ~access id albums)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.saved)
@@ -118,7 +118,7 @@ let added =
          Result.map
            (fun album -> (album, Wire.Photo.selection fields))
            (Encoding.Field.one Wire.Photo.Album.id_codec fields
-              Wire.Photo.Album.chosen))
+              Wire.Photo.Album.selected))
        (fun ctx (album, selection) ->
          Lwt_result.map
            (fun () -> album)

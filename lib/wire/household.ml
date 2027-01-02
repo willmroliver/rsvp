@@ -32,7 +32,7 @@ let parse fields =
   { name; address }
 
 let decode = strict (Model.names @ Address.Model.names) parse
-let chosen = "households"
+let selected = "selected"
 let uninvited = "uninvited"
 
 let selection_codec =
@@ -75,7 +75,7 @@ let decode_invitation =
 type query = {
   args : Listing.args;
   selection : Domain.Household.selection;
-  chosen : Domain.Household.id list;
+  selected : Domain.Household.id list;
   event : Domain.Event.id option;
   tag : Domain.Tag.id option;
 }
@@ -85,16 +85,16 @@ let read fields =
   let+ args = Listing.read fields
   and+ selection =
     Field.one ~missing:"" selection_codec fields Listing.selection
-  and+ chosen = Field.values id_codec fields chosen
+  and+ selected = Field.values id_codec fields selected
   and+ event = Field.one ~missing:"" (optional Event.id_codec) fields event
   and+ tag = Field.one ~missing:"" (optional Tag.id_codec) fields tag in
-  { args; selection; chosen; event; tag }
+  { args; selection; selected; event; tag }
 
 let everyone =
   {
     args = Listing.default;
     selection = Domain.Household.Everyone;
-    chosen = [];
+    selected = [];
     event = None;
     tag = None;
   }
@@ -102,14 +102,14 @@ let everyone =
 let encode_query q =
   Listing.encode q.args
   @ selection_query q.selection
-  @ List.map (fun h -> (chosen, id_codec.encode h)) q.chosen
+  @ List.map (fun h -> (selected, id_codec.encode h)) q.selected
   @ Option.fold ~none:[]
       ~some:(fun e -> [ (event, Event.id_codec.encode e) ])
       q.event
   @ Option.fold ~none:[] ~some:(fun t -> [ (tag, Tag.id_codec.encode t) ]) q.tag
 
 let names =
-  [ chosen; Listing.from; Listing.size; Listing.selection; event; tag ]
+  [ selected; Listing.from; Listing.size; Listing.selection; event; tag ]
 
 let decode_query = strict names read
 let select = "select"
@@ -123,13 +123,20 @@ let decode_select =
       let+ query = read fields and+ extent = one select_codec fields select in
       (query, extent))
 
-let decode_chosen key codec =
-  strict names (fun fields ->
+let decode_change key codec =
+  strict (Field.back :: names) (fun fields ->
       let open Decode in
       let+ query = read fields
       and+ households =
-        Result.bind (Field.values id_codec fields chosen) (fun ids ->
-            Option.to_result ~none:(Error.one chosen Missing)
+        Result.bind (Field.values id_codec fields selected) (fun ids ->
+            Option.to_result
+              ~none:(Error.one selected Missing)
               (Proof.Lists.of_list ids))
-      and+ target = Field.one codec fields key in
-      ({ query with chosen = []; event = None; tag = None }, households, target))
+      and+ target = Field.one codec fields key
+      and+ back =
+        Field.one ~missing:"" (optional Codec.identity) fields Field.back
+      in
+      ( { query with selected = []; event = None; tag = None },
+        households,
+        target,
+        back ))
