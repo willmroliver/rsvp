@@ -1,34 +1,35 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-open Table.Text
+module T = Table.Text
 module Errors = Encoding.Error
 
-let select () = Query.select Expr.[ id; source ] ~from:table
+let select () = Query.select Expr.[ T.id; T.source ] ~from:T.table
 
-let decode (key, (tag, ())) =
-  Wire.Localised.language_codec.decode tag
-  |> Result.map (fun language -> (Domain.Localised.Id.of_int key, language))
+let decode (id, (source, ())) =
+  Wire.Localised.language_codec.decode source
+  |> Result.map (fun language -> (Domain.Localised.Id.of_int id, language))
   |> Result.map_error (fun m -> Errors.one "source" (Invalid m))
 
-let by_id t = Expr.(id = i (Domain.Localised.Id.to_int t))
+let by_id t = Expr.(T.id = i (Domain.Localised.Id.to_int t))
 let list ~db = select () |> collect db decode
 
 let of_ids ~db ids =
   select ()
-  |> Query.where (one_of id (List.map Domain.Localised.Id.to_int ids))
+  |> Query.where (one_of T.id (List.map Domain.Localised.Id.to_int ids))
   |> collect db decode
 
 let insert ~db language =
-  Query.insert ~table
-    ~values:Expr.[ source := s (Wire.Localised.language_codec.encode language) ]
+  Query.insert ~table:T.table
+    ~values:
+      Expr.[ T.source := s (Wire.Localised.language_codec.encode language) ]
   |> Sql.insert db
   |> Lwt_result.map Domain.Localised.Id.of_int
 
 let update ~db t language =
   let tag = Wire.Localised.language_codec.encode language in
-  Query.update ~table ~set:Expr.[ source := s tag ]
-  |> Query.where Expr.(by_id t && source <> s tag)
+  Query.update ~table:T.table ~set:Expr.[ T.source := s tag ]
+  |> Query.where Expr.(by_id t && T.source <> s tag)
   |> exec db
 
 let references =
@@ -46,14 +47,14 @@ let references =
     ]
 
 let delete_unused ~db =
-  Query.delete ~from:table
+  Query.delete ~from:T.table
   |> Query.where
        (List.fold_left
           (fun unused (_, column, owner) ->
             Expr.(
               unused
               && not
-                   (in_ id
+                   (in_ T.id
                       (Query.select [ column ] ~from:owner
                       |> Query.where (is_not_null column)))))
           Expr.true_ references)

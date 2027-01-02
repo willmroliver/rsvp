@@ -1,19 +1,19 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-open Table.Photo_user
+module T = Table.Photo_user
 
 type db = Caqti_lwt.connection
 
-let photo p = Expr.(photo_id = i (Domain.Photo.Id.to_int p))
+let photo p = Expr.(T.photo_id = i (Domain.Photo.Id.to_int p))
 
 let showing u =
-  Query.select Expr.[ photo_id ] ~from:table
-  |> Query.where Expr.(user_id = i (Domain.User.Id.to_int u))
+  Query.select Expr.[ T.photo_id ] ~from:T.table
+  |> Query.where Expr.(T.user_id = i (Domain.User.Id.to_int u))
 
 let tagged p =
   Expr.in_ Table.User.id
-    (Query.select Expr.[ user_id ] ~from:table |> Query.where (photo p))
+    (Query.select Expr.[ T.user_id ] ~from:T.table |> Query.where (photo p))
 
 let matching term =
   List.fold_left
@@ -48,18 +48,18 @@ let insert ~db p users =
   transaction db (fun () ->
       Port.each
         (fun u ->
-          Query.insert ~table
+          Query.insert ~table:T.table
             ~values:
               Expr.
                 [
-                  photo_id := i (Domain.Photo.Id.to_int p);
-                  user_id := i (Domain.User.Id.to_int u);
+                  T.photo_id := i (Domain.Photo.Id.to_int p);
+                  T.user_id := i (Domain.User.Id.to_int u);
                 ]
           |> Query.on_err `IGNORE |> exec db)
         users)
 
 let delete ~db p users =
-  Query.delete ~from:table
+  Query.delete ~from:T.table
   |> Query.where
-       Expr.(photo p && one_of user_id (List.map Domain.User.Id.to_int users))
+       Expr.(photo p && one_of T.user_id (List.map Domain.User.Id.to_int users))
   |> exec db

@@ -1,7 +1,7 @@
 open Petrol
 open Petrol.Sqlite3
 open Sql
-open Table.Album_photo
+module T = Table.Album_photo
 
 type db = Caqti_lwt.connection
 
@@ -29,9 +29,9 @@ let of_albums ~db albums =
 
 let list ~db albums (args : Encoding.Listing.args) =
   let* counts =
-    Query.select Expr.[ album_id; count_star ] ~from:table
-    |> Query.where (one_of album_id (ids albums))
-    |> Query.group_by Expr.[ album_id ]
+    Query.select Expr.[ T.album_id; count_star ] ~from:T.table
+    |> Query.where (one_of T.album_id (ids albums))
+    |> Query.group_by Expr.[ T.album_id ]
     |> collect db (fun (a, (n, ())) -> Ok (Domain.Photo.Album.Id.of_int a, n))
   in
   let+ rows =
@@ -55,24 +55,24 @@ let list ~db albums (args : Encoding.Listing.args) =
     albums
 
 let of_photo ~db p =
-  Query.select Expr.[ album_id ] ~from:table
-  |> Query.where Expr.(photo_id = i (Domain.Photo.Id.to_int p))
+  Query.select Expr.[ T.album_id ] ~from:T.table
+  |> Query.where Expr.(T.photo_id = i (Domain.Photo.Id.to_int p))
   |> collect db (fun (a, ()) -> Ok (Domain.Photo.Album.Id.of_int a))
 
 let insert ~db a photos =
   Port.each
     (fun p ->
-      Query.insert ~table
+      Query.insert ~table:T.table
         ~values:
           Expr.
             [
-              album_id := i (Domain.Photo.Album.Id.to_int a);
-              photo_id := i (Domain.Photo.Id.to_int p);
+              T.album_id := i (Domain.Photo.Album.Id.to_int a);
+              T.photo_id := i (Domain.Photo.Id.to_int p);
             ]
       |> exec db)
     photos
 
 let replace ~db p albums =
-  Sql.replace db table
-    (photo_id, Domain.Photo.Id.to_int p)
-    (album_id, List.map Domain.Photo.Album.Id.to_int albums)
+  Sql.replace db T.table
+    (T.photo_id, Domain.Photo.Id.to_int p)
+    (T.album_id, List.map Domain.Photo.Album.Id.to_int albums)
