@@ -97,6 +97,12 @@ struct
       households = { page with items = List.map item page.items };
     }
 
+  let select ctx ~access selection args = function
+    | `None -> Lwt_result.return []
+    | `All ->
+        let+ v = list ctx ~access selection args in
+        List.map (fun (i : item) -> i.household.id) v.households.items
+
   let create ctx ~access:(_ : User.admin) user =
     S.Households.insert ~db:ctx.db user
 

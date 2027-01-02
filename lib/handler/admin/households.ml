@@ -27,19 +27,9 @@ let select =
   In.form
   @@ pipe Wire.Household.decode_select
        (fun ctx ((q : Wire.Household.query), extent) ->
-         match extent with
-         | `None -> Lwt_result.return { q with chosen = [] }
-         | `All ->
-             Lwt_result.map
-               (fun (v : Core.Admin.Households.listing) ->
-                 {
-                   q with
-                   chosen =
-                     List.map
-                       (fun (i : Core.Admin.Households.item) -> i.household.id)
-                       v.households.items;
-                 })
-               (Service.list ctx ~access q.selection q.args))
+         Lwt_result.map
+           (fun chosen -> { q with chosen })
+           (Service.select ctx ~access q.selection q.args extent))
   @@ Out.redirect listed
 
 let chosen decode ~notice change =
