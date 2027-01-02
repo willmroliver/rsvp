@@ -14,7 +14,7 @@ let decode texts (text, (n, (named, ()))) =
     (fun label ->
       ({ id = Domain.Form.Choice.Id.of_int n; key = named; label }
         : _ Domain.Form.Choice.t))
-    (Texts.find texts text)
+    (Texts.decode texts text)
 
 let insert ~db q n (c : Domain.Form.Choice.(draft t)) text =
   Query.insert ~table

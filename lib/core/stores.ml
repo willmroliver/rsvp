@@ -15,7 +15,7 @@ module type Households = sig
   val of_users : db:db -> User.id list -> Household.t list io
   val get : db:db -> Household.id -> Household.t io
   val of_user : db:db -> User.id -> Household.t io
-  val create : db:db -> User.profile -> Household.id io
+  val insert : db:db -> User.profile -> Household.id io
   val join : db:db -> Household.joining -> Event.id list -> User.id io
   val update : db:db -> Household.t -> unit io
   val delete : db:db -> Household.id -> unit io
@@ -138,7 +138,7 @@ module type Forms = sig
   val profile : db:db -> Form.(id t) list io
   val builtin : db:db -> string -> Form.(id t) option io
   val insert : db:db -> Form.(draft t) -> Form.id io
-  val rename : db:db -> Form.id -> Text.t Localised.t -> unit io
+  val update : db:db -> Form.id -> Text.t Localised.t -> unit io
   val delete : db:db -> Form.id -> unit io
 end
 

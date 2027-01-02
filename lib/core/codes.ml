@@ -12,7 +12,7 @@ module Make
 struct
   open Context
 
-  let issue ctx ~now ~fresh (u : User.t) =
+  let create_for ctx ~now ~fresh (u : User.t) =
     let* recent = S.Codes.recent ~db:ctx.db ~now u.id in
     let code, digest = fresh u.id in
     match Code.make ~now ~user:u.id ~digest recent with
@@ -33,10 +33,8 @@ struct
 
   let create ctx ~now ~fresh email =
     let* people = S.Links.of_email ~db:ctx.db email in
-    let+ sent = all (fun (u, _) -> issue ctx ~now ~fresh u) people in
+    let+ sent = all (fun (u, _) -> create_for ctx ~now ~fresh u) people in
     List.filter_map Fun.id sent
-
-  let create_for ctx ~now ~fresh u = issue ctx ~now ~fresh u
 
   let verify ctx ~now ~matches email =
     let* people = S.Links.of_email ~db:ctx.db email in

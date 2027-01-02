@@ -154,7 +154,7 @@ let gains older =
 
 let one = G.generate1
 let count = 30
-let found db g = Repo.Households.create ~db g
+let found db g = Repo.Households.insert ~db g
 
 let expect_error matches = function
   | Ok _ -> Fail "expected an error"

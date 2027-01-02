@@ -44,10 +44,10 @@ let decode texts
     ]
   in
   let open Encoding.Decode in
-  let+ title = Texts.find texts heading
+  let+ title = Texts.decode texts heading
   and+ description =
     Option.fold ~none:(Ok None)
-      ~some:(fun d -> Result.map Option.some (Texts.find texts d))
+      ~some:(fun d -> Result.map Option.some (Texts.decode texts d))
       details
   and+ schedule = Wire.Event.Model.field fields Schedule
   and+ venue = Wire.Event.Model.field fields Venue

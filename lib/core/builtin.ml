@@ -26,7 +26,7 @@ struct
     let* found = S.Forms.builtin ~db:ctx.db profile in
     match found with
     | Some (f : _ Form.t) ->
-        let* () = S.Forms.rename ~db:ctx.db f.id title in
+        let* () = S.Forms.update ~db:ctx.db f.id title in
         Lwt_result.return f.id
     | None ->
         S.Forms.insert ~db:ctx.db

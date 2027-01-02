@@ -29,7 +29,7 @@ let list ~db selection args =
   let* items = assemble ~db page.items in
   Lwt_result.return { page with items }
 
-let create ~db founder =
+let insert ~db founder =
   transaction db (fun () ->
       let* h = Household.insert ~db Domain.Household.default in
       let* _ = User.insert ~db h founder in

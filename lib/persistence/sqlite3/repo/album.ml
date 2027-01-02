@@ -14,10 +14,10 @@ let key (_, (_, (k, _))) = Domain.Photo.Album.Id.of_int k
 
 let decode texts keys (heading, (details, (k, (way, ())))) =
   let open Encoding.Decode in
-  let+ title = Texts.find texts heading
+  let+ title = Texts.decode texts heading
   and+ description =
     Option.fold ~none:(Ok None)
-      ~some:(fun d -> Result.map Option.some (Texts.find texts d))
+      ~some:(fun d -> Result.map Option.some (Texts.decode texts d))
       details
   and+ access =
     Wire.Photo.Album.Model.field

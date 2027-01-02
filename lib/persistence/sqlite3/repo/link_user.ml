@@ -3,13 +3,11 @@ open Petrol.Sqlite3
 open Sql
 open Table.Link_user
 
-let of_links links = one_of link_id (List.map Domain.Auth.Id.to_int links)
-
-let users ~db links =
+let of_links ~db links =
   let users, key, user = User.joined () in
   Query.select Expr.(link_id :: user) ~from:table
   |> Query.join users ~on:Expr.(user_id = key)
-  |> Query.where (of_links links)
+  |> Query.where (one_of link_id (List.map Domain.Auth.Id.to_int links))
   |> collect db (fun (l, row) ->
       Result.map (fun u -> (Domain.Auth.Id.of_int l, u)) (User.decode row))
 

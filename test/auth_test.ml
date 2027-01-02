@@ -21,7 +21,7 @@ let with_db f =
 let outcome = function Ok o -> o | Error e -> Fail (Error.to_string e)
 
 let household db n =
-  let* id = Repo.Households.create ~db (G.generate1 Gen.profile) in
+  let* id = Repo.Households.insert ~db (G.generate1 Gen.profile) in
   let* h = Repo.Households.get ~db id in
   let* () =
     Port.each

@@ -11,7 +11,7 @@ let decode (l, (h, ())) =
 let by_id l = Expr.(id = i (Domain.Auth.Id.to_int l))
 let get ~db l = select () |> Query.where (by_id l) |> find db decode
 
-let within ~db ids =
+let of_ids ~db ids =
   select ()
   |> Query.where (one_of id (List.map Domain.Auth.Id.to_int ids))
   |> collect db decode

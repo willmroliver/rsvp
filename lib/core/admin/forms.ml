@@ -57,7 +57,7 @@ struct
 
   let update ctx ~access:(_ : User.admin) language id title =
     let* _, form = custom ctx id in
-    S.Forms.rename ~db:ctx.db id (Localised.update language title form.title)
+    S.Forms.update ~db:ctx.db id (Localised.update language title form.title)
 
   let delete ctx ~access:(_ : User.admin) id =
     let* event, _ = custom ctx id in

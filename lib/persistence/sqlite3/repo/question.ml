@@ -11,7 +11,7 @@ let select () =
 let decode texts choices (f, (asked, (key, (builtin, (shape, ()))))) =
   let open Encoding.Decode in
   Result.join
-    (let+ prompt = Texts.find texts asked
+    (let+ prompt = Texts.decode texts asked
      and+ kind =
        Wire.Form.Question.Kind.codec.decode shape
        |> Result.map_error (fun m -> Errors.one "kind" (Invalid m))

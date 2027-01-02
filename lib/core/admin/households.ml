@@ -98,7 +98,7 @@ struct
     }
 
   let create ctx ~access:(_ : User.admin) user =
-    S.Households.create ~db:ctx.db user
+    S.Households.insert ~db:ctx.db user
 
   let of_user ctx ~access:(_ : User.admin) u =
     let* h = S.Households.of_user ~db:ctx.db u in

@@ -244,7 +244,7 @@ let seed db =
       |> List.mapi (fun i p -> (i, p))
       |> each (fun (i, p) ->
           let* founder = parse Wire.User.decode (List.hd p.people).fields in
-          let* id = Repo.Households.create ~db founder in
+          let* id = Repo.Households.insert ~db founder in
           let* h = Repo.Households.get ~db id in
           let* settings =
             parse Wire.Household.decode

@@ -80,7 +80,7 @@ let use ~db t =
     | use :: _ -> Ok use
     | [] -> Error Error.Not_found)
 
-let find texts key =
+let decode texts key =
   Option.to_result
     ~none:(Errors.one "text" Missing)
     (Option.map

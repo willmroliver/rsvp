@@ -17,7 +17,7 @@ let place builtin event =
 
 let decode texts (heading, (key, (builtin, (event, ())))) =
   let open Encoding.Decode in
-  let+ title = Texts.find texts heading and+ place = place builtin event in
+  let+ title = Texts.decode texts heading and+ place = place builtin event in
   ({ id = Domain.Form.Id.of_int key; place; title; questions = [] }
     : _ Domain.Form.t)
 

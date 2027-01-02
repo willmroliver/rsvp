@@ -90,9 +90,6 @@ let of_email ~db e =
   |> Query.where Expr.(lower email = s (Wire.Contact.email_codec.encode e))
   |> collect db decode
 
-let within ~db ids =
-  select () |> Query.where Expr.(in_ id ids) |> collect db decode
-
 let of_ids ~db ids =
   select ()
   |> Query.where (one_of id (List.map Domain.User.Id.to_int ids))
