@@ -10,12 +10,37 @@ let list =
   In.query
   @@ pipe Wire.Household.decode_query (fun ctx (q : Wire.Household.query) ->
       Lwt_result.map
-        (fun v -> (v, q.chosen))
+        (fun v -> (v, q))
         (Service.list ctx ~access q.selection q.args))
-  @@ Out.html (fun (v, chosen) ->
+  @@ Out.html (fun (v, q) ->
       Page.Admin.Households.list
-        (Entry.of_values (Wire.Household.chosen_fields chosen))
+        (Entry.of_values (Wire.Household.encode_query q))
         v)
+
+let listed q =
+  Path.with_query
+    (Wire.Household.encode_query q)
+    (Path.link Path.admin_households ())
+
+let select =
+  In.admin @@ fun access ->
+  In.form
+  @@ pipe Wire.Household.decode_select
+       (fun ctx ((q : Wire.Household.query), extent) ->
+         match extent with
+         | `None -> Lwt_result.return { q with chosen = [] }
+         | `All ->
+             Lwt_result.map
+               (fun (v : Core.Admin.Households.listing) ->
+                 {
+                   q with
+                   chosen =
+                     List.map
+                       (fun (i : Core.Admin.Households.item) -> i.household.id)
+                       v.households.items;
+                 })
+               (Service.list ctx ~access q.selection q.args))
+  @@ Out.redirect listed
 
 let chosen decode ~notice change =
   In.admin @@ fun access ->
@@ -33,10 +58,7 @@ let chosen decode ~notice change =
        decode
        (fun ctx (q, households, target) ->
          Lwt_result.map (Fun.const q) (change ctx ~access households target))
-  @@ Out.redirect ~notice (fun q ->
-      Path.with_query
-        (Wire.Household.encode_query q)
-        (Path.link Path.admin_households ()))
+  @@ Out.redirect ~notice listed
 
 let new_ =
   Out.static (Page.Admin.Households.create (Entry.of_values Wire.User.defaults))

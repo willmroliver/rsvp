@@ -66,6 +66,7 @@ let households = [ "admin"; "households" ]
 let events = [ "admin"; "events" ]
 let admin_households = Static households
 let admin_household_new = Static (households @ [ "new" ])
+let admin_households_select = Static (households @ [ "select" ])
 let admin_household = household households []
 let admin_household_delete = household households [ "delete" ]
 let admin_household_users = household households [ "users" ]

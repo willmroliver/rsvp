@@ -31,6 +31,7 @@ val calendar : string route
 val event_calendar : Domain.Event.id route
 val admin_households : unit route
 val admin_household_new : unit route
+val admin_households_select : unit route
 val admin_household : Domain.Household.id route
 val admin_household_delete : Domain.Household.id route
 val admin_household_users : Domain.Household.id route

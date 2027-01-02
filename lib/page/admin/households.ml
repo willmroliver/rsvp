@@ -164,11 +164,18 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
   let l = ctx.lang in
   let page = v.households in
   let chosen = Entry.values entry Wire.Household.chosen in
-  let here chosen =
-    Path.with_query
-      (Wire.Household.encode_query
-         { args = page.args; selection = v.selection; chosen })
-      (Path.link Path.admin_households ())
+  let select extent icon label =
+    button
+      ~a:
+        [
+          a_button_type `Submit;
+          a_formaction
+            (Path.to_string (Path.link Path.admin_households_select ()));
+          a_name Wire.Household.select;
+          a_text_value (Wire.Household.select_codec.encode extent);
+          a_class [ Forms.Class.quiet ];
+        ]
+      [ Icon.view icon; txt label ]
   in
   let checkbox (h : Domain.Household.t) =
     let value = Wire.Household.id_codec.encode h.id in
@@ -250,26 +257,21 @@ let list entry (v : Core.Admin.Households.listing) (ctx : Common.Context.t) =
               (Entry.problems l.words entry
               @ List.map Forms.hidden
                   (Wire.Household.encode_query
-                     { args = page.args; selection = v.selection; chosen = [] })
+                     {
+                       args = page.args;
+                       selection = v.selection;
+                       chosen = [];
+                       event = None;
+                       tag = None;
+                     })
               @ bars
               @ [
                   Stack.view ~dir:Row ~gap:Small
                     [
-                      Forms.button_link ~classes:[ Forms.Class.quiet ]
-                        (here
-                           (List.map
-                              (fun (r : Core.Admin.Households.item) ->
-                                r.household.id)
-                              page.items))
-                        [
-                          Icon.(view CheckboxMultipleMarkedOutline);
-                          txt l.households.select_all;
-                        ];
-                      Forms.button_link ~classes:[ Forms.Class.quiet ] (here [])
-                        [
-                          Icon.(view CheckboxMultipleBlankOutline);
-                          txt l.households.select_none;
-                        ];
+                      select `All CheckboxMultipleMarkedOutline
+                        l.households.select_all;
+                      select `None CheckboxMultipleBlankOutline
+                        l.households.select_none;
                     ];
                   table (Some checkbox);
                 ]));

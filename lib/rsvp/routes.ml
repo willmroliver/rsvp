@@ -59,6 +59,7 @@ let pages (config : Config.t) =
            get Path.admin_households Handler.Admin.Households.list;
            post Path.admin_households Handler.Admin.Households.create;
            get Path.admin_household_new Handler.Admin.Households.new_;
+           post Path.admin_households_select Handler.Admin.Households.select;
            get Path.admin_household (Handler.Admin.Households.show config);
            post Path.admin_household (Handler.Admin.Households.update config);
            post Path.admin_household_delete Handler.Admin.Households.delete;

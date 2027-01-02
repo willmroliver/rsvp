@@ -45,7 +45,8 @@ let query =
       ]
   and+ chosen =
     list_size (int_range 0 4) (map Domain.Household.Id.of_int Gen.id)
-  in
+  and+ event = option Gen.event_id
+  and+ tag = option (map Domain.Tag.Id.of_int Gen.id) in
   ({
      args =
        {
@@ -54,6 +55,8 @@ let query =
        };
      selection;
      chosen;
+     event;
+     tag;
    }
     : Household.query)
 
@@ -144,14 +147,14 @@ let suite =
          list it came from, and needs a household"
         G.(triple query Gen.event_id (map Domain.Tag.Id.of_int Gen.id))
         (fun (q, e, t) ->
+          let rest = { q with chosen = []; event = None; tag = None } in
           let fields =
-            Household.encode_query q
+            Household.encode_query { q with event = None; tag = None }
             @ [
                 (Event.prefix, Event.id_codec.encode e);
                 (Tag.prefix, Tag.id_codec.encode t);
               ]
           in
-          let rest = { q with chosen = [] } in
           match
             ( Household.decode_chosen Event.prefix Event.id_codec fields,
               Household.decode_chosen Tag.prefix Tag.id_codec fields,
@@ -166,6 +169,15 @@ let suite =
                 (Household.decode_chosen Event.prefix Event.id_codec)
               = [ Household.chosen ]
           | _ -> false);
+      property
+        "selecting all or none on the guests list keeps its event and tag, and \
+         the list it came from"
+        G.(pair query (oneof_list [ `All; `None ]))
+        (fun (q, extent) ->
+          Household.decode_select
+            ((Household.select, Household.select_codec.encode extent)
+            :: Household.encode_query q)
+          = Ok (q, extent));
       property "household settings round-trip with their address"
         ~print:Show.settings Gen.settings
         (decodes Household.decode Household.encode);
