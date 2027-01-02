@@ -24,7 +24,15 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let answer_photos = [ "DROP TABLE answer_photo" ] in
+  let last_names =
+    [
+      "ALTER TABLE user ADD COLUMN kept TEXT NOT NULL DEFAULT ''";
+      "UPDATE user SET kept = coalesce(last_name, '')";
+      "ALTER TABLE user DROP COLUMN last_name";
+      "ALTER TABLE user RENAME COLUMN kept TO last_name";
+    ]
+  in
+  let answer_photos = last_names @ [ "DROP TABLE answer_photo" ] in
   let mail_albums = answer_photos @ [ "DROP TABLE mail_album" ] in
   let mail_photos = mail_albums @ [ "DROP TABLE mail_photo" ] in
   let albums =
@@ -54,6 +62,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.12", last_names);
     ("1.0.11", answer_photos);
     ("1.0.10", mail_albums);
     ("1.0.9", mail_photos);
@@ -1290,6 +1299,29 @@ let suite =
          a new one" (fun () -> gains "1.0.6");
       case "a 1.0.11 database gains photos given as answers" (fun () ->
           gains "1.0.11");
+      property ~count:10
+        "a 1.0.12 database keeps its guests' last names, in the schema of a \
+         new one"
+        ~print:Show.(list user)
+        G.(list_size (int_range 1 4) Gen.profile)
+        (fun users ->
+          holds
+          @@ with_file (fun connect ->
+              let* db = connect () in
+              let* () =
+                Port.each (fun u -> Lwt_result.map ignore (found db u)) users
+              in
+              let* before = Repo.User.list ~db in
+              let* fresh = schema db in
+              let* () = downgrade db "1.0.12" in
+              let* () = disconnect db in
+              let* db = connect () in
+              let* after = Repo.User.list ~db in
+              let* migrated = schema db in
+              let* at = version db in
+              let* () = disconnect db in
+              Lwt_result.return
+                (after = before && settled migrated = fresh && at = current)));
       case "a photo taken out of the site leaves the answers it was in"
         (fun () ->
           outcome
