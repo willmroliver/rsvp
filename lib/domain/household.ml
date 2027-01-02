@@ -45,5 +45,21 @@ let within households id_of items =
         items)
     households
 
+let members h ids =
+  match
+    List.partition
+      (fun (g : User.t) -> List.mem g.id ids)
+      (Lists.to_list h.users)
+  with
+  | [], _ -> None
+  | _ :: _, [] -> Some User.everyone
+  | g :: rest, _ :: _ -> Some (User.only (Lists.make g rest))
+
+type selection =
+  | Everyone
+  | Tagged of Tag.id
+  | Invited of Event_id.t
+  | Uninvited of Event_id.t
+
 let users households =
   List.concat_map (fun h -> Lists.to_list h.users) households

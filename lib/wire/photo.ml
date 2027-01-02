@@ -205,22 +205,23 @@ module Album = struct
   let decode language = strict Model.names (parse language)
 end
 
-let selection_name = "selection"
-
 let selection_query = function
   | Everything -> []
   | Uploaded_by u ->
-      [ (selection_name, Codec.tag User.tag (Domain.User.Id.to_int u)) ]
+      [ (Listing.selection, Codec.tag User.tag (Domain.User.Id.to_int u)) ]
   | Household h ->
       [
-        (selection_name, Codec.tag Household.tag (Domain.Household.Id.to_int h));
+        ( Listing.selection,
+          Codec.tag Household.tag (Domain.Household.Id.to_int h) );
       ]
   | During e ->
-      [ (selection_name, Codec.tag Event.tag (Domain.Event.Id.to_int e)) ]
+      [ (Listing.selection, Codec.tag Event.tag (Domain.Event.Id.to_int e)) ]
   | Album a ->
-      [ (selection_name, Codec.tag Album.tag (Domain.Photo.Album.Id.to_int a)) ]
+      [
+        (Listing.selection, Codec.tag Album.tag (Domain.Photo.Album.Id.to_int a));
+      ]
   | Answered f ->
-      [ (selection_name, Codec.tag Form.tag (Domain.Form.Id.to_int f)) ]
+      [ (Listing.selection, Codec.tag Form.tag (Domain.Form.Id.to_int f)) ]
 
 let selection q =
   Option.fold ~none:Everything
@@ -235,7 +236,7 @@ let selection q =
              (Form.tag, fun n -> Answered (Domain.Form.Id.of_int n));
            ]
            v))
-    (List.assoc_opt selection_name q)
+    (List.assoc_opt Listing.selection q)
 
 let chosen = "photo"
 let chosen_photos fields = values id_codec fields chosen

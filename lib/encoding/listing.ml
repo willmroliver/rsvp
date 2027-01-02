@@ -14,6 +14,7 @@ type 'a page = { args : args; total : int; items : 'a list }
 let default = { off = Offset.min; lim = Limit.clamp 25 }
 let from = "from"
 let size = "size"
+let selection = "selection"
 
 let param fields name of_int default =
   match Decode.values fields name with

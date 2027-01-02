@@ -23,6 +23,22 @@ let suite =
             (fun (g : User.t) -> Option.is_some (Household.user h g.id))
             (Lists.to_list h.users)
           && Option.is_none (Household.user h (User.Id.of_int 999)));
+      property
+        "a household's members among some guests are none of them, all of \
+         them, or only those"
+        G.(pair Gen.household (list_size (int_range 0 6) (int_range 1 8)))
+        (fun (h, picked) ->
+          let ids = List.map User.Id.of_int picked in
+          let members, others =
+            List.partition
+              (fun (g : User.t) -> List.mem g.id ids)
+              (Lists.to_list h.users)
+          in
+          match (Household.members h ids, members, others) with
+          | None, [], _ -> true
+          | Some User.Everyone, _ :: _, [] -> true
+          | Some (Only gs), _ :: _, _ :: _ -> Lists.to_list gs = members
+          | _ -> false);
       property "completeness names exactly the missing required lines"
         Gen.partial (fun a ->
           let missing =

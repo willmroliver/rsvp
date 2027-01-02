@@ -49,7 +49,8 @@
     "people": "Persone",
     "plans": "Programma",
     "messages": "Messaggi",
-    "gallery": "Galleria"
+    "gallery": "Galleria",
+    "tags": "Etichette"
   },
   "site": {
     "glad_youre_here": "Siamo felicissimi che tu sia qui. Ci vorranno solo pochi minuti: ti chiederemo se puoi venire, qualcosa su di te e dove spedirti le cose.",
@@ -99,7 +100,10 @@
     "album_added": "Album aggiunto",
     "album_deleted": "Album eliminato",
     "photos_added": "Aggiunte all’album",
-    "saved_but_refused": "Salvato, ma non è stato possibile leggere come foto: {names}"
+    "saved_but_refused": "Salvato, ma non è stato possibile leggere come foto: {names}",
+    "tags_saved": "Etichette salvate",
+    "tag_added": "Etichetta aggiunta",
+    "tag_deleted": "Etichetta eliminata"
   },
   "home": {
     "getting_married": "Ci sposiamo!",
@@ -135,6 +139,7 @@
     "email_me_a_code": "Inviami un codice",
     "enter_your_code": "Inserisci il codice",
     "email_with_code_sent": "Se {email} è nella nostra lista, gli abbiamo inviato un codice. Vale per {minutes} minuti.",
+    "check_spam": "Non lo trovi? Controlla la cartella spam o promozioni.",
     "code": "Codice",
     "send_a_new_code": "Invia un nuovo codice",
     "code_email_subject": "Il tuo codice di accesso",
@@ -348,8 +353,6 @@
     "household": "Nucleo familiare",
     "invitations": "Inviti",
     "no_events_yet": "Ancora nessun evento. Aggiungili in",
-    "save_invitations": "Salva inviti",
-    "invited_to": "Invitati a",
     "link_is_for": "Per",
     "sign_in_link": "Link di accesso",
     "qr_code": "Codice QR per questo link di accesso",
@@ -361,7 +364,31 @@
     "make_admin": "Rendi amministratore",
     "remove_admin": "Togli da amministratore",
     "email_links": "Invia a tutti il proprio link",
-    "reset_sign_in": "Reimposta l’accesso"
+    "reset_sign_in": "Reimposta l’accesso",
+    "event": "Evento",
+    "invite": "Invita",
+    "uninvite": "Annulla invito",
+    "select": "Seleziona {name}",
+    "uninvite_drops_replies": "Le loro risposte per questo evento verranno eliminate.",
+    "everyone": "Tutti",
+    "tagged": "Con etichetta",
+    "invited": "Invitati",
+    "not_invited": "Non invitati",
+    "tags": "Etichette",
+    "tag": "Etichetta",
+    "add_tag": "Aggiungi etichetta",
+    "remove_tag": "Rimuovi etichetta",
+    "tag_and_names": "{tag} ({names})",
+    "select_all": "Seleziona tutti",
+    "select_none": "Deseleziona tutti",
+    "save_tags": "Salva etichette",
+    "no_tags_yet": "Ancora nessuna etichetta. Aggiungile in"
+  },
+  "tags": {
+    "name": "Nome",
+    "new_tag": "Nuova etichetta",
+    "create_tag": "Crea etichetta",
+    "no_tags_yet": "Ancora nessuna etichetta"
   },
   "events": {
     "add_event": "Aggiungi evento",
@@ -389,7 +416,8 @@
     "declined": "Non partecipa",
     "nobody_invited_yet": "Ancora nessun invitato",
     "status": "Stato",
-    "show_all_events": "Mostra tutti gli eventi"
+    "show_all_events": "Mostra tutti gli eventi",
+    "tally": "{status}: {count, number}"
   },
   "translations": {
     "intro": "Gli ospiti leggono ogni testo nella propria lingua. Modifica l’originale dove si trova; traducilo qui.",

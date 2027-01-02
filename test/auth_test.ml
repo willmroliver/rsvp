@@ -199,7 +199,7 @@ let suite =
           @@ with_db (fun db ->
               let* e = Repo.Events.insert ~db (G.generate1 Gen.event) in
               let* h = household db 2 in
-              let* () = Repo.Event_users.replace ~db (ids h) [ e ] in
+              let* () = Repo.Event_users.insert ~db (ids h) e in
               let a, b = (List.hd (ids h), List.nth (ids h) 1) in
               let reply user status =
                 let* events = Repo.Event_users.of_users ~db [ user ] in

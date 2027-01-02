@@ -7,7 +7,7 @@ val sign_ins : sign_in list
 
 type profile = {
   first_name : Text.t;
-  last_name : Text.t;
+  last_name : Text.t option;
   email : Contact.email option;
   mobile : Contact.mobile option;
   language : Language.t;
@@ -29,7 +29,7 @@ val only : 'key Proof.Lists.non_empty -> 'key group
 
 type _ field =
   | FirstName : Text.t field
-  | LastName : Text.t field
+  | LastName : Text.t option field
   | Email : Contact.email option field
   | Mobile : Contact.mobile option field
   | Language : Language.t field

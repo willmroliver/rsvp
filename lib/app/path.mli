@@ -35,8 +35,17 @@ val admin_household : Domain.Household.id route
 val admin_household_delete : Domain.Household.id route
 val admin_household_users : Domain.Household.id route
 val admin_household_invitations : Domain.Household.id route
+val admin_household_invitations_delete : Domain.Household.id route
+val admin_household_tags : Domain.Household.id route
 val admin_household_links : Domain.Household.id route
 val admin_household_links_email : Domain.Household.id route
+val admin_invitations : unit route
+val admin_invitations_delete : unit route
+val admin_user_tags : unit route
+val admin_user_tags_delete : unit route
+val admin_tags : unit route
+val admin_tag : Domain.Tag.id route
+val admin_tag_delete : Domain.Tag.id route
 val admin_link : Domain.Auth.id route
 val admin_link_delete : Domain.Auth.id route
 val admin_user : Domain.User.id route

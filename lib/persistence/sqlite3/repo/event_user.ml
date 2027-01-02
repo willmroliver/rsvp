@@ -39,7 +39,7 @@ let insert ~db u e =
           user_id := i (Domain.User.Id.to_int u);
           event_id := i (Domain.Event.Id.to_int e);
         ]
-  |> exec db
+  |> Query.on_err `IGNORE |> exec db
 
 let update ~db (r : Domain.Event.user) answer =
   Query.update ~table
@@ -50,7 +50,5 @@ let update ~db (r : Domain.Event.user) answer =
          && event_id = i (Domain.Event.Id.to_int r.event.id))
   |> exec db
 
-let delete ~db ids ~except =
-  Query.delete ~from:table
-  |> Query.where Expr.(users ids && not (events except))
-  |> exec db
+let delete ~db ids chosen =
+  Query.delete ~from:table |> Query.where Expr.(users ids && chosen) |> exec db

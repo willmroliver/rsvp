@@ -171,7 +171,7 @@ let reply i events =
        else []))
 
 let seed db =
-  let* page = Repo.Households.page ~db Encoding.Listing.default in
+  let* page = Repo.Households.page ~db Everyone Encoding.Listing.default in
   if page.total > 0 then
     Lwt_result.fail
       (Error.Conflict "database already has guests; delete it to reseed")
@@ -278,7 +278,8 @@ let seed db =
               (Proof.Lists.to_list h.users)
           in
           let* () =
-            Repo.Event_users.replace ~db users
+            Port.each
+              (Repo.Event_users.insert ~db users)
               (if p.evening_only then [ reception ] else [ ceremony; reception ])
           in
           if not p.replies then Lwt_result.return ()

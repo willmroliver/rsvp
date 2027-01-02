@@ -7,7 +7,7 @@ let sign_ins = [ Link; Email; Passkey ]
 
 type profile = {
   first_name : Text.t;
-  last_name : Text.t;
+  last_name : Text.t option;
   email : Contact.email option;
   mobile : Contact.mobile option;
   language : Language.t;
@@ -33,7 +33,7 @@ let only keys =
 
 type _ field =
   | FirstName : Text.t field
-  | LastName : Text.t field
+  | LastName : Text.t option field
   | Email : Contact.email option field
   | Mobile : Contact.mobile option field
   | Language : Language.t field
@@ -79,4 +79,6 @@ let revise ~by u changes =
            u.profile changes)
 
 let full_name u =
-  Text.to_string u.profile.first_name ^ " " ^ Text.to_string u.profile.last_name
+  String.concat " "
+    (List.map Text.to_string
+       (u.profile.first_name :: Option.to_list u.profile.last_name))

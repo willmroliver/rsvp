@@ -36,7 +36,7 @@ module Model =
 
       let wire : type a. a field -> a wire = function
         | FirstName -> One Text.codec
-        | LastName -> One Text.codec
+        | LastName -> One (optional Text.codec)
         | Email -> One (optional Contact.email_codec)
         | Mobile -> One (optional Contact.mobile_codec)
         | Language -> One Localised.language

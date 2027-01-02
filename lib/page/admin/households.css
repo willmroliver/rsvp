@@ -1,0 +1,20 @@
+.households-tally {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  margin-inline-end: var(--gap-sm);
+}
+
+.households-invitation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gap-md);
+  margin-block-end: var(--gap-md);
+}
+
+.households-tag {
+  display: inline-block;
+  margin-inline-end: var(--gap-sm);
+  white-space: nowrap;
+}

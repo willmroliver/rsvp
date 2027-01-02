@@ -37,7 +37,7 @@ include Spec.Make (struct
   let show : type a. Lang.t -> a field -> a -> string =
    fun _ -> function
     | FirstName -> Domain.Text.to_string
-    | LastName -> Domain.Text.to_string
+    | LastName -> Spec.optional Domain.Text.to_string
     | Email -> Spec.optional Domain.Contact.email_to_string
     | Mobile -> Spec.optional Domain.Contact.mobile_to_string
     | Language -> Language.name

@@ -72,7 +72,7 @@ let id = int_range 1 1_000_000
 
 let profile =
   let+ first_name = text
-  and+ last_name = text
+  and+ last_name = option text
   and+ email = option email
   and+ mobile = option mobile
   and+ language = language in

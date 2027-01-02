@@ -49,7 +49,8 @@
     "people": "People",
     "plans": "Plans",
     "messages": "Messages",
-    "gallery": "Gallery"
+    "gallery": "Gallery",
+    "tags": "Tags"
   },
   "site": {
     "glad_youre_here": "We're so happy you're here. This will only take a few minutes: we'll ask whether you can come, a little about you, and where to send things.",
@@ -99,7 +100,10 @@
     "album_added": "Album added",
     "album_deleted": "Album deleted",
     "photos_added": "Added to the album",
-    "saved_but_refused": "Saved, but couldn’t read these as photos: {names}"
+    "saved_but_refused": "Saved, but couldn’t read these as photos: {names}",
+    "tags_saved": "Tags saved",
+    "tag_added": "Tag added",
+    "tag_deleted": "Tag deleted"
   },
   "home": {
     "getting_married": "We're getting married!",
@@ -135,6 +139,7 @@
     "email_me_a_code": "Email me a code",
     "enter_your_code": "Enter your code",
     "email_with_code_sent": "If {email} is on our list, we’ve sent it a code. It works for {minutes} minutes.",
+    "check_spam": "Can’t see it? Check your spam or promotions folder.",
     "code": "Code",
     "send_a_new_code": "Send a new code",
     "code_email_subject": "Your sign-in code",
@@ -348,8 +353,6 @@
     "household": "Household",
     "invitations": "Invitations",
     "no_events_yet": "No events yet. Add them under",
-    "save_invitations": "Save invitations",
-    "invited_to": "Invited to",
     "link_is_for": "For",
     "sign_in_link": "Sign-in link",
     "qr_code": "QR code for this sign-in link",
@@ -361,7 +364,31 @@
     "make_admin": "Make admin",
     "remove_admin": "Remove admin",
     "email_links": "Email everyone their link",
-    "reset_sign_in": "Reset sign-in"
+    "reset_sign_in": "Reset sign-in",
+    "event": "Event",
+    "invite": "Invite",
+    "uninvite": "Uninvite",
+    "select": "Select {name}",
+    "uninvite_drops_replies": "Their replies and answers for this event will be deleted.",
+    "everyone": "Everyone",
+    "tagged": "Tagged",
+    "invited": "Invited",
+    "not_invited": "Not invited",
+    "tags": "Tags",
+    "tag": "Tag",
+    "add_tag": "Add tag",
+    "remove_tag": "Remove tag",
+    "tag_and_names": "{tag} ({names})",
+    "select_all": "Select all",
+    "select_none": "Select none",
+    "save_tags": "Save tags",
+    "no_tags_yet": "No tags yet. Add them under"
+  },
+  "tags": {
+    "name": "Name",
+    "new_tag": "New tag",
+    "create_tag": "Create tag",
+    "no_tags_yet": "No tags yet"
   },
   "events": {
     "add_event": "Add event",
@@ -389,7 +416,8 @@
     "declined": "Declined",
     "nobody_invited_yet": "Nobody invited yet",
     "status": "Status",
-    "show_all_events": "Show all events"
+    "show_all_events": "Show all events",
+    "tally": "{status}: {count, number}"
   },
   "translations": {
     "intro": "Guests read each text in their own language. Change a text's source where it lives; translate it here.",

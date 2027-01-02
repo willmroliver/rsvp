@@ -12,7 +12,7 @@ let columns =
       id;
       admin;
       first_name;
-      last_name;
+      nullable last_name;
       nullable email;
       nullable mobile;
       language;
@@ -28,7 +28,7 @@ let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
     Wire.User.decode
       [
         (Wire.User.Model.name FirstName, first);
-        (Wire.User.Model.name LastName, last);
+        (Wire.User.Model.name LastName, opt last);
         (Wire.User.Model.name Email, opt mail);
         (Wire.User.Model.name Mobile, opt phone);
         (Wire.User.Model.name Language, tag);
@@ -49,7 +49,7 @@ let decode (key, (is_admin, (first, (last, (mail, (phone, (tag, (way, ()))))))))
 let values (p : Domain.User.profile) =
   [
     Expr.(first_name := s (Domain.Text.to_string p.first_name));
-    Expr.(last_name := s (Domain.Text.to_string p.last_name));
+    maybe last_name (Option.map Domain.Text.to_string p.last_name);
     maybe email (Option.map Wire.Contact.email_codec.encode p.email);
     maybe mobile (Option.map Wire.Contact.mobile_codec.encode p.mobile);
     Expr.(language := s (Wire.Localised.language.encode p.language));
@@ -59,7 +59,7 @@ let joined () =
   let key, key_ref = Expr.as_ id ~name:"user_pk" in
   let flag, flag_ref = Expr.as_ admin ~name:"admin" in
   let first, first_ref = Expr.as_ first_name ~name:"first_name" in
-  let last, last_ref = Expr.as_ last_name ~name:"last_name" in
+  let last, last_ref = Expr.as_ (Expr.nullable last_name) ~name:"last_name" in
   let mail, mail_ref = Expr.as_ (Expr.nullable email) ~name:"email" in
   let phone, phone_ref = Expr.as_ (Expr.nullable mobile) ~name:"mobile" in
   let tag, tag_ref = Expr.as_ language ~name:(Wire.User.Model.name Language) in

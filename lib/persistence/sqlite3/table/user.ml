@@ -9,11 +9,11 @@ let ( table,
           household_id;
           admin;
           first_name;
-          last_name;
           email;
           mobile;
           language;
           sign_in;
+          last_name;
         ] ) =
   VersionedSchema.declare_table Version.schema ~name:"user"
     ~migrations:
@@ -34,6 +34,17 @@ let ( table,
                   '%s'"
                  (Wire.User.sign_in_codec.encode Link));
           ] );
+        ( VersionedSchema.version [ 1; 0; 13 ],
+          let last = Wire.User.Model.name LastName in
+          let kept = "kept_" ^ last in
+          List.map
+            Caqti_request.Infix.(Caqti_type.unit ->. Caqti_type.unit)
+            [
+              Printf.sprintf "ALTER TABLE user ADD COLUMN %s TEXT" kept;
+              Printf.sprintf "UPDATE user SET %s = %s" kept last;
+              Printf.sprintf "ALTER TABLE user DROP COLUMN %s" last;
+              Printf.sprintf "ALTER TABLE user RENAME COLUMN %s TO %s" kept last;
+            ] );
       ]
     Schema.
       [
@@ -48,10 +59,6 @@ let ( table,
           (Wire.User.Model.name FirstName)
           ~constraints:[ not_null () ]
           ~ty:Type.text;
-        field
-          (Wire.User.Model.name LastName)
-          ~constraints:[ not_null () ]
-          ~ty:Type.text;
         field (Wire.User.Model.name Email) ~ty:Type.text;
         field (Wire.User.Model.name Mobile) ~ty:Type.text;
         field
@@ -59,4 +66,5 @@ let ( table,
           ~constraints:[ not_null () ]
           ~ty:Type.text;
         field "sign_in" ~constraints:[ not_null () ] ~ty:Type.text;
+        field (Wire.User.Model.name LastName) ~ty:Type.text;
       ]
