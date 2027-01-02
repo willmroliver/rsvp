@@ -113,14 +113,14 @@ let fresh config email user =
   let code = Platform.Auth.Code.fresh ~digits:Domain.Code.digits in
   (code, digest config email user code)
 
-let mail (config : Config.t) req email codes =
+let mail (config : Config.t) req purpose email codes =
   match codes with
   | [] -> ()
   | _ :: _ ->
       Lwt.async (fun () ->
           match%lwt
             Mail.deliver config
-              (Page.Mail.code (lang req) ~origin:config.origin email
+              (Page.Mail.code (lang req) ~origin:config.origin purpose email
                  (List.map
                     (fun ((u : Domain.User.t), code) ->
                       (Domain.Text.to_string u.profile.first_name, code))
@@ -160,8 +160,17 @@ let email config =
       with
       | Error err -> respond req (Failed err)
       | Ok codes ->
-          mail config req e codes;
+          mail config req Sign_in e codes;
           Out.html (Page.Sign_in.code ?notice:None) e req)
+
+let code_page =
+  In.query @@ fun fields req ->
+  match Wire.Auth.entered fields with
+  | Error _ -> Out.to_route Path.auth_email () req
+  | Ok (e, code) ->
+      Out.html
+        (Page.Sign_in.code ~entry:(Entry.of_values [ (Wire.Auth.code, code) ]))
+        e req
 
 let code config =
   In.form @@ fun fields req ->

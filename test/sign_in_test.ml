@@ -109,6 +109,44 @@ let suite =
                   = Some { posted with email }
               | Ok _ | Error _ -> false)
             Domain.User.sign_ins);
+      property
+        "a code email shows each code plainly, and one for signing in links to \
+         the code page with it filled in"
+        G.(pair Gen.email (list_size (int_range 1 3) (int_range 0 999_999)))
+        (fun (email, numbers) ->
+          let codes =
+            List.mapi
+              (fun i n -> ("Guest" ^ string_of_int i, Printf.sprintf "%06d" n))
+              numbers
+          in
+          let m =
+            Page.Mail.code Lang.en_gb
+              ~origin:(Uri.of_string "https://example.com")
+              Sign_in email codes
+          in
+          let links =
+            List.filter_map
+              (fun line ->
+                match String.starts_with ~prefix:"https://" line with
+                | true ->
+                    Some
+                      (Wire.Auth.entered
+                         (List.map
+                            (fun (k, vs) -> (k, String.concat "" vs))
+                            (Uri.query (Uri.of_string line))))
+                | false -> None)
+              (String.split_on_char '\n' m.text)
+          in
+          let confirming =
+            Page.Mail.code Lang.en_gb
+              ~origin:(Uri.of_string "https://example.com")
+              Confirm email codes
+          in
+          links = List.map (fun (_, c) -> Ok (email, c)) codes
+          && (not (contains confirming.text "https://"))
+          && List.for_all
+               (fun (_, c) -> List.mem c (String.split_on_char '\n' m.text))
+               codes);
       property "a session's proof reads back as written" proof (fun p ->
           Wire.Auth.proof.decode (Wire.Auth.proof.encode p) = Ok p);
       case "an older session's key reads as a passkey" (fun () ->

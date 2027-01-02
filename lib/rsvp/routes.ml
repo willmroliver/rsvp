@@ -10,6 +10,7 @@ let pages (config : Config.t) =
        get Path.choose (Handler.Auth.people config);
        post Path.choose (Handler.Auth.choose config);
        get Path.auth_email (Handler.Auth.page config);
+       get Path.auth_code Handler.Auth.code_page;
        get Path.auth (Handler.Auth.sign_in config);
        post Path.auth_email (Handler.Auth.email config);
        post Path.auth_code (Handler.Auth.code config);

@@ -49,6 +49,9 @@ let code_codec =
           else Error "not a code");
     }
 
+let encode_entered (e, c) =
+  [ (address, Contact.email_codec.encode e); (code, code_codec.encode c) ]
+
 let entered =
   strict [ address; code ] (fun fields ->
       let open Decode in

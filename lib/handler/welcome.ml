@@ -68,7 +68,7 @@ let ask (config : Config.t) (s : session) fields req =
             ~notice:(fun l -> l.notice.codes_capped)
             Asking Stayed (Entry.of_values fields)
       | Ok (Some sent) ->
-          Auth.mail config req e [ sent ];
+          Auth.mail config req Confirm e [ sent ];
           shown (Checking e) (Moved `Next) (Entry.of_values fields))
 
 let confirm (config : Config.t) (s : session) e fields req =

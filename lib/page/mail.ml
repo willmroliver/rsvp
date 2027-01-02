@@ -6,6 +6,7 @@ type block =
   | Header of Domain.Mail.level * string
   | Paragraph of string list
   | Rows of (string * string) Lists.non_empty
+  | Code of string
   | Button of string * string
   | Image of { src : string; alt : string; dims : Domain.Photo.dims }
   | Divider
@@ -131,6 +132,23 @@ let rec block = function
         | H6 -> h6 ~a [ txt title ]);
       ]
   | Divider -> [ div ~a:[ style [ margin Space.[ lg; 0 ] ] ] [ ornament ] ]
+  | Code code ->
+      [
+        p
+          ~a:
+            [
+              style
+                [
+                  margin Space.[ md; 0 ];
+                  "font-family:ui-monospace,Menlo,Consolas,monospace";
+                  "font-size:32px";
+                  "font-weight:600";
+                  "letter-spacing:0.2em";
+                  "color:" ^ Colour.text;
+                ];
+            ]
+          [ txt code ];
+      ]
   | Columns columns ->
       let width = "width:" ^ string_of_int (100 / Lists.length columns) ^ "%" in
       [
@@ -392,6 +410,7 @@ let rec plain = function
       let row (label, value) = label ^ ": " ^ value in
       [ String.concat "\n" (row head :: List.map (fun r -> "  " ^ row r) tail) ]
   | Button (label, url) -> [ label ^ ":\n" ^ url ]
+  | Code code -> [ code ]
   | Image { alt; _ } -> [ "[" ^ alt ^ "]" ]
   | Divider -> [ Platform.Ui.Ornament.glyph ]
   | Columns columns ->
@@ -507,17 +526,34 @@ let rec content (l : Lang.t) ~url ~image ~available (r : Core.Mails.recipient) =
       in
       (List.concat_map fst parts, List.concat_map snd parts)
 
-let code (l : Lang.t) ~origin email codes : Platform.Mail.t =
+type purpose = Sign_in | Confirm
+
+let code (l : Lang.t) ~origin purpose email codes : Platform.Mail.t =
   let subject = l.sign_in.code_email_subject in
+  let button label code =
+    match purpose with
+    | Sign_in ->
+        [
+          Button
+            ( label,
+              Uri.to_string
+                (Uri.with_query'
+                   (Path.absolute origin (Path.link Path.auth_code ()))
+                   (Wire.Auth.encode_entered (email, code))) );
+        ]
+    | Confirm -> []
+  in
   let blocks =
     Paragraph [ l.sign_in.code_email_intro ]
     ::
     (match codes with
-    | [ (_, code) ] -> [ Header (Domain.Mail.H1, code) ]
+    | [ (_, code) ] -> Code code :: button l.sign_in.title code
     | people ->
-        Option.fold ~none:[]
-          ~some:(fun rows -> [ Rows rows ])
-          (Lists.of_list people))
+        List.concat_map
+          (fun (name, code) ->
+            Paragraph [ name ] :: Code code
+            :: button (l.sign_in.sign_in_as ~name) code)
+          people)
     @ [
         Paragraph
           [

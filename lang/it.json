@@ -139,7 +139,8 @@
     "code_email_intro": "Ecco il codice per accedere al sito del nostro matrimonio:",
     "code_expires": "Vale per {minutes} minuti. Se non l’hai richiesto, puoi ignorare questa email.",
     "saved_a_passkey_before": "Hai già salvato una passkey? Usala per accedere.",
-    "sign_in_with_passkey": "Accedi con una passkey"
+    "sign_in_with_passkey": "Accedi con una passkey",
+    "sign_in_as": "Accedi come {name}"
   },
   "reply": {
     "not_replied_yet": "In attesa di risposta",
