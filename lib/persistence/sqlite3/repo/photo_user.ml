@@ -25,7 +25,7 @@ let matching term =
     (List.filter (( <> ) "")
        (String.split_on_char ' ' (Domain.Text.to_string term)))
 
-let page ~db p term args =
+let list ~db p term args =
   let where = Option.fold ~none:Expr.true_ ~some:matching term in
   Sql.page db Table.User.table ~where
     (Query.select Expr.(tagged p :: User.columns) ~from:Table.User.table

@@ -17,15 +17,15 @@ struct
       (fun hs -> List.map User.id (Household.users hs))
       (S.Households.of_ids ~db:ctx.db (Lists.to_list households))
 
-  let create ctx ~by:(_ : User.admin) households tag =
+  let create ctx ~access:(_ : User.admin) households tag =
     let* users = users ctx households in
     S.User_tags.insert ~db:ctx.db users tag
 
-  let delete ctx ~by:(_ : User.admin) households tag =
+  let delete ctx ~access:(_ : User.admin) households tag =
     let* users = users ctx households in
     S.User_tags.delete ~db:ctx.db users tag
 
-  let update ctx ~by:(_ : User.admin) id user_tags =
+  let update ctx ~access:(_ : User.admin) id user_tags =
     let* h = S.Households.get ~db:ctx.db id in
     S.User_tags.replace ~db:ctx.db
       (List.filter_map

@@ -16,13 +16,13 @@ module Make
 struct
   open Context
 
-  let page ctx ~by:(_ : User.admin) photo term args =
-    let+ users = S.Photo_users.page ~db:ctx.db photo term args in
+  let list ctx ~access:(_ : User.admin) photo term args =
+    let+ users = S.Photo_users.list ~db:ctx.db photo term args in
     { term; users }
 
-  let create ctx ~by:(_ : User.admin) photo users =
+  let create ctx ~access:(_ : User.admin) photo users =
     S.Photo_users.insert ~db:ctx.db photo (Lists.to_list users)
 
-  let delete ctx ~by:(_ : User.admin) photo users =
+  let delete ctx ~access:(_ : User.admin) photo users =
     S.Photo_users.delete ~db:ctx.db photo (Lists.to_list users)
 end

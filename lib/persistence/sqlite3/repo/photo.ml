@@ -94,7 +94,7 @@ let within ~db subject =
   |> Query.order_by_ taken_order
   |> collect db decode
 
-let page ~db subject args =
+let list ~db subject args =
   Sql.page db table ~where:(shown subject)
     (select () |> Query.order_by_ taken_order)
     decode args

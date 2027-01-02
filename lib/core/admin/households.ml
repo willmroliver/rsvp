@@ -53,7 +53,7 @@ module Make
 struct
   open Context
 
-  let list ctx ~by:(_ : User.admin) selection args =
+  let list ctx ~access:(_ : User.admin) selection args =
     let db = ctx.db in
     let* tags = S.Tags.list ~db in
     let* events = S.Events.list ~db in
@@ -73,7 +73,7 @@ struct
               (fun (x : _ Event.t) -> Household.Uninvited x.id)
               (event e))
     in
-    let* page = S.Households.page ~db selection args in
+    let* page = S.Households.list ~db selection args in
     let ids = List.map User.id (Household.users page.items) in
     let* tagged = S.User_tags.of_users ~db ids in
     let+ event_users = S.Event_users.of_users ~db ids in
@@ -97,13 +97,14 @@ struct
       households = { page with items = List.map row page.items };
     }
 
-  let create ctx ~by:(_ : User.admin) user = S.Households.create ~db:ctx.db user
+  let create ctx ~access:(_ : User.admin) user =
+    S.Households.create ~db:ctx.db user
 
-  let of_user ctx ~by:(_ : User.admin) u =
+  let of_user ctx ~access:(_ : User.admin) u =
     let* h = S.Households.of_user ~db:ctx.db u in
     Lwt_result.return h.id
 
-  let get ctx ~by:(_ : User.admin) id =
+  let get ctx ~access:(_ : User.admin) id =
     let db = ctx.db in
     let* household = S.Households.get ~db id in
     let users = Lists.to_list household.users in
@@ -123,9 +124,9 @@ struct
       tagged;
     }
 
-  let update ctx ~by:(_ : User.admin) id settings =
+  let update ctx ~access:(_ : User.admin) id settings =
     let* h = S.Households.get ~db:ctx.db id in
     S.Households.update ~db:ctx.db (Household.update h settings)
 
-  let delete ctx ~by:(_ : User.admin) id = S.Households.delete ~db:ctx.db id
+  let delete ctx ~access:(_ : User.admin) id = S.Households.delete ~db:ctx.db id
 end

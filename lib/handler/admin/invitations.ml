@@ -15,11 +15,11 @@ let delete_chosen =
     Service.delete
 
 let one route change =
-  In.admin @@ fun by ->
+  In.admin @@ fun access ->
   In.param route @@ fun id ->
   In.form
   @@ pipe Wire.Household.decode_invitation (fun ctx event ->
-      change ctx ~by (Proof.Lists.singleton id) event)
+      change ctx ~access (Proof.Lists.singleton id) event)
   @@ Out.to_path
        ~notice:(fun l -> l.notice.invitations_saved)
        (Path.link Path.admin_household id)

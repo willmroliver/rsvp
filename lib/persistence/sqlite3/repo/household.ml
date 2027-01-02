@@ -44,7 +44,7 @@ let values (settings : Domain.Household.settings) =
 
 let by_id h = Expr.(id = i (Domain.Household.Id.to_int h))
 let get ~db h = select () |> Query.where (by_id h) |> find db decode
-let list ~db = select () |> collect db decode
+let all ~db = select () |> collect db decode
 
 let of_ids ~db ids =
   select ()
@@ -81,7 +81,7 @@ let shown = function
   | Invited e -> invited e
   | Uninvited e -> Expr.not (invited e)
 
-let page ~db selection args =
+let list ~db selection args =
   Sql.page db table ~where:(shown selection) (select ()) decode args
 
 let insert ~db settings =

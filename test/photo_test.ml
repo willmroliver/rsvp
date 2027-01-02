@@ -296,7 +296,7 @@ let service =
                   List.mapi (fun i (p : _ Domain.Photo.t) -> (p.id, i)) expected
                 in
                 let* within = Repo.Photo.within ~db subject in
-                let* page = Repo.Photo.page ~db subject args in
+                let* page = Repo.Photo.list ~db subject args in
                 let+ around =
                   Port.all
                     (fun (p : _ Domain.Photo.t) ->
@@ -329,7 +329,7 @@ let service =
               let filed = taken (fun (_, places) -> fst places)
               and refiled = taken (fun (_, places) -> snd places) in
               let* listed = Repo.Album_photo.of_albums ~db [ first; second ] in
-              let+ paged = Repo.Album_photo.page ~db [ first; second ] args in
+              let+ paged = Repo.Album_photo.list ~db [ first; second ] args in
               everything && during && albumed
               && listed = [ (first, filed); (second, refiled) ]
               && paged
@@ -371,19 +371,19 @@ let service =
               in
               let* () =
                 Albums.add ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   album [ p1; p3 ]
               in
               let shown s =
                 Lwt_result.map
                   (fun (o : Core.Photos.overview) -> ids o.photos.items)
                   (Photos.overview ctx
-                     ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                     ~access:(Gen.admin (Domain.User.Id.of_int 1))
                      s Encoding.Listing.default)
               in
               let* everything =
                 Photos.overview ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   Everything Encoding.Listing.default
               in
               let* by_a = shown (Uploaded_by a) in
@@ -430,18 +430,18 @@ let service =
               in
               let* () =
                 Albums.add ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   album [ p1; p3 ]
               in
               let id = Option.map (fun (p : _ Domain.Photo.t) -> p.id) in
               let* inside =
                 Photos.get ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   (Album album) p3
               in
               let* outside =
                 Photos.get ctx
-                  ~by:(Gen.admin (Domain.User.Id.of_int 1))
+                  ~access:(Gen.admin (Domain.User.Id.of_int 1))
                   (Album album) p2
               in
               Lwt_result.return

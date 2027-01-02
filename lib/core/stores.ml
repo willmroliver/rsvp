@@ -4,13 +4,13 @@ open Domain
 module type Households = sig
   type db
 
-  val page :
+  val list :
     db:db ->
     Household.selection ->
     Encoding.Listing.args ->
     Household.t Encoding.Listing.page io
 
-  val list : db:db -> Household.t list io
+  val all : db:db -> Household.t list io
   val of_ids : db:db -> Household.id list -> Household.t list io
   val of_users : db:db -> User.id list -> Household.t list io
   val get : db:db -> Household.id -> Household.t io
@@ -116,7 +116,7 @@ end
 module type Photo_users = sig
   type db
 
-  val page :
+  val list :
     db:db ->
     Photo.id ->
     Text.t option ->
@@ -201,7 +201,7 @@ module type Texts = sig
   val of_status :
     db:db -> Localised.status -> Localised.((id, Text.t) text) list io
 
-  val page :
+  val list :
     db:db ->
     Localised.status ->
     Encoding.Listing.args ->
@@ -255,7 +255,7 @@ module type Photos = sig
     Photo.within ->
     Photo.(id t) list io
 
-  val page :
+  val list :
     db:db ->
     ( User.t,
       Household.t,
@@ -321,7 +321,7 @@ module type Album_photos = sig
     Photo.Album.(id t) list ->
     (Photo.Album.(id t) * Photo.(id t) list) list io
 
-  val page :
+  val list :
     db:db ->
     Photo.Album.(id t) list ->
     Encoding.Listing.args ->

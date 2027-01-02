@@ -15,7 +15,7 @@ let assemble ~db rows =
     rows
 
 let of_ids ~db ids = Lwt_result.bind (Text.of_ids ~db ids) (assemble ~db)
-let list ~db = Lwt_result.bind (Text.list ~db) (assemble ~db)
+let all ~db = Lwt_result.bind (Text.list ~db) (assemble ~db)
 
 let status : Domain.Localised.status -> bool Petrol.Sqlite3.Expr.t =
   let open Petrol in
@@ -51,7 +51,7 @@ let of_status ~db s =
     |> collect db Text.decode)
     (assemble ~db)
 
-let page ~db s args =
+let list ~db s args =
   let* page =
     Sql.page db Table.Text.table ~where:(status s)
       (Text.select () |> Petrol.Query.order_by Table.Text.id)

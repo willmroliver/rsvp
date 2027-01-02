@@ -27,7 +27,7 @@ let of_albums ~db albums =
   let+ rows = filed ~db albums Photo.in_album in
   List.map (fun (a : _ Domain.Photo.Album.t) -> (a, under a.id rows)) albums
 
-let page ~db albums (args : Encoding.Listing.args) =
+let list ~db albums (args : Encoding.Listing.args) =
   let* counts =
     Query.select Expr.[ album_id; count_star ] ~from:table
     |> Query.where (one_of album_id (ids albums))

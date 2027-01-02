@@ -171,7 +171,7 @@ let reply i events =
        else []))
 
 let seed db =
-  let* page = Repo.Households.page ~db Everyone Encoding.Listing.default in
+  let* page = Repo.Households.list ~db Everyone Encoding.Listing.default in
   if page.total > 0 then
     Lwt_result.fail
       (Error.Conflict "database already has guests; delete it to reseed")
@@ -223,7 +223,7 @@ let seed db =
            [ "Wine"; "Beer"; "Cocktails"; "Soft drinks" ])
     in
     let* _ = ask dinner (question "Any song requests?" Free []) in
-    let* texts = Repo.Texts.list ~db in
+    let* texts = Repo.Texts.all ~db in
     let* () =
       each
         (fun (t : (_, _) Domain.Localised.text) ->
@@ -296,7 +296,7 @@ let seed db =
         (fun (u : Domain.User.t) -> Repo.User.promote ~db u.id)
         (Proof.Lists.to_list couple.users)
     in
-    let* households = Repo.Households.list ~db in
+    let* households = Repo.Households.all ~db in
     each
       (fun (h : Domain.Household.t) ->
         let users =

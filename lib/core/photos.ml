@@ -108,16 +108,16 @@ struct
     let+ uploader = uploader ctx photo in
     { within; photo; uploader; before; after }
 
-  let overview ctx ~by:(_ : User.admin) selection args =
+  let overview ctx ~access:(_ : User.admin) selection args =
     let* uploads = S.Photos.uploads ~db:ctx.db in
     let* events = S.Events.list ~db:ctx.db in
     let* albums = S.Albums.list ~db:ctx.db in
     let* forms = S.Forms.with_photos ~db:ctx.db in
     let* subject = resolve ctx selection in
-    let+ photos = S.Photos.page ~db:ctx.db subject args in
+    let+ photos = S.Photos.list ~db:ctx.db subject args in
     { selection; photos; uploads; events; albums; forms }
 
-  let get ctx ~by:(_ : User.admin) selection id =
+  let get ctx ~access:(_ : User.admin) selection id =
     let* photo = S.Photos.get ~db:ctx.db id in
     let* subject = resolve ctx selection in
     let* found = S.Photos.around ~db:ctx.db subject id in
@@ -132,19 +132,19 @@ struct
     let* chosen = S.Album_photos.of_photo ~db:ctx.db id in
     view ctx { subject; albums; chosen } neighbours photo
 
-  let update_albums ctx ~by:(_ : User.admin) id albums =
+  let update_albums ctx ~access:(_ : User.admin) id albums =
     S.Album_photos.replace ~db:ctx.db id albums
 
-  let own ~by ctx id =
+  let own ~access ctx id =
     let* p = S.Photos.get ~db:ctx.db id in
-    match by with
+    match access with
     | Admin _ -> Lwt_result.return p
     | Uploader user ->
         if Photo.uploaded_by user p then Lwt_result.return p
         else Lwt_result.fail Error.Not_found
 
-  let update ~by ctx id caption =
-    let* p = own ~by ctx id in
+  let update ~access ctx id caption =
+    let* p = own ~access ctx id in
     S.Photos.update ~db:ctx.db { p with caption }
 
   let remove ctx ~bucket ~file (p : Photo.(id t)) =
@@ -156,7 +156,7 @@ struct
     in
     p
 
-  let delete ~by ctx ~bucket ~file id =
-    let* p = own ~by ctx id in
+  let delete ~access ctx ~bucket ~file id =
+    let* p = own ~access ctx id in
     remove ctx ~bucket ~file p
 end

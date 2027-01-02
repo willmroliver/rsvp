@@ -97,7 +97,7 @@ struct
       filed
     @ match unfiled with [] -> [] | _ :: _ -> [ (None, unfiled) ]
 
-  let drafting ctx ~by:(_ : User.admin) =
+  let drafting ctx ~access:(_ : User.admin) =
     let* available = available ctx in
     let+ grouped = grouped ctx available in
     (available, grouped)
@@ -121,7 +121,7 @@ struct
 
   let recipients ctx targets = all (recipient ctx) targets
 
-  let list ctx ~by:(_ : User.admin) =
+  let list ctx ~access:(_ : User.admin) =
     let* mails = S.Mails.list ~db:ctx.db in
     let* hooks = S.Hooks.list ~db:ctx.db in
     Lwt_result.return
@@ -133,14 +133,14 @@ struct
                hooks ))
          mails)
 
-  let get ctx ~by:(_ : User.admin) id =
+  let get ctx ~access:(_ : User.admin) id =
     let* mail = S.Mails.get ~db:ctx.db id in
     let* available = available ctx in
     let* hooks = S.Hooks.list ~db:ctx.db in
     let+ grouped = grouped ctx available in
     { letter = { mail; available }; hooks; grouped }
 
-  let create ctx ~by:(_ : User.admin)
+  let create ctx ~access:(_ : User.admin)
       (m : Mail.((draft, Localised.id option) t)) =
     S.Mails.insert ~db:ctx.db
       {
@@ -151,25 +151,27 @@ struct
             m.content;
       }
 
-  let update ctx ~by:(_ : User.admin) language id m =
+  let update ctx ~access:(_ : User.admin) language id m =
     let* old = S.Mails.get ~db:ctx.db id in
     S.Mails.update ~db:ctx.db (Mail.update language old m)
 
-  let delete ctx ~by:(_ : User.admin) id = S.Mails.delete ~db:ctx.db id
-  let hook ctx ~by:(_ : User.admin) hook id = S.Hooks.update ~db:ctx.db hook id
+  let delete ctx ~access:(_ : User.admin) id = S.Mails.delete ~db:ctx.db id
 
-  let sending ctx ~by:(_ : User.admin) id audience =
+  let hook ctx ~access:(_ : User.admin) hook id =
+    S.Hooks.update ~db:ctx.db hook id
+
+  let sending ctx ~access:(_ : User.admin) id audience =
     let db = ctx.db in
     let* mail = S.Mails.get ~db id in
     let* events = S.Events.list ~db in
     let* forms = S.Forms.list ~db in
-    let* households = S.Households.list ~db in
+    let* households = S.Households.all ~db in
     let* unlinked = S.Links.unlinked ~db in
     let* received = S.Mail_users.of_mail ~db id in
     let+ chosen = S.Mail_users.unsent ~db id audience in
     { mail; audience; events; forms; households; unlinked; received; chosen }
 
-  let send ctx ~by:(_ : User.admin) id chosen =
+  let send ctx ~access:(_ : User.admin) id chosen =
     let db = ctx.db in
     let* letter = Lwt_result.bind (S.Mails.get ~db id) (letter ctx) in
     let* people = S.Links.of_users ~db chosen in
