@@ -128,5 +128,7 @@ type ('user, 'household, 'event, 'album, 'form) within =
   | During of 'event
   | Album of 'album
   | Answered of 'form
+  | Users of 'user
 
 type selection = (User.id, Household.id, Event_id.t, Album.id, Form_id.t) within
+type user = Tagged of User.t | Untagged of User.t

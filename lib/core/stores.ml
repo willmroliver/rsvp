@@ -113,6 +113,20 @@ module type User_tags = sig
   val delete : db:db -> User.id list -> Tag.id -> unit io
 end
 
+module type Photo_users = sig
+  type db
+
+  val page :
+    db:db ->
+    Photo.id ->
+    Text.t option ->
+    Encoding.Listing.args ->
+    Photo.user Encoding.Listing.page io
+
+  val insert : db:db -> Photo.id -> User.id list -> unit io
+  val delete : db:db -> Photo.id -> User.id list -> unit io
+end
+
 module type Forms = sig
   type db
 

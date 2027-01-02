@@ -537,7 +537,12 @@
     "albums": "Albums",
     "keep_these": "Untick any you’d like to take back.",
     "add_photos": "Add photos",
-    "from_forms": "From forms"
+    "from_forms": "From forms",
+    "search_guests": "Search guests",
+    "in_this_photo": "In this photo",
+    "add_to_photo": "Add to photo",
+    "remove_from_photo": "Remove from photo",
+    "no_guests_found": "No guests found"
   },
   "albums": {
     "intro": "Albums are where guests see the photos and add their own. An album is for everyone, unless you choose who it’s for: guests, households, everyone invited to an event, or everyone asked a form.",

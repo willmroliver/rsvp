@@ -203,12 +203,26 @@ let pages =
               Page.Photos.view Viewing (view (Some a));
               Page.Admin.Photos.list overview;
               Page.Admin.Photos.view Viewing
-                (view
-                   {
-                     Core.Photos.subject = Album a;
-                     albums = [ a ];
-                     chosen = [ a.id ];
-                   });
+                ( view
+                    {
+                      Core.Photos.subject = Album a;
+                      albums = [ a ];
+                      chosen = [ a.id ];
+                    },
+                  {
+                    Core.Admin.Photo_users.term = Domain.Text.parse "ada";
+                    users =
+                      {
+                        args = Encoding.Listing.default;
+                        total = 2;
+                        items =
+                          [
+                            Domain.Photo.Tagged
+                              (Gen.with_id 1 (G.generate1 Gen.profile));
+                            Untagged (Gen.with_id 2 (G.generate1 Gen.profile));
+                          ];
+                      };
+                  } );
               Page.Admin.Albums.list [ listed ];
               Page.Admin.Albums.view Viewing
                 { album = a; audience = []; photos = paged; choices };

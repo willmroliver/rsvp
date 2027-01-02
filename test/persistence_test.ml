@@ -24,7 +24,8 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
-  let tags = [ "DROP TABLE user_tag"; "DROP TABLE tag" ] in
+  let photo_users = [ "DROP TABLE photo_user" ] in
+  let tags = photo_users @ [ "DROP TABLE user_tag"; "DROP TABLE tag" ] in
   let last_names =
     tags
     @ [
@@ -64,6 +65,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.14", photo_users);
     ("1.0.13", tags);
     ("1.0.12", last_names);
     ("1.0.11", answer_photos);
@@ -1497,6 +1499,108 @@ let suite =
           gains "1.0.11");
       case "a 1.0.13 database gains tags, in the schema of a new one" (fun () ->
           gains "1.0.13");
+      case "a 1.0.14 database gains the guests in photos" (fun () ->
+          gains "1.0.14");
+      property ~count:30
+        "a photo's guests come first, then everyone, by name, matching each \
+         word of a search in a first or last name"
+        G.(
+          pair
+            (list_size (int_range 0 8)
+               (triple
+                  (oneof_list [ "Ada"; "Alan"; "ada"; "Grace"; "Tom" ])
+                  (option (oneof_list [ "Lovelace"; "Turing"; "Hopper" ]))
+                  bool))
+            (oneof_list
+               [ None; Some "a"; Some "ADA"; Some "an tu"; Some "race" ]))
+        (fun (people, term) ->
+          holds
+          @@ with_db (fun db ->
+              let* p = Repo.Photo.insert ~db (one (Gen.photo None)) in
+              let* made =
+                Port.all
+                  (fun (first, last, tagged) ->
+                    let* h =
+                      found db
+                        {
+                          (one Gen.profile) with
+                          first_name = text first;
+                          last_name = Option.map text last;
+                        }
+                    in
+                    let* users = members db h in
+                    Lwt_result.return (List.hd users, first, last, tagged))
+                  people
+              in
+              let* () =
+                Repo.Photo_user.insert ~db p
+                  (List.filter_map
+                     (fun (u, _, _, tagged) -> if tagged then Some u else None)
+                     made)
+              in
+              let words =
+                Option.fold ~none:[]
+                  ~some:(fun t ->
+                    List.filter (( <> ) "")
+                      (String.split_on_char ' ' (String.lowercase_ascii t)))
+                  term
+              in
+              let within word name =
+                let name = String.lowercase_ascii name in
+                let n = String.length word in
+                let rec at i =
+                  i + n <= String.length name
+                  && (String.sub name i n = word || at (i + 1))
+                in
+                at 0
+              in
+              let expected =
+                List.sort compare
+                  (List.filter_map
+                     (fun (u, first, last, tagged) ->
+                       if
+                         List.for_all
+                           (fun w ->
+                             within w first
+                             || Option.fold ~none:false ~some:(within w) last)
+                           words
+                       then Some (not tagged, first, last, u)
+                       else None)
+                     made)
+              in
+              let+ page =
+                Repo.Photo_user.page ~db p (Option.map text term)
+                  {
+                    Encoding.Listing.default with
+                    lim = Encoding.Listing.Limit.clamp 100;
+                  }
+              in
+              page.total = List.length expected
+              && List.map
+                   (function
+                     | Domain.Photo.Tagged (u : Domain.User.t) -> (false, u.id)
+                     | Untagged u -> (true, u.id))
+                   page.items
+                 = List.map (fun (untagged, _, _, u) -> (untagged, u)) expected));
+      case "a guest's photos are the ones they are in" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let* h = found db (one Gen.profile) in
+              let* users = members db h in
+              let u = List.hd users in
+              let* household = Repo.Households.get ~db h in
+              let* a = Repo.Photo.insert ~db (one (Gen.photo None)) in
+              let* _ = Repo.Photo.insert ~db (one (Gen.photo None)) in
+              let* c = Repo.Photo.insert ~db (one (Gen.photo None)) in
+              let* () = Repo.Photo_user.insert ~db a [ u ] in
+              let* () = Repo.Photo_user.insert ~db c [ u ] in
+              let* () = Repo.Photo_user.delete ~db c [ u ] in
+              let+ shown =
+                Repo.Photo.within ~db
+                  (Users (Option.get (Domain.Household.user household u)))
+              in
+              Check.equal ~expected:[ a ]
+                (List.map (fun (p : _ Domain.Photo.t) -> p.id) shown)));
       property ~count:10
         "a 1.0.12 database keeps its guests' last names, in the schema of a \
          new one"

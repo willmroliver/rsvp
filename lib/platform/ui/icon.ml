@@ -49,6 +49,7 @@ type t =
   | TagOutline
   | CheckboxMultipleMarkedOutline
   | CheckboxMultipleBlankOutline
+  | Magnify
 
 let all =
   [
@@ -102,6 +103,7 @@ let all =
     TagOutline;
     CheckboxMultipleMarkedOutline;
     CheckboxMultipleBlankOutline;
+    Magnify;
   ]
 
 let id = function
@@ -155,6 +157,7 @@ let id = function
   | TagOutline -> "icon-tag-outline"
   | CheckboxMultipleMarkedOutline -> "icon-checkbox-multiple-marked-outline"
   | CheckboxMultipleBlankOutline -> "icon-checkbox-multiple-blank-outline"
+  | Magnify -> "icon-magnify"
 
 let style = Css.icon
 let file = Digest.to_hex (Digest.string Sprite.svg) ^ ".svg"
