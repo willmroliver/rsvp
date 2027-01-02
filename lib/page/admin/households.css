@@ -12,3 +12,9 @@
   gap: var(--gap-md);
   margin-block-end: var(--gap-md);
 }
+
+.households-tag {
+  display: inline-block;
+  margin-inline-end: var(--gap-sm);
+  white-space: nowrap;
+}

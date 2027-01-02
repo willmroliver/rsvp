@@ -47,7 +47,8 @@
     "people": "Persone",
     "plans": "Programma",
     "messages": "Messaggi",
-    "gallery": "Galleria"
+    "gallery": "Galleria",
+    "tags": "Etichette"
   },
   "site": {
     "glad_youre_here": "Siamo felicissimi che tu sia qui. Ci vorranno solo pochi minuti: ti chiederemo se puoi venire, qualcosa su di te e dove spedirti le cose.",
@@ -97,7 +98,10 @@
     "album_added": "Album aggiunto",
     "album_deleted": "Album eliminato",
     "photos_added": "Aggiunte all’album",
-    "saved_but_refused": "Salvato, ma non è stato possibile leggere come foto: {names}"
+    "saved_but_refused": "Salvato, ma non è stato possibile leggere come foto: {names}",
+    "tags_saved": "Etichette salvate",
+    "tag_added": "Etichetta aggiunta",
+    "tag_deleted": "Etichetta eliminata"
   },
   "home": {
     "getting_married": "Ci sposiamo!",
@@ -364,7 +368,26 @@
     "invite": "Invita",
     "uninvite": "Annulla invito",
     "select": "Seleziona {name}",
-    "uninvite_drops_replies": "Le loro risposte per questo evento verranno eliminate."
+    "uninvite_drops_replies": "Le loro risposte per questo evento verranno eliminate.",
+    "everyone": "Tutti",
+    "tagged": "Con etichetta",
+    "invited": "Invitati",
+    "not_invited": "Non invitati",
+    "tags": "Etichette",
+    "tag": "Etichetta",
+    "add_tag": "Aggiungi etichetta",
+    "remove_tag": "Rimuovi etichetta",
+    "held_by": "{tag} ({names})",
+    "select_all": "Seleziona tutti",
+    "select_none": "Deseleziona tutti",
+    "save_tags": "Salva etichette",
+    "no_tags_yet": "Ancora nessuna etichetta. Aggiungile in"
+  },
+  "tags": {
+    "name": "Nome",
+    "new_tag": "Nuova etichetta",
+    "create_tag": "Crea etichetta",
+    "no_tags_yet": "Ancora nessuna etichetta"
   },
   "events": {
     "add_event": "Aggiungi evento",

@@ -5,7 +5,10 @@ module type Households = sig
   type db
 
   val page :
-    db:db -> Encoding.Listing.args -> Household.t Encoding.Listing.page io
+    db:db ->
+    Household.selection ->
+    Encoding.Listing.args ->
+    Household.t Encoding.Listing.page io
 
   val list : db:db -> Household.t list io
   val of_ids : db:db -> Household.id list -> Household.t list io
@@ -87,6 +90,24 @@ module type Event_users = sig
   val insert : db:db -> User.id list -> Event.id -> unit io
   val delete : db:db -> User.id list -> Event.id -> unit io
   val update : db:db -> Event.user list -> Form.Answer.t list -> unit io
+end
+
+module type Tags = sig
+  type db
+
+  val list : db:db -> Tag.(id t) list io
+  val insert : db:db -> Tag.(draft t) -> Tag.id io
+  val update : db:db -> Tag.(id t) -> unit io
+  val delete : db:db -> Tag.id -> unit io
+end
+
+module type User_tags = sig
+  type db
+
+  val of_users : db:db -> User.id list -> (User.id * Tag.id) list io
+  val replace : db:db -> (User.id * Tag.id list) list -> unit io
+  val insert : db:db -> User.id list -> Tag.id -> unit io
+  val delete : db:db -> User.id list -> Tag.id -> unit io
 end
 
 module type Forms = sig

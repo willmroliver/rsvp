@@ -47,7 +47,8 @@
     "people": "People",
     "plans": "Plans",
     "messages": "Messages",
-    "gallery": "Gallery"
+    "gallery": "Gallery",
+    "tags": "Tags"
   },
   "site": {
     "glad_youre_here": "We're so happy you're here. This will only take a few minutes: we'll ask whether you can come, a little about you, and where to send things.",
@@ -97,7 +98,10 @@
     "album_added": "Album added",
     "album_deleted": "Album deleted",
     "photos_added": "Added to the album",
-    "saved_but_refused": "Saved, but couldn’t read these as photos: {names}"
+    "saved_but_refused": "Saved, but couldn’t read these as photos: {names}",
+    "tags_saved": "Tags saved",
+    "tag_added": "Tag added",
+    "tag_deleted": "Tag deleted"
   },
   "home": {
     "getting_married": "We're getting married!",
@@ -364,7 +368,26 @@
     "invite": "Invite",
     "uninvite": "Uninvite",
     "select": "Select {name}",
-    "uninvite_drops_replies": "Their replies and answers for this event will be deleted."
+    "uninvite_drops_replies": "Their replies and answers for this event will be deleted.",
+    "everyone": "Everyone",
+    "tagged": "Tagged",
+    "invited": "Invited",
+    "not_invited": "Not invited",
+    "tags": "Tags",
+    "tag": "Tag",
+    "add_tag": "Add tag",
+    "remove_tag": "Remove tag",
+    "held_by": "{tag} ({names})",
+    "select_all": "Select all",
+    "select_none": "Select none",
+    "save_tags": "Save tags",
+    "no_tags_yet": "No tags yet. Add them under"
+  },
+  "tags": {
+    "name": "Name",
+    "new_tag": "New tag",
+    "create_tag": "Create tag",
+    "no_tags_yet": "No tags yet"
   },
   "events": {
     "add_event": "Add event",

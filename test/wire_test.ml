@@ -31,6 +31,32 @@ let email = User.Model.name Email
 let first_name = User.Model.name FirstName
 let user_fields = User.encode (QCheck2.Gen.generate1 Gen.profile)
 
+let query =
+  let open G in
+  let+ off = int_range 0 50
+  and+ lim = int_range 1 100
+  and+ selection =
+    oneof
+      [
+        pure Domain.Household.Everyone;
+        map (fun n -> Domain.Household.Tagged (Domain.Tag.Id.of_int n)) Gen.id;
+        map (fun e -> Domain.Household.Invited e) Gen.event_id;
+        map (fun e -> Domain.Household.Uninvited e) Gen.event_id;
+      ]
+  and+ chosen =
+    list_size (int_range 0 4) (map Domain.Household.Id.of_int Gen.id)
+  in
+  ({
+     args =
+       {
+         off = Encoding.Listing.Offset.clamp off;
+         lim = Encoding.Listing.Limit.clamp lim;
+       };
+     selection;
+     chosen;
+   }
+    : Household.query)
+
 let suite =
   suite "Wire"
     [
@@ -78,33 +104,35 @@ let suite =
           && Result.is_ok
                (Form.Answer.changes Domain.User.all u questions fields)
              = not one);
+      property "the guests list's address reads back as written" query (fun q ->
+          Household.decode_query (Household.encode_query q) = Ok q);
       property
-        "the invitation form reads back its households, event and page, and \
-         needs a household"
-        G.(triple (list_size (int_range 0 4) Gen.id) Gen.id (int_range 1 100))
-        (fun (households, event, size) ->
-          let args =
-            {
-              Encoding.Listing.default with
-              lim = Encoding.Listing.Limit.clamp size;
-            }
-          in
-          let ids = List.map Domain.Household.Id.of_int households in
-          let e = Domain.Event.Id.of_int event in
+        "a bulk action reads back its households, its event or tag, and the \
+         list it came from, and needs a household"
+        G.(triple query Gen.event_id (map Domain.Tag.Id.of_int Gen.id))
+        (fun (q, e, t) ->
           let fields =
-            List.map
-              (fun h -> (Household.chosen, Household.id_codec.encode h))
-              ids
-            @ [ (Event.tag, Event.id_codec.encode e) ]
-            @ Encoding.Listing.encode args
+            Household.encode_query q
+            @ [
+                (Event.tag, Event.id_codec.encode e);
+                (Tag.tag, Tag.id_codec.encode t);
+              ]
           in
-          match (Household.decode_invitation fields, ids) with
-          | Ok (read, chosen, event), _ :: _ ->
-              read = args && Proof.Lists.to_list chosen = ids && event = e
-          | Error _, [] ->
-              errors_for fields Household.decode_invitation
+          let rest = { q with chosen = [] } in
+          match
+            ( Household.decode_chosen Event.tag Event.id_codec fields,
+              Household.decode_chosen Tag.tag Tag.id_codec fields,
+              q.chosen )
+          with
+          | Ok (r, hs, event), Ok (r', hs', tag), _ :: _ ->
+              r = rest && r' = rest
+              && Proof.Lists.to_list hs = q.chosen
+              && hs = hs' && event = e && tag = t
+          | Error _, Error _, [] ->
+              errors_for fields
+                (Household.decode_chosen Event.tag Event.id_codec)
               = [ Household.chosen ]
-          | Ok _, [] | Error _, _ :: _ -> false);
+          | _ -> false);
       property "household settings round-trip with their address"
         ~print:Show.settings Gen.settings
         (decodes Household.decode Household.encode);

@@ -62,6 +62,7 @@ let admin_links (l : Lang.t) =
           Icon.AccountGroupOutline,
           Path.link Path.admin_households () );
         (l.nav.responses, AccountCheckOutline, Path.link Path.admin_responses ());
+        (l.nav.tags, TagOutline, Path.link Path.admin_tags ());
       ] );
     ( l.nav.plans,
       [

@@ -8,17 +8,25 @@ type view = {
   events : Event.(id t) list;
   invited : Event.id list;
   links : Auth.(id link) list;
+  tags : Tag.(id t) list;
+  held : (User.t * Tag.id list) list;
 }
 
 type row = {
   household : Household.t;
+  tagged : (Tag.(id t) * User.t User.group) list;
   invitations : (Event.(id t) * Event.user list) list;
 }
 
 type listing = {
+  selection : Household.selection;
+  tags : Tag.(id t) list;
   events : Event.(id t) list;
   households : row Encoding.Listing.page;
 }
+
+let holders (held : (User.id * Tag.id) list) (t : _ Tag.t) =
+  List.filter_map (fun (u, id) -> if id = t.id then Some u else None) held
 
 let invited (event_users : Event.user list) =
   List.sort_uniq compare
@@ -33,17 +41,36 @@ module Make
       module Forms : Stores.Forms with type db = Context.db
       module Answers : Stores.Answers with type db = Context.db
       module Links : Stores.Links with type db = Context.db
+      module Tags : Stores.Tags with type db = Context.db
+      module User_tags : Stores.User_tags with type db = Context.db
     end) =
 struct
   open Context
 
-  let list ctx ~by:(_ : User.admin) args =
+  let list ctx ~by:(_ : User.admin) selection args =
     let db = ctx.db in
-    let* page = S.Households.page ~db args in
+    let* tags = S.Tags.list ~db in
     let* events = S.Events.list ~db in
-    let+ event_users =
-      S.Event_users.of_users ~db (List.map User.id (Household.users page.items))
+    let event e = List.find_opt (fun (x : _ Event.t) -> x.id = e) events in
+    let selection =
+      Option.value ~default:Household.Everyone
+        (match (selection : Household.selection) with
+        | Everyone -> Some Household.Everyone
+        | Tagged t ->
+            Option.map
+              (fun (x : _ Tag.t) -> Household.Tagged x.id)
+              (List.find_opt (fun (x : _ Tag.t) -> x.id = t) tags)
+        | Invited e ->
+            Option.map (fun (x : _ Event.t) -> Household.Invited x.id) (event e)
+        | Uninvited e ->
+            Option.map
+              (fun (x : _ Event.t) -> Household.Uninvited x.id)
+              (event e))
     in
+    let* page = S.Households.page ~db selection args in
+    let ids = List.map User.id (Household.users page.items) in
+    let* held = S.User_tags.of_users ~db ids in
+    let+ event_users = S.Event_users.of_users ~db ids in
     let row h =
       let own =
         List.map snd
@@ -53,6 +80,11 @@ struct
       in
       {
         household = h;
+        tagged =
+          List.filter_map
+            (fun t ->
+              Option.map (fun g -> (t, g)) (Household.among h (holders held t)))
+            tags;
         invitations =
           List.map
             (fun (e : _ Event.t) ->
@@ -60,7 +92,12 @@ struct
             events;
       }
     in
-    { events; households = { page with items = List.map row page.items } }
+    {
+      selection;
+      tags;
+      events;
+      households = { page with items = List.map row page.items };
+    }
 
   let create ctx ~by:(_ : User.admin) user = S.Households.create ~db:ctx.db user
 
@@ -78,13 +115,23 @@ struct
     let* events = S.Events.list ~db in
     let* event_users = S.Event_users.of_users ~db ids in
     let* links = S.Links.of_household ~db id in
-    Lwt_result.return
-      {
-        profile = Profile.view household questions users answers;
-        events;
-        invited = invited event_users;
-        links;
-      }
+    let* tags = S.Tags.list ~db in
+    let+ held = S.User_tags.of_users ~db ids in
+    {
+      profile = Profile.view household questions users answers;
+      events;
+      invited = invited event_users;
+      links;
+      tags;
+      held =
+        List.map
+          (fun (u : User.t) ->
+            ( u,
+              List.filter_map
+                (fun (x, t) -> if x = u.id then Some t else None)
+                held ))
+          users;
+    }
 
   let update ctx ~by:(_ : User.admin) id settings =
     let* h = S.Households.get ~db:ctx.db id in

@@ -171,7 +171,7 @@ let reply i events =
        else []))
 
 let seed db =
-  let* page = Repo.Households.page ~db Encoding.Listing.default in
+  let* page = Repo.Households.page ~db Everyone Encoding.Listing.default in
   if page.total > 0 then
     Lwt_result.fail
       (Error.Conflict "database already has guests; delete it to reseed")

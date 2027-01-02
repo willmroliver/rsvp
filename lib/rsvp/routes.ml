@@ -66,6 +66,13 @@ let pages (config : Config.t) =
              Handler.Admin.Invitations.update;
            post Path.admin_invitations Handler.Admin.Invitations.create;
            post Path.admin_invitations_delete Handler.Admin.Invitations.delete;
+           post Path.admin_household_tags Handler.Admin.User_tags.update;
+           post Path.admin_user_tags Handler.Admin.User_tags.create;
+           post Path.admin_user_tags_delete Handler.Admin.User_tags.delete;
+           get Path.admin_tags Handler.Admin.Tags.list;
+           post Path.admin_tags Handler.Admin.Tags.create;
+           post Path.admin_tag Handler.Admin.Tags.update;
+           post Path.admin_tag_delete Handler.Admin.Tags.delete;
            post Path.admin_household_links (Handler.Admin.Links.create config);
            post Path.admin_household_links_email
              (Handler.Admin.Links.email config);

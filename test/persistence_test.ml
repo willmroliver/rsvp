@@ -24,13 +24,15 @@ let current =
   String.concat "." (List.map string_of_int (Version.version :> int list))
 
 let downgrades =
+  let tags = [ "DROP TABLE user_tag"; "DROP TABLE tag" ] in
   let last_names =
-    [
-      "ALTER TABLE user ADD COLUMN kept TEXT NOT NULL DEFAULT ''";
-      "UPDATE user SET kept = coalesce(last_name, '')";
-      "ALTER TABLE user DROP COLUMN last_name";
-      "ALTER TABLE user RENAME COLUMN kept TO last_name";
-    ]
+    tags
+    @ [
+        "ALTER TABLE user ADD COLUMN kept TEXT NOT NULL DEFAULT ''";
+        "UPDATE user SET kept = coalesce(last_name, '')";
+        "ALTER TABLE user DROP COLUMN last_name";
+        "ALTER TABLE user RENAME COLUMN kept TO last_name";
+      ]
   in
   let answer_photos = last_names @ [ "DROP TABLE answer_photo" ] in
   let mail_albums = answer_photos @ [ "DROP TABLE mail_album" ] in
@@ -62,6 +64,7 @@ let downgrades =
     "ALTER TABLE household ADD COLUMN seats INTEGER NOT NULL DEFAULT 1"
   in
   [
+    ("1.0.13", tags);
     ("1.0.12", last_names);
     ("1.0.11", answer_photos);
     ("1.0.10", mail_albums);
@@ -936,6 +939,125 @@ let suite =
           with_db (fun db ->
               Repo.Households.get ~db (Domain.Household.Id.of_int 42))
           |> expect_error (( = ) Error.Not_found));
+      property ~count:20
+        "the guests list shows the households each filter names: those with a \
+         guest tagged, invited, or not invited"
+        G.(
+          list_size (int_range 1 5)
+            (triple (int_range 1 3) bool (int_range 0 3)))
+        (fun households ->
+          holds
+          @@ with_db (fun db ->
+              let* e = event db in
+              let* t = Repo.Tag.insert ~db { id = (); name = text "Family" } in
+              let* made =
+                Port.all
+                  (fun (size, invited, tagged) ->
+                    let* p = found db (one Gen.profile) in
+                    let* h = Repo.Households.get ~db p in
+                    let* () =
+                      Port.each
+                        (fun u ->
+                          Lwt_result.map ignore
+                            (Repo.Households.join ~db
+                               (Domain.Household.join h u)
+                               []))
+                        (List.init (size - 1) (fun _ -> one Gen.profile))
+                    in
+                    let* () = invite db p (if invited then [ e ] else []) in
+                    let* users = members db p in
+                    let* () =
+                      Repo.User_tag.insert ~db
+                        (List.filteri (fun i _ -> i < tagged) users)
+                        t
+                    in
+                    Lwt_result.return (p, invited, tagged > 0))
+                  households
+              in
+              let shown selection =
+                Lwt_result.map
+                  (fun (page : _ Encoding.Listing.page) ->
+                    List.map (fun (h : Domain.Household.t) -> h.id) page.items)
+                  (Repo.Households.page ~db selection
+                     {
+                       Encoding.Listing.default with
+                       lim = Encoding.Listing.Limit.clamp 100;
+                     })
+              in
+              let those keep =
+                List.filter_map
+                  (fun (p, invited, tagged) ->
+                    if keep invited tagged then Some p else None)
+                  made
+              in
+              let* everyone = shown Everyone in
+              let* with_tag = shown (Tagged t) in
+              let* invited = shown (Invited e) in
+              let* uninvited = shown (Uninvited e) in
+              Lwt_result.return
+                (everyone = those (fun _ _ -> true)
+                && with_tag = those (fun _ tagged -> tagged)
+                && invited = those (fun invited _ -> invited)
+                && uninvited = those (fun invited _ -> not invited))));
+      case
+        "tagging households tags each of their guests, untagging clears them, \
+         and a household's own tags stay with its guests" (fun () ->
+          outcome
+          @@ with_db (fun db ->
+              let module User_tags =
+                Core.Admin.User_tags.Make (Migrate.Context) (Stores)
+              in
+              let ctx = Migrate.context db in
+              let by = Gen.admin (Domain.User.Id.of_int 1) in
+              let* p = found db (one Gen.profile) in
+              let* h = Repo.Households.get ~db p in
+              let* _ =
+                Repo.Households.join ~db
+                  (Domain.Household.join h (one Gen.profile))
+                  []
+              in
+              let* other = found db (one Gen.profile) in
+              let* family =
+                Repo.Tag.insert ~db { id = (); name = text "Family" }
+              in
+              let* maybe =
+                Repo.Tag.insert ~db { id = (); name = text "Maybe" }
+              in
+              let* users = members db p in
+              let* outsiders = members db other in
+              let held ids =
+                Lwt_result.map (List.sort compare)
+                  (Repo.User_tag.of_users ~db ids)
+              in
+              let* () =
+                User_tags.create ctx ~by (Proof.Lists.make p [ other ]) family
+              in
+              let* tagged = held (users @ outsiders) in
+              let* () =
+                User_tags.delete ctx ~by (Proof.Lists.singleton other) family
+              in
+              let* () =
+                User_tags.update ctx ~by p
+                  [ (List.hd users, [ maybe ]); (List.hd outsiders, [ maybe ]) ]
+              in
+              let* after = held (users @ outsiders) in
+              Lwt_result.return
+                (Check.all
+                   [
+                     Check.equal
+                       ~expected:
+                         (List.sort compare
+                            (List.map
+                               (fun u -> (u, family))
+                               (users @ outsiders)))
+                       tagged;
+                     Check.equal
+                       ~expected:
+                         (List.sort compare
+                            ((List.hd users, maybe)
+                            :: List.map (fun u -> (u, family)) (List.tl users)))
+                       after;
+                   ])));
       case "pages report the total, not the page size" (fun () ->
           outcome
           @@ with_db (fun db ->
@@ -945,7 +1067,8 @@ let suite =
               let* _ = found db (one Gen.profile) in
               let lim = Option.get @@ Encoding.Listing.Limit.of_int 3 in
               let* page =
-                Repo.Households.page ~db { Encoding.Listing.default with lim }
+                Repo.Households.page ~db Everyone
+                  { Encoding.Listing.default with lim }
               in
               Lwt_result.return
                 (Check.all
@@ -1354,6 +1477,8 @@ let suite =
          a new one" (fun () -> gains "1.0.6");
       case "a 1.0.11 database gains photos given as answers" (fun () ->
           gains "1.0.11");
+      case "a 1.0.13 database gains tags, in the schema of a new one" (fun () ->
+          gains "1.0.13");
       property ~count:10
         "a 1.0.12 database keeps its guests' last names, in the schema of a \
          new one"
