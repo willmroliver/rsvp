@@ -24,6 +24,7 @@ A wedding RSVP site in OCaml: Dream, Tyxml, Petrol/Caqti on SQLite. Server-rende
 - One vocabulary, set by the domain: a concept keeps one name in every layer, from domain type to codec, table, store, service, handler, page, route and class.
 - Name a thing by what it is for, not by how it works. Concise names; let local context do the work; labels only where they disambiguate.
 - Build names from words the code already has before coining new ones. Every new word is a concept each reader has to learn and map back.
+- A codec ends in `_codec`, a decoder that is not a record's `decode` starts with `decode_`, and a field's name is its bare noun (`Wire.Localised.language`). Where a module's own values already take those nouns, its field names are grouped in a `Name` module; a function that builds a field's name from ids ends in `_name` (`response_name user event`).
 - Name CRUD as CRUD: services `create`, `list`, `get`, `update`, `delete`; repos `insert`, `list`, `get`, `update`, `delete`; selects after what they select (`of_users`). A domain verb only for an operation that is not CRUD. Group services by resource, so each verb applies to the resource it is named under.
 
 ## Clarity
